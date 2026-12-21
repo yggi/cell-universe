@@ -90,7 +90,7 @@ describe('a processor over the keys held, run over a score (#272)', () => {
 });
 
 describe('the seed’s processors in cells (decision 059)', () => {
-  it('are pages of engine cells, a piece each, running over the seed’s chords: cells’ Arpeggiator, Sequencer, Chords and Transpose', async () => {
+  it('are pages of engine cells, a piece each, running over the seed’s chords: cells’ Arpeggiator, Sequencer, Euclid, Chords, Transpose and Scale lock', async () => {
     const files = await seedFilesOnce();
     const { midi, input } = await chords();
     const played: number[][] = [];
@@ -109,8 +109,11 @@ describe('the seed’s processors in cells (decision 059)', () => {
       // the chords themselves moved by nothing as it starts)
       [57, 60, 64, 69, 72, 76],
       [33, 33, 45, 33, 36, 40],
+      // (the Euclid's hits on the root, the Scale lock's chords on C minor: A to A flat, E to E flat)
+      [57, 57, 57, 57, 57, 53],
       [57, 60, 64, 67, 57, 60],
       [57, 60, 64, 53, 57, 60],
+      [56, 60, 63, 53, 56, 60],
     ]);
   });
 });
@@ -118,7 +121,7 @@ describe('the seed’s processors in cells (decision 059)', () => {
 describe('what a processor plays over', () => {
   it('reads a score through its stand-in &in, the keys held through &held, or neither', () => {
     expect(processorInput(ARP)).toBe('score');
-    for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text), p.slug).toBe(p.slug === 'transpose' ? 'notes' : 'score');
+    for (const p of SEED_CELLS_PROCESSORS) expect(processorInput(p.text), p.slug).toBe(p.slug === 'transpose' || p.slug === 'scale-lock' ? 'notes' : 'score');
     expect(processorInput('&held ~\n&arp over=&held step=16n 0 1\n&lead s=saw loop=C4\n&out map=sample [&arp * &lead]')).toBe('keys');
     expect(processorInput('&lead s=saw loop=C4')).toBeUndefined();
     expect(processorInput(TRANSPOSE)).toBe('notes');

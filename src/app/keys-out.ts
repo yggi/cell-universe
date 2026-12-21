@@ -2,7 +2,7 @@
 // here, are a processor's input; its plan is made anew at each key struck or let go, and the notes it plays are sent to
 // the device a little ahead of time, timestamped, as cells plans them (`../core/cells/keys-out.ts`). Let go, or stopped,
 // what it struck is let go.
-import { keysPieceOf, keysPlan, notesOut, type OutNote } from '../core/cells/keys-out';
+import { keysPieceOf, keysPlan, notesOut, takeover, type OutNote } from '../core/cells/keys-out';
 import type { Plan } from '@yggi/cells';
 
 /** How far ahead notes are sent, and how often the next are read, in seconds. */
@@ -30,6 +30,8 @@ export function keysOut(text: string, send: (data: readonly number[], at: number
   // (read up to here; the notes struck and not yet let go, by key, their end in the piece's seconds)
   let until = 0;
   const sounding = new Map<number, number>();
+  // (the lasting notes struck, a chord on the keys held: let go at a takeover that doesn't tie them, cells#1234, #1244)
+  let lasting = new Set<number>();
   const piecetime = () => now() / 1000 - start;
   const ms = (t: number) => (start + t) * 1000;
   const play = (n: OutNote) => {
@@ -56,14 +58,26 @@ export function keysOut(text: string, send: (data: readonly number[], at: number
       if (at >= 0) (held.splice(at, 1), velocities.splice(at, 1));
       if (on) (held.push(key), velocities.push(data[2] ?? 100), (channel = status & 0x0f));
       const t = piecetime();
-      const p = keysPlan(piece, held, velocities, Math.max(t, until));
-      plan = 'problem' in p ? null : p;
+      const when = Math.max(t, until);
+      const p = keysPlan(piece, held, velocities, when);
+      if ('problem' in p) {
+        for (const k of lasting) send([0x80 | channel, k, 0], ms(when));
+        lasting = new Set();
+        plan = null;
+        return read();
+      }
+      const next = takeover(plan, p, when);
+      for (const k of next.release) if (lasting.has(k)) send([0x80 | channel, k, 0], ms(when));
+      for (const n of next.strike) send([0x90 | channel, n.key, n.velocity], ms(when));
+      lasting = new Set([...next.keep.filter((k) => lasting.has(k)), ...next.strike.map((n) => n.key)]);
+      plan = next.plan;
       read();
     },
     stop() {
       clearInterval(timer);
-      for (const k of sounding.keys()) send([0x80 | channel, k, 0], now());
+      for (const k of new Set([...sounding.keys(), ...lasting])) send([0x80 | channel, k, 0], now());
       sounding.clear();
+      lasting = new Set();
       plan = null;
     },
   };

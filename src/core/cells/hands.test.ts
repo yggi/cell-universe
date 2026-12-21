@@ -89,8 +89,8 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
 
   it('goes through a processor’s own piece (#272): the seed’s, over a score or the keys, each its keys held, on the instrument chosen', () => {
     const played: Record<string, number[]> = {};
-    // (the Transpose plays over a score's notes: the keys through it are moved here, decision 188)
-    for (const p of SEED_CELLS_PROCESSORS.filter((x) => x.slug !== 'transpose')) {
+    // (the Transpose and the Scale lock play over a score's notes: the keys through it are moved here, decision 188)
+    for (const p of SEED_CELLS_PROCESSORS.filter((x) => x.slug !== 'transpose' && x.slug !== 'scale-lock')) {
       const piece = handsPiece({ instrument: 'seed_fm_piano', drums: false, piece: p.text });
       expect(piece.held).toBe(true);
       expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE} loop=C4 from seed_fm_piano$`, 'm'));
@@ -108,6 +108,7 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     expect(played).toEqual({
       arpeggiator: [57, 60, 64, 69],
       sequencer: [33, 33, 45, 33],
+      euclid: [57, 57, 57, 57],
       chords: [57, 60, 64, 67],
     });
   });
