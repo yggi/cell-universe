@@ -597,6 +597,15 @@ try {
     await graph.locator(`[data-node="score"] li[data-row="${ids[0]}"] button`).click();
     await perform.getByRole('button', { name: 'Table', exact: true }).click();
     if (!(await perform.locator(`.part.chosen[data-part="${ids[0]}"]`).count())) fail.push('a part chosen on the graph is not the table’s');
+    // the rack (decision 190): a column a part, its rows shut to their summaries for every column and kept in this browser
+    {
+      const xs = await perform.locator('.part[data-part] .col.ons').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().x)));
+      if (new Set(xs).size !== xs.length) fail.push(`the parts are not columns side by side: ${xs.join(', ')}`);
+      await perform.getByRole('button', { name: /^Mix: shut/ }).click();
+      if (await perform.locator('.col.mix .fader, .col.mix .knob').first().isVisible()) fail.push('a shut Mix row still shows its faders');
+      if ((await page.evaluate(() => localStorage.getItem('cell-universe.stage.rows.shut'))) !== 'mix') fail.push('the shut row is not kept');
+      await perform.getByRole('button', { name: /^Mix: open/ }).click();
+    }
 
     // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 076)
     await page
