@@ -137,6 +137,9 @@
     audioLanes = true,
     subject,
     onsave,
+    saveLabel = 'Save as a play',
+    changed = false,
+    onrevert,
     score,
     mini = false,
     input,
@@ -188,8 +191,14 @@
     input?: Snippet<[ScorePart]> | undefined;
     /** A pinned voice chosen in its row where the page pins it (a ministage's accompaniment), by part id. */
     onpin?: ((part: string, to: string) => void) | undefined;
-    /** Keeps it as a play, where the page it stands on can (an instrument's): offered once it is changed from its defaults. */
+    /** Keeps it, where the page it stands on can (an instrument's audition): offered once it is changed from its defaults. */
     onsave?: () => void;
+    /** What Save says (a ministage keeps its audition on its page, decision 190 step 4); "Save as a play" where absent. */
+    saveLabel?: string;
+    /** Changed on the page beyond the stage (what a ministage is heard over, its knobs), not kept yet. */
+    changed?: boolean;
+    /** Revert taken further by the page: its own choices back to what it keeps. */
+    onrevert?: () => void;
   } = $props();
 
   const parts = $derived(scorePartsOf(file));
@@ -206,7 +215,7 @@
   // what the page starts it as, nothing changed here (decision 185 step 8): changed, it offers Save and Revert, and is
   // marked on the stage and on the page's row in the tree
   const defaults = $derived(seed ?? (preset ? performanceOf(preset.meta) : pageDefault(page?.name ?? key, scorePartsOf(file))));
-  const changedHere = $derived(!samePerformance(perf, defaults));
+  const changedHere = $derived(changed || !samePerformance(perf, defaults));
   const marked = $derived(subject ?? page?.name ?? preset?.name);
   $effect(() => {
     if (marked && hasTransport) unsaved.say(marked, changedHere);
@@ -215,7 +224,10 @@
   $effect(() => () => {
     if (seed && marked) unsaved.say(marked, false);
   });
-  const revert = () => set(defaults);
+  const revert = () => {
+    set(defaults);
+    onrevert?.();
+  };
   const changedFromPreset = $derived(!!preset && !samePerformance(perf, performanceOf(preset.meta)));
 
   function set(next: Performance) {
@@ -1444,7 +1456,7 @@
     <p class="changed row" role="group" aria-label="Changed here" data-changed>
       <Dot tone="look" title="changed" />
       <span class="small">Changed from {seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet.</span>
-      {#if onsave}<button type="button" class="small" onclick={onsave}><Icon name="plus" size="0.9em" />Save as a play</button>
+      {#if onsave}<button type="button" class="small" onclick={onsave}><Icon name="plus" size="0.9em" />{saveLabel}</button>
       {:else if page && !preset}<span class="soft small">Keep it below, as a performance.</span>{/if}
       <button type="button" class="ghost small" onclick={revert}>Revert</button>
     </p>

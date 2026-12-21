@@ -44,10 +44,24 @@
       keeping = false;
     }
   }
-  // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned)
+  // what its page keeps of its audition, read into this visit as it first opens (decision 190 step 4)
+  $effect(() => instrument.open(page));
+  const kept = $derived(JSON.stringify(page.meta.audition ?? null));
+  // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned),
+  // as its page keeps another, or as it is taken back to what it keeps
   let seed = $state.raw<{ readonly stage: AuditionStage; readonly title: string; readonly at: string } | null>(null);
   $effect(() => {
-    const at = JSON.stringify([page.name, ready, playable?.voice?.id, chosen?.name, backing?.voice.id, backing?.score?.name, instrument.playsAlong(page)]);
+    const at = JSON.stringify([
+      page.name,
+      ready,
+      playable?.voice?.id,
+      chosen?.name,
+      backing?.voice.id,
+      backing?.score?.name,
+      instrument.playsAlong(page),
+      kept,
+      instrument.reverts[page.name] ?? 0,
+    ]);
     if (!ready) return void (seed = null);
     let gone = false;
     void instrument
@@ -265,7 +279,10 @@
           pinned={seed.stage.pinned}
           keys={false}
           own={playable?.voice?.id}
-          onsave={() => keep(false)}
+          onsave={() => instrument.keepAudition(page)}
+          saveLabel="Keep as its audition"
+          changed={instrument.changed(page)}
+          onrevert={() => instrument.revertAudition(page)}
           mini
           input={inputOf}
           onpin={(_, to) => instrument.accompany(page, to)}
@@ -282,7 +299,10 @@
             {#if seed && ready}<Face
                 face={{ params: [{ name: 'level', label: 'level', domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' }, value: Math.round(level * 100), rest: 100 }] }}
                 label={playable?.voice?.label ?? page.title}
-                onchange={(_, x) => stage?.setLevel(leadIds, Number(x) / 100)}
+                onchange={(_, x) => {
+                  instrument.setLevel(page, Number(x) / 100);
+                  stage?.setLevel(leadIds, Number(x) / 100);
+                }}
               />{/if}
           </div>
         </div>
