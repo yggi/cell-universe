@@ -23,8 +23,11 @@ export const CELLS: Adapter = {
 /** The tag of cells whose files this app is built with: they are here with no network. */
 export const CELLS_TAG = 'v0.39.0';
 
-/** What package.json installs: the tag, or a commit past it where a change the app needs is untagged yet. Now the tag itself. */
-export const CELLS_PIN = CELLS_TAG;
+/**
+ * What package.json installs: the tag, or a commit past it where a change the app needs is untagged yet. Now cells' main
+ * past v0.39.0 (yggi/cells#1235, a line stepped by the keys held: Chords and Transpose over the keys), till its release.
+ */
+export const CELLS_PIN = '2ff0bc5c496ad7c8767958ebdb6d84dd6fe11e93';
 
 /** A cells repository's address, `github:yggi/cells#v0.35.2`, and back. */
 export const cellsAddress = (tag: string): string => `github:yggi/cells#${tag}`;

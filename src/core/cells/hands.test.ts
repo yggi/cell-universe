@@ -89,8 +89,8 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
 
   it('goes through a processor’s own piece (#272): the seed’s, over a score or the keys, each its keys held, on the instrument chosen', () => {
     const played: Record<string, number[]> = {};
-    // (the Chords aside: a chord struck at each change of a harmony the keys held never change on their own; the Transpose plays over a score's notes)
-    for (const p of SEED_CELLS_PROCESSORS.filter((x) => x.slug === 'arpeggiator' || x.slug === 'sequencer')) {
+    // (the Transpose plays over a score's notes: the keys through it are moved here, decision 188)
+    for (const p of SEED_CELLS_PROCESSORS.filter((x) => x.slug !== 'transpose')) {
       const piece = handsPiece({ instrument: 'seed_fm_piano', drums: false, piece: p.text });
       expect(piece.held).toBe(true);
       expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE} loop=C4 from seed_fm_piano$`, 'm'));
@@ -104,10 +104,11 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
       const none = compileSource(heldPiece(piece, []), undefined, { resolve });
       expect(pieceMidi(none, codeShifts(none), none.off, 'x', { seconds: 2 }).smf.tracks.flatMap((t) => t.notes)).toHaveLength(0);
     }
-    // (A minor held: up two octaves, the sequence's root two octaves under)
+    // (A minor held: up two octaves, the sequence's root two octaves under, the key's seventh on A: cells#1234)
     expect(played).toEqual({
       arpeggiator: [57, 60, 64, 69],
       sequencer: [33, 33, 45, 33],
+      chords: [57, 60, 64, 67],
     });
   });
 });

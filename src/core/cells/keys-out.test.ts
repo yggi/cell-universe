@@ -42,6 +42,11 @@ describe('a processor of cells played out from the keys held (decision 188)', ()
     ).toEqual([33, 33, 45, 33]);
     expect(out('sequencer', [], 0)).toEqual([]);
   });
+  it('plays cells’ Chords on the key held, the key’s seventh struck once and held while the key is (cells#1234)', () => {
+    const notes = out('chords', [57], 0, 2);
+    expect(notes.map((n) => n.key).sort((a, b) => a - b)).toEqual([57, 60, 64, 67]);
+    expect(notes.every((n) => n.dur > 1)).toBe(true);
+  });
   it('plays an older piece over `&held` through its fragment, and reads neither a score’s notes nor a piece with no input', () => {
     expect(
       out('keys-arpeggio', [57, 60, 64], 0)
