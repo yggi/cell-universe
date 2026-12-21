@@ -389,6 +389,34 @@ try {
     await shot(page, '6b-saw-bass-samples-crate');
   }
 
+  step('an instrument’s audition kept on its page: what it is heard over, read back as it opens (decision 190 step 4)');
+  {
+    await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);
+    const over = page.getByLabel('Auto-play over');
+    await over.waitFor({ timeout: 20000 }).catch(() => fail.push('saw bass has no Auto-play over'));
+    const options = await over.locator('option').evaluateAll((all) => all.map((o) => o.value));
+    const was = await over.inputValue();
+    const other = options.find((o) => o !== was);
+    if (!other) fail.push(`saw bass has one score to play over: ${options}`);
+    else {
+      await over.selectOption(other);
+      const changed = page.getByRole('group', { name: 'Changed here' });
+      await changed.waitFor({ timeout: 10000 }).catch(() => fail.push('a score chosen to play over shows no change to keep'));
+      await changed.getByRole('button', { name: 'Keep as its audition' }).click();
+      await changed.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the audition kept still shows a change'));
+      const md = await page.evaluate(async () => {
+        let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+        for (const d of ['instruments', 'seed']) dir = await dir.getDirectoryHandle(d);
+        return (await (await dir.getFileHandle('saw-bass.md')).getFile()).text();
+      });
+      if (!md.includes(`audition:\n  over: "[[${other}]]"`)) fail.push(`saw bass's page keeps no audition over ${other}:\n${md}`);
+      await page.reload();
+      await over.waitFor({ timeout: 20000 }).catch(() => {});
+      if ((await over.inputValue().catch(() => '')) !== other) fail.push(`saw bass opens over ${await over.inputValue().catch(() => 'nothing')}, not ${other}`);
+      if (await page.getByRole('group', { name: 'Changed here' }).count()) fail.push('saw bass opens changed from the audition it keeps');
+    }
+  }
+
   step('a drum score as steps on the seed kit:steps struck as it plays live, heard where struck with no new start, saved as a pattern of my own (decision 118)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/drums-breakbeat`);

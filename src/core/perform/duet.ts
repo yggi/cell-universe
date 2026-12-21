@@ -7,6 +7,7 @@
 import type { MidiFile, MidiNote } from '../midi/smf';
 import { scorePartsOf } from '../midi/parts';
 import { plainPerformance, type Performance } from './performance';
+import { withStrip } from './mix';
 
 /** Two scores as one file, and which of its parts (`track:channel`, as `scorePartsOf` names them) are the lead's. */
 export interface Duet {
@@ -83,6 +84,8 @@ export function auditionStage(
     readonly other?: { readonly file: MidiFile; readonly voice: string };
     readonly along?: boolean;
     readonly loop?: boolean;
+    /** The lead's level on its strip, 0 to 1 (its front panel's, decision 190). */
+    readonly level?: number;
   } = {},
 ): AuditionStage {
   const both = o.other ? duet(lead, o.other.file) : undefined;
@@ -98,5 +101,7 @@ export function auditionStage(
   const leads = scorePartsOf(file)
     .filter((p) => !both || !isAccompaniment(both, p.id))
     .map((p) => p.id);
-  return { file, performance: { ...plainPerformance(voicings), loop: o.loop ?? true }, pinned, lead: leads };
+  const plain: Performance = { ...plainPerformance(voicings), loop: o.loop ?? true };
+  const performance = o.level !== undefined && o.level !== 1 ? leads.reduce((p, id) => withStrip(p, id, { level: o.level }), plain) : plain;
+  return { file, performance, pinned, lead: leads };
 }

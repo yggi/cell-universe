@@ -2,6 +2,7 @@
 export * from './format/names';
 export * from './format/page';
 export * from './format/library';
+export * from './format/audition';
 export {
   crossingsOf,
   engineOfStage,

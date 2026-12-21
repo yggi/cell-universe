@@ -7,7 +7,13 @@
 // and played by the stage every page that plays shares (decision 185 step 6), its transport, lanes and mix.
 import {
   WITH_SETUP_TAG,
+  auditionOf,
   auditionPlay,
+  auditionYaml,
+  isItem,
+  sameAudition,
+  withKey,
+  type Audition,
   auditionStage,
   isReady,
   keysPart,
@@ -28,6 +34,7 @@ import { allOn, openPerformance, perform, playsLive, savePerformance, turnLive }
 import { setups } from './setups.svelte';
 import { turnedOf } from './device/voice-turned.svelte';
 import { hands } from './hands.svelte';
+import { editPage } from './pages.svelte';
 import { playback } from './playback.svelte';
 import { timed } from './player';
 import { takesDrums, targets, type AuditionTarget } from './targets.svelte';
@@ -66,6 +73,12 @@ class InstrumentPlay {
   backing = $state<Record<string, { readonly voice: string; readonly score?: string }>>({});
   /** The pages played along: their accompaniment alone heard, their lead shown on the keys for a hand to play (#350 step 5). */
   alongs = $state<Record<string, true>>({});
+  /** Each page's level on its front panel, where turned from 1 (decision 190). */
+  levels = $state<Record<string, number>>({});
+  /** Each page's audition taken back to what it keeps, counted: its stage made anew. */
+  reverts = $state<Record<string, number>>({});
+  /** The pages whose kept audition was read into this visit (decision 190 step 4): once a visit, as each opens. */
+  #opened = new Set<string>();
   /** Each page's stage as it stands, from its panel. */
   staged = $state.raw<Record<string, Staged>>({});
   /** The pages to play again as their stage comes anew (an audition picked, an accompaniment put on, as it played). */
@@ -179,6 +192,65 @@ class InstrumentPlay {
     }
   }
 
+  /**
+   * Its audition as its page keeps it (decision 190 step 4), read into this visit the first time the page opens: what it
+   * is heard over, its accompaniment, played along, its knobs, its level. A later visit's choices stand till Revert.
+   */
+  open(page: LibraryPage): void {
+    if (this.#opened.has(page.name)) return;
+    this.#opened.add(page.name);
+    this.#take(page, auditionOf(page.meta));
+  }
+
+  /** Its audition as this visit has it, as its page would keep it. */
+  auditionNow(page: LibraryPage): Audition {
+    const b = this.backing[page.name];
+    const knobs = this.knobs[page.name];
+    const level = this.levels[page.name];
+    return {
+      ...(this.picked[page.name] ? { over: this.picked[page.name] } : {}),
+      ...(b ? { with: { voice: b.voice, ...(b.score ? { score: b.score } : {}) } } : {}),
+      ...(this.alongs[page.name] ? { along: true as const } : {}),
+      ...(knobs && Object.keys(knobs).length ? { knobs: { ...knobs } } : {}),
+      ...(level !== undefined && level !== 1 ? { level } : {}),
+    };
+  }
+
+  /** Whether this visit's audition differs from what its page keeps. */
+  changed = (page: LibraryPage): boolean => !sameAudition(this.auditionNow(page), auditionOf(page.meta));
+
+  /** This visit's audition kept on its page, as `audition:` (format: decision 190 step 4). */
+  keepAudition(page: LibraryPage): void {
+    const yaml = auditionYaml(this.auditionNow(page));
+    void editPage('Keeping its audition…', page, (t) => withKey(t, 'audition', yaml), `${page.title} opens with this audition now.`);
+  }
+
+  /** Its audition taken back to what its page keeps: heard so, its stage made anew. */
+  revertAudition(page: LibraryPage): void {
+    this.#take(page, auditionOf(page.meta));
+    this.reverts = { ...this.reverts, [page.name]: (this.reverts[page.name] ?? 0) + 1 };
+    if (isItem(page))
+      for (const k of this.panels[page.name] ?? []) {
+        this.heardTurned(page, k, this.value(page, k));
+        hands.turned(page.name, k, this.value(page, k), this.knobs[page.name] ?? {});
+      }
+    this.again(page);
+  }
+
+  /** Its level on its front panel, kept for this visit. */
+  setLevel(page: LibraryPage, level: number): void {
+    this.levels = { ...this.levels, [page.name]: level };
+  }
+
+  #take(page: LibraryPage, a: Audition | undefined): void {
+    const without = <T>(r: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(r).filter(([k]) => k !== page.name));
+    this.picked = a?.over ? { ...this.picked, [page.name]: a.over } : without(this.picked);
+    this.backing = a?.with ? { ...this.backing, [page.name]: { voice: a.with.voice, ...(a.with.score ? { score: a.with.score } : {}) } } : without(this.backing);
+    this.alongs = a?.along ? { ...this.alongs, [page.name]: true } : without(this.alongs);
+    this.knobs = a?.knobs ? { ...this.knobs, [page.name]: { ...a.knobs } } : without(this.knobs);
+    this.levels = a?.level !== undefined ? { ...this.levels, [page.name]: a.level } : without(this.levels);
+  }
+
   /** Played along or not: heard from the start where it plays. */
   setAlong(page: LibraryPage, on: boolean): void {
     const { [page.name]: _, ...rest } = this.alongs;
@@ -201,7 +273,13 @@ class InstrumentPlay {
     const lead = await auditionFile(audition);
     const other = backing?.score ? { file: await auditionFile(backing.score), voice: backing.voice.id } : undefined;
     const knobs = this.knobsFor(page, voice);
-    const stage = auditionStage(lead, voice.id, { ...(knobs ? { knobs } : {}), ...(other ? { other } : {}), along: this.playsAlong(page) });
+    const level = untrack(() => this.levels[page.name]);
+    const stage = auditionStage(lead, voice.id, {
+      ...(knobs ? { knobs } : {}),
+      ...(other ? { other } : {}),
+      along: this.playsAlong(page),
+      ...(level !== undefined ? { level } : {}),
+    });
     return { stage, title: `${audition.title} on ${page.title}${other && backing?.score ? `, ${backing.score.title} on ${backing.voice.label}` : ''}` };
   }
 

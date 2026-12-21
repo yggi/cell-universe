@@ -7,6 +7,8 @@
   // The score it runs over stands on the stage (decision 185 step 6): each pitched part's lane through it, on the voice
   // that suits the part, the roll drawing what comes out.
   import {
+    auditionOf,
+    auditionYaml,
     eventEngineOf,
     eventFace,
     linkTo,
@@ -52,8 +54,18 @@
   const face = $derived(engine ? eventFace(engine, values) : undefined);
   const inCells = $derived(isCellsProcessor(page));
   const inputs = $derived(scores());
-  let chosen = $state<string | undefined>();
-  const input = $derived(chosen ?? defaultInput()?.name);
+  let chosen = $state<{ readonly for: string; readonly over: string } | undefined>();
+  // what it runs over: chosen here, else what its page keeps as its audition (decision 190 step 4), else the first score
+  const input = $derived((chosen?.for === page.name ? chosen.over : undefined) ?? auditionOf(page.meta)?.over ?? defaultInput()?.name);
+  /** A score chosen to run it over, kept on its page as its audition's `over` at once, as its parameters are (an Undo). */
+  function runOver(name: string) {
+    if (!name) return;
+    chosen = { for: page.name, over: name };
+    const was = auditionOf(page.meta);
+    if (was?.over === name) return;
+    const yaml = auditionYaml({ ...was, over: name });
+    void editPage('Keeping what it runs over…', page, (t) => withKey(t, 'audition', yaml), `${page.title} runs over ${pageNamed(name)?.title ?? name} as it opens.`);
+  }
   let result = $state.raw<{ for: string; file: MidiFile; bytes: Uint8Array } | null>(null);
   /** The score it runs over, as the stage plays it: its bytes, and each pitched part through this processor. */
   let over = $state.raw<{ for: string; bytes: Uint8Array; seed: Performance } | null>(null);
@@ -221,13 +233,13 @@
     {/if}
     {#snippet overIn(p: ScorePart)}
       <!-- what plays into it, chosen in its ministage's Input row (decision 190 step 3) -->
-      {#if p.id === firstPart}<select aria-label="Over" value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+      {#if p.id === firstPart}<select aria-label="Over" value={input ?? ''} onchange={(e) => runOver(e.currentTarget.value)}>
           {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
         </select>{:else}<span class="soft small">{p.notes} notes</span>{/if}
     {/snippet}
     <div class="controls">
       {#if !(result && over && over.for === result.for)}<label>
-          Over <select value={input ?? ''} onchange={(e) => (chosen = e.currentTarget.value || undefined)}>
+          Over <select value={input ?? ''} onchange={(e) => runOver(e.currentTarget.value)}>
             {#each inputs as s (s.name)}<option value={s.name}>{s.title}</option>{/each}
           </select>
         </label>{/if}
