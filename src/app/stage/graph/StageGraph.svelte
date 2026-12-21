@@ -5,12 +5,13 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { dropPlace, pathOf, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { dropPlace, pathOf, stageRoutes, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
   import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
-  import Fit from './Fit.svelte';
+  import Fit from '../../graph/Fit.svelte';
+  import GraphBox from '../../graph/GraphBox.svelte';
 
   let {
     graph,
@@ -109,6 +110,8 @@
   const litKey = $derived([...sounding].sort().join('\n'));
   const lit = $derived(new Set(litKey ? litKey.split('\n') : []));
   let edges = $state.raw<Edge[]>([]);
+  // (each wire's corners, worked out from where the graph lays its nodes: a node dragged is laid there again as it lands)
+  const routes = $derived(stageRoutes(graph));
   $effect(() => {
     edges = graph.wires.map((w) => ({
       id: w.id,
@@ -124,6 +127,7 @@
         onfollow: follow,
         offers: w.at && offers ? offers(w.at) : [],
         oninsert: (name: string) => w.at && oninsert?.(w.at, name),
+        points: routes.get(w.id),
       },
       selectable: false,
     }));
@@ -134,7 +138,7 @@
   const high = $derived(Math.max(LOWEST, Math.min(TALLEST, graph.height * zoom + 2 * PAD + 36)));
 </script>
 
-<div class="stage-graph" style:height="{high}px" bind:clientWidth={box} role="figure" aria-label="The stage as a graph" data-stage-graph>
+<GraphBox class="stage-graph" style="height: {high}px" bind:width={box} label="The stage as a graph" data-stage-graph>
   <SvelteFlow
     bind:nodes
     bind:edges
@@ -159,32 +163,10 @@
     <Controls showLock={false} position="bottom-left" orientation="horizontal" />
     <Fit {box} width={graph.width} pad={PAD} least={LEAST} />
   </SvelteFlow>
-</div>
+</GraphBox>
 
 <style>
-  .stage-graph {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    --xy-background-color: transparent;
-    --xy-attribution-background-color: transparent;
-    --xy-controls-button-background-color: var(--panel);
-    --xy-controls-button-background-color-hover: var(--hover);
-    --xy-controls-button-color: var(--text);
-    --xy-controls-button-border-color: var(--line);
-    --xy-controls-button-color-hover: var(--text);
-    --xy-controls-box-shadow: none;
-  }
-  /* the app's buttons are unlayered and would win over the graph's own */
-  .stage-graph :global(.svelte-flow__controls-button) {
-    min-height: 0;
-    padding: 5px;
-    border-radius: 0;
-  }
-  .stage-graph :global(.svelte-flow__node-stage) {
-    padding: 0;
-    border: 0;
-    background: none;
+  :global(.graph-box.stage-graph .svelte-flow__node-stage) {
     width: auto;
   }
 </style>

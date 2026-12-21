@@ -57,7 +57,8 @@
   import { LOCAL_DRIVER } from '../../core';
   import { devices } from '../devices.svelte';
   import DeviceNode from './DeviceNode.svelte';
-  import Refit from './Refit.svelte';
+  import Refit from '../graph/Refit.svelte';
+  import GraphBox from '../graph/GraphBox.svelte';
   import WireEdge from './WireEdge.svelte';
 
   let {
@@ -492,7 +493,7 @@
       </span>{/if}
   </div>
 {/if}
-<div class="graph" class:tall class:tracing={!!hovered} data-zoomable role="figure" aria-label="The setup as a graph: its devices and the wires between them">
+<GraphBox class="graph{tall ? ' tall' : ''}{hovered ? ' tracing' : ''}" data-zoomable label="The setup as a graph: its devices and the wires between them">
   <svg class="defs" aria-hidden="true" width="0" height="0">
     <defs>
       {#each STATES as s (s)}
@@ -532,28 +533,11 @@
     <Controls showLock={false} position="top-right" />
     <Refit count={nodes.length} {laid} />
   </SvelteFlow>
-</div>
+</GraphBox>
 
 <style>
-  .graph {
+  :global(.graph-box.graph) {
     height: 460px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    overflow: hidden;
-    --xy-background-color: transparent;
-    --xy-node-border-radius: 8px;
-    --xy-handle-background-color: var(--line-strong);
-    --xy-handle-border-color: var(--panel);
-    --xy-connectionline-stroke: var(--accent);
-    --xy-connectionline-stroke-width: 2;
-    --xy-controls-button-background-color: var(--panel);
-    --xy-controls-button-background-color-hover: var(--hover);
-    --xy-controls-button-color: var(--text);
-    --xy-controls-button-border-color: var(--line);
-    --xy-controls-button-color-hover: var(--text);
-    --xy-controls-box-shadow: none;
-    --xy-attribution-background-color: transparent;
   }
   .bar {
     display: flex;
@@ -567,18 +551,18 @@
     display: flex;
     gap: 0.4rem;
   }
-  .graph.tall {
+  :global(.graph-box.graph.tall) {
     height: clamp(460px, calc(100dvh - 17rem), 1400px);
   }
   .defs {
     position: absolute;
   }
   /* tracing: a node pointed at, or a wire, and every other wire steps back */
-  .graph.tracing :global(g.wire:not(.kin)),
-  .graph :global(.svelte-flow__edges:has(g.wire:hover) g.wire:not(:hover)) {
+  :global(.graph-box.graph.tracing g.wire:not(.kin)),
+  :global(.graph-box.graph .svelte-flow__edges:has(g.wire:hover) g.wire:not(:hover)) {
     opacity: 0.25;
   }
-  .graph :global(g.wire:hover .svelte-flow__edge-path) {
+  :global(.graph-box.graph g.wire:hover .svelte-flow__edge-path) {
     stroke: var(--accent);
     filter: drop-shadow(0 0 3px var(--accent));
   }
@@ -594,29 +578,15 @@
   marker.absent path {
     fill: var(--faint);
   }
-  .graph :global(.svelte-flow__node-settings) {
-    padding: 0;
-    border: none;
-    background: none;
+  :global(.graph-box.graph .svelte-flow__node-settings) {
     cursor: default;
   }
-  .graph :global(.svelte-flow__node-device) {
-    padding: 0;
-    border: none;
-    background: none;
-  }
-  /* the app's buttons are unlayered and would win over the graph's own (its styles are in a layer) */
-  .graph :global(.svelte-flow__controls-button) {
-    min-height: 0;
-    padding: 5px;
-    border-radius: 0;
-  }
-  .graph :global(.svelte-flow__handle) {
+  :global(.graph-box.graph .svelte-flow__handle) {
     width: 10px;
     height: 10px;
   }
-  .graph :global(.svelte-flow__handle.connectingfrom),
-  .graph :global(.svelte-flow__handle:hover) {
+  :global(.graph-box.graph .svelte-flow__handle.connectingfrom),
+  :global(.graph-box.graph .svelte-flow__handle:hover) {
     background: var(--accent);
   }
 </style>
