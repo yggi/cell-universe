@@ -557,6 +557,43 @@ try {
     const faded = await graph.locator('.node.faded').evaluateAll((all) => all.map((n) => n.getAttribute('data-part')));
     if (!faded.length || faded.includes(ids[1])) fail.push(`Channel 2 followed fades ${JSON.stringify(faded)}`);
     await shot(page, '6g-graph');
+    // edited on the graph (decision 189 steps 3 and 4): two processors of audio put on Channel 1's wire into the mix,
+    // the first dragged past the second, one's face opened, both taken off by their ✕
+    const one = ids[0];
+    await graph.locator(`select.plus[data-at="audio:${one}:0"]`).selectOption({ label: 'Tape echo' });
+    await graph
+      .locator(`[data-node="audio-${one}-0"]`)
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('a processor put on a wire is not on the graph'));
+    await graph.locator(`select.plus[data-at="audio:${one}:0"]`).first().selectOption({ label: 'Compressor' });
+    const audioOrder = () =>
+      graph.locator(`[data-kind="audio"][data-part="${one}"]`).evaluateAll((all) =>
+        all
+          .map((n) => [n.closest('.svelte-flow__node').getBoundingClientRect().x, n.querySelector('.title').textContent.trim()])
+          .sort((a, b) => a[0] - b[0])
+          .map((x) => x[1]),
+      );
+    await page.waitForTimeout(300);
+    if ((await audioOrder()).join('|') !== 'Compressor|Tape echo') fail.push(`Channel 1's audio on the graph: ${JSON.stringify(await audioOrder())}`);
+    {
+      const a = await graph.locator(`[data-node="audio-${one}-0"] .head .kind`).boundingBox();
+      const b = await graph.locator(`[data-node="audio-${one}-1"] .head .kind`).boundingBox();
+      await page.mouse.move(a.x + 10, a.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 60, a.y + 4, { steps: 5 });
+      await page.mouse.move(b.x + 80, b.y + 4, { steps: 10 });
+      await page.mouse.up();
+      await page.waitForTimeout(500);
+    }
+    if ((await audioOrder()).join('|') !== 'Tape echo|Compressor') fail.push(`Channel 1's audio dragged: ${JSON.stringify(await audioOrder())}`);
+    await graph.getByRole('button', { name: 'Tape echo’s controls' }).click();
+    await graph
+      .locator(`[data-node="audio-${one}-0"] .stage-face`)
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the tape echo’s face does not open on the graph'));
+    await shot(page, '6g-graph-edited');
+    for (const t of ['Tape echo', 'Compressor']) await graph.getByRole('button', { name: `Take ${t} off` }).click();
+    if (await graph.locator('[data-kind="audio"]').count()) fail.push('a processor taken off by its ✕ is still on the graph');
     await graph.locator(`[data-node="score"] li[data-row="${ids[0]}"] button`).click();
     await perform.getByRole('button', { name: 'Table', exact: true }).click();
     if (!(await perform.locator(`.part.chosen[data-part="${ids[0]}"]`).count())) fail.push('a part chosen on the graph is not the table’s');

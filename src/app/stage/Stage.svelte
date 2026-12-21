@@ -106,7 +106,7 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
-  import { stageGraphOf, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
+  import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
   import StageGraph from './graph/StageGraph.svelte';
@@ -1006,8 +1006,8 @@
       colour: many ? groupHex(at) : 'var(--accent)',
       from: { kind: 'score', note: String(p.notes) },
       events: eventsOfPart(perf, p.id).map(stageOf),
-      voices: voicesOf(p).map(({ v }) => {
-        const x = voiceOf(v.to, pinned[p.id] === v.to);
+      voices: voicesOf(p).map(({ v, i }) => {
+        const x = { ...voiceOf(v.to, pinned[p.id] === v.to), key: String(i) };
         return v.transpose ? { ...x, sub: [x.sub, intervalName(v.transpose)].filter(Boolean).join(' · ') } : x;
       }),
       audio: audioOf(p).map(stageOf),
@@ -1066,6 +1066,97 @@
     for (const a of audioParts) if (audioMeters.of[a.name]) out[`audio:${a.name}`] = meterShare(audioMeters.of[a.name]!.out);
     return out;
   });
+  // the graph's edits (decision 189 step 3), each the table's own, at the place in the chain the graph names
+  const partOf = (id: string | undefined) => parts.find((p) => p.id === id);
+  const liveAt = (id: string | undefined) => liveParts.findIndex((x, at) => `live:${x.name ?? at}` === id);
+  const audioPartOf = (id: string | undefined) => audioParts.find((a) => `audio:${a.name}` === id);
+  /** A chain's stages as kept (the play's own Transpose not among them). */
+  const chainOf = (at: ChainPlace): readonly string[] => {
+    if (at.chain === 'every') return perf.events ?? [];
+    if (at.chain === 'main') return perf.mix?.main ?? [];
+    const p = partOf(at.part);
+    if (at.chain === 'events') return p ? eventsOfPart(perf, p.id) : (liveParts[liveAt(at.part)]?.chain?.events ?? []);
+    return p ? audioOf(p) : (audioPartOf(at.part)?.stages ?? []);
+  };
+  const setChain = (at: ChainPlace, next: readonly string[]) => {
+    if (at.chain === 'every') return setOwnEvents(next);
+    if (at.chain === 'main') return setMain(next);
+    const p = partOf(at.part);
+    if (at.chain === 'events') {
+      if (p) return setEvents(p, next);
+      const k = liveAt(at.part);
+      const x = liveParts[k];
+      if (x) changeLive(k, { ...x, chain: { ...(x.chain ?? { events: [], audio: [] }), events: [...next] } });
+      return;
+    }
+    if (p) return setAudio(p, next);
+    const a = audioPartOf(at.part);
+    if (a) changeAudioPart(a.name, { stages: [...next] });
+  };
+  /** A place's index among its chain's stages as kept: the graph counts the play's own Transpose first, where it is set. */
+  const keptIndex = (at: ChainPlace) => (at.chain === 'every' ? at.index - (perf.transpose ? 1 : 0) : at.index);
+  /** What a "+" on a wire offers: processors of events or of audio as fit there, those not on its chain; none where the table offers none. */
+  const graphOffers = (at: ChainPlace): readonly { readonly value: string; readonly title: string }[] => {
+    const on = chainOf(at);
+    const audio = at.chain === 'audio' || at.chain === 'main';
+    if (on.length >= (audio ? CHAIN_MOST : STAGE_MOST)) return [];
+    const p = partOf(at.part);
+    if (at.chain === 'events' && p?.drums) return [];
+    if (at.chain === 'audio' && p && !voicesOf(p).some(({ v }) => !!targetOf(v.to)?.cells)) return [];
+    return (audio ? audioProcessors : processors).filter((x) => !on.includes(x.name)).map((x) => ({ value: x.name, title: x.title }));
+  };
+  const graphInsert = (at: ChainPlace, name: string) => {
+    const on = chainOf(at);
+    const k = Math.max(0, Math.min(on.length, keptIndex(at)));
+    setChain(at, [...on.slice(0, k), name, ...on.slice(k)]);
+  };
+  const graphRemove = (n: GraphNode) => {
+    if (n.voice !== undefined) return removeVoice(Number(n.voice));
+    if (!n.at) return;
+    const k = keptIndex(n.at);
+    if (k < 0) return ((transposeShown = false), setTranspose(0));
+    setChain(
+      n.at,
+      chainOf(n.at).filter((_, j) => j !== k),
+    );
+  };
+  /** Where a stage's face opens, as the table's cards name it; a live part's processors have none there. */
+  const placeOf = (at: ChainPlace): { readonly where: string; readonly n: number } | undefined => {
+    if (at.chain === 'every') return keptIndex(at) < 0 ? undefined : { where: 'events:play', n: keptIndex(at) };
+    if (at.chain === 'main') return { where: 'main', n: at.index };
+    if (at.chain === 'events') return partOf(at.part) ? { where: `events:${at.part}`, n: at.index } : undefined;
+    return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
+  };
+  const graphOpen = (n: GraphNode) => {
+    const pl = n.at && placeOf(n.at);
+    const name = n.at && chainOf(n.at)[keptIndex(n.at)];
+    if (pl && name) openStage(pl.where, pl.n, name);
+  };
+  /** A stage dragged in the graph may move: any but the page's own and the play's Transpose. */
+  const graphCanMove = (n: GraphNode) => !!n.at && !n.subject && keptIndex(n.at) >= 0;
+  /** A stage moved: taken out of its chain and put in at its new place, in its own chain or another part's of its kind. */
+  const graphMove = (n: GraphNode, to: ChainPlace) => {
+    if (!n.at) return;
+    const name = chainOf(n.at)[keptIndex(n.at)];
+    if (!name) return;
+    const same = n.at.chain === to.chain && n.at.part === to.part;
+    if (!same && (chainOf(to).includes(name) || !graphOffers(to).some((o) => o.value === name))) return;
+    setChain(
+      n.at,
+      chainOf(n.at).filter((_, j) => j !== keptIndex(n.at!)),
+    );
+    graphInsert(to, name);
+  };
+  /** Whether a stage has a face to open: a processor of audio's, or one of events written in cells. */
+  const graphCanOpen = (n: GraphNode) => {
+    const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
+    if (!name) return false;
+    return n.at!.chain === 'audio' || n.at!.chain === 'main' || (engineOfStage(name) === undefined && !!(pageNamed(name) as ItemPage | undefined)?.cells);
+  };
+  const graphOpened = (n: GraphNode) => {
+    const pl = n.at && placeOf(n.at);
+    return !!pl && opened?.where === pl.where && opened.n === pl.n;
+  };
   const graphHref = (name: string) => {
     const p = pageNamed(name);
     return engineOfStage(name) === undefined && p ? pageHref(p) : undefined;
@@ -1358,7 +1449,27 @@
       />
     </div>
   {/if}
-  {#if graph}<StageGraph {graph} chosen={chosenPart?.id} hrefOf={graphHref} onselect={(id) => (selected = id)} {sounding} {levels} />{/if}
+  {#snippet graphFace(n: GraphNode)}
+    {@const pl = n.at && placeOf(n.at)}
+    {#if pl}{@render stageFace(pl.where, pl.n, partOf(n.part)?.label ?? n.part ?? 'every part')}{/if}
+  {/snippet}
+  {#if graph}<StageGraph
+      {graph}
+      chosen={chosenPart?.id}
+      hrefOf={graphHref}
+      onselect={(id) => (selected = id)}
+      {sounding}
+      {levels}
+      offers={graphOffers}
+      oninsert={graphInsert}
+      onremove={graphRemove}
+      onopen={graphOpen}
+      isOpen={graphOpened}
+      canOpen={graphCanOpen}
+      onmove={graphMove}
+      canMove={graphCanMove}
+      face={graphFace}
+    />{/if}
   <!-- the stage's lanes (decision 185): a part each, its input, its processors of events, its instruments, its processors
        of audio and its strip, read left to right as its notes go; the part chosen open under its line -->
   <div

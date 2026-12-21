@@ -4,7 +4,8 @@
   // each, with a handle each, a row a part's; the page the stage stands on lit and locked, as on the table.
   import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
   import type { GraphNode } from '../../../core';
-  import { getContext } from 'svelte';
+  import { getContext, type Snippet } from 'svelte';
+  import Icon from '../../Icon.svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
 
   type Data = GraphNode & {
@@ -17,6 +18,14 @@
     onfollow?: ((part: string | null) => void) | undefined;
     /** Faded while another part is followed. */
     faded?: boolean;
+    /** Whether its ✕ takes it off (a stage or a voice, not the page's own). */
+    removable?: boolean;
+    onremove?: () => void;
+    /** Whether it has a face to open, whether it is open, and the face drawn while it is. */
+    openable?: boolean;
+    open?: boolean;
+    onopen?: () => void;
+    face?: Snippet<[GraphNode]> | undefined;
   };
   let { data }: NodeProps<Node<Data & Record<string, unknown>, 'stage'>> = $props();
 
@@ -58,11 +67,25 @@
   <div class="head">
     <span class="kind">{KIND[data.kind]}</span>
     {#if data.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
+    {#if data.openable}<button
+        type="button"
+        class="ghost icon nodrag"
+        aria-label="{data.title}’s controls"
+        aria-pressed={!!data.open}
+        title="Its controls here: kept on this play, moved as it plays"
+        onclick={() => data.onopen?.()}
+      >
+        <Icon name="settings" size="0.95em" />
+      </button>{/if}
+    {#if data.removable}<button type="button" class="ghost icon nodrag" aria-label="Take {data.title} off" title="Take it off the play" onclick={() => data.onremove?.()}>
+        <Icon name="close" size="0.95em" />
+      </button>{/if}
   </div>
   <div class="title">
     {#if data.href}<a href={data.href} class="nodrag">{data.title}</a>{:else}{data.title}{/if}
   </div>
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
+  {#if data.open && data.face}<div class="face nodrag nowheel">{@render data.face(data)}</div>{/if}
   {#if data.rows}
     <ul>
       {#each data.rows as r, i (i)}
@@ -122,6 +145,23 @@
   .node.main,
   .node.output {
     border-left-width: 1px;
+  }
+  .node:has(.face) {
+    width: max-content;
+    min-width: 184px;
+    max-width: 420px;
+  }
+  .face {
+    margin-top: 6px;
+  }
+  .head :global(button.icon) {
+    min-height: 0;
+    padding: 1px;
+    color: var(--faint);
+  }
+  .head :global(button.icon:hover),
+  .head :global(button.icon[aria-pressed='true']) {
+    color: var(--text);
   }
   .node.faded {
     opacity: 0.25;

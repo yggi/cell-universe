@@ -5,8 +5,8 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { pathOf, type StageGraph } from '../../../core';
-  import { setContext } from 'svelte';
+  import { dropPlace, pathOf, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
@@ -19,6 +19,15 @@
     onselect,
     sounding = new Set(),
     levels = {},
+    offers,
+    oninsert,
+    onremove,
+    onopen,
+    isOpen,
+    canOpen,
+    face,
+    onmove,
+    canMove,
   }: {
     graph: StageGraph;
     /** The part chosen, by id: its rows lit. */
@@ -30,7 +39,23 @@
     sounding?: ReadonlySet<string>;
     /** Each part's level as it plays, a share of its meter, by id. */
     levels?: Readonly<Record<string, number>>;
+    /** What a "+" on a wire offers at its place; none, no "+" (decision 189 step 3). */
+    offers?: ((at: ChainPlace) => readonly { readonly value: string; readonly title: string }[]) | undefined;
+    oninsert?: ((at: ChainPlace, name: string) => void) | undefined;
+    /** A stage or a voice taken off by its ✕. */
+    onremove?: ((n: Node_) => void) | undefined;
+    /** A stage's face opened or shut. */
+    onopen?: ((n: Node_) => void) | undefined;
+    isOpen?: ((n: Node_) => boolean) | undefined;
+    canOpen?: ((n: Node_) => boolean) | undefined;
+    /** A stage's face, drawn in its node while open. */
+    face?: Snippet<[Node_]> | undefined;
+    /** A stage dragged to another place in its chain, or onto another part's chain of its kind (decision 189 step 4). */
+    onmove?: ((n: Node_, to: ChainPlace) => void) | undefined;
+    canMove?: ((n: Node_) => boolean) | undefined;
   } = $props();
+  /** Bumped when a drag lands nowhere, so the nodes are laid where the graph says again. */
+  let laid = $state(0);
 
   /** The part pointed at, followed from its source to its strip. */
   let followed = $state<string | null>(null);
@@ -48,11 +73,14 @@
   // wire drawn anew starts its marks again)
   const live: GraphLive = $state({ levels: {} });
   setContext(GRAPH_LIVE, live);
-  $effect(() => void (live.levels = levels));
+  $effect(() => {
+    live.levels = levels;
+  });
   const nodeTypes = { stage: GraphNode };
   const edgeTypes = { wire: GraphWire };
   let nodes = $state.raw<Node[]>([]);
   $effect(() => {
+    void laid;
     nodes = graph.nodes.map((n) => ({
       id: n.id,
       type: 'stage',
@@ -65,8 +93,15 @@
         onfollow: follow,
         faded: !!path && !path.nodes.has(n.id),
         sends: graph.wires.some((w) => w.from === n.id && w.fromRow === undefined),
+        removable: !!onremove && !n.subject && (!!n.at || n.voice !== undefined),
+        onremove: () => onremove?.(n),
+        openable: !!canOpen?.(n),
+        open: !!isOpen?.(n),
+        onopen: () => onopen?.(n),
+        face,
       },
-      draggable: false,
+      zIndex: isOpen?.(n) ? 10 : 1,
+      draggable: !!onmove && !!canMove?.(n),
       selectable: false,
     }));
   });
@@ -82,7 +117,14 @@
       target: w.to,
       sourceHandle: w.fromRow !== undefined ? `out-${w.fromRow}` : 'out',
       targetHandle: w.toRow !== undefined ? `in-${w.toRow}` : 'in',
-      data: { ...w, lit: w.part ? lit.has(w.part) : lit.size > 0, faded: !!path && !path.wires.has(w.id), onfollow: follow },
+      data: {
+        ...w,
+        lit: w.part ? lit.has(w.part) : lit.size > 0,
+        faded: !!path && !path.wires.has(w.id),
+        onfollow: follow,
+        offers: w.at && offers ? offers(w.at) : [],
+        oninsert: (name: string) => w.at && oninsert?.(w.at, name),
+      },
       selectable: false,
     }));
   });
@@ -101,7 +143,14 @@
     minZoom={0.3}
     maxZoom={1.5}
     nodesConnectable={false}
-    nodesDraggable={false}
+    onnodedragstop={({ nodes: moved }) => {
+      const m = moved[0];
+      const n = m && graph.nodes.find((x) => x.id === m.id);
+      const to = m && dropPlace(graph, m.id, m.position.x, m.position.y);
+      if (n && to) onmove?.(n, to);
+      // (laid again where the graph puts it: at once where it lands nowhere, else as the play changes)
+      laid++;
+    }}
     elementsSelectable={false}
     deleteKey={null}
     zoomOnScroll={false}
