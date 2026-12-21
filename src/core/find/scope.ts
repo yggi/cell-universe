@@ -23,6 +23,8 @@ export interface ScopeSlot {
   readonly drums?: boolean;
   /** The ids already in it, which it does not take twice. */
   readonly has?: readonly string[];
+  /** Always a candidate's first place where it takes it, however well another fits (going to it, on Ctrl K). */
+  readonly lead?: boolean;
 }
 
 export interface Scope {
@@ -38,7 +40,7 @@ export interface Scope {
 export const placeKind = (slot: string): string => slot.split(':')[0]!;
 
 /** Everywhere: every kind, to go to. */
-export const EVERYWHERE: Scope = { id: 'everywhere', label: 'Everywhere', slots: [{ id: 'go', label: 'Go to it', kinds: CANDIDATE_KINDS.map((k) => k.kind) }] };
+export const EVERYWHERE: Scope = { id: 'everywhere', label: 'Everywhere', slots: [{ id: 'go', label: 'Go to it', kinds: CANDIDATE_KINDS.map((k) => k.kind), lead: true }] };
 
 /** One slot of a wider scope as a scope of its own (a field's "+"). */
 export const fieldScope = (slot: ScopeSlot, wider: Scope, label = slot.label): Scope => ({ id: slot.id, label, slots: [slot], wider });

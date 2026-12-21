@@ -29,7 +29,7 @@
   // light or dark, applied as the app starts; switched in Settings and the palette
   import './app/theme.svelte';
   import Tree from './app/Tree.svelte';
-  import LibraryPalette from './app/LibraryPalette.svelte';
+  import GoTo from './app/GoTo.svelte';
   import { actionsAnywhere, actionsHere, screenOf, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
@@ -270,7 +270,7 @@
     {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{:else if o.kind === 'samples'}<SamplesPick o={o as SamplesOptions & typeof o} {take} />{/if}
   {/snippet}
 </Dialogs>
-<LibraryPalette {actions} bind:open={palette} />
+<GoTo {actions} bind:open={palette} />
 
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
   <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}><Icon name="close" /></button></div>

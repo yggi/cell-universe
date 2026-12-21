@@ -1858,6 +1858,37 @@ try {
     if (first !== 'events:processors/seed/arpeggiator') fail.push(`what was picked last is not first next time: ${first}`);
     await field2.press('Escape');
   }
+
+  step('Ctrl K on the pick window (decision 191 step 5): going to a page first, its places in the play open after it, Tab to one');
+  {
+    const perform = page.locator('section[aria-label="Perform"]');
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Go to, or add to the play' });
+    await dialog.waitFor({ timeout: 5000 }).catch(() => fail.push('Ctrl K on a score does not open the window to go to or add to the play'));
+    const field = dialog.getByRole('combobox');
+    await field.fill('tape echo');
+    const echo = dialog.locator('li[role="option"][data-key="audio:processors/seed/tape-echo"]');
+    await echo.waitFor({ timeout: 5000 }).catch(() => fail.push('Ctrl K finds no tape echo'));
+    const places = dialog.getByRole('radiogroup', { name: 'Where it goes' }).locator('label');
+    const first = ((await places.first().textContent()) ?? '').trim();
+    if (!/Go to it/.test(first)) fail.push(`Ctrl K's first place is not going to it: ${first}`);
+    if ((await places.count()) < 2) fail.push('Ctrl K offers the tape echo no place in the play open');
+    await field.press('Tab');
+    await field.press('Enter');
+    await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => fail.push('Ctrl K stays open after Enter'));
+    await perform
+      .locator('[data-audio="processors/seed/tape-echo"]')
+      .first()
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('the tape echo not added to the play by Ctrl K'));
+    // and going to a page, its first place
+    await page.keyboard.press('Control+k');
+    await field.fill('Bassline');
+    const bassline = dialog.locator('li[role="option"][data-key="score:scores/seed/bassline-octaves"]');
+    await bassline.waitFor({ timeout: 5000 }).catch(() => fail.push('Ctrl K finds no bassline'));
+    await bassline.click();
+    await page.waitForURL(/#\/scores\/scores\/seed\/bassline-octaves/, { timeout: 5000 }).catch(() => fail.push('Ctrl K does not go to the bassline'));
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);
