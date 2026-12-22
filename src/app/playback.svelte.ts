@@ -45,6 +45,8 @@ class Playback {
   /** What is being prepared to play (a render in cells' worker): its key, so its button says so. */
   preparing = $state<string | null>(null);
   #handle: Handle | null = null;
+  /** How often Stop was pressed: what is still finding its voices, not yet said to prepare, sees it was meant too (#417). */
+  stops = 0;
 
   /** A player's sound made the one playing: what played before is stopped. */
   begin(now: Omit<Now, 'from'> & { readonly from?: number }, handle: Handle, loop = false): void {
@@ -69,6 +71,7 @@ class Playback {
 
   /** Whatever plays, stopped. */
   stop(): void {
+    this.stops++;
     const h = this.#handle;
     this.#handle = null;
     this.now = null;

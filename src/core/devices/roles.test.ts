@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DRIVERS, driverOf } from './index';
 import { flowControls, RECORDS_INTO_LIBRARY } from './flows';
 import { anchorsOf } from './jacks';
+import type { Hardware } from './firmware';
+import { stackOf } from './layers';
 import { driverRoles, rolesOf, type Role } from './roles';
 
 const roles = (id: string) => driverRoles(driverOf(id)!).map((r) => r.role);
@@ -99,5 +101,38 @@ describe("a driver's flows (decision 142)", () => {
     // the Circuit Tracks' synths and drums by their level and pan; its inputs' left out of its remote control
     expect(flowControls(driverOf('circuit-tracks')!)).toHaveLength(12);
     expect(flowControls(driverOf('zoom-livetrak-l6max')!)).toHaveLength(8);
+  });
+});
+
+describe('what a stage says of its device (decision 198)', () => {
+  const tracks = driverOf('circuit-tracks')!;
+  it('is the Circuit Tracks’ mix and passages, as its driver declared them before', () => {
+    const sound = (part: string, level: string, pan: string) => ({ level: { part, name: level }, pan: { part, name: pan } });
+    expect(tracks.mix).toEqual({
+      tracks: [
+        { label: 'Synth 1', voice: 'synth1', ...sound('Project', 'Mixer · Synth 1 level', 'Mixer · Synth 1 pan') },
+        { label: 'Synth 2', voice: 'synth2', ...sound('Project', 'Mixer · Synth 2 level', 'Mixer · Synth 2 pan') },
+        { label: 'MIDI 1 (Input 1)', stream: 'inputs.audio.in', channel: 0 },
+        { label: 'MIDI 2 (Input 2)', stream: 'inputs.audio.in', channel: 1 },
+        ...[1, 2, 3, 4].map((n) => ({ label: `Drum ${n}`, voice: 'drums', ...sound('Drums', `Drum ${n} · Level`, `Drum ${n} · Pan`) })),
+      ],
+      to: ['outputs.audio.out', 'headphones.audio.out'],
+      seen: 'Novation\'s Circuit Tracks User Guide v3, "Mixer", pp. 88-89: eight tracks, each its level and pan; read, not run',
+    });
+    expect(tracks.through?.map((t) => [t.from, t.to])).toEqual([
+      ['inputs.audio.in', 'outputs.audio.out'],
+      ['inputs.audio.in', 'headphones.audio.out'],
+    ]);
+    expect(tracks.through?.every((t) => t.seen.endsWith('Inputs 1 and 2 "can be mixed with the internally-generated sounds"'))).toBe(true);
+  });
+  it('names no mix where no control of its own sets a strip, and leaves what passes unknown where no part is played outside', () => {
+    for (const d of DRIVERS.filter((x) => x.stage && x.id !== 'circuit-tracks')) expect([d.id, d.mix, d.through]).toEqual([d.id, undefined, undefined]);
+  });
+  it('is refused where the driver declares it as well', () => {
+    const hardware = { id: 'twice', name: 'Twice', jacks: tracks.jacks, remoteControl: tracks.remoteControl } as unknown as Hardware;
+    const stage = { id: 'stage', gives: { stage: tracks.stage!, parameters: tracks.parameters! } };
+    expect(stackOf(hardware, [stage]).mix).toEqual(tracks.mix);
+    expect(() => stackOf(hardware, [stage, { id: 'mix', gives: { mix: tracks.mix! } }])).toThrow(/its mix is declared and its stage says it/);
+    expect(() => stackOf({ ...hardware, through: tracks.through! }, [stage])).toThrow(/declared to pass and its stage says it/);
   });
 });

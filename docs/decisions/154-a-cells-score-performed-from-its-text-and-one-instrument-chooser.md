@@ -27,4 +27,5 @@ A part's voice was chosen in a `<select>` of every target, which grew to 30 line
 - A take of a performance from its text keeps its moves and renders headless as any take, and its knob moves are kept as sweeps on its notes' piece (124), on the same grid; a performance with a sweep then plays its notes until a text carries sweeps.
 - A score's text and its notes can part: edit one and the other stays. A performance plays the notes where the notes are being edited, and plays the text only where the text names every part.
 - The end-to-end runs choose a voice in the chooser (`chooseIn`), a part by its name (`Choose …`), the whole moved in the transport's list.
-- Left: a cells piece page of the person's own (no MIDI) performed the same way, its notes drawn from cells' MIDI out on the fly; a looping text; this computer's Keys on the chooser too.
+- A play that loops plays that text with its bar's `laps=` left out (`endlessText`), so it goes round with no end; one that doesn't keeps it and ends itself, and Loop turned on as it plays swaps the endless text in on its beat (#417).
+- Left: a cells piece page of the person's own (no MIDI) performed the same way, its notes drawn from cells' MIDI out on the fly; this computer's Keys on the chooser too.

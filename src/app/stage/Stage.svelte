@@ -1311,7 +1311,9 @@
     const to = nextBarAt(at, bar, lap);
     const start = lap > 0 && to >= lap ? 0 : to;
     // (asked a little before the bar: a start takes about that long to be heard)
-    againLater = setTimeout(() => playback.playing(key) && void play(false, start), Math.max(0, (to - at) * 1000 - AGAIN_AHEAD));
+    // (a Stop pressed while it waits for the bar holds)
+    const { stops } = playback;
+    againLater = setTimeout(() => playback.stops === stops && playback.playing(key) && void play(false, start), Math.max(0, (to - at) * 1000 - AGAIN_AHEAD));
   }
   /** How long before the bar a play started again is asked for, ms. */
   const AGAIN_AHEAD = 150;
@@ -1411,7 +1413,8 @@
     const snap = () => $state.snapshot(untrack(() => perf)) as Performance;
     // (stopped while the change settled: it stays stopped)
     const again = (live: typeof mixLive) => {
-      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || playAgain());
+      const { stops } = playback;
+      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || playback.stops !== stops || playAgain());
     };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
@@ -1442,7 +1445,8 @@
     lastFile = f;
     if (!untrack(() => playback.playing(key))) return;
     const t = setTimeout(() => {
-      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playAgain());
+      const { stops } = playback;
+      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playback.stops !== stops || playAgain());
     }, 120);
     return () => clearTimeout(t);
   });
@@ -2038,7 +2042,11 @@
         playback.stop();
       }}
       onstop={() => playback.stop()}
-      onloop={(on) => set({ ...perf, loop: on })}
+      onloop={(on) => {
+        set({ ...perf, loop: on });
+        // (turned on what plays, but for a recording, which comes round or not as it started)
+        if (playing && !audioParts.length) liveTurn = JSON.stringify(perf);
+      }}
       ontempo={setTempo}
       onswing={(v) => set({ ...perf, swing: v })}
       onseek={seek}

@@ -10,7 +10,7 @@
 
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
-import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
+import { CIRCUIT_TRACKS_JACKS } from './jacks';
 import { foldFirmware, MIDI_1_0, PROBED_ON_DEMAND, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
 import { CIRCUIT_TRACKS_STAGE } from './stage';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
@@ -144,7 +144,6 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
     ],
     seen: "drawn after Novation's pictures: eight macro knobs and the master filter over a grid of 32 pads",
   },
-  through: CIRCUIT_TRACKS_THROUGH,
 };
 
 /**
@@ -180,8 +179,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     },
   ],
   adds: [
-    // its mix of eight tracks (decision 142): a fact the roles read, nothing sent
-    { id: 'mix', gives: { mix: CIRCUIT_TRACKS_MIX } },
+    // its inside, its mix of eight tracks and what its inputs reach read from it (decisions 196 and 198): nothing sent
     { id: 'stage', gives: { stage: CIRCUIT_TRACKS_STAGE } },
     {
       id: 'packs',

@@ -94,8 +94,12 @@ try {
   const rest = await page.evaluate(async () => {
     const { playChain } = await import('/src/app/audio-chain.ts');
     const { SEED_AUDIO_PROCESSORS } = await import('/src/core/seed/index.ts');
-    // (at rest: the echo not mixed in, the compressor compressing nothing, so giving nothing back)
-    const still = { 'tape-echo': ['&back * free(.5, 0..1)', '&back * 0'], compressor: ['compressorRatio=free(4, 1..20)', 'compressorRatio=1'] };
+    // (at rest: the echo not mixed in, no room, the compressor compressing nothing, so giving nothing back)
+    const still = {
+      'tape-echo': ['&back * free(.5, 0..1)', '&back * 0'],
+      reverb: ['room=free(.5, 0..1)', 'room=0'],
+      compressor: ['compressorRatio=free(4, 1..20)', 'compressorRatio=1'],
+    };
     const texts = [
       ['nothing done', '&in s=input(in)\n&out map=sample [&in]'],
       ...SEED_AUDIO_PROCESSORS.map(({ slug, text }) => {

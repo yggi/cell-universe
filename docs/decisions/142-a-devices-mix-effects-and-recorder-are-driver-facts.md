@@ -15,6 +15,7 @@ Three driver facts, in `src/core/devices/flows.ts`, each read from its maker's d
 - **`effects`:** an effect audio inputs pass through to outputs, by stream keys, each input's send by its control where one is named.
 - **`recorder`:** what a device records onboard: onto which jack's medium, how many tracks at once, in what files.
 
+A device with a stage doesn't declare its mix: it is read from the stage ([198](198-a-devices-mix-read-from-its-stage.md)).
 They are a firmware's gifts (077's `FeatureGives`), not its hardware's, since a release may change what a device mixes or records; a feature may give them without a capability, as a fact nothing is sent by.
 `driverRoles` reads them: a mixer from `mix`, an effect from `effects`, a recorder from `recorder`, beside 102's facts; its roles now come in the roles' order.
 

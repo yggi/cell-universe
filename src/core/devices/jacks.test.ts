@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_THROUGH, EP_133_JACKS, SOUNDCARD_DRIVER } from './index';
+import { CIRCUIT_TRACKS_JACKS, EP_133_JACKS, SOUNDCARD_DRIVER, driverOf } from './index';
 import { anchorFor, anchorsOf, modeOf, passes } from './jacks';
 
 describe("a device's jacks (decision 053)", () => {
@@ -39,7 +39,7 @@ describe("a device's jacks (decision 053)", () => {
   });
 
   it('passes a signal through a device as it declares, its jacks in their modes', () => {
-    const at = (from: string, to: string, modes = {}) => passes(CIRCUIT_TRACKS_THROUGH, CIRCUIT_TRACKS_JACKS, modes, from, to);
+    const at = (from: string, to: string, modes = {}) => passes(driverOf('circuit-tracks')!.through, CIRCUIT_TRACKS_JACKS, modes, from, to);
     expect(at('inputs.audio.in', 'outputs.audio.out')).toBe(true);
     expect(at('inputs.audio.in', 'headphones.audio.out')).toBe(true);
     expect(at('inputs.audio.in', 'sync.clock.out')).toBe(false);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES, readPiece, references } from '@yggi/cells';
-import { linesOf, partNames, textPiece, type TextVoice } from './score-text';
+import { endlessText, linesOf, partNames, textPiece, type TextVoice } from './score-text';
 
 const zell = (() => {
   const f = readPiece(EXAMPLES.zell.file);
@@ -69,5 +69,11 @@ describe('a score of cells performed from its text (decision 154)', () => {
   it('leaves the text as it is where every part is on what it takes', () => {
     const same = textPiece(zell, [{ names: ['lead'], on: { instrument: 'zell_lead', heads: ['lead'], params: ['time'] } }]);
     expect(same).toEqual({ text: zell });
+  });
+
+  it('goes round with no end where it loops: its bar’s laps left out, whatever says them, and nothing else (#417)', () => {
+    expect(endlessText('&bar meter=4/4 laps=4 cps=0.5 # laps=2\n&a laps=3')).toBe('&bar meter=4/4 cps=0.5 # laps=2\n&a laps=3');
+    expect(endlessText('&bar laps=free(30, 1..60)\n&a')).toBe('&bar\n&a');
+    expect(endlessText('&a laps=3')).toBe('&a laps=3');
   });
 });

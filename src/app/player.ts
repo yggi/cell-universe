@@ -133,6 +133,8 @@ export function play(notes: readonly Note[], output?: Out, said: Said = {}, lap?
 export interface LiveStart {
   readonly start: number;
   close(): void;
+  /** Looping turned on as it plays: a piece written to end goes on. */
+  endless?(): void;
 }
 
 /**
@@ -293,6 +295,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     loop(on: boolean) {
       if (loop && !on && seconds > 0) lastLap = Math.max(laps, Math.floor(scoreAt(now()) / seconds));
       loop = on && seconds > 0;
+      if (loop) live?.endless?.();
       sources.forEach((s) => (s.loop = loop));
     },
     reroute(laid: readonly Part[]) {
