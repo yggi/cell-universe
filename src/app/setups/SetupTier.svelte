@@ -58,6 +58,11 @@
     min-height: 0;
     overflow: auto;
   }
+  /* the tier scrolls, its blocks never shrink: one scrolling sideways (the patch's matrix) would shrink to nothing once
+     the tier holds more than it shows, cell-universe#403 */
+  .tier > :global(*) {
+    flex-shrink: 0;
+  }
   .who {
     display: flex;
     align-items: center;

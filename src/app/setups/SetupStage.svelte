@@ -4,6 +4,7 @@
   // long as the app runs on the setup. A change is kept on the setup's page at once, with an Undo, and heard at once
   // where the app runs on it.
   import { plainPerformance, silentScore, withLiveParts, livePartsOf, type Performance, type SetupPage } from '../../core';
+  import { untrack } from 'svelte';
   import Stage from '../stage/Stage.svelte';
   import { setups } from '../setups.svelte';
 
@@ -19,10 +20,30 @@
   let staged = $state<Performance | undefined>();
   // (kept once the person changes it: what the page says compared with what the stage holds)
   const said = (p: Performance | undefined) => JSON.stringify(p ? livePartsOf(p) : null);
+  // what the page said last; the page changed from elsewhere (a device taken out of the setup with all that names it, an
+  // Undo) is the stage's anew, never written back over by what the stage held before (cell-universe#403)
+  let base = untrack(() => said(seed));
+  let generation = $state(0);
+  // (the stage's own write in flight: the page it comes back as, read through its YAML, is the stage's, never a change from elsewhere)
+  let writing = 0;
+  $effect(() => {
+    const now = said(seed);
+    untrack(() => {
+      if (writing || now === base) return;
+      base = now;
+      if (staged && said(staged) !== now) generation++;
+    });
+  });
   $effect(() => {
     const now = staged;
-    if (!now || said(now) === said(seed)) return;
-    const t = setTimeout(() => void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...livePartsOf(now)]), 300);
+    if (!now || said(now) === base) return;
+    const t = setTimeout(() => {
+      writing++;
+      void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...livePartsOf(now)]).finally(() => {
+        writing--;
+        base = untrack(() => said(seed));
+      });
+    }, 300);
     return () => clearTimeout(t);
   });
 </script>
@@ -30,7 +51,7 @@
 <section class="setup-stage" aria-label="What it plays live">
   <h3 class="label">Live parts</h3>
   <p class="soft small">Played as long as the app runs on it: this computer’s keys or a controller, through processors, into an instrument.</p>
-  {#key page.name}
+  {#key `${page.name}#${generation}`}
     <Stage {file} key="setup:{page.name}" title={page.title} {seed} bind:performance={staged} keys={false} transport={false} audioLanes={false} />
   {/key}
 </section>
