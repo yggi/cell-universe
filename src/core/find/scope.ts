@@ -5,6 +5,7 @@
 // what fits better is said by ranking, never by hiding (the owner's ask of 2026-12-21).
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from '../perform/performance';
+import { ARRANGE_STAGE, MERGE_STAGE } from '../events/arrange';
 import { audioPartsOf } from '../perform/audio-parts';
 import { livePartsOf } from '../perform/live-parts';
 import { eventsOfPart } from '../perform/rig';
@@ -23,6 +24,8 @@ export interface ScopeSlot {
   readonly drums?: boolean;
   /** The ids already in it, which it does not take twice. */
   readonly has?: readonly string[];
+  /** The only ids it takes, where not every one of its kinds can work there (a part of drums' processors of events). */
+  readonly only?: readonly string[];
   /** Always a candidate's first place where it takes it, however well another fits (going to it, on Ctrl K). */
   readonly lead?: boolean;
 }
@@ -45,8 +48,9 @@ export const EVERYWHERE: Scope = { id: 'everywhere', label: 'Everywhere', slots:
 /** One slot of a wider scope as a scope of its own (a field's "+"). */
 export const fieldScope = (slot: ScopeSlot, wider: Scope, label = slot.label): Scope => ({ id: slot.id, label, slots: [slot], wider });
 
-/** The slots a candidate may go to in a scope: of its kind, it not already there. */
-export const slotsTaking = (c: Candidate, scope: Scope): ScopeSlot[] => scope.slots.filter((s) => s.kinds.includes(c.kind) && !(s.has ?? []).includes(c.id));
+/** The slots a candidate may go to in a scope: of its kind, it not already there, one the slot can take. */
+export const slotsTaking = (c: Candidate, scope: Scope): ScopeSlot[] =>
+  scope.slots.filter((s) => s.kinds.includes(c.kind) && !(s.has ?? []).includes(c.id) && (!s.only || s.only.includes(c.id)));
 
 /** Words a part is known by: its role from its range or drums (below E3 a bass, from C4 a lead or keys, between a pad), and the words of its name. */
 export function partWords(part: ScorePart): string[] {
@@ -62,8 +66,8 @@ export function partWords(part: ScorePart): string[] {
 const CHAIN_MOST = 8;
 
 /**
- * Every slot of a play, in the play's order: each part's voice, every part's events, each part's events (not a drum
- * part's) and its sound, a live part's events, an audio part's sound, the master, a score laid over, an event part, an audio part, its output. `tags` gives a part's own tags where its score says them.
+ * Every slot of a play, in the play's order: each part's voice, every part's events, each part's events (a drum part's
+ * only what splits and joins notes) and its sound, a live part's events, an audio part's sound, the master, a score laid over, an event part, an audio part, its output. `tags` gives a part's own tags where its score says them.
  */
 export function playScope(p: Performance, parts: readonly ScorePart[], tags: Readonly<Record<string, readonly string[]>> = {}): Scope {
   const voiced = parts.filter((x) => p.voicings.some((v) => v.part === x.id));
@@ -79,8 +83,15 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
     })),
     ...(full(p.events ?? []) ? [] : [{ id: 'events:every', label: 'Every part › Events', kinds: ['events'] as const, has: p.events ?? [] }]),
     ...voiced
-      .filter((x) => !x.drums && !full(eventsOfPart(p, x.id)))
-      .map((x) => ({ id: `events:${x.id}`, label: `${x.label} › Events`, kinds: ['events'] as const, ...about(x), has: eventsOfPart(p, x.id) })),
+      .filter((x) => !full(eventsOfPart(p, x.id)))
+      .map((x) => ({
+        id: `events:${x.id}`,
+        label: `${x.label} › Events`,
+        kinds: ['events'] as const,
+        ...about(x),
+        has: eventsOfPart(p, x.id),
+        ...(x.drums ? { only: [ARRANGE_STAGE, MERGE_STAGE] } : {}),
+      })),
     ...voiced.flatMap((x) => {
       const on = p.voicings.find((v) => v.part === x.id)?.audio ?? [];
       return full(on) ? [] : [{ id: `audio:${x.id}`, label: `${x.label} › Audio`, kinds: ['audio'] as const, ...about(x), has: on }];

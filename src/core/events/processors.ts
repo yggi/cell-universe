@@ -293,8 +293,60 @@ export const TRANSPOSE: EventProcessor = {
 /** Whether a processor leaves a part of drums as it is, with these values (decision 186): the transposition, set to keep them. */
 export const keepsDrums = (engine: EventEngine, values: Readonly<Record<string, YamlValue>>): boolean => engine.id === TRANSPOSE.id && text(values.drums, 'keep') === 'keep';
 
+/**
+ * What splits notes into parts, each through processors of its own (decision 193 step 4): its parts and its join are beside
+ * its parameters, so it is run by who holds them (`arrange.ts`), never as a piece or note for note.
+ */
+export const ARRANGE: EventProcessor = {
+  id: 'arrange',
+  label: 'Arrange',
+  about:
+    'Its notes split into parts, by key, by drum or by how hard each is struck, or a copy to each; every part goes through processors of its own, and Merge makes them one again.',
+  parameters: [
+    { name: 'by', label: 'By', about: 'what tells its notes apart', default: 'range', choices: ['range', 'drum', 'velocity', 'copy'] },
+    { name: 'at', label: 'At', about: 'where each part but the first begins: a key, or a velocity', default: [60] },
+    { name: 'drums', label: 'Drums', about: 'the keys each part but the last takes, by drum', default: [] },
+  ],
+};
+
+/** What makes parts one: a key struck twice together struck once, and one note at a time where it is set so. On its own, over one part. */
+export const MERGE_EVENTS: EventProcessor = {
+  id: 'merge',
+  label: 'Merge',
+  about: 'Notes made one part: a key struck twice at once is struck once, or the newest note alone sounds, as on an instrument that plays one at a time.',
+  parameters: [
+    { name: 'same', label: 'Same key', about: 'a key struck by two at once: struck once, or twice', default: 'once', choices: ['once', 'both'] },
+    { name: 'atOnce', label: 'At once', about: 'every note sounds, or the newest alone', default: 'all', choices: ['all', 'newest'] },
+  ],
+  live(v) {
+    const newest = text(v.atOnce, 'all') === 'newest';
+    const once = text(v.same, 'once') === 'once';
+    // how many hold each key sounding: struck again while it sounds, it ends and starts anew
+    const holding = new Map<number, number>();
+    return {
+      take(n) {
+        const was = holding.get(n.note) ?? 0;
+        if (n.on) {
+          const out: ProcessedNote[] = newest
+            ? [...holding.keys()].map((note) => ({ note, velocity: 0, on: false }))
+            : once && was
+              ? [{ note: n.note, velocity: 0, on: false }]
+              : [];
+          if (newest) holding.clear();
+          holding.set(n.note, newest ? 1 : was + 1);
+          return [...out, n];
+        }
+        if (!was) return [];
+        if (was > 1) holding.set(n.note, was - 1);
+        else holding.delete(n.note);
+        return was > 1 && once ? [] : [n];
+      },
+    };
+  },
+};
+
 /** Every event engine, by id. */
-export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER, AUTOCHORD, TRANSPOSE];
+export const EVENT_ENGINES: readonly EventEngine[] = [ARPEGGIATOR, STEP_SEQUENCER, AUTOCHORD, TRANSPOSE, ARRANGE, MERGE_EVENTS];
 
 /**
  * A score's notes run through a processor running here (decision 183), as its keys would be played: each note struck

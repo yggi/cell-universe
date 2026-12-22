@@ -6,7 +6,15 @@
   // browser. Changed while it plays, it plays again as changed. A voice on an instrument of cells shows its knobs (its
   // signature's shares, decision 105), and the voices of cells render to a recording, whole.
   import {
+    ARRANGE_STAGE,
+    MERGE_STAGE,
     TRANSPOSE_STEPS,
+    groupOf,
+    groupOfPage,
+    groupValues,
+    mergeRulesOf,
+    newGroup,
+    notesOfPart,
     bpm,
     intervalName,
     partVoice,
@@ -92,6 +100,8 @@
   } from '../perform.svelte';
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
+  import GroupFace from './GroupFace.svelte';
+  import MergeFace from './MergeFace.svelte';
   import MixStrip from './MixStrip.svelte';
   import Transport from './Transport.svelte';
   import { freeFace, freeKeyOf, freeValue, readoutOf, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
@@ -511,6 +521,17 @@
       }),
     });
   };
+  /** What reaches a chain of events, for a group's face: whether it is drums, its lowest and highest key, the drums struck. */
+  const notesAt = (where: string): { readonly drums: boolean; readonly range: readonly [number, number]; readonly struck: readonly number[] } => {
+    const mine = where === 'events:play' ? parts : parts.filter((p) => `events:${p.id}` === where);
+    const drums = mine.length > 0 && mine.every((p) => p.drums);
+    const ranged = mine.filter((p) => p.drums === drums).map((p) => p.range);
+    return {
+      drums,
+      range: ranged.length ? [Math.min(...ranged.map((r) => r[0])), Math.max(...ranged.map((r) => r[1]))] : [48, 71],
+      struck: drums ? [...new Set(mine.flatMap((p) => notesOfPart(file.notes, p).map((x) => x.key)))].sort((a, b) => a - b) : [],
+    };
+  };
   const openStage = (where: string, n: number, name: string) => (opened = opened?.where === where && opened.n === n ? null : { where, n, name });
   /** A chain's processors and their values, where it is. */
   const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
@@ -921,6 +942,15 @@
       const at = t.page ? pageNamed(t.page) : undefined;
       return voiceCandidate(t, t.kind === 'midi' ? 'device' : t.kind === 'browser' ? 'computer' : at ? sourceOfPage(at) : 'mine');
     }),
+    {
+      id: ARRANGE_STAGE,
+      kind: 'events',
+      title: 'Arrange',
+      about: 'Notes split into parts, each through its own processors, and merged again',
+      tags: ['split', 'keys', 'velocity', 'merge'],
+      source: 'computer',
+    },
+    { id: MERGE_STAGE, kind: 'events', title: 'Merge', about: 'One note at a time, or a key struck once', tags: ['mono', 'merge'], source: 'computer' },
     { id: TRANSPOSE_CARD, kind: 'events', title: 'Transpose', about: 'Its notes moved by semitones, drums kept', tags: ['transpose'], source: 'computer' },
     ...processors.map((x) => pageCandidate(x, 'events')),
     ...audioProcessors.map((x) =>
@@ -946,7 +976,7 @@
         const part = x.id.startsWith('events:') ? x.id.slice(7) : '';
         if (part && part !== 'every' && (laneTransposed[part] || perf.voicings.some((v) => v.part === part && v.transpose)))
           return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
-        if (x.id.startsWith('events-of:')) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
+        if (x.id.startsWith('events-of:')) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD, ARRANGE_STAGE, MERGE_STAGE] };
         return x;
       });
     return { ...whole, slots };
@@ -985,6 +1015,14 @@
     wider: pickScope,
   }));
   const idOfRow = (row: PickRow) => row.key.slice(row.key.indexOf(':') + 1);
+  /** The play with a candidate put in: a group's page as the group it holds, its parts changed here from then on (decision 193). */
+  function withPicked(p: Performance, slot: string, id: string): Performance {
+    if (!/^events:/.test(slot)) return addInSlot(p, slot, id);
+    const page = pageNamed(id) as ItemPage | undefined;
+    const drums = parts.some((x) => `events:${x.id}` === slot && x.drums);
+    const group = page?.engine === 'arrange' ? groupOfPage(page.meta) : id === ARRANGE_STAGE ? newGroup(drums) : undefined;
+    return group ? addInSlot(p, slot, ARRANGE_STAGE, groupValues(group)) : addInSlot(p, slot, id);
+  }
   /** What is picked put in its place: a Transpose card shown, a live part made for its input, else added to the play. */
   function putPicked(row: PickRow, place: PickPlace) {
     void hearPicked(undefined);
@@ -1000,7 +1038,7 @@
       if (place.id === 'events:every') transposeShown = true;
       else laneTransposed = { ...laneTransposed, [place.id.slice(7)]: true };
     } else if (place.id === 'event-part') addLivePart(id);
-    else set(addInSlot(perf, place.id, id));
+    else set(withPicked(perf, place.id, id));
     picked(row.key, place.id);
   }
   // a candidate heard on an ephemeral stage (the owner's ask, decision 191): a copy of the play with it put in, under a
@@ -1016,7 +1054,7 @@
     if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output' || place.id === 'go') return;
     hearingPick = true;
     try {
-      const copy = addInSlot($state.snapshot(perf) as Performance, place.id, id);
+      const copy = withPicked($state.snapshot(perf) as Performance, place.id, id);
       await perform(file, copy, { key: `${key}#pick`, title: `${title}, with ${row.c.title}`, from }, false, played);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -1338,6 +1376,16 @@
       ...(t.kind === 'midi' && t.device ? judged(t.device) : pageNamed(to) ? judged(to) : {}),
     };
   };
+  const BY_WORDS = { range: 'by key', drum: 'by drum', velocity: 'by velocity', copy: 'a copy each' } as const;
+  /** A chain of events' stages for the graph, a group's saying how it splits. */
+  const stagedAt = (where: string) => {
+    const { stages, values } = chainAt(where);
+    return stages.map((name, i) => {
+      if (name !== ARRANGE_STAGE) return stageOf(name);
+      const g = groupOf(values[i]);
+      return { ...stageOf(name), sub: `${BY_WORDS[g.by]} · into ${g.parts.length}` };
+    });
+  };
   const graph = $derived.by(() => {
     if (!graphed) return undefined;
     const scored = parts.map((p): GraphPart => ({
@@ -1345,7 +1393,7 @@
       label: p.label,
       colour: colourOf(p.id),
       from: { kind: 'score', note: String(p.notes) },
-      events: eventsOfPart(perf, p.id).map(stageOf),
+      events: stagedAt(`events:${p.id}`),
       voices: voicesOf(p).map(({ v, i }) => {
         const x = { ...voiceOf(v.to, pinned[p.id] === v.to), key: String(i) };
         return v.transpose ? { ...x, sub: [x.sub, intervalName(v.transpose)].filter(Boolean).join(' · ') } : x;
@@ -1382,7 +1430,7 @@
     }));
     return stageGraphOf({
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
-      every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...(perf.events ?? []).map(stageOf)],
+      every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...stagedAt('events:play')],
       parts: [...scored, ...audio, ...live],
       mixed: audioLanes,
       main: (perf.mix?.main ?? []).map(stageOf),
@@ -1448,9 +1496,10 @@
     const audio = at.chain === 'audio' || at.chain === 'main';
     if (on.length >= (audio ? CHAIN_MOST : STAGE_MOST)) return [];
     const p = partOf(at.part);
-    if (at.chain === 'events' && p?.drums) return [];
     if (at.chain === 'audio' && p && !voicesOf(p).some(({ v }) => !!targetOf(v.to)?.cells)) return [];
-    return (audio ? audioProcessors : processors).filter((x) => !on.includes(x.name)).map((x) => ({ value: x.name, title: x.title }));
+    const pages = (audio ? audioProcessors : at.chain === 'events' && p?.drums ? [] : processors).map((x) => ({ value: x.name, title: x.title }));
+    const own = audio || (at.chain === 'events' && !p) ? [] : [ARRANGE_STAGE, MERGE_STAGE].map((value) => ({ value, title: titleOf(value) }));
+    return [...own, ...pages].filter((x) => !on.includes(x.value));
   };
   const graphInsert = (at: ChainPlace, name: string) => {
     const on = chainOf(at);
@@ -1490,18 +1539,31 @@
     if (!name) return;
     const same = n.at.chain === to.chain && n.at.part === to.part;
     if (!same && (chainOf(to).includes(name) || !graphOffers(to).some((o) => o.value === name))) return;
+    // (what it is set to goes with it, a group's parts too)
+    const from = placeOf(n.at);
+    const here = from ? chainAt(from.where).values[from.n] : undefined;
     setChain(
       n.at,
       chainOf(n.at).filter((_, j) => j !== keptIndex(n.at!)),
     );
     graphInsert(to, name);
+    const at = placeOf(to);
+    if (same || !here || !at) return;
+    const put = chainAt(at.where).stages.indexOf(name);
+    if (put >= 0) setValuesAt(at.where, put, () => here);
   };
   /** Whether a node has a face to open: the mixer's strips, a processor of audio's, or one of events written in cells. */
   const graphCanOpen = (n: GraphNode) => {
     if (n.kind === 'mix') return true;
     const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
     if (!name) return false;
-    return n.at!.chain === 'audio' || n.at!.chain === 'main' || (engineOfStage(name) === undefined && !!(pageNamed(name) as ItemPage | undefined)?.cells);
+    return (
+      n.at!.chain === 'audio' ||
+      n.at!.chain === 'main' ||
+      name === ARRANGE_STAGE ||
+      name === MERGE_STAGE ||
+      (engineOfStage(name) === undefined && !!(pageNamed(name) as ItemPage | undefined)?.cells)
+    );
   };
   const graphOpened = (n: GraphNode) => {
     if (n.kind === 'mix') return mixerOpen;
@@ -1609,6 +1671,8 @@
     </button>
     {@render panelToggle(where, n, e)}
     {@render stageFace(where, n, label)}
+  {:else if e === ARRANGE_STAGE || e === MERGE_STAGE}
+    {@render stageFace(where, n, label)}
   {/if}
 {/snippet}
 
@@ -1628,7 +1692,25 @@
 
 {#snippet stageFace(where: string, n: number, label: string)}
   {@const programs = opened?.where === where && opened.n === n ? programsOfStage(opened.name) : undefined}
-  {#if programs && opened}
+  {@const stage = chainAt(where).stages[n]}
+  {#if stage === ARRANGE_STAGE}
+    <!-- a group of notes (decision 193): its split, its parts each with processors of its own, its Merge -->
+    {@const notes = notesAt(where)}
+    <div class="stage-face group">
+      <GroupFace
+        group={groupOf(chainAt(where).values[n])}
+        {label}
+        drums={notes.drums}
+        range={notes.range}
+        struck={notes.struck}
+        onchange={(g) => setValuesAt(where, n, (was) => groupValues(g, was))}
+      />
+    </div>
+  {:else if stage === MERGE_STAGE}
+    <div class="stage-face">
+      <MergeFace rules={mergeRulesOf(chainAt(where).values[n])} label="Merge on {label}" onchange={(r) => setValuesAt(where, n, (was) => ({ ...was, ...r }))} />
+    </div>
+  {:else if programs && opened}
     <!-- a device's stage: its program recalled as it starts, the one thing its driver may send it (decision 004) -->
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
       <label class="small">
@@ -2085,7 +2167,7 @@
                 {@render eventFace(`events:${p.id}`, n, e, p.label)}
               </span>
             {/each}
-            {#if !p.drums && mine.length && events.length < STAGE_MOST}
+            {#if mine.length && events.length < STAGE_MOST}
               <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
               {@render fieldPlus(`events:${p.id}`, `${p.label}: through a processor`, '+ processor')}
             {:else if !events.length}<span class="none">–</span>{/if}

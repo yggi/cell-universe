@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 21;
+export const SEED_VERSION = 22;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -326,13 +326,48 @@ export const SEED_SCORE_PAGES: readonly BroughtPage[] = SEED_SCORES.map((s) =>
   }),
 );
 
-/** The seed's processors, all written in cells: of events (over a score or the keys held) and of audio. The autochord's page left with seed 18: cells' Chords plays from the keys (cells#1234). */
+/** What splits notes into parts and what makes them one again (decision 193), a page each to start from. */
+export const SEED_GROUPS: readonly {
+  readonly slug: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly about: string;
+  readonly page: Readonly<Record<string, YamlValue>>;
+}[] = [
+  {
+    slug: 'arpeggio-above',
+    title: 'Low notes held, arpeggio above',
+    tags: ['arrange', 'split', 'arpeggio'],
+    about: 'The notes split at middle C: those below held as they are played, those from it up through the Arpeggiator, and both merged into one part again.',
+    page: {
+      engine: 'arrange',
+      parameters: { by: 'range', at: [60] },
+      parts: [{}, { events: ['[[processors/seed/arpeggiator]]'] }],
+      join: { engine: 'merge', values: { same: 'once', atOnce: 'all' } },
+    },
+  },
+  {
+    slug: 'one-at-a-time',
+    title: 'One note at a time',
+    tags: ['merge', 'mono'],
+    about: 'Only the newest note sounds: each ends as the next is struck, and of those struck together the highest is kept, as on an instrument that plays one note at a time.',
+    page: { engine: 'merge', parameters: { atOnce: 'newest' } },
+  },
+];
+
+/** The seed's processors, written in cells but for those that split and merge: of events (over a score or the keys held) and of audio. The autochord's page left with seed 18: cells' Chords plays from the keys (cells#1234). */
 export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ...SEED_CELLS_PROCESSORS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), engine: 'cells', stream: 'events' };
       const prose = `${p.about} Its piece plays on its own over a stand-in of its own; run over a score, the score takes its place. Made by cell-universe’s seed, free to use (CC0).\n`;
       return [{ path: `processors/seed/${p.slug}.md`, data: writePiece({ frontmatter, text: p.text, prose }) }];
+    }),
+  ),
+  ...SEED_GROUPS.map((p) =>
+    brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
+      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), stream: 'events', ...p.page };
+      return [{ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
     }),
   ),
   ...SEED_AUDIO_PROCESSORS.map((p) =>

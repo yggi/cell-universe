@@ -3,6 +3,7 @@ export * from './format/names';
 export * from './format/page';
 export * from './format/library';
 export * from './format/audition';
+export * from './events/arrange';
 export {
   crossingsOf,
   engineOfStage,
@@ -61,6 +62,7 @@ export * from './library/samples';
 export * from './library/scores';
 export * from './midi/smf';
 export * from './midi/parts';
+export * from './midi/drum-words';
 export * from './perform/duet';
 export * from './perform/audio-parts';
 export * from './perform/live-parts';

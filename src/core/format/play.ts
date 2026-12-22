@@ -126,13 +126,24 @@ const linkTo = (page: string) => `[[${page}]]`;
  */
 export const PANEL_KEY = '#panel';
 
+/**
+ * A group's parts and its join (decision 193 step 4, format 12), carried among its Arrange's values under this key as the
+ * front panel's toggle is under its own: `{ parts, join }`, the parts as a page writes them. `../events/arrange.ts` reads it.
+ */
+export const GROUP_KEY = '#group';
+/** The engines a group is written with: what splits it, what joins it. */
+const SPLIT = 'arrange';
+const JOIN = 'merge';
+
 /** Whether a stage's values put it on the front panel. */
 export const onPanel = (values: StageValues | undefined): boolean => values?.[PANEL_KEY] === true;
 
 /** A stage's values without its front panel's toggle: what its piece and its face are set to. */
-export function withoutPanel(values: StageValues | undefined): StageValues | undefined {
-  if (!values || !(PANEL_KEY in values)) return values;
-  const { [PANEL_KEY]: _, ...rest } = values;
+export const withoutPanel = (values: StageValues | undefined): StageValues | undefined => without(values, PANEL_KEY);
+
+function without(values: StageValues | undefined, key: string): StageValues | undefined {
+  if (!values || !(key in values)) return values;
+  const { [key]: _, ...rest } = values;
   return Object.keys(rest).length ? rest : undefined;
 }
 
@@ -150,30 +161,58 @@ function valuesOf(v: unknown): StageValues | undefined {
 }
 
 /**
- * Stages as written (decision 186): each a link to a processor's page, or a map naming a `page` (a link) or an `engine`
- * (an engine of this computer's, a word) with the `values` it is set to here; at most `STAGE_MOST`, those that can't be
- * read passed by.
+ * A group as written (decision 193 step 4, format 12), as its Arrange's values: `split` (the engine `arrange` and what it is
+ * set to), `parts`, 2 to 8, each its `events`, and `join` (the engine `merge` and what it is set to). A part's stages may be
+ * groups again, `LAYERS_DEEP` deep. Undefined where it can't be read.
  */
-export function stagesOf(v: unknown, linked: Linked): Stages {
+function groupStage(x: Map_, linked: Linked, depth: number): StageValues | undefined {
+  if (!isMap(x.split) || x.split.engine !== SPLIT || !Array.isArray(x.parts) || depth >= LAYERS_DEEP) return undefined;
+  const parts = x.parts
+    .filter(isMap)
+    .slice(0, LAYERS_MOST)
+    .map((p): YamlValue => {
+      const st = stagesOf(p.events, linked, depth + 1);
+      return st.stages.length ? { events: stagesYaml(st.stages, st.values) } : {};
+    });
+  if (parts.length < LAYERS_LEAST) return undefined;
+  const join = isMap(x.join) ? valuesOf(x.join.values) : undefined;
+  return { ...valuesOf(x.split.values), [GROUP_KEY]: { parts, join: { ...join } } };
+}
+
+/**
+ * Stages as written (decision 186): each a link to a processor's page, a map naming a `page` (a link) or an `engine`
+ * (an engine of this computer's, a word) with the `values` it is set to here, or a group (`split`, `parts` and `join`,
+ * format 12); at most `STAGE_MOST`, those that can't be read passed by.
+ */
+export function stagesOf(v: unknown, linked: Linked, depth = 0): Stages {
   const stages: string[] = [];
   const values: (StageValues | undefined)[] = [];
   for (const x of Array.isArray(v) ? v : []) {
     if (stages.length >= STAGE_MOST) break;
     const page = typeof x === 'string' ? linked(x) : isMap(x) && typeof x.page === 'string' ? linked(x.page) : undefined;
-    const engine = isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine) ? engineStage(x.engine) : undefined;
+    const group = isMap(x) && page === undefined ? groupStage(x, linked, depth) : undefined;
+    const engine = group ? engineStage(SPLIT) : isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine) ? engineStage(x.engine) : undefined;
     const stage = page ?? engine;
     if (stage === undefined) continue;
     stages.push(stage);
-    values.push(isMap(x) ? withPanel(valuesOf(x.values), x.panel === true) : undefined);
+    values.push(isMap(x) ? withPanel(group ?? valuesOf(x.values), x.panel === true) : undefined);
   }
   return { stages, ...(values.some((x) => x) ? { values } : {}) };
 }
 
-/** A stage as a page writes it: its link where it has no values of its own, else a map. */
+/** A stage as a page writes it: its link where it has no values of its own, else a map; a group its split, its parts and its join. */
 export function stageYaml(stage: string, values?: StageValues): YamlValue {
   const engine = engineOfStage(stage);
-  const own = withoutPanel(values);
+  const group = values?.[GROUP_KEY];
+  const own = without(withoutPanel(values), GROUP_KEY);
   const panel = onPanel(values);
+  if (engine === SPLIT && isMap(group) && Array.isArray(group.parts))
+    return {
+      split: { engine: SPLIT, ...(own ? { values: { ...own } } : {}) },
+      parts: group.parts,
+      join: { engine: JOIN, ...(isMap(group.join) && Object.keys(group.join).length ? { values: group.join } : {}) },
+      ...(panel ? { panel: true } : {}),
+    };
   if (engine === undefined && !own && !panel) return linkTo(stage);
   return { ...(engine !== undefined ? { engine } : { page: linkTo(stage) }), ...(own ? { values: { ...own } } : {}), ...(panel ? { panel: true } : {}) };
 }

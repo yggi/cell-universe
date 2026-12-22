@@ -5,11 +5,9 @@
 // browser; a performance worth keeping is a page of its own, engine `perform`, kept and sent like a mixer's preset.
 import {
   accompanied,
+  groupOfPage,
+  groupValues,
   engineOfStage,
-  eventEngineOf,
-  keepsDrums,
-  TRANSPOSE_STAGE,
-  parametersOf,
   crossingsOf,
   mixed,
   WITH_SETUP_TAG,
@@ -72,7 +70,7 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, isMidiScore, midiOf, processed, processedBy } from './auditions.svelte';
+import { isEventProcessor, isMidiScore, midiOf, movedBy, throughStages } from './auditions.svelte';
 import { along } from './chains.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
@@ -222,7 +220,6 @@ const lengthOf = (file: MidiFile, tempo = 1): number => secondsAt(file, file.end
 
 /** A part's notes alone, as a file of their own. */
 const partFile = (file: MidiFile, part: ScorePart): MidiFile => ({ ...file, notes: notesOfPart(file.notes, part) });
-const moved = (f: MidiFile, by: number): MidiFile => (by ? { ...f, notes: f.notes.map((n) => (n.channel === 9 ? n : { ...n, key: Math.max(0, Math.min(127, n.key + by)) })) } : f);
 
 /** Says where a performance is heard, for the transport. */
 function where(used: readonly AuditionTarget[]): string {
@@ -276,6 +273,10 @@ const rigKnows: RigKnows = {
     const page = pageNamed(name);
     return !!page && isItem(page) && isEventProcessor(page);
   },
+  group: (name) => {
+    const page = pageNamed(name);
+    return page && isItem(page) && page.engine === 'arrange' ? groupValues(groupOfPage(page.meta)) : undefined;
+  },
 };
 
 /** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
@@ -300,23 +301,11 @@ async function voicesOf(file: MidiFile, p: Performance) {
     // (the play's own stages first, then the part's, each with its values where it is used; a stage that keeps drums on
     // their keys passes a part of drums by, decision 186)
     // (the play's transposition its first stage, a voice's its last, decision 186)
-    let own = moved(partFile(file, part), p.transpose);
+    let own = movedBy(partFile(file, part), p.transpose);
     const lane = rig.lanes[at]!;
     const drums = part.drums || target.role === 'drums';
-    for (const [n, e] of lane.events.entries()) {
-      const here = lane.values[n];
-      const engineId = engineOfStage(e);
-      const engine = engineId !== undefined ? eventEngineOf(engineId) : undefined;
-      if (drums && engine && keepsDrums(engine, parametersOf(engine, {}, here))) continue;
-      // (cells' Transpose played here, as a plain one is: its shift each note's, a part of drums kept on its keys unless
-      // it moves them, decision 188)
-      if (e === TRANSPOSE_STAGE) {
-        if (!drums || here?.drums === 'move') own = moved(own, typeof here?.shift === 'number' ? Math.round(here.shift) : 0);
-        continue;
-      }
-      own = engineId !== undefined ? await processedBy(engineId, own, here) : await processed(pageNamed(e) as ItemPage, own, here);
-    }
-    const f = moved(own, v.transpose ?? 0);
+    own = await throughStages(own, lane.events, lane.values, drums);
+    const f = movedBy(own, v.transpose ?? 0);
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;

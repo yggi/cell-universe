@@ -13,6 +13,7 @@ import { scorePartsOf } from '../midi/parts';
 import { performanceOf } from '../perform/performance';
 import {
   SEED_CELLS_PROCESSORS,
+  SEED_GROUPS,
   SEED_DEFAULTS,
   SEED_INSTRUMENTS,
   SEED_PITCHED,
@@ -51,7 +52,7 @@ describe('the seed', () => {
     const kinds = (k: string) => pages.filter((p) => p.kind === k);
     expect(kinds('recording')).toHaveLength(SEED_RECORDINGS.length);
     expect(kinds('score')).toHaveLength(SEED_SCORES.length + SEED_PIECES.length);
-    expect(kinds('processor')).toHaveLength(SEED_CELLS_PROCESSORS.length + SEED_AUDIO_PROCESSORS.length);
+    expect(kinds('processor')).toHaveLength(SEED_CELLS_PROCESSORS.length + SEED_GROUPS.length + SEED_AUDIO_PROCESSORS.length);
     // (a piece's performance is a play, decision 184)
     expect(kinds('play')).toHaveLength(SEED_PIECES.length);
     expect(library.pages.get('processors/seed/tape-echo')?.meta).toMatchObject({ stream: 'audio', engine: 'cells' });
