@@ -11,6 +11,7 @@ The full hierarchy of `docs/`. Start with [MEMORY.md](MEMORY.md).
 - [clock.md](clock.md) — MIDI clock and its run followed and sent, carried through a setup over MIDI wires and pulse jacks, the devices' clock settings as parameters: what decision 077 built and what is left
 - [circuit-engine.md](circuit-engine.md) — the Circuit engine block by block, each fact with its source (Novation's guide, its engine article, the MiniNova's guide), and what is left to measure: a reference for implementing it here (decision 155, #279)
 - [devices.md](devices.md) — each target: what is known, from where, how it is recovered, its first capability
+- [server.md](server.md) — a server of one's own keeping the library for every device: the NixOS module and the image, on a tailnet; devices, moving a library in, backups
 - [e2e.md](e2e.md) — the end-to-end runs in headless Chromium, by hand: what each drives and checks
 - [roadmap.md](roadmap.md) — the order of work, each phase useful on its own
 - [questions.md](questions.md) — what is open, and whose question it is

@@ -71,6 +71,8 @@ npm run dev      # the app
 npm run verify   # types, format and tests: the gate before every push
 ```
 
+To keep one library for all your devices on a server of your own (a NixOS module, or an image for Docker), see [docs/server.md](docs/server.md).
+
 Start with [docs/MEMORY.md](docs/MEMORY.md) (the model and every decision in one line each) and [docs/shape.md](docs/shape.md) (the architecture). [AGENTS.md](AGENTS.md) holds the rules for humans and agents working here.
 
 cell-universe is one of the music projects around [yggi/music-commons](https://github.com/yggi/music-commons), and a frontend of [cells](https://github.com/yggi/cells), [webmidi](https://github.com/yggi/webmidi) and [ep133-sysex](https://github.com/yggi/ep133-sysex). The name follows [Cell studio](https://github.com/yggi/cell-studio) and _musica universalis_: it is meant for all devices and all formats.

@@ -1,0 +1,38 @@
+# The app and SilverBullet on one origin (decision 058), for the local stack (tools/local/up.mjs) and the server
+# (nix/, decision 194): what differs between them comes in the environment, put in before Caddy reads this.
+#
+#   CELL_UNIVERSE_ADDRESS   where Caddy listens: http://:8133, or a site's address
+#   CELL_UNIVERSE_BIND      `bind 127.0.0.1` to answer this machine alone, else nothing
+#   CELL_UNIVERSE_APP       the built app's folder
+#   CELL_UNIVERSE_SPACE     SilverBullet's address
+#   CELL_UNIVERSE_PROXY     a line for the proxy to it: another machine's stack is asked by its own name
+{
+	admin off
+	servers {
+		# Tailscale, or another proxy on this machine or its network, says whether the person came by HTTPS, so
+		# SilverBullet marks its cookie secure
+		trusted_proxies static private_ranges
+	}
+}
+{$CELL_UNIVERSE_ADDRESS} {
+	{$CELL_UNIVERSE_BIND}
+	redir /sb /sb/ 308
+	handle /backend.json {
+		header Content-Type application/json
+		header Cache-Control no-cache
+		respond `{"silverbullet": "/sb"}` 200
+	}
+	# the space, the server's other spaces (repositories of their own) and SilverBullet's own pages (its Dashboard)
+	@silverbullet path /sb/* /spaces/* /.*
+	handle @silverbullet {
+		reverse_proxy {$CELL_UNIVERSE_SPACE} {
+			{$CELL_UNIVERSE_PROXY}
+		}
+	}
+	handle {
+		root * {$CELL_UNIVERSE_APP}
+		header /sw.js Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
