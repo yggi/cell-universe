@@ -930,6 +930,12 @@ try {
       ).match(/(\d+):(\d+)/) ?? [];
     const heard = Number(m) * 60 + Number(sec);
     console.log(`  (the melody with its click: its readhead at ${heard} s)`);
+    // (what a change disrupts as it plays said before it is touched: the click marked, the legend under the transport)
+    const legend = await perform.getByRole('note').filter({ hasText: 'play it again from the next bar' }).innerText().catch(() => '');
+    console.log(`  (as it plays: ${legend.replace(/\s+/g, ' ')})`);
+    if (!/the click/.test(legend)) fail.push(`the click is not said to play it again from the next bar: ${legend}`);
+    if (!(await perform.locator('button.again[aria-label="Click"]').count())) fail.push('the click is not marked as playing it again');
+    await page.screenshot({ path: '/tmp/again.png' });
     if (!(heard >= 2)) fail.push(`the melody played again from the top as its click was added: its readhead at ${heard} s`);
     await perform.getByRole('button', { name: 'Click', exact: true }).click();
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
