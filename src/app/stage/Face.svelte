@@ -6,7 +6,7 @@
   // the parameter takes it; `onlift` once a hand lets go of a knob) and keeps nothing itself; `after` draws what a
   // parameter carries beside it (a learn button, a sweep let go).
   import type { Snippet } from 'svelte';
-  import { Knob, Segmented } from '@yggi/cell-ui/ui';
+  import { ChoiceKnob, Knob, Segmented, Toggle } from '@yggi/cell-ui/ui';
   import { accentsWith, readoutOf, shareOf, stepsWith, valueAt, type Face, type FaceParam } from '../../core/perform/face';
 
   let {
@@ -32,22 +32,28 @@
   /** Choices drawn side by side: a few, short enough together to fit a card in its column (an arpeggiator's order is not). */
   const SIDE_BY_SIDE = 5;
   const sideBySide = (choices: readonly string[]) => choices.length <= SIDE_BY_SIDE && choices.join('').length <= 18;
+  /** Choices turned on a knob, a stop each (cell-ui's decision 023): up to this many, so a stop is a hand's turn; more, a list. */
+  const TURNED = 12;
+  const turned = (choices: readonly string[]) => !sideBySide(choices) && choices.length <= TURNED;
   const named = (p: FaceParam) => (label ? `${label}: ${p.label}` : p.label);
   const titleOf = (p: FaceParam) => [p.about, p.later ? `heard on the next beat (${p.later})` : ''].filter(Boolean).join(' · ') || undefined;
   const steps = $derived(face.widget?.kind === 'steps' ? face.widget : undefined);
   const stepNote = (s: number | null) => (s === null ? '' : String(s));
+  /** Where a range that runs through 0 (a pan's, a shift's) is drawn from and notched, cell-ui's decision 023. */
+  const centreOf = (p: FaceParam) => (p.domain.kind === 'range' && p.domain.lo < 0 && p.domain.hi > 0 ? shareOf(p, 0) : undefined);
 </script>
 
 <div class="face" class:disabled>
   {#each face.params as p (p.name)}
     {@const d = p.domain}
-    <div class="param {d.kind}" title={titleOf(p)}>
+    <div class="param {d.kind}" class:turned={d.kind === 'choice' && turned(d.choices)} title={titleOf(p)}>
       {#if d.kind === 'range'}
         <Knob
           value={shareOf(p)}
           label={named(p)}
           readout={readoutOf(p)}
           rest={p.rest !== undefined ? shareOf(p, p.rest) : 0}
+          centre={centreOf(p)}
           onmove={(x) => !disabled && onchange(p.name, valueAt(p, x))}
           onlift={() => onlift?.(p.name)}
         />
@@ -56,16 +62,25 @@
       {:else if d.kind === 'choice' && sideBySide(d.choices)}
         <span class="name">{p.label}</span>
         <Segmented small label={named(p)} value={String(p.value)} options={d.choices.map((c) => ({ value: c, label: c }))} onchange={(v) => !disabled && onchange(p.name, v)} />
-      {:else if d.kind === 'choice'}
+      {:else if d.kind === 'choice' && !turned(d.choices)}
         <span class="name">{p.label}</span>
         <select class="ghost small" aria-label={named(p)} value={String(p.value)} {disabled} onchange={(e) => onchange(p.name, e.currentTarget.value)}>
           {#each d.choices as c (c)}<option value={c}>{c}</option>{/each}
         </select>
+      {:else if d.kind === 'choice'}
+        <!-- more than a row's worth: a knob turned through them, a stop each (cell-ui's decision 023), a controller's slot -->
+        <ChoiceKnob
+          label={named(p)}
+          value={String(p.value)}
+          options={d.choices.map((c) => ({ value: c, label: c }))}
+          onchange={(v) => !disabled && onchange(p.name, v)}
+          onlift={() => onlift?.(p.name)}
+        />
+        <span class="name">{p.label}</span>
+        <span class="reading">{String(p.value)}</span>
       {:else}
         <span class="name">{p.label}</span>
-        <button type="button" class="flag" aria-pressed={p.value === true} aria-label={named(p)} {disabled} onclick={() => onchange(p.name, p.value !== true)}>
-          {p.value === true ? 'on' : 'off'}
-        </button>
+        <Toggle kind="switch" look="slide" on={p.value === true} label={named(p)} onmove={(x) => !disabled && onchange(p.name, x > 0)} />
       {/if}
       {@render after?.(p)}
     </div>
@@ -140,10 +155,14 @@
   .param select {
     max-width: 100%;
   }
-  .param.range {
+  .param.range,
+  .param.turned {
     --cell-ui-unit: 40px;
   }
-  .param.choice,
+  .param.flag {
+    --cell-ui-unit: 36px;
+  }
+  .param.choice:not(.turned),
   .param.flag,
   .said {
     align-items: flex-start;
@@ -157,10 +176,6 @@
     font-family: var(--mono);
     font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
-  }
-  .flag[aria-pressed='true'] {
-    color: var(--accent);
-    border-color: var(--accent);
   }
   .steps {
     display: flex;

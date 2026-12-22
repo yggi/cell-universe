@@ -190,7 +190,8 @@ try {
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => {});
-    const controls = (await face.getByRole('slider').count()) + (await face.getByRole('group').count()) + (await face.locator('select').count());
+    const controls =
+      (await face.getByRole('slider').count()) + (await face.getByRole('group').count()) + (await face.locator('select').count()) + (await face.getByRole('switch').count());
     if (controls !== 5) fail.push(`cells’ arpeggiator shows ${controls} controls on its face, not its five`);
     // (each named as a performer calls it, not by cells' words: choice, by, laps, cells#1282)
     const words = (await face.textContent()) ?? '';
@@ -939,7 +940,6 @@ try {
     console.log(`  (as it plays: ${legend.replace(/\s+/g, ' ')})`);
     if (!/the click/.test(legend)) fail.push(`the click is not said to play it again from the next bar: ${legend}`);
     if (!(await perform.locator('button.again[aria-label="Click"]').count())) fail.push('the click is not marked as playing it again');
-    await page.screenshot({ path: '/tmp/again.png' });
     if (!(heard >= 2)) fail.push(`the melody played again from the top as its click was added: its readhead at ${heard} s`);
     await perform.getByRole('button', { name: 'Click', exact: true }).click();
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
