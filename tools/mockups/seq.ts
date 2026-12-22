@@ -1,0 +1,10 @@
+import { mount } from 'svelte';
+import '../../src/app/states.svelte';
+import '@fontsource-variable/ibm-plex-sans';
+import '@fontsource-variable/jetbrains-mono';
+import '../../src/app/theme.css';
+import '@yggi/cell-ui/ui/controls.css';
+import '@yggi/cell-ui/ui/layout.css';
+import Sequence from './Sequence.svelte';
+document.body.style.cssText += ';background:var(--bg);color:var(--text);font-family:var(--sans)';
+mount(Sequence, { target: document.getElementById('app')! });
