@@ -1038,13 +1038,19 @@ try {
     const problems = await page.locator('.notice, [role="alert"], .warn').allTextContents();
     if (problems.some((t) => /processor|not a head|Unknown cell/.test(t))) fail.push(`the bassline through the arpeggio: ${problems.join(' ')}`);
     await shot(page, '6e-through');
-    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
-    // (taken off its lane's events by its card, decision 185)
+    // (taken off its lane's events by its card as it plays, decision 185: its piece written anew and swapped in on its
+    // beat, never started again; the stage plan's step 1.2)
+    const started = await page.evaluate(() => window.__live);
     await perform
       .getByRole('button', { name: /^Take Arpeggiator off / })
       .first()
       .click();
+    await page.waitForTimeout(1500);
     if (await perform.locator('[data-event]').count()) fail.push('the arpeggio still on the bassline after it was taken off');
+    if (!(await perform.getByRole('button', { name: 'Stop', exact: true }).isVisible())) fail.push('the bassline stopped as the arpeggio was taken off');
+    const again = (await page.evaluate(() => window.__live)) - started;
+    if (again) fail.push(`the bassline started again ${again} time(s) as the arpeggio was taken off as it plays`);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
   step('one of cells’ pieces performed on the instruments it takes: a knob turned, kept, rendered whole to a recording (decisions 105, 140)');

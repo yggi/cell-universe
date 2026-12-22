@@ -101,16 +101,17 @@ export function disruptionOf(kind: ChangeKind, f: LiveFacts): Disruption {
       return 'live';
     case 'knob':
       return f.live ? 'live' : 'bar';
+    // (a live piece alone on cells' shell is written anew from its notes and swapped in on its beat: its voices, its mix,
+    // its processors of events, its score)
     case 'voices':
-      return f.revoice ? 'live' : 'bar';
+      return f.revoice || (f.live && f.alone && !f.beside) ? 'live' : 'bar';
     case 'mix':
-      return f.live && f.alone && !f.text ? 'live' : 'bar';
-    case 'tempo':
+    case 'events':
     case 'score':
+    case 'tempo':
       return f.live && f.alone && !f.beside ? 'live' : 'bar';
     case 'transpose':
       return f.beside || (f.live && f.pitched && (!f.alone || f.text)) ? 'bar' : 'live';
-    case 'events':
     case 'click':
       return 'bar';
   }

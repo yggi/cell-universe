@@ -43,8 +43,10 @@ describe('how a change is heard while it plays', () => {
     for (const k of ['knob', 'voices', 'events', 'mix', 'tempo', 'score', 'click'] as const) expect(disruptionOf(k, notes)).toBe('bar');
   });
   it('played by a live piece of cells alone: its knobs, voices, mix, tempo and score in place', () => {
-    for (const k of ['knob', 'voices', 'mix', 'tempo', 'score'] as const) expect(disruptionOf(k, piece)).toBe('live');
-    expect(disruptionOf('events', piece)).toBe('bar');
+    for (const k of ['knob', 'voices', 'mix', 'tempo', 'score', 'events'] as const) expect(disruptionOf(k, piece)).toBe('live');
+    expect(disruptionOf('events', { ...piece, alone: false })).toBe('bar');
+    expect(disruptionOf('voices', { ...piece, alone: false })).toBe('live');
+    expect(disruptionOf('click', piece)).toBe('bar');
     expect(disruptionOf('transpose', { ...piece, text: true })).toBe('bar');
     expect(disruptionOf('tempo', { ...piece, beside: true })).toBe('bar');
   });

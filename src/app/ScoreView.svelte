@@ -261,7 +261,7 @@
           </div>
         {/snippet}
         {#snippet large()}
-          <div class="roll">
+          <div class="roll" class:editing>
             <Roll
               {notes}
               {duration}
@@ -342,6 +342,13 @@
 <style>
   .peek {
     height: 96px;
+  }
+  /* the pointer says what a tap does (the stage plan of 2026-12-22): moves where it plays on the peek, puts a note while editing */
+  .peek :global(.roll) {
+    cursor: pointer;
+  }
+  .roll.editing :global(.roll) {
+    cursor: crosshair;
   }
   .roll {
     height: 100%;
