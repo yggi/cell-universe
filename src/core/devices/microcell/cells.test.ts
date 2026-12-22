@@ -1,0 +1,190 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SEED_FILES } from '@yggi/cells/library';
+import { encodeInstrument } from '../../cells/encode';
+import { modelLink } from '../model';
+import type { Link } from '../sdk';
+import {
+  erasePiece,
+  heldPiece,
+  pieceName,
+  piecePlaying,
+  pieceProblem,
+  pieceReady,
+  pieceRoom,
+  pieceSlots,
+  chooseProgram,
+  PROTOCELL_DRIVER,
+  PROTOCELL_MANIFEST,
+  protocellModel,
+  readPieceBack,
+  sendPiece,
+  slotFor,
+  type Piece,
+} from './index';
+
+const takes = PROTOCELL_MANIFEST.cells!;
+/** microcell's receiver in conversation, as its own native test writes it (test/test_cells_library/transcript.txt). */
+const transcript = readFileSync(new URL('../../../../fixtures/microcell/cells-transcript.txt', import.meta.url), 'utf8')
+  .trim()
+  .split('\n')
+  .map((l) => ({ way: l[0]!, bytes: l.slice(2) }));
+const hex = (b: ArrayLike<number>) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
+
+/** An instrument of cells' own library as its page is; encoded. */
+const page = (id: string) => Object.values(SEED_FILES).find((f) => new RegExp(`^id: ${id}$`, 'm').test(f))!;
+const encoded = new Map<string, Piece>();
+function piece(id: string, name = id): Piece {
+  let got = encoded.get(id);
+  if (!got) {
+    const made = encodeInstrument(page(id), id);
+    if ('problem' in made) throw new Error(made.problem);
+    encoded.set(id, (got = made));
+  }
+  return { ...got, name };
+}
+
+/** A unit that says what the transcript says, and nothing but to the bytes it was asked with. */
+function scripted(): Link & { readonly left: () => number } {
+  let at = 0;
+  return {
+    send: () => {
+      throw new Error('every message here is answered');
+    },
+    request: async (bytes, fits) => {
+      expect(hex(bytes)).toBe(transcript[at]?.bytes);
+      const reply = Uint8Array.from(transcript[at + 1]!.bytes.split(' '), (h) => parseInt(h, 16));
+      at += 2;
+      expect(fits(reply)).toBe(true);
+      return reply;
+    },
+    pause: async () => {},
+    left: () => transcript.length - at,
+  };
+}
+
+const unit = (options = {}) => modelLink(protocellModel(PROTOCELL_DRIVER, options));
+
+// (the first piece encoded reads cells' whole library, seconds on a busy machine)
+describe('pieces of cells sent to a microcell device (decision 192)', { timeout: 30_000 }, () => {
+  it('speaks word for word what microcell’s own receiver hears, and reads what it answers', async () => {
+    const link = scripted();
+    const room = await pieceRoom(link);
+    expect(room).toMatchObject({
+      receiving: false,
+      bytecode: takes.bytecode,
+      dictionary: parseInt(takes.dictionary, 16),
+      profile: 3,
+      voices: 16,
+      first: 8,
+      last: 127,
+      free: 800000,
+    });
+    expect(await pieceSlots(link)).toEqual([]);
+    const bass = piece('synthbass', 'Warm bass');
+    expect(await sendPiece(link, 8, bass)).toBeNull();
+    expect(await sendPiece(link, 9, piece('gm_kit'))).toBe('47 voices, and at most 16 are played');
+    expect(await sendPiece(link, 10, piece('clarinet'))).toBeNull();
+    const slots = await pieceSlots(link);
+    if (typeof slots === 'string') throw new Error(slots);
+    expect(slots.map((s) => [s.slot, s.name, s.size])).toEqual([
+      [8, 'Warm bass', bass.code.length],
+      [10, 'clarinet', piece('clarinet').code.length],
+    ]);
+    expect(await piecePlaying(link)).toMatchObject({
+      state: 'ready',
+      program: 8,
+      name: 'Warm bass',
+      knobs: [
+        { name: 'cutoff', nrpn: 0x110 },
+        { name: 'res', nrpn: 0x111 },
+      ],
+    });
+    expect(await readPieceBack(link, slots[0]!)).toEqual(bass.code);
+    expect(await erasePiece(link, 10)).toBeNull();
+    expect(await erasePiece(link, 3)).toMatch(/firmware’s own/);
+    expect(link.left()).toBe(2);
+  });
+
+  it('has a model that answers as the receiver does', () => {
+    const model = protocellModel(PROTOCELL_DRIVER);
+    for (let i = 0; i < transcript.length; i += 2) {
+      const asked = Uint8Array.from(transcript[i]!.bytes.split(' '), (h) => parseInt(h, 16));
+      if (asked[4] === 0x7c) continue; // (what plays is the player's, and in the transcript set by hand)
+      expect(model.receive(asked, 'config', '').map((e) => hex(e.bytes))).toEqual([transcript[i + 1]!.bytes]);
+    }
+  });
+
+  it('sends, chooses and names the knobs the instrument brought; turned, they stand where they were turned to', async () => {
+    const model = protocellModel(PROTOCELL_DRIVER, { building: 2 });
+    const link = modelLink(model);
+    expect(await sendPiece(link, 8, piece('ensemble_keys', 'Keys'))).toBeNull();
+    for (const m of chooseProgram(takes.bank, 8)) link.send(Uint8Array.from(m));
+    expect(await pieceReady(link, 8)).toEqual({
+      state: 'ready',
+      program: 8,
+      kit: false,
+      name: 'Keys',
+      why: '',
+      knobs: [
+        { name: 'bright', nrpn: 0x110, value: 8192 },
+        { name: 'bite', nrpn: 0x111, value: 3277 },
+      ],
+    });
+    for (const m of [
+      [0xb1, 99, 2],
+      [0xb1, 98, 16],
+      [0xb1, 6, 100],
+      [0xb1, 38, 100],
+    ])
+      link.send(Uint8Array.from(m));
+    // (its engine's part, channel 2 of its configuration port)
+    const now = await piecePlaying(link);
+    expect(typeof now !== 'string' && now.knobs[0]!.value).toBe((100 << 7) | 100);
+  });
+
+  it('sends a lost part again from where the device stands, and gives up on a silent one', async () => {
+    const kit = piece('ensemble_kit');
+    const link = unit({ dropPiece: 3 });
+    expect(await sendPiece(link, 8, kit, undefined, { part: 5, end: 5 })).toBeNull();
+    const slots = await pieceSlots(link);
+    expect(typeof slots !== 'string' && (await readPieceBack(link, slots[0]!))).toEqual(kit.code);
+    const silent: Link = { send: () => {}, request: async () => null, pause: async () => {} };
+    expect(await sendPiece(silent, 8, kit)).toMatch(/did not answer/);
+    expect(await sendPiece(unit({ dropPiece: 1 }), 8, kit, undefined, { part: 1, end: 1 })).toMatch(/not taken after 5 tries/);
+  });
+
+  it('lists more slots than one message holds, in order', async () => {
+    const link = unit();
+    const code = piece('clarinet').code;
+    for (let s = 127; s > 87; s--) expect(await sendPiece(link, s, { name: `Clarinet number ${s}`, code })).toBeNull();
+    const slots = await pieceSlots(link);
+    expect(typeof slots !== 'string' && slots.map((s) => s.slot)).toEqual(Array.from({ length: 40 }, (_, i) => 88 + i));
+  });
+
+  it('refuses before a byte is sent what its firmware doesn’t read, and says why', () => {
+    const p = piece('synthbass');
+    expect(pieceProblem(p, takes)).toBeNull();
+    expect(pieceProblem(p, { ...takes, bytecode: 1 })).toMatch(/bytecode 2, and its firmware reads 1/);
+    expect(pieceProblem(p, { ...takes, dictionary: '00000001' })).toMatch(/another version of cells/);
+    expect(pieceProblem({ ...p, profile: 4 }, takes)).toMatch(/profile 4/);
+  });
+
+  it('puts a piece where its name already is, else in the first empty slot', () => {
+    const slots = [
+      { slot: 8, size: 1, hash: 0, name: 'Bass' },
+      { slot: 10, size: 1, hash: 0, name: 'Cafe' },
+    ];
+    expect(slotFor('Café', slots, takes)).toBe(10);
+    expect(slotFor('Lead', slots, takes)).toBe(9);
+    expect(slotFor('Lead', slots, { first: 8, last: 8 })).toBeNull();
+    expect(pieceName('  Größe — “ß”  ')).toBe('Groe');
+    expect(pieceName('ŋ')).toBe('untitled');
+    expect(heldPiece(slots[0]!, Uint8Array.of(1))).toMatchObject({ slot: 'program-8', name: 'Bass', kind: 'data', ext: 'celb' });
+  });
+
+  it('encodes no page that isn’t an instrument, nor one that plays a recording', () => {
+    expect(encodeInstrument('nothing', 'x')).toHaveProperty('problem');
+    expect(encodeInstrument(page('synthbass').replace('s=saw', 's=sound(recordings/x)'), 'x')).toMatchObject({ problem: expect.stringContaining('recording') });
+  });
+});

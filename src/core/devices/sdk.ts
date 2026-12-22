@@ -50,3 +50,5 @@ export type { YamlValue } from '../format/yaml';
 export type { NamedControl } from '../midi/controls';
 export type { TrackSpec } from '../audio/tracks';
 export { decodeWav, readWavInfo } from '../wav';
+// a piece of cells' bytecode read, by a model that keeps some (decision 192)
+export { coreHeader, decodeCore } from '@yggi/cells';

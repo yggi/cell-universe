@@ -159,3 +159,21 @@ export const FIFTH_JACKS: readonly Jack[] = [
   jack('speaker', 'Speaker', 'built in', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's speaker; a click only in its first version`),
   jack('headphones', 'Headphones', '3.5 mm', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's jack`),
 ];
+
+// protocell's jacks (decision 192), as yggi/microcell devices/protocell (README.md "Wiring" and board.h @ 1152071) builds
+// them on a Waveshare ESP32-S3-Zero: USB MIDI of two cables, and a MAX98357A amplifier on I2S with a speaker on it, both of
+// its slots the same mono signal. Its serial MIDI (GPIO 5 and 6) is joined by a jumper for its hardware test, no jack yet.
+// Its sound path and USB were run on the owner's unit (2026-12-22); its slots read, not yet run.
+export const PROTOCELL_SOURCE = 'yggi/microcell devices/protocell @ 1152071';
+
+export const PROTOCELL_JACKS: readonly Jack[] = [
+  jack(
+    'usb',
+    'USB',
+    'USB-C',
+    [inp('midi'), outp('midi')],
+    `${PROTOCELL_SOURCE}, README.md: a USB MIDI device of two cables, "protocell" (its notes) and "protocell Config" (its configuration port)`,
+    { usb: true },
+  ),
+  jack('speaker', 'Speaker', 'on its amplifier', [outp('audio', 1)], `${PROTOCELL_SOURCE}, README.md "Wiring": a MAX98357A on I2S, mono, its speaker on the amplifier's terminals`),
+];
