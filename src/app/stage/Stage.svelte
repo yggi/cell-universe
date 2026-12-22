@@ -22,6 +22,8 @@
     isSoundEngine,
     type SoundGroup,
     TRANSPOSE_STEPS,
+    barSecondsOf,
+    nextBarAt,
     groupOf,
     groupOfPage,
     groupValues,
@@ -691,7 +693,7 @@
     if (!chainPlays(where) || !sameSplit(was, g)) return;
     liveTurn = JSON.stringify(perf);
     const { stages, values } = chainAt(where);
-    void revalueStage(where, playedAt(stages, n), $state.snapshot(values[n]) as StageValues).then((ok) => ok || void play());
+    void revalueStage(where, playedAt(stages, n), $state.snapshot(values[n]) as StageValues).then((ok) => ok || playAgain());
   }
 
   // the front panel (decision 190 step 6): the stages toggled onto it, kept on the play (`panel: true`, format 11), their
@@ -971,7 +973,7 @@
     if (!playsLive(key)) return Promise.resolve();
     liveTurn = JSON.stringify(perf);
     const now = $state.snapshot(perf) as Performance;
-    const go = () => turnLive(key, now, i, k.name, x, k.live && !swept).then((ok) => ok || void play());
+    const go = () => turnLive(key, now, i, k.name, x, k.live && !swept).then((ok) => ok || playAgain());
     clearTimeout(loadLater);
     if (k.live && !swept) return go();
     loadLater = setTimeout(go, 200);
@@ -1047,10 +1049,11 @@
     if (playing && !recording) void play();
   }
 
-  /** When a transposition made while it plays is heard (decision 160): the next note, the next lap's start, or that lap alone. */
+  /** When a transposition made while it plays is heard (decision 160, its bar the owner's ask of 2026-12-22): as soon as can be, the next bar, the next lap, or that lap alone. */
   const WHEN = [
-    { value: 'now' as const, label: 'Now', title: 'From the next note, and it stays' },
-    { value: 'next' as const, label: 'Next', title: 'From the next time round, and it stays' },
+    { value: 'now' as const, label: 'ASAP', title: 'From the next note not yet heard, and it stays' },
+    { value: 'bar' as const, label: 'Next bar', title: 'From the next bar, and it stays' },
+    { value: 'next' as const, label: 'Next loop', title: 'From the next time round, and it stays' },
     { value: 'once' as const, label: 'Once', title: 'The next time round alone, then back' },
   ];
   let transposeMode = $state<TransposeMode>('now');
@@ -1277,7 +1280,28 @@
     return play();
   }
 
-  async function play(record = false) {
+  /**
+   * Played again as changed where it can't change in place (the owner's ask, 2026-12-22): from where it plays, at its
+   * next bar, what plays now going on until then; from where Play starts it when it isn't playing. Never from the top.
+   */
+  let againLater: ReturnType<typeof setTimeout> | undefined;
+  function playAgain() {
+    clearTimeout(againLater);
+    const at = playback.playing(key) && !recording ? playback.at() : undefined;
+    if (at === undefined) return void play();
+    const bar = barSecondsOf(file, perf.tempo);
+    const lap = duration > 0 && perf.loop ? duration : 0;
+    const to = nextBarAt(at, bar, lap);
+    const start = lap > 0 && to >= lap ? 0 : to;
+    // (asked a little before the bar: a start takes about that long to be heard)
+    againLater = setTimeout(() => playback.playing(key) && void play(false, start), Math.max(0, (to - at) * 1000 - AGAIN_AHEAD));
+  }
+  /** How long before the bar a play started again is asked for, ms. */
+  const AGAIN_AHEAD = 150;
+  $effect(() => () => clearTimeout(againLater));
+
+  async function play(record = false, start = from) {
+    clearTimeout(againLater);
     problem = '';
     if (setupLine && setupLine.verdict !== 'clear') {
       problem = setupLine.says;
@@ -1285,7 +1309,7 @@
     }
     try {
       began = $state.snapshot(perf) as Performance;
-      await perform(file, perf, { key, title, from, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, played);
+      await perform(file, perf, { key, title, from: start, ...(page ? { page: page.name } : preset ? { page: preset.name } : {}) }, record, played);
       recording = record && playsLive(key);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -1339,7 +1363,7 @@
   const tempoTo = latest(async (now: Performance) => {
     clearTimeout(tempoLater);
     // (where it can't move in place, played again as changed once the slider settles)
-    if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(() => void play(), 200);
+    if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(playAgain, 200);
   });
   // a click on its beats (decision 187), off unless asked for: a line of cells' kit mixed into the text it plays from
   let click = $state(false);
@@ -1370,7 +1394,7 @@
     const snap = () => $state.snapshot(untrack(() => perf)) as Performance;
     // (stopped while the change settled: it stays stopped)
     const again = (live: typeof mixLive) => {
-      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || void play());
+      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || playAgain());
     };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
@@ -1401,7 +1425,7 @@
     lastFile = f;
     if (!untrack(() => playback.playing(key))) return;
     const t = setTimeout(() => {
-      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || void play());
+      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playAgain());
     }, 120);
     return () => clearTimeout(t);
   });
@@ -2028,7 +2052,7 @@
             title={click ? 'A click on every beat, its downbeat louder: tap to stop it' : 'Add a click on every beat of its meter, its downbeat louder'}
             onclick={() => {
               click = !click;
-              if (playback.playing(key)) void play();
+              if (playback.playing(key)) playAgain();
             }}
           >
             <Icon name="clock" />

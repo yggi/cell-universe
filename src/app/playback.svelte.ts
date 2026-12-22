@@ -4,6 +4,8 @@
 // a driver's slot) begin here; the transport in the shell's bar, a page's blocks and the agent read it. The loop is
 // what plays' own: each sound begins looping or not as its player says, and the transport's loop turns only it.
 
+import type { TransposeMode } from '../core';
+
 /** What a player hands over while it plays. */
 export interface Handle {
   stop(): void;
@@ -18,7 +20,7 @@ export interface Handle {
   /** Its speed moved to `rate` times the speed it began at, where the player can (decision 106): whether it moved. */
   retempo?(rate: number, from?: number): boolean;
   /** Its pitched parts moved by semitones while it plays, where the player can (decision 160). */
-  transpose?(by: number, mode: 'now' | 'next' | 'once'): { readonly from: number; readonly inMs: number; readonly backInMs?: number };
+  transpose?(by: number, mode: TransposeMode): { readonly from: number; readonly inMs: number; readonly backInMs?: number };
 }
 
 /** What plays now, as the transport says it. */
@@ -100,7 +102,7 @@ class Playback {
   }
 
   /** What plays under this key transposed as it plays (decision 160): when that is heard, or nothing where it can't be. */
-  transpose(key: string, by: number, mode: 'now' | 'next' | 'once'): { readonly from: number; readonly inMs: number; readonly backInMs?: number } | undefined {
+  transpose(key: string, by: number, mode: TransposeMode): { readonly from: number; readonly inMs: number; readonly backInMs?: number } | undefined {
     return this.playing(key) ? this.#handle?.transpose?.(by, mode) : undefined;
   }
 

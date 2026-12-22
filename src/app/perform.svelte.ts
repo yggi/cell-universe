@@ -47,6 +47,7 @@ import {
   type Voicing,
   type YamlValue,
   audioPartsOf,
+  barSecondsOf,
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
@@ -1342,7 +1343,7 @@ export async function perform(
     };
     const playing = playParts(
       out,
-      { ...said, kind: 'performance', through: where(used), loop: p.loop },
+      { ...said, kind: 'performance', through: where(used), loop: p.loop, bar: barSecondsOf(file, p.tempo) },
       lap,
       [],
       scoreBpm(file.tempos[0]?.micros, p.tempo),

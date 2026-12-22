@@ -51,7 +51,7 @@ const voiceOf = (perform, n) => perform.locator('.ons .chooser-trigger').nth(n);
 // a stage's knob (a cell-ui knob, role slider) turned by its keys to a share, a hundredth a press: 0 to 1 as 0 to 100
 /** The transport's Loop set on or off, whatever it was: a score loops by default, as cells loops a piece (decision 190). */
 async function loopSet(scope, on) {
-  const loop = scope.getByRole('button', { name: 'Loop' });
+  const loop = scope.getByRole('button', { name: 'Loop', exact: true });
   if (((await loop.getAttribute('aria-pressed')) === 'true') !== on) await loop.click();
 }
 const turnTo = async (knob, x) => {
@@ -846,7 +846,7 @@ try {
       .catch(() => fail.push('Zelluläre Aktivität has no Perform'));
     await chooseIn(perform, voiceOf(perform, 2), 'Synth');
     // (a loop plays from its notes, decision 154: the loop an earlier step left on let go)
-    const loop = perform.getByRole('button', { name: 'Loop' });
+    const loop = perform.getByRole('button', { name: 'Loop', exact: true });
     if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
@@ -906,7 +906,7 @@ try {
       .getByRole('button', { name: 'Play', exact: true })
       .waitFor({ timeout: 15000 })
       .catch(() => fail.push('the melody has no Perform'));
-    const loop = perform.getByRole('button', { name: 'Loop' });
+    const loop = perform.getByRole('button', { name: 'Loop', exact: true });
     if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
     for (const clicked of [false, true]) {
       if (clicked) await perform.getByRole('button', { name: 'Click', exact: true }).click();
@@ -919,6 +919,18 @@ try {
       else if (!/its player of cells/.test(await how.innerText())) fail.push('the melody says it plays from a text of its own');
       await page.waitForTimeout(1000);
     }
+    // (the click added as it plays: played again from where it plays, at its next bar, never from the top; the owner's ask of 2026-12-22)
+    const [, m, sec] =
+      (
+        await page
+          .locator('header.bar .readhead .num')
+          .first()
+          .innerText()
+          .catch(() => '')
+      ).match(/(\d+):(\d+)/) ?? [];
+    const heard = Number(m) * 60 + Number(sec);
+    console.log(`  (the melody with its click: its readhead at ${heard} s)`);
+    if (!(heard >= 2)) fail.push(`the melody played again from the top as its click was added: its readhead at ${heard} s`);
     await perform.getByRole('button', { name: 'Click', exact: true }).click();
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
