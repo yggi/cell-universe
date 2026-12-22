@@ -11,6 +11,8 @@
     auditionYaml,
     eventEngineOf,
     eventFace,
+    groupOfPage,
+    groupPage,
     linkTo,
     madeScorePages,
     parametersOf,
@@ -18,6 +20,7 @@
     scorePartsOf,
     withKey,
     writeMidi,
+    type EventGroup,
     type ItemPage,
     type MidiFile,
     type Performance,
@@ -46,6 +49,7 @@
   import { PickButton } from '../ui/pick';
   import { listPick, pageChoice } from './pick.svelte';
   import Icon from './Icon.svelte';
+  import GroupFace from './stage/GroupFace.svelte';
 
   let { page }: { page: ItemPage } = $props();
 
@@ -166,6 +170,39 @@
       if (turned.for === p.name) turned = { for: '', values: {} };
     });
   }
+  // a group's page (decision 193): its split, its parts and its Merge changed on its face, kept once the hand rests
+  let held = $state.raw<{ readonly for: string; readonly group: EventGroup } | undefined>();
+  const group = $derived(engine?.id !== 'arrange' ? undefined : held?.for === page.name ? held.group : groupOfPage(page.meta));
+  let groupResting: ReturnType<typeof setTimeout> | undefined;
+  /** The keys the score it runs over plays, for its keyboard. */
+  const played = $derived.by((): readonly [number, number] => {
+    const keys = result?.file.notes.map((n) => n.key) ?? [];
+    return keys.length ? [Math.min(...keys), Math.max(...keys)] : [48, 71];
+  });
+  function setGroup(g: EventGroup) {
+    const p = page;
+    held = { for: p.name, group: g };
+    clearTimeout(groupResting);
+    groupResting = setTimeout(() => {
+      const own = groupPage(g);
+      void editPage(
+        'Saving…',
+        p,
+        (t) => {
+          let text = t;
+          for (const [k, v] of Object.entries(own)) {
+            const next = withKey(text, k, v);
+            if ('problem' in next) return next;
+            text = next.text;
+          }
+          return { text };
+        },
+        `${p.title}: its parts changed.`,
+      ).finally(() => {
+        if (held?.group === g) held = undefined;
+      });
+    }, REST_MS);
+  }
   const sayOf = (name: string): string => {
     const p = face?.params.find((x) => x.name === name);
     return p ? `${p.label} ${typeof p.value === 'boolean' ? (p.value ? 'on' : 'off') : String(p.value)}` : name;
@@ -219,10 +256,13 @@
     {:else if engine}
       <p class="soft">
         {engine.label}: {engine.about}
-        {#if engine.piece}It plays as the cells piece its parameters write, in cells' worker; <em>Write it in cells</em> makes that piece a page to change.{:else}It runs here, note
-          for note: over a score as over the keys, and in a setup's chain between them and an instrument or a device.{/if}
+        {#if group}Put in a play it is a group of that play’s own, its parts changed there from then on.{:else if engine.piece}It plays as the cells piece its parameters write, in
+          cells' worker; <em>Write it in cells</em> makes that piece a page to change.{:else}It runs here, note for note: over a score as over the keys, and in a setup's chain
+          between them and an instrument or a device.{/if}
       </p>
-      {#if face}
+      {#if group}
+        <GroupFace {group} label={page.title} range={played} onchange={setGroup} />
+      {:else if face}
         <Face
           {face}
           label={page.title}

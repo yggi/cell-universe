@@ -1,6 +1,6 @@
-# The library's format, version 11
+# The library's format, version 12
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), and groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -253,6 +253,29 @@ Events, then an instrument, then audio, each stage optional but the instrument.
 A chain is written whole where it is used (a map, **inline**), or as a page of kind `chain` named by a link; the keys are the same.
 
 A **stage** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults; and from version 11 `panel: true` where its controls stand on the front panel ([decision 190](decisions/190-the-stage-as-a-rack-and-a-ministage.md)), drawn there in the order the notes go through the play and numbered as slots a controller learned turns.
+A stage of `events` may also be a **group** (version 12, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md)): notes split into parts, each through stages of its own, and made one again.
+
+```yaml
+events:
+  - split: { engine: arrange, values: { by: range, at: [60] } }
+    parts:
+      - {}
+      - events: ['[[processors/seed/arpeggiator]]']
+    join: { engine: merge, values: { same: once, atOnce: all } }
+```
+
+(drawn on fewer lines here than the page writes it, whose maps are blocks)
+
+| Key     | Value                                                                                                                                                                                                                                                                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `split` | `engine: arrange` and its `values`: `by`, one of `range` (by key), `velocity`, `drum` or `copy` (every note to every part); `at`, for `range` and `velocity` where each part but the first begins, rising, one fewer than the parts; `drums`, for `drum` the keys each part but the last takes, a list each. A note no part names goes to the last |
+| `parts` | 2 to 8 maps, each its `events`, up to 3 stages, a group among them again at most 4 deep; an empty map passes its notes as they are                                                                                                                                                                                                                 |
+| `join`  | `engine: merge` and its `values`: `same`, `once` (a key parts strike together is struck once; struck again while it sounds, it starts anew) or `both`; `atOnce`, `all` or `newest` (one note at a time, the highest of those struck together)                                                                                                      |
+
+A group that can't be read, with one part or another split, is passed by as any stage is.
+Merge stands on its own too, `engine: merge`, over the one part that reaches it.
+A processor's page of engine `arrange` is a group to start from: its split's values its `parameters`, its `parts` and `join` beside them; put in a play from the pick window it is copied into the chain, linked from a chain it plays as its page has it.
+
 The transposition is such a stage, `engine: transpose` with `semitones` (−48 to 48) and `drums` (`keep`, a part of drums left on its keys, or `move`): no key of its own anywhere.
 
 | Key          | Value                                                                                                                                                                                                                                                      |
@@ -385,9 +408,14 @@ mix:
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)) and `.heads/` its cache of the first second of recipes only their whole can give ([decision 121](decisions/121-a-recordings-head-plays-at-once.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list. `.history/` is the one that is the library's own ([decision 176](decisions/176-the-librarys-history-kept-in-history.md)): its history, a JSON line a change or a moment in a file a month (`2026-12.jsonl`), synced with a folder mirror, never read as pages.
 
+## From version 11
+
+`migrateLibrary` writes a library of version 11 as version 12 by its library page alone: no page of version 11 changes.
+Version 12 adds a group among a chain's events; a reader of version 11 passes a group by and writes a play whole from what it reads, so it would drop its parts, which is why it is a version.
+
 ## From version 10
 
-`migrateLibrary` writes a library of version 10 as version 11 by its library page alone: no page of version 10 changes.
+From version 10 to 11 the library page alone changes too: no page of version 10 does.
 Version 11 adds a stage's `panel: true` and a setup control's `slot`; a reader of version 10 writes a play or a setup whole from what it reads, so it would drop both, which is why it is a version.
 
 ## From version 9

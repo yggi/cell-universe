@@ -6,6 +6,7 @@
  * only the first); its audio processors are kept and said, not played, until step 7. Pure.
  */
 import { STAGE_MOST, engineOfStage, type StageValues } from '../format/play';
+import { ARRANGE_STAGE, groupOf, groupValues } from '../events/arrange';
 import { eventEngineOf } from '../events/processors';
 import type { Performance, Voicing } from './performance';
 
@@ -33,6 +34,8 @@ export interface Rig {
 export interface RigKnows {
   readonly title: (page: string) => string | undefined;
   readonly isEvents: (page: string) => boolean;
+  /** A page that is a group (an Arrange's, decision 193), as its stage's values; undefined for any other. */
+  readonly group?: (page: string) => StageValues | undefined;
 }
 
 /** A voicing's event processors in order: its `events` where it has several, else its `through`. */
@@ -50,17 +53,32 @@ export function rigOf(p: Performance, knows: RigKnows): Rig {
     const engine = engineOfStage(e);
     return engine === undefined ? knows.title(e) : eventEngineOf(engine)?.label;
   };
+  /** A stage as it can run, or none, what stops it said: a group's own stages alike, a page that is a group run as one. */
+  const standing = (
+    x: { readonly stage: string; readonly values: StageValues | undefined },
+    part: string,
+    seen: readonly string[] = [],
+  ): { stage: string; values: StageValues | undefined }[] => {
+    const e = x.stage;
+    const t = title(e);
+    const named = engineOfStage(e) !== undefined;
+    if (t === undefined) return (void problems.add(`${named ? `No engine ${engineOfStage(e)} here` : `${e} is not in the library`}: ${part} plays without it`), []);
+    if (!named && !knows.isEvents(e)) return (void problems.add(`${t} is no processor of events: ${part} plays without it`), []);
+    if (seen.includes(e)) return (void problems.add(`${t} is a part of itself: ${part} plays without it there`), []);
+    const held = e === ARRANGE_STAGE ? x.values : named ? undefined : knows.group?.(e);
+    if (e !== ARRANGE_STAGE && !held) return [x];
+    const g = groupOf(held);
+    const parts = g.parts.map((q) => {
+      const kept = q.stages.flatMap((stage, i) => standing({ stage, values: q.values?.[i] }, part, named ? seen : [...seen, e]));
+      return { stages: kept.map((k) => k.stage), values: kept.map((k) => k.values) };
+    });
+    return [{ stage: ARRANGE_STAGE, values: groupValues({ ...g, parts }) }];
+  };
   const lanes = p.voicings.map((v, at): RigLane => {
     const named = eventsOfVoicing(v);
     if (named.length > STAGE_MOST) problems.add(`${v.part} names ${named.length} processors of events: the first ${STAGE_MOST} play`);
     const all = [...own.map((stage, i) => ({ stage, values: p.eventValues?.[i] })), ...named.slice(0, STAGE_MOST).map((stage, i) => ({ stage, values: v.eventValues?.[i] }))];
-    const kept = all.filter(({ stage: e }) => {
-      const t = title(e);
-      if (t === undefined)
-        return void problems.add(`${engineOfStage(e) !== undefined ? `No engine ${engineOfStage(e)} here` : `${e} is not in the library`}: ${v.part} plays without it`);
-      if (engineOfStage(e) === undefined && !knows.isEvents(e)) return void problems.add(`${t} is no processor of events: ${v.part} plays without it`);
-      return true;
-    });
+    const kept = all.flatMap((x) => standing(x, v.part));
     const events = kept.map((x) => x.stage);
     const values = kept.map((x) => x.values);
     const audio = [...(v.audio ?? [])];

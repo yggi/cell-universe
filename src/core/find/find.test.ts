@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ARRANGE_STAGE } from '../events/arrange';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from '../perform/performance';
 import type { Candidate } from './candidates';
@@ -43,6 +44,7 @@ describe('finding what to pick (decision 191)', () => {
       'voice:2:1',
       'events:every',
       'events:0:0',
+      'events:1:9',
       'events:2:1',
       'audio:0:0',
       'audio:1:9',
@@ -74,6 +76,9 @@ describe('finding what to pick (decision 191)', () => {
     const f = find(index, { text: '' }, scope);
     const arp = f.rows.find((r) => r.c.id === 'processors/arp')!;
     expect(arp.places.map((s) => s.id)).toEqual(['events:0:0', 'events:2:1']);
+    // (a part of drums takes what splits and joins notes alone, decision 193)
+    const arrange = indexOf([{ id: ARRANGE_STAGE, kind: 'events', title: 'Arrange', tags: [], source: 'computer' }]);
+    expect(find(arrange, { text: '' }, scope).rows[0]!.places.map((s) => s.id)).toContain('events:1:9');
     const events = fieldScope(
       scope.slots.find((s) => s.id === 'events:0:0')!,
       scope,

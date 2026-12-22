@@ -1,6 +1,7 @@
 // An instrument's or a processor's page used in a play that exists (decision 190 step 5): the slots of the play it fits,
 // and the play with it put in one. An instrument takes a part's voice; a processor of events goes on a part's chain or on
 // every part's; a processor of audio on a part's sound or on the main chain. Nothing here reads the library.
+import type { StageValues } from '../format/play';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
 import { audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
@@ -67,15 +68,22 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
  * more layer of a part (its part's processors of events with it), a processor last on its chain (every part's, a
  * part's, a live part's `events-of:<name>`, a part's sound, the master, an audio part's `audio-of:<name>`), a recording
  * (or `input`, this computer's first two inputs) as an audio part, an output. Unchanged where the place takes it not.
+ * `values`: what a processor of events of the play's own or a part's is set to there (a group, its parts; decision 193).
  */
-export function addInSlot(p: Performance, slot: string, id: string): Performance {
+export function addInSlot(p: Performance, slot: string, id: string, values?: StageValues): Performance {
   const [kind, ...rest] = slot.split(':');
   const at = rest.join(':');
   if (kind === 'voice') {
     if (p.voicings.some((v) => v.part === at && v.to === id)) return p;
     return withEvents({ ...p, voicings: [...p.voicings, { part: at, to: id }] }, at, eventsOfPart(p, at));
   }
-  if (kind === 'events' || kind === 'audio') return putInSlot(p, slot, { kind, name: id });
+  if (kind === 'events' || kind === 'audio') {
+    const next = putInSlot(p, slot, { kind, name: id });
+    if (kind !== 'events' || !values) return next;
+    const set = (stages: readonly string[], was: readonly (StageValues | undefined)[] | undefined) => stages.map((s, i) => (s === id ? values : was?.[i]));
+    if (at === 'every') return { ...next, eventValues: set(next.events ?? [], next.eventValues) };
+    return { ...next, voicings: next.voicings.map((v) => (v.part === at ? { ...v, eventValues: set(eventsOfPart(next, at), v.eventValues) } : v)) };
+  }
   if (kind === 'events-of')
     return withLiveParts(
       p,
