@@ -6,10 +6,11 @@
 import { groupHex } from '@yggi/cell-ui/dsp';
 import { channelsFor, type Driver } from '../devices/driver';
 import { anchorsOf } from '../devices/jacks';
-import type { StageProgram, StageStrip } from '../devices/stage';
+import type { StagePart, StageProgram, StageStrip } from '../devices/stage';
+import { valueWords } from '../devices/state';
 import { isHost } from '../format/library';
 import type { Wire } from '../setups/setup';
-import type { GraphPart, GraphVoice, StageGraphIn } from './stage-graph';
+import type { GraphPart, GraphStage, GraphVoice, StageGraphIn } from './stage-graph';
 
 /** What is known of the device and of the setup it stands in. */
 export interface DeviceStageKnows {
@@ -20,6 +21,10 @@ export interface DeviceStageKnows {
   /** The channels its page sets for its parts, by part id. */
   readonly channels?: Readonly<Record<string, unknown>>;
   readonly wires: readonly Wire[];
+  /** What a part's processor is, where its own piece says more than the choice of it, by part. */
+  readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
+  /** What the device keeps in program slots of its own, by the parameter that chooses them: names no driver knows. */
+  readonly programs?: Readonly<Record<string, Readonly<Record<number, string>>>>;
   /** What the device at a wire's end is called. */
   readonly title: (end: string) => string;
 }
@@ -35,7 +40,7 @@ function programNow(d: Driver, p: StageProgram, k: DeviceStageKnows): { readonly
   const assumed = known === undefined;
   if (p.last !== undefined && parameter.domain.kind === 'range') {
     const program = Math.round((value / parameter.domain.hi) * p.last);
-    return { program, name: p.names?.[program] ?? `slot ${program}`, assumed };
+    return { program, name: p.names?.[program] ?? k.programs?.[p.parameter]?.[program] ?? `slot ${program}`, assumed };
   }
   const label = parameter.domain.kind === 'choice' ? [...parameter.domain.choices].reverse().find((c) => c.from <= value)?.label : undefined;
   return { program: value, name: label ?? String(value), assumed };
@@ -57,6 +62,14 @@ function amountOf(d: Driver, parameters: readonly (string | undefined)[], k: Dev
   if (shares.every((x) => x === undefined)) return { note: parameters.some((p) => p !== undefined) ? 'not read' : 'not told' };
   if (shares.length === 1) return { level: shares[0]! };
   return { note: shares.map((x) => (x === undefined ? '–' : Math.round(x * 100))).join(' · ') };
+}
+
+/** The processor a part's notes pass now, as a stage of its events; none where it is off, or nothing told it and it ships so. */
+function processorOf(d: Driver, p: StagePart, k: DeviceStageKnows): GraphStage[] {
+  const parameter = d.parameters?.find((x) => x.id === p.processor?.parameter);
+  const value = parameter && (k.value(parameter.id) ?? parameter.initial);
+  if (!parameter || value === undefined || value === p.processor!.none) return [];
+  return [{ name: parameter.id, title: k.processors?.[p.id]?.title ?? valueWords(parameter, value), sub: k.processors?.[p.id]?.sub ?? 'before its instrument' }];
 }
 
 /** A part's strips as one row of the mixer: their level, or a word on it. */
@@ -121,7 +134,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
         label: p.label,
         colour: groupHex(i),
         from: { kind: 'score', ...(p.note ? { note: p.note } : p.label === `Channel ${channel}` ? {} : { note: `ch ${channel}` }) },
-        events: [],
+        events: processorOf(d, p, k),
         voices: [voice],
         audio: [],
         strip: stripOf(d, p.strips, k),

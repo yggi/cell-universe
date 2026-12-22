@@ -1,0 +1,148 @@
+/**
+ * The sequence of a sequencer written in cells, read as steps and written back: cells' own Sequencer holds a step's note,
+ * velocity, gate, chance and ratchet each in a braid left free (its decision 143, `docs/language/processors.md`
+ * @ v0.40.1), a device its core, whose cells have lost their names. So each braid is known by what the compiled piece
+ * does with it (the line whose length, chance and strikes other lines give is the notes), never by its name, and is
+ * rewritten in its place by cells (`withHeld`). A piece written otherwise has no steps to show, and why is said. Pure.
+ */
+import { compileSource } from '@yggi/cells';
+import { controlsOf, withHeld, type Control } from '@yggi/cells/edit';
+import type { FaceParam } from '../perform/face';
+import type { Step } from '../perform/steps';
+
+/** The most steps a sequence is given here, as many as fifth's. */
+export const STEPS_MOST = 32;
+
+export interface Sequence {
+  readonly steps: readonly Step[];
+  /** Steps a beat. */
+  readonly rate: number;
+  /** Its other controls that are numbers (its rate, swing and transposition), by their place among the piece's. */
+  readonly params: readonly FaceParam[];
+}
+
+type Compiled = ReturnType<typeof compileSource>;
+type Cell = Compiled['cells'] extends ReadonlyMap<string, infer C> ? C : never;
+
+interface Read {
+  readonly compiled: Compiled;
+  readonly controls: readonly Control[];
+  readonly notes: Lane;
+  readonly gate?: Lane;
+  readonly chance?: Lane;
+  readonly ratchet?: Lane & { readonly name: string };
+  readonly velocity?: Lane;
+  readonly rate: number;
+}
+interface Lane {
+  readonly control: Control;
+  /** A value a step; null, a rest. */
+  readonly values: readonly (number | null)[];
+}
+
+/** A braid's steps one by one; undefined where it is written as steps can't show (a chord, a tie, a subsequence, a choice). */
+function laneOf(c: Cell | undefined, controls: readonly Control[]): Lane | undefined {
+  const control = controls.find((x) => x.cell === c?.name && x.key === 'braid' && x.written);
+  if (!c || !control || !Array.isArray(c.units)) return undefined;
+  const values: (number | null)[] = [];
+  for (const u of c.units) {
+    const plain = u.subdivide === 1 && u.elongate === 1;
+    if (!plain || (u.atom.kind !== 'note' && u.atom.kind !== 'rest') || (u.atom.kind === 'note' && u.atom.alter !== 0)) return undefined;
+    const value = u.atom.kind === 'note' ? u.atom.value : null;
+    for (let i = 0; i < u.repeat; i++) values.push(value);
+  }
+  return values.length ? { control, values } : undefined;
+}
+
+function read(text: string): Read | { readonly problem: string } {
+  const compiled = compileSource(text);
+  if (!compiled.ok) return { problem: 'cells can’t read it' };
+  const controls = controlsOf(compiled, text);
+  const cells = [...compiled.cells.values()];
+  const of = (name: string | undefined) => laneOf(name === undefined ? undefined : compiled.cells.get(name), controls);
+  // the notes: a braid left free that steps, and that no other line reads as its length, chance, strikes or level
+  const free = cells.filter((c) => c.step && controls.some((x) => x.cell === c.name && x.key === 'braid'));
+  const lines = free.filter((c) => c.chanceFrom !== undefined || c.paramCells?.legato || c.units.some((u) => u.subdivideBy !== undefined));
+  if (lines.length !== 1) return { problem: lines.length ? 'it has more than one line of notes' : 'it has no steps left free' };
+  const line = lines[0]!;
+  const notes = laneOf(line, controls);
+  if (!notes) return { problem: 'its notes are written in a way steps don’t show (a chord, a tie or a choice)' };
+  const strikes = [...new Set(line.units.flatMap((u) => (u.subdivideBy === undefined ? [] : [u.subdivideBy])))];
+  if (strikes.length > 1) return { problem: 'its steps are struck by more than one count' };
+  const driver = (c: Cell) => (c.step && 'driver' in c.step ? c.step.driver : undefined);
+  const velocity = free.find((c) => c !== line && c.map && driver(c) === driver(line));
+  const [gate, chance, ratchet, level] = [of(line.paramCells?.legato?.factors[0]), of(line.chanceFrom), of(strikes[0]), laneOf(velocity, controls)];
+  return {
+    compiled,
+    controls,
+    notes,
+    ...(gate ? { gate } : {}),
+    ...(chance ? { chance } : {}),
+    ...(ratchet ? { ratchet: { ...ratchet, name: strikes[0]! } } : {}),
+    ...(level ? { velocity: level } : {}),
+    rate: line.rate,
+  };
+}
+
+/** What a control that is a number is called: what it sets, in a performer's word. */
+const nameOf = (c: Control): string => (c.key === 'by' ? 'rate' : c.key === 'value' && c.lo < 0 && c.hi > 0 ? 'transpose' : c.key);
+/** A rate is a whole number of steps a beat: anything between steps off the grid. */
+const stepOf = (c: Control): number => (c.key === 'by' ? 1 : c.key === 'swing' ? 0.01 : c.step);
+
+/** A piece's sequence, or why it has none to show. */
+export function sequenceOf(text: string): Sequence | { readonly problem: string } {
+  const r = read(text);
+  if ('problem' in r) return r;
+  const n = Math.max(...[r.notes, r.gate, r.chance, r.ratchet, r.velocity].map((l) => l?.values.length ?? 1));
+  const at = (l: Lane | undefined, i: number, rest: number) => l?.values[i % l.values.length] ?? rest;
+  for (const l of [r.notes, r.gate, r.chance, r.ratchet, r.velocity]) if (l && n % l.values.length) return { problem: 'its lanes come round at lengths of their own' };
+  return {
+    steps: Array.from({ length: n }, (_, i) => ({
+      note: r.notes.values[i % r.notes.values.length]!,
+      velocity: at(r.velocity, i, 1),
+      gate: at(r.gate, i, 1),
+      chance: at(r.chance, i, 0),
+      repeats: at(r.ratchet, i, 1),
+    })),
+    rate: r.rate,
+    params: r.controls
+      .filter((c) => c.scale !== 'text' && c.written)
+      .map((c) => ({
+        name: String(c.index),
+        label: nameOf(c),
+        domain: { kind: 'range', lo: c.lo, hi: c.hi, step: stepOf(c), ...(c.unit ? { unit: c.unit } : {}) },
+        value: c.value,
+        rest: nameOf(c) === 'transpose' ? 0 : c.value,
+      })),
+  };
+}
+
+const number = (x: number): string => String(Number(x.toFixed(3))).replace(/^(-?)0\./, '$1.');
+
+/** A piece with its steps, and any of its controls, set: the rest as it is written. */
+export function withSequence(text: string, set: { readonly steps?: readonly Step[]; readonly params?: Readonly<Record<string, number>> }): string {
+  const r = read(text);
+  if ('problem' in r) return text;
+  const held = new Map<number, number | string>();
+  const { steps } = set;
+  if (steps?.length) {
+    // (a hit reads its count of strikes at the step, as cells writes a sequencer's: decision 143)
+    const hit = r.ratchet ? `*&${r.ratchet.name}?` : '?';
+    const lane = (l: Lane | undefined, of: (s: Step) => number) => l && held.set(l.control.index, steps.map((s) => number(of(s))).join(' '));
+    held.set(r.notes.control.index, steps.map((s) => (s.note === null ? '~' : `${number(s.note)}${hit}`)).join(' '));
+    lane(r.gate, (s) => s.gate);
+    lane(r.chance, (s) => s.chance);
+    lane(r.ratchet, (s) => s.repeats);
+    lane(r.velocity, (s) => s.velocity);
+  }
+  for (const [index, value] of Object.entries(set.params ?? {})) held.set(Number(index), value);
+  return withHeld(text, r.compiled, held);
+}
+
+/** As many steps as asked: fewer cut from the end, more the sequence come round again, as it is heard. */
+export const stepsLong = (steps: readonly Step[], n: number): Step[] =>
+  steps.length ? Array.from({ length: Math.max(1, Math.min(STEPS_MOST, Math.round(n))) }, (_, i) => steps[i % steps.length]!) : [];
+
+/** The step heard where the clock stands, in ticks since its start, 24 a beat; undefined while it stands. */
+export const stepAt = (s: Pick<Sequence, 'steps' | 'rate'>, ticks: number | undefined): number | undefined =>
+  ticks === undefined || !s.steps.length ? undefined : Math.floor((ticks / 24) * s.rate + 1e-6) % s.steps.length;

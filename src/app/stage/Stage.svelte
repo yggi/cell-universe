@@ -1669,7 +1669,7 @@
     }));
     return stageGraphOf({
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
-      every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...stagedAt('events:play')],
+      every: [...(perf.transpose || transposeShown ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose ?? 0) }] : []), ...stagedAt('events:play')],
       // (in the columns' order, a group's parts together)
       parts: [...scored, ...audio, ...live].sort((a, b) => (columnFor.get(a.id)?.at ?? 0) - (columnFor.get(b.id)?.at ?? 0)),
       groups: mixGroups.map((g) => ({
@@ -1759,7 +1759,7 @@
     if (a) changeAudioPart(a.name, { stages: [...next] });
   };
   /** A place's index among its chain's stages as kept: the graph counts the play's own Transpose first, where it is set. */
-  const keptIndex = (at: ChainPlace) => (at.chain === 'every' ? at.index - (perf.transpose ? 1 : 0) : at.index);
+  const keptIndex = (at: ChainPlace) => (at.chain === 'every' ? at.index - (perf.transpose || transposeShown ? 1 : 0) : at.index);
   /** What a "+" on a wire offers: processors of events or of audio as fit there, those not on its chain; none where the table offers none. */
   const graphOffers = (at: ChainPlace): readonly { readonly value: string; readonly title: string }[] => {
     const on = chainOf(at);
@@ -1794,15 +1794,24 @@
     if (at.chain === 'events') return partOf(at.part) ? { where: `events:${at.part}`, n: at.index } : undefined;
     return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
   };
-  let mixerOpen = $state(false);
-  /** The group whose strips are open on the graph, by its node. */
-  let busOpen = $state<string>();
+  /** The node whose face is open under the graph (decision 200), by id: one at a time; none, that of the stage opened on the table. */
+  let nodeOpen = $state<string>();
+  const stageOpened = (n: GraphNode) => {
+    const pl = n.at && placeOf(n.at);
+    return !!pl && opened?.where === pl.where && opened.n === pl.n;
+  };
+  const graphOpened = (n: GraphNode) => (nodeOpen === undefined ? stageOpened(n) : nodeOpen === n.id);
   const graphOpen = (n: GraphNode) => {
-    if (n.kind === 'mix') return void (mixerOpen = !mixerOpen);
-    if (n.kind === 'bus') return void (busOpen = busOpen === n.id ? undefined : n.id);
+    if (graphOpened(n)) {
+      if (stageOpened(n)) opened = null;
+      return void (nodeOpen = undefined);
+    }
+    nodeOpen = n.id;
     const pl = n.at && placeOf(n.at);
     const name = n.at && chainOf(n.at)[keptIndex(n.at)];
-    if (pl && name) openStage(pl.where, pl.n, name);
+    opened = pl && name ? { where: pl.where, n: pl.n, name } : null;
+    // (turned through nothing, it stays while its face is open)
+    if (n.at?.chain === 'every' && !pl) transposeShown = true;
   };
   /** A stage dragged in the graph may move: any but the page's own and the play's Transpose. */
   const graphCanMove = (n: GraphNode) => !!n.at && !n.subject && keptIndex(n.at) >= 0;
@@ -1826,9 +1835,8 @@
     const put = chainAt(at.where).stages.indexOf(name);
     if (put >= 0) setValuesAt(at.where, put, () => here);
   };
-  /** Whether a node has a face to open: the mixer's strips, a processor of audio's, or one of events written in cells. */
-  const graphCanOpen = (n: GraphNode) => {
-    if (n.kind === 'mix' || n.kind === 'bus') return true;
+  /** Whether a stage has controls where it is used: a processor of audio's, a group's, or one of events written in cells. */
+  const hasControls = (n: GraphNode) => {
     const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
     if (!name) return false;
     return (
@@ -1840,12 +1848,13 @@
       (engineOfStage(name) === undefined && !!(pageNamed(name) as ItemPage | undefined)?.cells)
     );
   };
-  const graphOpened = (n: GraphNode) => {
-    if (n.kind === 'mix') return mixerOpen;
-    if (n.kind === 'bus') return busOpen === n.id;
-    const pl = n.at && placeOf(n.at);
-    return !!pl && opened?.where === pl.where && opened.n === pl.n;
-  };
+  /** The voices a node of instruments stands for: its own, or a device's, each with its part. */
+  const voicesAt = (n: GraphNode) =>
+    n.kind === 'instrument' && n.voice !== undefined
+      ? perf.voicings.flatMap((v, i) => (String(i) === n.voice ? [{ v, i }] : []))
+      : n.kind === 'device'
+        ? perf.voicings.flatMap((v, i) => (n.rows?.some((r) => r.part === v.part) && targetOf(v.to)?.device === n.page ? [{ v, i }] : []))
+        : [];
   const graphHref = (name: string) => {
     const p = pageNamed(name);
     return engineOfStage(name) === undefined && p ? pageHref(p) : undefined;
@@ -1986,6 +1995,66 @@
     </button>
     {@render panelToggle(where, n, name)}
   {/if}
+{/snippet}
+
+{#snippet transposeControls()}
+  <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
+  {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
+  <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
+{/snippet}
+
+{#snippet voiceControls(v: Voicing, i: number, p: ScorePart)}
+  <div class="stage-face voice-face">
+    <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
+      {#snippet after(f)}
+        {@const dk = deviceKnob(v.to, f.name)}
+        {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
+        {#if !dk?.choices && v.sweeps?.[f.name]}
+          {@const w = v.sweeps[f.name]!}
+          <button
+            type="button"
+            class="ghost learn swept"
+            aria-label="{p.label}: {f.name} swept; let its sweep go"
+            title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
+              Math.max(...w.values) * 100,
+            )} %. Turning it takes it back; click to let the sweep go."
+            onclick={() => letGo(i, v, f.name)}
+          >
+            swept ×
+          </button>
+        {/if}
+        {#if !dk?.choices}<button
+            type="button"
+            class="ghost learn"
+            class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
+            aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
+            aria-label="{p.label}: {learnTitle(v.to, k)}"
+            title={learnTitle(v.to, k)}
+            onclick={() => learnClick(v.to, k)}
+          >
+            {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
+          </button>{/if}
+        {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}> × </button>{/if}
+      {/snippet}
+    </Face>
+    {#if targetOf(v.to)?.knobs?.length}
+      {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
+      {#if left.length}
+        <select
+          class="ghost small"
+          aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
+          title="Its driver's sound parameters on this voice, its patch first, each sent as its maker documents it, then the controls learned on its device's page"
+          onchange={(e) => {
+            addDeviceKnob(i, v, e.currentTarget.value);
+            e.currentTarget.value = '';
+          }}
+        >
+          <option value="">+ knob</option>
+          {#each left as k (k.name)}<option value={k.name}>{k.label}</option>{/each}
+        </select>
+      {/if}
+    {/if}
+  </div>
 {/snippet}
 
 {#snippet stageFace(where: string, n: number, label: string)}
@@ -2231,8 +2300,20 @@
         {/each}
       </div>
     {/if}
+    {#each voicesAt(n) as { v, i } (i)}
+      {@const p = partOf(v.part)}
+      {#if p && v.to !== own}
+        {#if n.kind === 'device'}<h4 class="voice-of">{p.label} · {targetOf(v.to)?.label ?? v.to}</h4>{/if}
+        {@render voiceControls(v, i, p)}
+      {:else if p}<p class="soft small">This page’s own instrument: its knobs are on the page.</p>{/if}
+    {/each}
     {@const pl = n.at && placeOf(n.at)}
-    {#if pl}{@render stageFace(pl.where, pl.n, partOf(n.part)?.label ?? n.part ?? 'every part')}{/if}
+    {#if pl && hasControls(n)}{@render stageFace(pl.where, pl.n, partOf(n.part)?.label ?? n.part ?? 'every part')}
+    {:else if n.at?.chain === 'every' && !pl}<div class="row">{@render transposeControls()}</div>
+    {:else if n.at}<p class="soft small">Its settings are on its page.</p>
+    {:else if n.kind === 'output'}<div class="row">{@render outputPick()}</div>
+    {:else if n.kind === 'score' || n.kind === 'arrange'}<p class="soft small">Its notes, split by part: a part is chosen by its row.</p>
+    {:else if n.kind === 'source'}<p class="soft small">What it hears is chosen on the table, in its part’s column.</p>{/if}
   {/snippet}
   {#if graph}<StageGraph
       {graph}
@@ -2246,7 +2327,7 @@
       onremove={graphRemove}
       onopen={graphOpen}
       isOpen={graphOpened}
-      canOpen={graphCanOpen}
+      canOpen={() => true}
       onmove={graphMove}
       canMove={graphCanMove}
       face={graphFace}
@@ -2460,9 +2541,7 @@
                   <Icon name="close" />
                 </button>
                 <span class="stage-face">
-                  <Transpose compact value={perf.transpose} steps={TRANSPOSE_STEPS} name={intervalName} label="Transpose" onchange={setTranspose} />
-                  {#if perf.transpose}<span class="soft small">{intervalName(perf.transpose)}</span>{/if}
-                  <Segmented small label="When a transposition is heard" options={WHEN} value={transposeMode} onchange={(v) => (transposeMode = v)} />
+                  {@render transposeControls()}
                 </span>
               </span>
             {/if}
@@ -2637,59 +2716,7 @@
                 {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary && !isChosen && !roomy ? ` · ${summary}` : ''}</span>
                 {:else}<span class="warn small">{v.to} is not here</span>{/if}
                 {#if (isChosen || roomy) && v.to !== own}
-                  <div class="stage-face voice-face">
-                    <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
-                      {#snippet after(f)}
-                        {@const dk = deviceKnob(v.to, f.name)}
-                        {@const k = shownKnobs(v).find((k) => k.name === f.name)!}
-                        {#if !dk?.choices && v.sweeps?.[f.name]}
-                          {@const w = v.sweeps[f.name]!}
-                          <button
-                            type="button"
-                            class="ghost learn swept"
-                            aria-label="{p.label}: {f.name} swept; let its sweep go"
-                            title="{f.name} plays its sweep: {w.values.length} steps of {w.step}, from {Math.round(Math.min(...w.values) * 100)} to {Math.round(
-                              Math.max(...w.values) * 100,
-                            )} %. Turning it takes it back; click to let the sweep go."
-                            onclick={() => letGo(i, v, f.name)}
-                          >
-                            swept ×
-                          </button>
-                        {/if}
-                        {#if !dk?.choices}<button
-                            type="button"
-                            class="ghost learn"
-                            class:bound={!!knobLearn.controlOf({ to: v.to, knob: f.name })}
-                            aria-pressed={knobLearn.isLearning({ to: v.to, knob: f.name })}
-                            aria-label="{p.label}: {learnTitle(v.to, k)}"
-                            title={learnTitle(v.to, k)}
-                            onclick={() => learnClick(v.to, k)}
-                          >
-                            {knobLearn.isLearning({ to: v.to, knob: f.name }) ? 'move…' : (knobLearn.controlOf({ to: v.to, knob: f.name })?.cc ?? 'learn')}
-                          </button>{/if}
-                        {#if dk}<button type="button" class="ghost learn" aria-label="Take {dk.label} off {p.label}'s voice" onclick={() => removeDeviceKnob(i, v, f.name)}>
-                            ×
-                          </button>{/if}
-                      {/snippet}
-                    </Face>
-                    {#if targetOf(v.to)?.knobs?.length}
-                      {@const left = targetOf(v.to)!.knobs!.filter((k) => !holds(v, k))}
-                      {#if left.length}
-                        <select
-                          class="ghost small"
-                          aria-label="Add a knob of {targetOf(v.to)!.label} to {p.label}"
-                          title="Its driver's sound parameters on this voice, its patch first, each sent as its maker documents it, then the controls learned on its device's page"
-                          onchange={(e) => {
-                            addDeviceKnob(i, v, e.currentTarget.value);
-                            e.currentTarget.value = '';
-                          }}
-                        >
-                          <option value="">+ knob</option>
-                          {#each left as k (k.name)}<option value={k.name}>{k.label}</option>{/each}
-                        </select>
-                      {/if}
-                    {/if}
-                  </div>
+                  {@render voiceControls(v, i, p)}
                 {/if}
               </div>
             {:else}

@@ -598,8 +598,8 @@ try {
     await shot(page, '6g-graph');
     // the Mixer's face on the graph (decision 193): its strips, the table's own
     await graph.getByRole('button', { name: 'Mixer’s controls' }).click();
-    const strips = await graph
-      .locator('[data-node="mix"]')
+    const faceOf = (id) => perform.locator(`[data-node-face="${id}"]`);
+    const strips = await faceOf('mix')
       .getByRole('slider', { name: /: level$/ })
       .count();
     if (strips !== 3) fail.push(`the mixer's face on the graph has ${strips} faders, not its 3 parts'`);
@@ -635,10 +635,20 @@ try {
     }
     if ((await audioOrder()).join('|') !== 'Tape echo|Compressor') fail.push(`Channel 1's audio dragged: ${JSON.stringify(await audioOrder())}`);
     await graph.getByRole('button', { name: 'Tape echo’s controls' }).click();
-    await graph
-      .locator(`[data-node="audio-${one}-0"] .stage-face`)
+    await faceOf(`audio-${one}-0`)
+      .locator('.stage-face')
       .waitFor({ timeout: 10000 })
-      .catch(() => fail.push('the tape echo’s face does not open on the graph'));
+      .catch(() => fail.push('the tape echo’s face does not open under the graph'));
+    if ((await perform.locator('[data-node-face]').count()) !== 1) fail.push('more than one face under the graph');
+    // every other node its own face, the Transpose turned through nothing staying put (decision 200)
+    await graph.locator('[data-kind="every"] .title', { hasText: 'Transpose' }).click();
+    await perform
+      .locator('[data-node-face]')
+      .getByRole('group', { name: 'When a transposition is heard' })
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('the Transpose has no face under the graph'));
+    await graph.locator('[data-kind="instrument"] .title').first().click();
+    await shot(page, '6g-instrument');
     await shot(page, '6g-graph-edited');
     for (const t of ['Tape echo', 'Compressor']) await graph.getByRole('button', { name: `Take ${t} off` }).click();
     if (await graph.locator('[data-kind="audio"]').count()) fail.push('a processor taken off by its ✕ is still on the graph');

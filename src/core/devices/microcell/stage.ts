@@ -33,6 +33,7 @@ function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
             ...(p.none === undefined ? {} : { none: p.none }),
           },
         },
+        ...(p.processor ? { processor: { parameter: p.processor, none: 0 } } : {}),
         strips: [{ label: p.label, ...(p.level ? { level: p.level } : {}), ...(p.pan ? { pan: p.pan } : {}) }],
       };
     }),

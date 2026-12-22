@@ -71,6 +71,8 @@ export interface DeviceParameter {
   readonly loses?: { readonly says: string; readonly impact?: Impact };
   /** Its value as the device leaves the factory, where its source says one (decision 080): what is assumed until known. */
   readonly initial?: number;
+  /** What a range's two ends read as on the device, where they aren't the numbers its address carries (a tempo of 40 to 240 bpm over 14 bits). */
+  readonly reads?: { readonly lo: number; readonly hi: number; readonly unit?: string; readonly step?: number };
   /**
    * A knob the voice is played by (a Circuit Tracks synth's eight macros, decision 181): where any of a part's
    * parameters says so, its Use › Setup shows those and its patch alone, the rest being the patch's editing.
@@ -111,6 +113,11 @@ export function clampTo(domain: ParameterDomain, value: number): number {
 export function valueWords(p: DeviceParameter, value: number): string {
   if (p.domain.kind === 'switch') return value >= p.domain.on ? 'on' : 'off';
   if (p.domain.kind === 'choice') return [...p.domain.choices].reverse().find((c) => value >= c.from)?.label ?? String(value);
+  if (p.reads && p.domain.kind === 'range') {
+    const { lo, hi, unit, step } = p.reads;
+    const at = lo + ((hi - lo) * (value - p.domain.lo)) / (p.domain.hi - p.domain.lo || 1);
+    return `${step === 1 ? Math.round(at) : Number(at.toFixed(2))}${unit ? ` ${unit}` : ''}`;
+  }
   return String(value);
 }
 

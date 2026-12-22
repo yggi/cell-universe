@@ -4,9 +4,10 @@
  * (`fixtures/microcell/cells-transcript.txt`). What it can play is judged from the bytecode's header and its count of
  * voices, not by building it; a program is ready as soon as it is chosen, unless `building` says how often it isn't.
  */
-import { coreHeader, decodeCore } from '../sdk';
+import { coreHeader, decodeCore, encodeCore } from '../sdk';
 import { BY_CC, PIECE, PIECE_CHUNK, pieceHash } from './cells';
 import type { ManifestCells } from './manifest';
+import { SEQUENCER_CORE } from './sequencer';
 import { rd14, u14 } from './protocol';
 import { frame, pack7, rd21, rd32, u21, u32, unpack7 } from './update';
 
@@ -29,6 +30,11 @@ export function cellsLibrary(
   const free = typeof options.free === 'number' ? options.free : 800000;
   const drop = typeof options.dropPiece === 'number' ? options.dropPiece : 0;
   const slots = new Map<number, { name: string; code: number[] }>();
+  // its processors' slots past them, where it has some: its own Sequencer to read, one a channel to write
+  const own = takes.processors;
+  if (own) slots.set(own.own + 1, { name: 'Sequencer', code: [...encodeCore(SEQUENCER_CORE)] });
+  // its clock, a sixteenth on each time it is asked, once `clock` says it runs
+  let ticks = 0;
   let receiving: { slot: number; size: number; hash: number; name: string; code: number[]; next: number } | null = null;
   let bank = 0;
   let program = 0;
@@ -75,7 +81,8 @@ export function cellsLibrary(
     if (b[0] !== 0xf0 || b[1] !== 0x7d || b[2] !== 0x6d || b[3] !== 0x63 || b[4]! < PIECE.ABOUT_REQ || b[4]! > PIECE.PLAYING) return null;
     const cmd = b[4]!;
     const p = Array.from(b).slice(5, b.length - 1);
-    const outside = (slot: number) => (slot < takes.first ? 3 : slot > takes.last ? 2 : 0);
+    const isSent = (slot: number) => !!own && slot > own.channel && slot <= own.channel + 16;
+    const outside = (slot: number) => (isSent(slot) ? 0 : slot < takes.first || (own && slot > own.own && slot < own.channel) ? 3 : slot > takes.last ? 2 : 0);
     switch (cmd) {
       case PIECE.ABOUT_REQ:
         return say(
@@ -85,7 +92,7 @@ export function cellsLibrary(
         );
       case PIECE.LIST_REQ: {
         const from = rd14(p, 0);
-        const all = [...slots.entries()].filter(([s]) => s >= from).sort((x, y) => x[0] - y[0]);
+        const all = [...slots.entries()].filter(([s]) => s >= from && (from > takes.last || s <= takes.last)).sort((x, y) => x[0] - y[0]);
         const out: number[] = [];
         let n = 0;
         for (const [s, held] of all) {
@@ -168,6 +175,7 @@ export function cellsLibrary(
             return [...u14(nrpn), ...u14((nrpn === BY_CC ? undefined : knobs.valueOf(nrpn)) ?? k.value), ...text(k.name.slice(0, 12))];
           }),
           ...(builtInKit ? [3, 36, 38, 42] : [0]),
+          ...(own ? [options.clock ? 1 : 0, ...u21(options.clock ? (ticks += 6) - 6 : 0)] : []),
         );
       }
       default:

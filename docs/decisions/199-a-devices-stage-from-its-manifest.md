@@ -26,4 +26,4 @@ Its channels' levels were set by CC 7 and could not be read back, so Flow could 
 ## Follow-ups
 
 - fifth's and ChromaField's stages, declared in their firmware.
-- A level set on Flow itself, where its strip stands.
+- A level set on Flow itself, where its strip stands: built in [200](200-set-at-a-nodes-face.md).

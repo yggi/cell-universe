@@ -1,14 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SEED_FILES } from '@yggi/cells/library';
+import { decodeCore, encodeCore } from '@yggi/cells';
 import { encodeInstrument } from '../../cells/encode';
+import { sequenceOf, withSequence } from '../../cells/sequence';
 import { modelLink } from '../model';
 import type { Link } from '../sdk';
 import {
   BY_CC,
   erasePiece,
   heldPiece,
+  pieceAt,
   pieceName,
+  processorSlot,
   piecePlaying,
   pieceProblem,
   pieceReady,
@@ -133,6 +137,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
         { name: 'bite', nrpn: 0x111, value: 3277 },
       ],
       drums: [],
+      clock: { running: false, ticks: 0 },
     });
     for (const m of [
       [0xb1, 99, 2],
@@ -189,5 +194,38 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
   it('encodes no page that isn’t an instrument, nor one that plays a recording', () => {
     expect(encodeInstrument('nothing', 'x')).toHaveProperty('problem');
     expect(encodeInstrument(page('synthbass').replace('s=saw', 's=sound(recordings/x)'), 'x')).toMatchObject({ problem: expect.stringContaining('recording') });
+  });
+});
+
+describe('a processor’s piece on a microcell device (decision 200)', { timeout: 30_000 }, () => {
+  it('has slots past the instruments’, by its channel and what its control is set to', () => {
+    expect(takes.processors).toEqual({ own: 1024, channel: 1040 });
+    expect([0, 1, 2, 3].map((option) => processorSlot(takes, 3, option, 4))).toEqual([undefined, 1025, 1044, undefined]);
+    expect(processorSlot({}, 3, 1, 4)).toBeUndefined();
+  });
+  it('is read, sent back changed and read again, never among the instruments; the firmware’s own only read', async () => {
+    const link = unit({ clock: true });
+    const own = await pieceAt(link, 1025);
+    if (!own || typeof own === 'string') throw new Error('not listed');
+    expect(own.name).toBe('Sequencer');
+    const code = await readPieceBack(link, own);
+    if (typeof code === 'string') throw new Error(code);
+    const was = sequenceOf(decodeCore(code));
+    if ('problem' in was) throw new Error(was.problem);
+    const steps = was.steps.map((s, i) => (i === 5 ? { ...s, note: 7, repeats: 2 } : s));
+    const changed = { name: 'Sequencer', code: encodeCore(withSequence(decodeCore(code), { steps })) };
+    expect(await pieceAt(link, 1041)).toBeUndefined();
+    expect(await sendPiece(link, 1041, changed)).toBeNull();
+    expect(await sendPiece(link, 1025, changed)).toMatch(/its firmware’s own/);
+    const sent = await pieceAt(link, 1041);
+    if (!sent || typeof sent === 'string') throw new Error('not kept');
+    const back = await readPieceBack(link, sent);
+    expect(typeof back === 'string' ? back : sequenceOf(decodeCore(back))).toMatchObject({ steps });
+    expect(await pieceSlots(link)).toEqual([]);
+    const plays = [await piecePlaying(link), await piecePlaying(link)];
+    expect(plays.map((p) => (typeof p === 'string' ? p : p.clock))).toEqual([
+      { running: true, ticks: 0 },
+      { running: true, ticks: 6 },
+    ]);
   });
 });

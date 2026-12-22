@@ -91,6 +91,11 @@ export interface ManifestCells {
   readonly bank: number;
   readonly first: number;
   readonly last: number;
+  /**
+   * Its processors of events' slots, where it has them: `own` + k the firmware's behind a processor control's option k, read
+   * only; `channel` + n what a host sent for channel n, the last option.
+   */
+  readonly processors?: { readonly own: number; readonly channel: number };
 }
 
 /** Something the whole mix passes, by the controls that set it. */
@@ -120,6 +125,8 @@ export interface ManifestStage {
     readonly none?: number;
     readonly level?: string;
     readonly pan?: string;
+    /** The control that chooses the processor its notes pass first, its first option none. */
+    readonly processor?: string;
   }[];
   readonly at_once: number;
   readonly main: readonly ManifestStageEffect[];

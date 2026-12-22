@@ -5,11 +5,12 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { dropPlace, nodeHigh, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { dropPlace, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
   import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
+  import Icon from '../../Icon.svelte';
   import { Fit, GraphBox, routeWires } from '../../../ui/graph';
 
   let {
@@ -26,8 +27,10 @@
     isOpen,
     canOpen,
     face,
+    glance,
     onmove,
     canMove,
+    canRemove = () => true,
     seamOf,
     busy = new Set(),
     least = 0.75,
@@ -53,11 +56,15 @@
     onopen?: ((n: Node_) => void) | undefined;
     isOpen?: ((n: Node_) => boolean) | undefined;
     canOpen?: ((n: Node_) => boolean) | undefined;
-    /** A stage's face, drawn in its node while open. */
+    /** The face of the node that is open, drawn under the graph at its width (decision 200): a node is as small as it is named. */
     face?: Snippet<[Node_]> | undefined;
+    /** A small view of what a node holds, on its card; nothing is set on it. */
+    glance?: Snippet<[Node_]> | undefined;
     /** A stage dragged to another place in its chain, or onto another part's chain of its kind (decision 189 step 4). */
     onmove?: ((n: Node_, to: ChainPlace) => void) | undefined;
     canMove?: ((n: Node_) => boolean) | undefined;
+    /** Whether a stage or a voice may be taken off; any but the page's own where nothing is said. */
+    canRemove?: ((n: Node_) => boolean) | undefined;
     /** Where a node meets the setup (decision 189, setups and stages step 4): a device's node its place in the setup, an
      * output's or a device stage's its jacks; a link and its words. */
     seamOf?: ((n: Node_) => { readonly href: string; readonly words: string } | undefined) | undefined;
@@ -102,15 +109,15 @@
         onfollow: follow,
         faded: !!path && !path.nodes.has(n.id),
         sends: graph.wires.some((w) => w.from === n.id && w.fromRow === undefined),
-        removable: !!onremove && !n.subject && (!!n.at || n.voice !== undefined),
+        removable: !!onremove && !n.subject && (!!n.at || n.voice !== undefined) && canRemove(n),
         onremove: () => onremove?.(n),
         openable: !!canOpen?.(n),
         open: !!isOpen?.(n),
         onopen: () => onopen?.(n),
-        face,
+        glance,
         seam: seamOf?.(n),
       },
-      zIndex: isOpen?.(n) ? 10 : 1,
+      zIndex: 1,
       draggable: !!onmove && !!canMove?.(n),
       selectable: false,
     }));
@@ -149,14 +156,9 @@
   });
   let box = $state(0);
   const zoom = $derived(box ? Math.max(least, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
-  /** The mixer's face open under its rows: its strips two abreast, each this high. */
-  const STRIP_HIGH = 100;
-  const tall = $derived.by(() => {
-    const m = graph.nodes.find((n) => n.kind === 'mix' && isOpen?.(n));
-    return m ? Math.max(graph.height, m.y + nodeHigh(m) + Math.ceil((m.rows?.length ?? 0) / 2) * STRIP_HIGH) : graph.height;
-  });
+  const opened = $derived(face && isOpen ? graph.nodes.find((n) => isOpen(n)) : undefined);
   // (and room under it for its controls)
-  const high = $derived(Math.max(LOWEST, Math.min(TALLEST, tall * zoom + 2 * PAD + 36)));
+  const high = $derived(Math.max(LOWEST, Math.min(TALLEST, graph.height * zoom + 2 * PAD + 36)));
 </script>
 
 <GraphBox class="stage-graph" style="height: {high}px" bind:width={box} label="The stage as a graph" data-stage-graph>
@@ -177,6 +179,11 @@
       laid++;
     }}
     elementsSelectable={false}
+    onnodeclick={({ node, event }) => {
+      // (a link, a row and a button on it do their own)
+      const n = graph.nodes.find((x) => x.id === node.id);
+      if (n && canOpen?.(n) && !(event.target as Element).closest('a, button')) onopen?.(n);
+    }}
     deleteKey={null}
     zoomOnScroll={false}
     preventScrolling={false}
@@ -185,9 +192,47 @@
     <Fit {box} width={graph.width} pad={PAD} {least} />
   </SvelteFlow>
 </GraphBox>
+{#if opened && face}
+  <section class="node-face" aria-label="{opened.title}’s face" data-node-face={opened.id} style:--c={opened.colour ?? 'var(--line-strong)'}>
+    <header>
+      <h3>{opened.title}</h3>
+      {#if opened.sub}<span class="sub">{opened.sub}</span>{/if}
+      <button type="button" class="ghost icon" aria-label="Close {opened.title}’s face" onclick={() => onopen?.(opened)}><Icon name="close" /></button>
+    </header>
+    {@render face(opened)}
+  </section>
+{/if}
 
 <style>
   :global(.graph-box.stage-graph .svelte-flow__node-stage) {
     width: auto;
+  }
+  .node-face {
+    margin-top: 0.75rem;
+    padding: 0.7rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--c);
+    border-radius: 8px;
+    background: var(--panel);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  .sub {
+    flex: 1;
+    font: 11px var(--mono);
+    color: var(--soft);
+  }
+  header button {
+    margin-left: auto;
   }
 </style>

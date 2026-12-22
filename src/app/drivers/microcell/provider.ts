@@ -10,11 +10,21 @@ import ProgramEditor from './ProgramEditor.svelte';
 import { manifestOf } from './program.svelte';
 import Slots from './Slots.svelte';
 import { sendToDevice, takers, takesOf } from './slots.svelte';
+import StageFace from './StageFace.svelte';
+import StageGlance from './StageGlance.svelte';
+import { knownOfChannels, watchChannels } from './stage-nodes';
 
 const isMicrocell = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && !!p.driver && !!manifestOf({ driver: p.driver });
 
 export const microcell: Provider = {
   id: 'microcell',
+  stageNodes: {
+    when: (page) => isMicrocell(page) && !!manifestOf(page)?.stage && !!takesOf(page),
+    watch: watchChannels,
+    knows: knownOfChannels,
+    glance: StageGlance,
+    face: StageFace,
+  },
   blocks: [
     block({
       id: 'microcell-program',
