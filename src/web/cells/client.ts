@@ -91,6 +91,12 @@ export async function panelOfPage(
   return m.type === 'panel' ? { knobs: m.knobs, members: m.members, heads: m.heads, range: m.range } : fail(m);
 }
 
+/** An instrument's page as a device takes it (decision 192): its bytecode and what a reader of it needs, or why not (thrown). */
+export async function encodeOf(name: string, page: string, title: string) {
+  const m = await ask({ type: 'encode', name, page, title });
+  return m.type === 'encode' ? m.piece : fail(m);
+}
+
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
 export async function eventsOf(midi: Uint8Array, page: string, title: string) {
   const m = await ask({ type: 'events', midi, page, title });

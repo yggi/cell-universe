@@ -15,11 +15,14 @@ import {
   COMPANION_MANIFEST_TEXT,
   FIFTH_MANIFEST,
   FIFTH_MANIFEST_TEXT,
+  PROTOCELL_MANIFEST,
+  PROTOCELL_MANIFEST_TEXT,
   SOUNDPAL_MANIFEST,
   SOUNDPAL_MANIFEST_TEXT,
   type Manifest,
 } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
+import { cellsLibrary } from './cells-model';
 import { encodeRoute } from './routes';
 import { toWire } from './parameters';
 import { appDescription, pack7, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
@@ -113,6 +116,18 @@ export const fifthModel = (driver: Driver, options: Readonly<Record<string, unkn
       sounds: [],
     },
   );
+
+export const protocellModel = (driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel =>
+  microcellModel(driver, options, {
+    device: 'protocell',
+    name: 'protocell',
+    manufacturer: 'microcell',
+    model: MICROCELL_MODELS.protocell,
+    manifest: PROTOCELL_MANIFEST_TEXT,
+    version: PROTOCELL_MANIFEST.version,
+    music: 'its sound: what its instrument of cells makes of the notes on its music port',
+    sounds: ['speaker'],
+  });
 
 const ROUTES_PER_MSG = 16;
 
@@ -255,6 +270,20 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     }
     return out;
   };
+  // its slots of cells pieces (decision 192), where its manifest says it takes them; a knob where it was turned to
+  const takes = parsed?.cells;
+  const library = takes
+    ? cellsLibrary(
+        takes,
+        parsed.engines.find((e) => e.bank === takes.bank)?.factory ?? [],
+        { nrpn: parsed.controls.find((c) => /knob1$/.test(c.id))?.nrpn ?? 0, valueOf: (nrpn) => knobAt(nrpn) },
+        options,
+      )
+    : null;
+  const knobAt = (nrpn: number): number | undefined => {
+    const id = parsed?.controls.find((c) => c.nrpn === nrpn)?.id;
+    return id === undefined ? undefined : model.state.values[id]?.value;
+  };
   const model = parameterModel(driver, {
     ports: spec.din
       ? [
@@ -288,6 +317,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
           ]
         : []),
       ...(routes ? [{ what: 'Its routes given in parts of 16, its firmware’s defaults', seen: MICROCELL_DOC }] : []),
+      ...(library
+        ? [
+            {
+              what: 'Pieces of cells taken into its slots (SysEx 70 to 7D), listed, read back, erased and played as programs, one it can’t play refused with why',
+              seen: 'yggi/microcell lib/microcell_core/src/microcell/cells/library.h @ 1152071, its own conversation in fixtures/microcell/cells-transcript.txt',
+            },
+          ]
+        : []),
       updates
         ? {
             what: 'An update taken (SysEx 40 to 47): its status, an image begun, its chunks in order (one out of order refused with the one expected), ended, booted as the version its app description says, pending until confirmed',
@@ -300,9 +337,12 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       spec.music,
       'get, names and store (10, 20, 24); a factory preset’s or a snapshot’s own values (22 gives a stand-in)',
       'an update’s hash, signature and image tag checked, its own checks, a rollback, the bootloader (48)',
+      ...(library ? ['a piece’s memory, how long it takes to build, what it sounds like'] : []),
       ...(routes ? ['a route set, stored or reset (32, 34, 35)'] : []),
     ],
     receive: (b) => {
+      const piece = library?.receive(b);
+      if (piece) return piece;
       if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01) {
         const [ma = 0, mi = 0, pa = 0] = version.split('.').map((n) => parseInt(n, 10) & 0x7f || 0);
         return [[0xf0, 0x7e, 0x7f, 0x06, 0x02, MANUFACTURER, MICROCELL_FAMILY, 0x00, spec.model, 0x00, ma, mi, pa, 0, 0xf7]];

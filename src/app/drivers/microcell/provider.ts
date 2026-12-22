@@ -1,9 +1,13 @@
 // What the microcell drivers bring to the app beyond their remote control (decision 157): an engine's program edited
-// live, read, kept as a preset page and loaded back (cell-universe#301), the driver's program-editor tool (decision 146).
-import type { DevicePage } from '../../../core';
-import { block, type Provider } from '../../contrib/types';
+// live, read, kept as a preset page and loaded back (cell-universe#301), the driver's program-editor tool (decision 146);
+// and instruments of cells sent to a device that keeps them, from their page and from the device's (decision 192).
+import { isItem, type DevicePage } from '../../../core';
+import { action, block, type Provider } from '../../contrib/types';
+import { isCellsInstrument } from '../../instrument.svelte';
 import ProgramEditor from './ProgramEditor.svelte';
 import { manifestOf } from './program.svelte';
+import Slots from './Slots.svelte';
+import { sendToDevice, takers, takesOf } from './slots.svelte';
 
 const isMicrocell = (p: { kind: string; driver?: string }): p is DevicePage => p.kind === 'device' && !!p.driver && !!manifestOf({ driver: p.driver });
 
@@ -19,6 +23,28 @@ export const microcell: Provider = {
       order: 40,
       component: ProgramEditor,
       props: (s) => ({ page: s.page as DevicePage }),
+    }),
+    block({
+      id: 'microcell-slots',
+      side: 'do',
+      tool: 'cells-slots',
+      on: 'page',
+      when: (s) => isMicrocell(s.page) && !!takesOf(s.page),
+      order: 35,
+      component: Slots,
+      props: (s) => ({ page: s.page as DevicePage }),
+    }),
+  ],
+  actions: [
+    action({
+      id: 'cells-send',
+      on: 'page',
+      remote: true,
+      label: 'Send to a device',
+      icon: 'export',
+      hint: 'kept in a slot of the device plugged in, played without this app; what the slot held is kept first',
+      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && takers().length > 0,
+      run: (s) => isItem(s.page) && sendToDevice(s.page),
     }),
   ],
 };

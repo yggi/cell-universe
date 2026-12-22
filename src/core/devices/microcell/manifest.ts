@@ -19,7 +19,7 @@ export interface KeptManifest {
 }
 
 /** The manifests kept, by device id (`manifests.json`). */
-export const MANIFESTS: Readonly<Record<'chromafield' | 'chipcell' | 'soundpal' | 'companion' | 'fifth', KeptManifest>> = MANIFESTS_FILE.manifests;
+export const MANIFESTS: Readonly<Record<'chromafield' | 'chipcell' | 'soundpal' | 'companion' | 'fifth' | 'protocell', KeptManifest>> = MANIFESTS_FILE.manifests;
 
 /** A control as the manifest declares it (yggi/microcell `docs/control-protocol.md`). */
 export interface ManifestControl {
@@ -78,6 +78,21 @@ export interface ManifestRoute {
   readonly on?: boolean;
 }
 
+/**
+ * What a device that keeps pieces of cells takes (decision 192): what it plays, the bytecode and dictionary it reads (hex),
+ * the highest profile, the voices an instrument may have, and its slots, programs `first` to `last` of `bank`.
+ */
+export interface ManifestCells {
+  readonly plays: readonly string[];
+  readonly bytecode: number;
+  readonly dictionary: string;
+  readonly profile: number;
+  readonly voices: number;
+  readonly bank: number;
+  readonly first: number;
+  readonly last: number;
+}
+
 export interface Manifest {
   readonly protocol: number;
   readonly device: string;
@@ -90,6 +105,8 @@ export interface Manifest {
   readonly inputs?: readonly ManifestInput[];
   /** Its default routes, the firmware's; a host may have edited the live ones (SysEx 30). */
   readonly routes?: readonly ManifestRoute[];
+  /** The pieces of cells it takes from a host, and its slots for them (decision 192). */
+  readonly cells?: ManifestCells;
   /**
    * The faces it draws (decision 171): `face`, in this app's DeviceFace shape, its controls bound by NRPN; read as the
    * vendor's document (`layout.ts`), never trusted to stand.
@@ -146,3 +163,13 @@ export const FIFTH_MANIFEST_TEXT: string = MANIFESTS.fifth.text;
 export const FIFTH_MANIFEST = JSON.parse(FIFTH_MANIFEST_TEXT) as Manifest;
 
 export const FIFTH_COMMIT: string = MANIFESTS.fifth.commit;
+
+/**
+ * protocell's manifest (decision 192): microcell's reference device, an ESP32-S3-Zero and an I2S amplifier playing one
+ * instrument of cells at a time, eight built in and 120 slots for those sent from here (yggi/microcell#152, #153).
+ */
+export const PROTOCELL_MANIFEST_TEXT: string = MANIFESTS.protocell.text;
+
+export const PROTOCELL_MANIFEST = JSON.parse(PROTOCELL_MANIFEST_TEXT) as Manifest;
+
+export const PROTOCELL_COMMIT: string = MANIFESTS.protocell.commit;
