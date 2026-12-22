@@ -23,8 +23,10 @@ import {
 } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { cellsLibrary } from './cells-model';
+import { pinsOf, programControlsOf } from './inputs';
+import { inputsUnit } from './inputs-model';
 import { encodeRoute } from './routes';
-import { toWire } from './parameters';
+import { fromWire, toWire } from './parameters';
 import { appDescription, pack7, rd21, rd32, statusMessage, u21, unpack7, UPDATE } from './update';
 
 const CHUNK = 192;
@@ -276,10 +278,18 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     ? cellsLibrary(
         takes,
         parsed.engines.find((e) => e.bank === takes.bank)?.factory ?? [],
-        { nrpn: parsed.controls.find((c) => /knob1$/.test(c.id))?.nrpn ?? 0, valueOf: (nrpn) => knobAt(nrpn) },
+        { nrpn: parsed.controls.find((c) => /knob1$/.test(c.id))?.nrpn ?? 0, valueOf: (nrpn) => knobAt(nrpn), programOf: (channel) => valueAt(programs?.get(channel)?.id ?? '') },
         options,
       )
     : null;
+  // its bare pins (decision 195), where its manifest names them: how they stand, and its routes edited
+  const valueAt = (id: string): number | undefined => {
+    const c = parsed?.controls.find((x) => x.id === id);
+    const wire = model.state.values[id]?.value;
+    return c && (wire === undefined ? c.def : fromWire(c, wire));
+  };
+  const pins = parsed && pinsOf(parsed).length ? inputsUnit(parsed, options, () => valueAt('pins.learn') ?? 0) : null;
+  const programs = pins && parsed ? programControlsOf(parsed) : null;
   const knobAt = (nrpn: number): number | undefined => {
     const id = parsed?.controls.find((c) => c.nrpn === nrpn)?.id;
     return id === undefined ? undefined : model.state.values[id]?.value;
@@ -321,7 +331,15 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
         ? [
             {
               what: 'Pieces of cells taken into its slots (SysEx 70 to 7D), listed, read back, erased and played as programs, one it can’t play refused with why',
-              seen: 'yggi/microcell lib/microcell_core/src/microcell/cells/library.h @ 1152071, its own conversation in fixtures/microcell/cells-transcript.txt',
+              seen: 'yggi/microcell lib/microcell_core/src/microcell/cells/library.h @ c3b639e, its own conversation in fixtures/microcell/cells-transcript.txt',
+            },
+          ]
+        : []),
+      ...(pins
+        ? [
+            {
+              what: 'How its bare pins stand (SysEx 36), a learning of one step by step, and its routes set, taken off, kept and reset (32, 34, 35)',
+              seen: 'yggi/microcell lib/microcell_core/src/microcell/control_protocol.h, devices/protocell/src/sensing.h @ c3b639e',
             },
           ]
         : []),
@@ -338,11 +356,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       'get, names and store (10, 20, 24); a factory preset’s or a snapshot’s own values (22 gives a stand-in)',
       'an update’s hash, signature and image tag checked, its own checks, a rollback, the bootloader (48)',
       ...(library ? ['a piece’s memory, how long it takes to build, what it sounds like'] : []),
-      ...(routes ? ['a route set, stored or reset (32, 34, 35)'] : []),
+      ...(routes && !pins ? ['a route set, stored or reset (32, 34, 35)'] : []),
+      ...(pins ? ['what a pin plays, and what a route of it moves'] : []),
     ],
     receive: (b) => {
       const piece = library?.receive(b);
       if (piece) return piece;
+      const pin = pins?.receive(b);
+      if (pin) return pin;
       if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01) {
         const [ma = 0, mi = 0, pa = 0] = version.split('.').map((n) => parseInt(n, 10) & 0x7f || 0);
         return [[0xf0, 0x7e, 0x7f, 0x06, 0x02, MANUFACTURER, MICROCELL_FAMILY, 0x00, spec.model, 0x00, ma, mi, pa, 0, 0xf7]];
@@ -376,7 +397,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       if (ours(b, CMD.getAll)) return valueParts();
       if (ours(b, CMD.dump)) return dumpParts(b[5] ?? 0, b[6] ?? 0);
       if (ours(b, CMD.frame)) return spec.light ? frameParts() : [[...head, CMD.nak, CMD.frame, 1, 0xf7]];
-      if (ours(b, CMD.routes)) return routes ? routeParts(routes) : [[...head, CMD.nak, CMD.routes, 1, 0xf7]];
+      if (ours(b, CMD.routes)) return routes ? routeParts(pins?.routes() ?? routes) : [[...head, CMD.nak, CMD.routes, 1, 0xf7]];
       if (ours(b, CMD.manifest)) {
         const c = rd14(b, 5);
         if (c >= chunks) return [[...head, CMD.nak, CMD.manifest, 2, 0xf7]];

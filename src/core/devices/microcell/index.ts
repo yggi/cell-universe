@@ -1,7 +1,7 @@
 // Devices running yggi/microcell firmware (decision 157): the family, ChromaField, ChipCell, SoundPal, Companion, fifth and protocell its models
 // (`driver.ts`), their manifests as kept here (`manifest.ts`), the parameters read from them (`parameters.ts`), the
 // inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
-// their models (`model.ts`); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,
+// their models (`model.ts`), how a model's inputs stand and its bare pins (`inputs.ts`, decision 195); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,
 // decision 161); a face a model's manifest carries (`layout.ts`, decision 171) and its sets read (`set.ts`);
 // the pieces of cells a model keeps in its slots (`cells.ts`, decision 192).
 import { driverPackage } from '../sdk';
@@ -75,6 +75,7 @@ export {
 } from './feed';
 export { appDescription, CHUNK, confirmUpdate, pack7, parseReply, sendUpdate, unpack7, updateStatus, UPDATE, UPDATE_REASONS, WINDOW } from './update';
 export {
+  BY_CC,
   chooseProgram,
   erasePiece,
   heldPiece,
@@ -94,6 +95,21 @@ export {
   type PieceSlot,
 } from './cells';
 export { CMD, fnv1a, manifestTextAs, readChunk, readHello, readManifestText, request } from './protocol';
+export {
+  AS_CHANNEL_1,
+  inputsNow,
+  KNOB_CC,
+  knobRoute,
+  pinsOf,
+  pressureTo,
+  programControlsOf,
+  readInputs,
+  setRoute,
+  type InputLearning,
+  type InputNow,
+  type InputsNow,
+  type Pin,
+} from './inputs';
 export { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
 export { readDump, readDumpPart, readValues, readValuesPart, valuesMessages } from './values';
 export { FRAME_DOC, readFrame, readFramePart, type LightFrame } from './frame';

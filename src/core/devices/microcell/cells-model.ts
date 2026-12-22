@@ -5,7 +5,7 @@
  * voices, not by building it; a program is ready as soon as it is chosen, unless `building` says how often it isn't.
  */
 import { coreHeader, decodeCore } from '../sdk';
-import { PIECE, PIECE_CHUNK, pieceHash } from './cells';
+import { BY_CC, PIECE, PIECE_CHUNK, pieceHash } from './cells';
 import type { ManifestCells } from './manifest';
 import { rd14, u14 } from './protocol';
 import { frame, pack7, rd21, rd32, u21, u32, unpack7 } from './update';
@@ -23,7 +23,7 @@ export interface CellsLibrary {
 export function cellsLibrary(
   takes: ManifestCells,
   factory: readonly string[],
-  knobs: { readonly nrpn: number; readonly valueOf: (nrpn: number) => number | undefined },
+  knobs: { readonly nrpn: number; readonly valueOf: (nrpn: number) => number | undefined; readonly programOf?: (channel: number) => number | undefined },
   options: Readonly<Record<string, unknown>>,
 ): CellsLibrary {
   const free = typeof options.free === 'number' ? options.free : 800000;
@@ -148,17 +148,26 @@ export function cellsLibrary(
       case PIECE.PLAYING_REQ: {
         if (building > 0) {
           building--;
-          return say(PIECE.PLAYING, 1, ...u14(program), 0, 0, 0, 0);
+          return say(PIECE.PLAYING, 1, ...u14(program), 0, 0, 0, 0, 0);
         }
-        const held = slots.get(program);
-        const turned = held ? knobsOf(held.code) : [];
+        // (another channel's own instrument, where it was given one: its knobs turned by their CCs)
+        const other = p.length && p[0]! > 1 ? knobs.programOf?.(p[0]!) : undefined;
+        const plays = other !== undefined && other < 128 ? other : program;
+        const held = slots.get(plays);
+        // (a built-in's own are not known here: a stand-in, one knob, or a kit's three drums)
+        const builtInKit = !held && /kit$/.test(factory[plays] ?? '');
+        const turned = held ? knobsOf(held.code) : builtInKit ? [] : [{ name: 'bright', value: 4096 }];
         return say(
           PIECE.PLAYING,
-          ...[2, ...u14(program), held && /\bnote=\d+/.test(decodeCore(Uint8Array.from(held.code))) ? 1 : 0],
-          ...text(held?.name ?? factory[program] ?? ''),
+          ...[2, ...u14(plays), builtInKit || (held && /\bnote=\d+/.test(decodeCore(Uint8Array.from(held.code)))) ? 1 : 0],
+          ...text(held?.name ?? factory[plays] ?? ''),
           0,
           turned.length,
-          ...turned.flatMap((k, i) => [...u14(knobs.nrpn + i), ...u14(knobs.valueOf(knobs.nrpn + i) ?? k.value), ...text(k.name.slice(0, 12))]),
+          ...turned.flatMap((k, i) => {
+            const nrpn = plays === program ? knobs.nrpn + i : BY_CC;
+            return [...u14(nrpn), ...u14((nrpn === BY_CC ? undefined : knobs.valueOf(nrpn)) ?? k.value), ...text(k.name.slice(0, 12))];
+          }),
+          ...(builtInKit ? [3, 36, 38, 42] : [0]),
         );
       }
       default:

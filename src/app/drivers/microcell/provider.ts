@@ -1,9 +1,11 @@
 // What the microcell drivers bring to the app beyond their remote control (decision 157): an engine's program edited
 // live, read, kept as a preset page and loaded back (cell-universe#301), the driver's program-editor tool (decision 146);
-// and instruments of cells sent to a device that keeps them, from their page and from the device's (decision 192).
-import { isItem, type DevicePage } from '../../../core';
+// and instruments of cells sent to a device that keeps them, from their page and from the device's (decision 192);
+// a device's bare pins on one page, as they stand (decision 195).
+import { isItem, pinsOf, type DevicePage } from '../../../core';
 import { action, block, type Provider } from '../../contrib/types';
 import { isCellsInstrument } from '../../instrument.svelte';
+import Pins from './Pins.svelte';
 import ProgramEditor from './ProgramEditor.svelte';
 import { manifestOf } from './program.svelte';
 import Slots from './Slots.svelte';
@@ -32,6 +34,16 @@ export const microcell: Provider = {
       when: (s) => isMicrocell(s.page) && !!takesOf(s.page),
       order: 35,
       component: Slots,
+      props: (s) => ({ page: s.page as DevicePage }),
+    }),
+    block({
+      id: 'microcell-pins',
+      side: 'do',
+      tool: 'pins',
+      on: 'page',
+      when: (s) => isMicrocell(s.page) && pinsOf(manifestOf(s.page)!).length > 0,
+      order: 36,
+      component: Pins,
       props: (s) => ({ page: s.page as DevicePage }),
     }),
   ],

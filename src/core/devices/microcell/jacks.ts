@@ -160,11 +160,11 @@ export const FIFTH_JACKS: readonly Jack[] = [
   jack('headphones', 'Headphones', '3.5 mm', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's jack`),
 ];
 
-// protocell's jacks (decision 192), as yggi/microcell devices/protocell (README.md "Wiring" and board.h @ 1152071) builds
+// protocell's jacks (decision 192), as yggi/microcell devices/protocell (README.md "Wiring" and board.h @ c3b639e) builds
 // them on a Waveshare ESP32-S3-Zero: USB MIDI of two cables, and a MAX98357A amplifier on I2S with a speaker on it, both of
 // its slots the same mono signal. Its serial MIDI (GPIO 5 and 6) is joined by a jumper for its hardware test, no jack yet.
 // Its sound path and USB were run on the owner's unit (2026-12-22); its slots read, not yet run.
-export const PROTOCELL_SOURCE = 'yggi/microcell devices/protocell @ 1152071';
+export const PROTOCELL_SOURCE = 'yggi/microcell devices/protocell @ c3b639e';
 
 export const PROTOCELL_JACKS: readonly Jack[] = [
   jack(

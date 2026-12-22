@@ -5,6 +5,7 @@ import { encodeInstrument } from '../../cells/encode';
 import { modelLink } from '../model';
 import type { Link } from '../sdk';
 import {
+  BY_CC,
   erasePiece,
   heldPiece,
   pieceName,
@@ -100,6 +101,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
         { name: 'res', nrpn: 0x111 },
       ],
     });
+    expect(await piecePlaying(link, 1000, 10)).toMatchObject({ program: 9, kit: true, name: 'gm_kit', knobs: [{ name: 'room', nrpn: BY_CC, value: 8192 }], drums: [36, 38, 42] });
     expect(await readPieceBack(link, slots[0]!)).toEqual(bass.code);
     expect(await erasePiece(link, 10)).toBeNull();
     expect(await erasePiece(link, 3)).toMatch(/firmware’s own/);
@@ -130,6 +132,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
         { name: 'bright', nrpn: 0x110, value: 8192 },
         { name: 'bite', nrpn: 0x111, value: 3277 },
       ],
+      drums: [],
     });
     for (const m of [
       [0xb1, 99, 2],
