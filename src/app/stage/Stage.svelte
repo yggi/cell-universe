@@ -28,7 +28,6 @@
     silentIn,
     stripName,
     mixGroupsOf,
-    groupsAround,
     groupHigh,
     groupsInward,
     partsInGroup,

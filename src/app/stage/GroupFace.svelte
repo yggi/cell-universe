@@ -10,7 +10,6 @@
     drumWords,
     engineOfStage,
     eventEngineOf,
-    groupBy,
     groupOf,
     groupOfPage,
     groupValues,
@@ -18,12 +17,9 @@
     mergeRulesOf,
     newGroup,
     takesWords,
-    withDrum,
-    withEdge,
     withPart,
     withPartStages,
     withoutPart,
-    type ArrangeBy,
     type EventGroup,
     type ItemPage,
     type StageValues,
@@ -32,8 +28,7 @@
   import { freeFace, freeKeyOf, freeValue } from '../../core/perform/face';
   import type { Control } from '@yggi/cells/edit';
   import { groupHex } from '@yggi/cell-ui/dsp';
-  import { Transpose, Zones } from '@yggi/cell-ui/ui';
-  import { Keys, keyStops } from '@yggi/cell-ui/widgets';
+  import { Transpose } from '@yggi/cell-ui/ui';
   import { PickButton, type PickRow } from '../../ui/pick';
   import { eventControls } from '../audio-chain';
   import { isEventProcessor } from '../auditions.svelte';
