@@ -18,6 +18,8 @@ export interface RigLane {
   readonly events: readonly string[];
   /** Each one's values where it is used, by place among `events`. */
   readonly values: readonly (StageValues | undefined)[];
+  /** How many of `events` come before its part's notes are split over its voices, where some come after (decision 193). */
+  readonly splitAfter?: number;
   /** Its instrument, as a voicing names it (a device's voice, an instrument's page, `browser`). */
   readonly to: string;
   /** Its audio processors, kept as written. */
@@ -78,11 +80,14 @@ export function rigOf(p: Performance, knows: RigKnows): Rig {
     const named = eventsOfVoicing(v);
     if (named.length > STAGE_MOST) problems.add(`${v.part} names ${named.length} processors of events: the first ${STAGE_MOST} play`);
     const all = [...own.map((stage, i) => ({ stage, values: p.eventValues?.[i] })), ...named.slice(0, STAGE_MOST).map((stage, i) => ({ stage, values: v.eventValues?.[i] }))];
-    const kept = all.flatMap((x) => standing(x, v.part));
+    const stood = all.map((x) => standing(x, v.part));
+    const kept = stood.flat();
+    // (those before its part is split over its voices, where some of its own come after)
+    const splitAfter = v.splitAfter === undefined ? undefined : stood.slice(0, own.length + v.splitAfter).flat().length;
     const events = kept.map((x) => x.stage);
     const values = kept.map((x) => x.values);
     const audio = [...(v.audio ?? [])];
-    return { at, part: v.part, events, values, to: v.to, audio };
+    return { at, part: v.part, events, values, ...(splitAfter !== undefined ? { splitAfter } : {}), to: v.to, audio };
   });
   return { lanes, problems: [...problems] };
 }
@@ -103,7 +108,7 @@ export function withEvents(p: Performance, part: string, events: readonly string
     ...p,
     voicings: p.voicings.map((v): Voicing => {
       if (v.part !== part) return v;
-      const { through: _, events: __, eventValues: was, ...rest } = v;
+      const { through: _, events: __, eventValues: was, splitAfter: ___, ...rest } = v;
       // (each stage's values kept with it, by its place where it was)
       const before = eventsOfVoicing(v);
       const values = list.map((e) => was?.[before.indexOf(e)]);

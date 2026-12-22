@@ -178,3 +178,40 @@ describe('a play’s stage as a graph', () => {
     }
   });
 });
+
+describe('parts in a group on the graph (decision 193 step 5)', () => {
+  const part = (id: string): GraphPart => ({
+    id,
+    label: id,
+    colour: id,
+    from: { kind: 'score' },
+    events: [],
+    voices: [{ title: id, heard: true }],
+    audio: [],
+    strip: { level: 1 },
+  });
+  const g = stageGraphOf({
+    every: [],
+    parts: [part('kick'), part('hats'), part('bass')],
+    groups: [{ id: 'group:Drums', label: 'Drums', colour: 'c', parts: ['kick', 'hats'], audio: [{ name: 'comp', title: 'Compressor' }], strip: { level: 0.5 } }],
+    mixed: true,
+    main: [],
+  });
+  it('mixes them on a node of their own, then its processors, then a row of the mixer', () => {
+    const bus = g.nodes.find((n) => n.kind === 'bus')!;
+    expect(bus.rows?.map((r) => r.label)).toEqual(['kick', 'hats']);
+    const comp = g.nodes.find((n) => n.title === 'Compressor')!;
+    expect(comp.at).toEqual({ chain: 'group', part: 'group:Drums', index: 0 });
+    const mix = g.nodes.find((n) => n.id === 'mix')!;
+    expect(mix.rows?.map((r) => [r.label, r.level])).toEqual([
+      ['Drums', 0.5],
+      ['bass', 1],
+    ]);
+    expect(bus.x < comp.x && comp.x < mix.x).toBe(true);
+    expect(g.wires.find((w) => w.from === comp.id)).toMatchObject({ to: 'mix', toRow: 0, group: 'group:Drums', at: { chain: 'group', part: 'group:Drums', index: 1 } });
+  });
+  it('lights a part’s way through its group to the mixer', () => {
+    expect([...pathOf(g, 'kick').nodes]).toEqual(expect.arrayContaining(['bus-group:Drums', 'group-group:Drums-0', 'mix']));
+    expect(pathOf(g, 'bass').nodes.has('bus-group:Drums')).toBe(false);
+  });
+});

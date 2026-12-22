@@ -24,6 +24,26 @@
     scorePartsOf,
     stripOf,
     withStrip,
+    anySoloed,
+    silentIn,
+    stripName,
+    mixGroupsOf,
+    groupsAround,
+    groupHigh,
+    groupsInward,
+    partsInGroup,
+    putInGroup,
+    renameGroup,
+    withGroupAudio,
+    withGroupStrip,
+    withMix,
+    withoutGroup,
+    settledSplits,
+    voiceSplitOf,
+    withVoiceSplit,
+    splitVoicesBy,
+    drumWords,
+    takesWords,
     audioInWords,
     audioPartsOf,
     withAudioParts,
@@ -102,7 +122,9 @@
   import Face from './Face.svelte';
   import GroupFace from './GroupFace.svelte';
   import MergeFace from './MergeFace.svelte';
+  import MixRoute from './MixRoute.svelte';
   import MixStrip from './MixStrip.svelte';
+  import SplitFace from './SplitFace.svelte';
   import Transport from './Transport.svelte';
   import { freeFace, freeKeyOf, freeValue, readoutOf, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
@@ -258,7 +280,9 @@
     onrevert?.();
   };
 
-  function set(next: Performance) {
+  function set(given: Performance) {
+    // (a part's split fits the voices it has, whatever came or went)
+    const next = settledSplits(given);
     perf = next;
     if (!preset && !seed) keepPerformance(page?.name ?? key, next);
     if (next.loop !== playback.loop && playing) playback.setLoop(next.loop);
@@ -283,7 +307,7 @@
   const setStrip = (part: ScorePart, change: Parameters<typeof withStrip>[2]) => set(withStrip(perf, part.id, change));
   /** Whether a part is heard through this computer (cells or this browser): its level and pan apply; a device's mix is its own. */
   const mixedHere = (part: ScorePart) => voicesOf(part).some(({ v }) => !!targetOf(v.to) && targetOf(v.to)!.kind !== 'midi');
-  const soloed = $derived(!!perf.mix?.strips.some((x) => x.solo));
+  const soloed = $derived(anySoloed(perf));
   const changeVoice = (
     i: number,
     change: Partial<{
@@ -314,6 +338,8 @@
           ...(v.eventValues ? { eventValues: v.eventValues } : {}),
           ...(v.audio ? { audio: v.audio } : {}),
           ...(v.audioValues ? { audioValues: v.audioValues } : {}),
+          ...(v.zone !== undefined ? { zone: v.zone } : {}),
+          ...(v.splitAfter !== undefined ? { splitAfter: v.splitAfter } : {}),
           ...(v.layerLevel !== undefined ? { layerLevel: v.layerLevel } : {}),
           ...(knobs && Object.keys(knobs).length ? { knobs } : {}),
           ...(chosen && Object.keys(chosen).length ? { chosen } : {}),
@@ -352,7 +378,7 @@
   const setMain = (main: readonly string[], values?: readonly (StageValues | undefined)[]) => {
     const was = perf.mix?.main ?? [];
     const keep = values ?? main.map((a) => perf.mix?.mainValues?.[was.indexOf(a)]);
-    set({ ...perf, mix: { strips: perf.mix?.strips ?? [], main: [...main], ...(keep.some((x) => x) ? { mainValues: [...keep] } : {}) } });
+    set(withMix(perf, { main: [...main], mainValues: [...keep] }));
   };
   /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
   const audioProcessors = $derived([
@@ -402,6 +428,7 @@
     const to = Object.values(pinned)[0] ?? perf.voicings[0]?.to ?? (targets.find((t) => t.kind !== 'browser') ?? targets[0])?.id;
     if (to) setLiveParts([...liveParts, livePartOf(from, to, livePartName(liveParts))]);
   }
+  const mixGroups = $derived(groupsInward(mixGroupsOf(perf)));
   /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
@@ -498,7 +525,9 @@
   });
   /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
   let stageControls = $state.raw<Readonly<Record<string, Control[]>>>({});
-  const audioNames = $derived([...new Set([...perf.voicings.flatMap((v) => v.audio ?? []), ...audioParts.flatMap((a) => a.stages), ...(perf.mix?.main ?? [])])]);
+  const audioNames = $derived([
+    ...new Set([...perf.voicings.flatMap((v) => v.audio ?? []), ...audioParts.flatMap((a) => a.stages), ...mixGroupsOf(perf).flatMap((g) => g.audio), ...(perf.mix?.main ?? [])]),
+  ]);
   $effect(() => {
     for (const name of audioNames)
       if (!(name in untrack(() => stageControls)) && engineOfStage(name) === undefined)
@@ -546,6 +575,10 @@
       const a = audioParts.find((x) => `audio:${x.name}` === where);
       return { stages: a?.stages ?? [], values: a?.values ?? [] };
     }
+    if (where.startsWith('group:')) {
+      const g = groupNamed(where.slice(6));
+      return { stages: g?.audio ?? [], values: g?.audioValues ?? [] };
+    }
     const v = perf.voicings.find((x) => `part:${x.part}` === where);
     return { stages: v?.audio ?? [], values: v?.audioValues ?? [] };
   };
@@ -586,6 +619,7 @@
         }),
       });
     else if (where.startsWith('audio:')) changeAudioPart(where.slice(6), { values: next });
+    else if (where.startsWith('group:')) set(withGroupAudio(perf, where.slice(6), stages, next));
     else
       set({
         ...perf,
@@ -615,7 +649,13 @@
   // the front panel (decision 190 step 6): the stages toggled onto it, kept on the play (`panel: true`, format 11), their
   // faces drawn there and not on their cards; cell-ui numbers their controls as slots a controller learned turns
   /** Every chain of the play by where it is: the play's events, each part's events and sound, each audio part's, the main. */
-  const chainWheres = $derived(['events:play', ...parts.flatMap((p) => [`events:${p.id}`, `part:${p.id}`]), ...audioParts.map((a) => `audio:${a.name}`), 'main']);
+  const chainWheres = $derived([
+    'events:play',
+    ...parts.flatMap((p) => [`events:${p.id}`, `part:${p.id}`]),
+    ...audioParts.map((a) => `audio:${a.name}`),
+    ...mixGroups.map((g) => `group:${g.name}`),
+    'main',
+  ]);
   /** The stages on the front panel, in the order the play's notes go through them. */
   const panelStages = $derived(
     chainWheres.flatMap((where) => {
@@ -700,9 +740,29 @@
       perf,
       audioParts.filter((a) => a.name !== name),
     );
-    const strips = (next.mix?.strips ?? []).filter((x) => x.part !== name);
-    const { mix: _, ...rest } = next;
-    set(strips.length || next.mix?.main.length ? { ...rest, mix: { strips, main: next.mix?.main ?? [] } } : rest);
+    set(withMix(putInGroup(next, name, undefined), { strips: (next.mix?.strips ?? []).filter((x) => x.part !== name) }));
+  };
+  // its parts mixed in groups of their own (decision 193 step 5), by their names in the mix
+  const groupNamed = (name: string) => mixGroups.find((g) => g.name === name);
+  /** A column's part by its name in the mix; a live one has none. */
+  const mixNameOf = (id: string): string | undefined => (partOf(id) ? stripName(perf, id) : id.startsWith('audio:') ? id.slice(6) : undefined);
+  /** Every part mixed here, as a strip's route offers it for a new group. */
+  const mixNames = $derived([
+    ...parts.filter((p) => mixedHere(p)).map((p) => ({ name: stripName(perf, p.id), label: p.label })),
+    ...audioParts.map((a) => ({ name: a.name, label: a.name })),
+  ]);
+  const labelInMix = (name: string) => mixNames.find((x) => x.name === name)?.label ?? parts.find((p) => stripName(perf, p.id) === name)?.label ?? name;
+  /** A new group's name: a drum bus where both are drums. */
+  const groupBase = (a: string) => (b: string) => ([a, b].every((n) => parts.some((p) => p.drums && stripName(perf, p.id) === n)) ? 'Drum bus' : 'Group');
+  /** The columns a group spans: its parts', side by side. */
+  const groupSpan = (g: (typeof mixGroups)[number]): readonly string[] => {
+    const mine = partsInGroup(mixGroups, g);
+    return columnKeys.filter((id) => mine.includes(mixNameOf(id) ?? ''));
+  };
+  // a part split over its voices (decision 193 step 5): which of its notes each plays, in words
+  const zoneWords = (part: string, zone: number | undefined): string | undefined => {
+    const g = voiceSplitOf(perf, part);
+    return g && zone !== undefined ? takesWords(g, zone, noteName, drumWords) : undefined;
   };
   const audioStrip = (name: string) => perf.mix?.strips.find((x) => x.part === name);
   /** The recordings an audio part may play: a loop's length or more, by title, at most this many listed. */
@@ -970,7 +1030,7 @@
     const slots = whole.slots
       .filter((x) => x.id !== 'over' && (x.id !== 'output' || interfaces.length > 0))
       .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id.startsWith('audio-of:')))
-      .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || voicedOnCells(x.id.slice(6)))
+      .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || x.id.startsWith('audio:group:') || voicedOnCells(x.id.slice(6)))
       .map((x) => {
         if (x.id === 'events:every' && (perf.transpose || transposeShown)) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
         const part = x.id.startsWith('events:') ? x.id.slice(7) : '';
@@ -1295,6 +1355,8 @@
       parts,
       audioParts.map((a) => a.name),
       liveParts.map((x) => x.name ?? ''),
+      mixGroups,
+      mixNameOf,
     ),
   );
   const columnFor = $derived(new Map(columns.map((c) => [c.id, c])));
@@ -1396,8 +1458,10 @@
       events: stagedAt(`events:${p.id}`),
       voices: voicesOf(p).map(({ v, i }) => {
         const x = { ...voiceOf(v.to, pinned[p.id] === v.to), key: String(i) };
-        return v.transpose ? { ...x, sub: [x.sub, intervalName(v.transpose)].filter(Boolean).join(' · ') } : x;
+        const more = [zoneWords(p.id, v.zone), v.transpose ? intervalName(v.transpose) : undefined].filter(Boolean);
+        return more.length ? { ...x, sub: [x.sub, ...more].filter(Boolean).join(' · ') } : x;
       }),
+      ...(perf.splits?.[p.id] ? { split: true } : {}),
       audio: audioOf(p).map(stageOf),
       ...(strip(p) || mixedHere(p) ? { strip: { level: strip(p)?.level ?? 1, mute: !!strip(p)?.mute, solo: !!strip(p)?.solo } } : {}),
     }));
@@ -1431,7 +1495,24 @@
     return stageGraphOf({
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
       every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...stagedAt('events:play')],
-      parts: [...scored, ...audio, ...live],
+      // (in the columns' order, a group's parts together)
+      parts: [...scored, ...audio, ...live].sort((a, b) => (columnFor.get(a.id)?.at ?? 0) - (columnFor.get(b.id)?.at ?? 0)),
+      groups: mixGroups.map((g) => ({
+        id: `group:${g.name}`,
+        label: g.name,
+        colour: 'var(--soft)',
+        // (its rows as its columns stand)
+        parts: g.parts
+          .flatMap((name) => {
+            const inner = groupNamed(name);
+            const id = inner ? groupSpan(inner)[0] : columnKeys.find((x) => mixNameOf(x) === name);
+            return id === undefined ? [] : [{ id: inner ? `group:${name}` : id, at: columnKeys.indexOf(id) }];
+          })
+          .sort((a, b) => a.at - b.at)
+          .map((x) => x.id),
+        audio: g.audio.map(stageOf),
+        strip: { level: g.level ?? 1, mute: !!g.mute, solo: !!g.solo },
+      })),
       mixed: audioLanes,
       main: (perf.mix?.main ?? []).map(stageOf),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
@@ -1444,13 +1525,12 @@
   const graphDevices = $derived([...new Set((graph?.nodes ?? []).filter((n) => n.kind === 'device' && n.page).map((n) => n.page!))]);
   const graphBusy = $derived(graphDevices.length ? busyOf(graphDevices) : new Set<string>());
   // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
-  const heardNow = (strip: { mute?: boolean; solo?: boolean } | undefined) => !strip?.mute && (!soloed || !!strip?.solo);
   const sounding = $derived(
     new Set(
       playing
         ? [
-            ...parts.filter((p) => voicesOf(p).length && heardNow(strip(p))).map((p) => p.id),
-            ...audioParts.filter((a) => heardNow(audioStrip(a.name))).map((a) => `audio:${a.name}`),
+            ...parts.filter((p) => voicesOf(p).length && !silentIn(perf, stripName(perf, p.id))).map((p) => p.id),
+            ...audioParts.filter((a) => !silentIn(perf, a.name)).map((a) => `audio:${a.name}`),
           ]
         : [],
     ),
@@ -1458,6 +1538,7 @@
   const levels = $derived.by(() => {
     const out: Record<string, number> = {};
     if (liveLevels.key === key) for (const p of parts) out[p.id] = meterShare(Math.max(0, ...voicesOf(p).map(({ i }) => liveLevels.of[i] ?? 0)));
+    for (const g of mixGroups) if (audioMeters.of[g.name]) out[`group:${g.name}`] = meterShare(audioMeters.of[g.name]!.out);
     for (const a of audioParts) if (audioMeters.of[a.name]) out[`audio:${a.name}`] = meterShare(audioMeters.of[a.name]!.out);
     return out;
   });
@@ -1469,6 +1550,7 @@
   const chainOf = (at: ChainPlace): readonly string[] => {
     if (at.chain === 'every') return perf.events ?? [];
     if (at.chain === 'main') return perf.mix?.main ?? [];
+    if (at.chain === 'group') return groupNamed(at.part!.slice(6))?.audio ?? [];
     const p = partOf(at.part);
     if (at.chain === 'events') return p ? eventsOfPart(perf, p.id) : (liveParts[liveAt(at.part)]?.chain?.events ?? []);
     return p ? audioOf(p) : (audioPartOf(at.part)?.stages ?? []);
@@ -1476,6 +1558,7 @@
   const setChain = (at: ChainPlace, next: readonly string[]) => {
     if (at.chain === 'every') return setOwnEvents(next);
     if (at.chain === 'main') return setMain(next);
+    if (at.chain === 'group') return set(withGroupAudio(perf, at.part!.slice(6), next));
     const p = partOf(at.part);
     if (at.chain === 'events') {
       if (p) return setEvents(p, next);
@@ -1493,7 +1576,7 @@
   /** What a "+" on a wire offers: processors of events or of audio as fit there, those not on its chain; none where the table offers none. */
   const graphOffers = (at: ChainPlace): readonly { readonly value: string; readonly title: string }[] => {
     const on = chainOf(at);
-    const audio = at.chain === 'audio' || at.chain === 'main';
+    const audio = at.chain === 'audio' || at.chain === 'group' || at.chain === 'main';
     if (on.length >= (audio ? CHAIN_MOST : STAGE_MOST)) return [];
     const p = partOf(at.part);
     if (at.chain === 'audio' && p && !voicesOf(p).some(({ v }) => !!targetOf(v.to)?.cells)) return [];
@@ -1520,12 +1603,16 @@
   const placeOf = (at: ChainPlace): { readonly where: string; readonly n: number } | undefined => {
     if (at.chain === 'every') return keptIndex(at) < 0 ? undefined : { where: 'events:play', n: keptIndex(at) };
     if (at.chain === 'main') return { where: 'main', n: at.index };
+    if (at.chain === 'group') return { where: at.part!, n: at.index };
     if (at.chain === 'events') return partOf(at.part) ? { where: `events:${at.part}`, n: at.index } : undefined;
     return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
   };
   let mixerOpen = $state(false);
+  /** The group whose strips are open on the graph, by its node. */
+  let busOpen = $state<string>();
   const graphOpen = (n: GraphNode) => {
     if (n.kind === 'mix') return void (mixerOpen = !mixerOpen);
+    if (n.kind === 'bus') return void (busOpen = busOpen === n.id ? undefined : n.id);
     const pl = n.at && placeOf(n.at);
     const name = n.at && chainOf(n.at)[keptIndex(n.at)];
     if (pl && name) openStage(pl.where, pl.n, name);
@@ -1554,11 +1641,12 @@
   };
   /** Whether a node has a face to open: the mixer's strips, a processor of audio's, or one of events written in cells. */
   const graphCanOpen = (n: GraphNode) => {
-    if (n.kind === 'mix') return true;
+    if (n.kind === 'mix' || n.kind === 'bus') return true;
     const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
     if (!name) return false;
     return (
       n.at!.chain === 'audio' ||
+      n.at!.chain === 'group' ||
       n.at!.chain === 'main' ||
       name === ARRANGE_STAGE ||
       name === MERGE_STAGE ||
@@ -1567,6 +1655,7 @@
   };
   const graphOpened = (n: GraphNode) => {
     if (n.kind === 'mix') return mixerOpen;
+    if (n.kind === 'bus') return busOpen === n.id;
     const pl = n.at && placeOf(n.at);
     return !!pl && opened?.where === pl.where && opened.n === pl.n;
   };
@@ -1887,17 +1976,26 @@
       <div class="score-cell">{@render score()}</div>
     </div>
   {/if}
+  {#snippet mixRoute(name: string, label: string)}
+    <MixRoute play={perf} {name} {label} names={mixNames} base={groupBase(name)} onchange={set} />
+  {/snippet}
+  {#snippet groupStrip(g: (typeof mixGroups)[number], shut = false)}
+    <MixStrip label={g.name} strip={{ part: g.name, ...g }} mixed {soloed} {shut} onchange={(x) => set(withGroupStrip(perf, g.name, x))} />
+  {/snippet}
   {#snippet graphFace(n: GraphNode)}
-    {#if n.kind === 'mix'}
+    {#if n.kind === 'mix' || n.kind === 'bus'}
       <!-- the Mixer's face (decision 193): its strips side by side, as under the table's columns -->
-      <div class="mixer-face" role="group" aria-label="The mixer’s strips">
+      <div class="mixer-face" role="group" aria-label={n.kind === 'mix' ? 'The mixer’s strips' : `${n.title}’s strips`}>
         {#each n.rows ?? [] as r (r.part)}
           {@const p = partOf(r.part)}
           {@const a = audioPartOf(r.part)}
-          {#if p || a}<div class="mixer-strip" style:--part={r.colour}>
+          {@const g = r.part.startsWith('group:') ? groupNamed(r.part.slice(6)) : undefined}
+          {#if p || a || g}<div class="mixer-strip" style:--part={r.colour}>
               <span class="name">{r.label}</span>
               {#if p}<MixStrip label={p.label} strip={strip(p)} mixed={mixedHere(p)} {soloed} onchange={(x) => setStrip(p, x)} />
-              {:else if a}<MixStrip label={a.name} strip={audioStrip(a.name)} mixed {soloed} onchange={(x) => set(withStrip(perf, a.name, x))} />{/if}
+              {:else if a}<MixStrip label={a.name} strip={audioStrip(a.name)} mixed {soloed} onchange={(x) => set(withStrip(perf, a.name, x))} />
+              {:else if g}{@render groupStrip(g)}{/if}
+              {@render mixRoute(p ? stripName(perf, p.id) : (a ?? g)!.name, r.label)}
             </div>{/if}
         {/each}
       </div>
@@ -2008,7 +2106,7 @@
     {#if arranged}
       <!-- Arrange (decision 193): what splits the score into its parts, its outlets in line with the columns they open -->
       <span class="row-label arrange-label"><Icon name="arrange" size="1em" />Arrange</span>
-      <div class="arrange" role="group" aria-label="Arrange: the score into its parts" style:--span={narrow.current ? 1 : parts.length}>
+      <div class="arrange" role="group" aria-label="Arrange: the score into its parts" style:--span={narrow.current ? 1 : Math.max(...parts.map((p) => placed(p.id))) - 1}>
         <span class="group-name">Arrange <span class="soft small">by part, into {parts.length}</span></span>
         {#each parts as p (p.id)}
           <button
@@ -2019,6 +2117,7 @@
             aria-label="{p.label}: {outletWords(p)}"
             title="{p.label}: {outletWords(p)} of the score. Click to choose it"
             style:--part={colourOf(p.id)}
+            style:--at={placed(p.id) - 1}
             onclick={() => chooseColumn(p.id)}
           >
             <span class="name">{p.label}</span><span class="rule">{outletWords(p)}</span>
@@ -2029,7 +2128,102 @@
     {#if joined}
       <!-- the Mixer (decision 193): what joins the parts again, a frame around their strips -->
       <div class="mixer" aria-hidden="true"></div>
-      <span class="group-name mixer-name">Mixer <span class="soft small">{columnKeys.length} parts into one</span></span>
+      <span class="group-name mixer-name" class:moved={moved('groups')}>Mixer <span class="soft small">{columnKeys.length} parts into one</span></span>
+      {#each mixGroups as g (g.name)}
+        {@const span = groupSpan(g)}
+        {@const own = `group:${g.name}`}
+        {#if span.length}
+          <!-- a group of its parts (decision 193 step 5): under their strips, across their columns, its processors, its strip -->
+          <div
+            class="bus"
+            class:away={narrow.current && !span.includes(shownColumn)}
+            class:moved={moved(own) || moved(`chain:audio:${own}`)}
+            role="group"
+            aria-label="{g.name}: {g.parts.map(labelInMix).join(', ')}"
+            data-group={g.name}
+            style:grid-row="bus {groupHigh(mixGroups, g)}"
+            style:grid-column={narrow.current ? '2' : `${placed(span[0]!)} / span ${span.length}`}
+          >
+            <span class="bus-head">
+              <span class="tails" aria-hidden="true">
+                {#each span as id (id)}<i style:background={colourOf(id)}></i>{/each}
+              </span>
+              <input
+                class="ghost bus-name"
+                aria-label="{g.name}: its name"
+                value={g.name}
+                size={Math.max(6, g.name.length)}
+                maxlength="40"
+                onchange={(e) => {
+                  set(
+                    renameGroup(
+                      perf,
+                      g.name,
+                      e.currentTarget.value,
+                      mixNames.map((x) => x.name),
+                    ),
+                  );
+                  // (a name taken already is not kept)
+                  e.currentTarget.value = groupNamed(e.currentTarget.value.trim())?.name ?? g.name;
+                }}
+              />
+              <button
+                type="button"
+                class="ghost icon"
+                aria-label="Take {g.name} away"
+                title="Its parts back in the mix they were in"
+                onclick={() => set(withoutGroup(perf, g.name))}
+              >
+                <Icon name="close" />
+              </button>
+            </span>
+            {#if narrow.current}<span class="soft small">{g.parts.map(labelInMix).join(', ')}</span>{/if}
+            <span class="bus-chain">
+              {#each g.audio as a, n (a)}
+                <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
+                  {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
+                  <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="{g.name} goes through {titleOf(a)}">{titleOf(a)}</a>
+                  <button
+                    type="button"
+                    class="ghost icon"
+                    aria-label="{titleOf(a)}’s controls on {g.name}"
+                    aria-pressed={opened?.where === own && opened.n === n}
+                    title="Its controls here: kept on this play, moved as it plays"
+                    onclick={() => openStage(own, n, a)}
+                  >
+                    <Icon name="settings" />
+                  </button>
+                  {@render panelToggle(own, n, a)}
+                  <button
+                    type="button"
+                    class="ghost icon"
+                    aria-label="Take {titleOf(a)} off {g.name}"
+                    onclick={() =>
+                      set(
+                        withGroupAudio(
+                          perf,
+                          g.name,
+                          g.audio.filter((x) => x !== a),
+                        ),
+                      )}
+                  >
+                    <Icon name="close" />
+                  </button>
+                  {@render stageFace(own, n, g.name)}
+                </div>
+              {/each}
+              {#if audioProcessors.length && g.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${g.name}: through a processor`, '+ audio')}{/if}
+            </span>
+            <span class="bus-strip">
+              {@render groupStrip(g, rowsShut.has('mix'))}
+              {#if audioMeters.of[g.name]}
+                <Meter thin value={meterShare(audioMeters.of[g.name]!.out)} label="{g.name}’s level" text={meterWords(audioMeters.of[g.name]!.out)} />
+              {/if}
+              {#if !rowsShut.has('mix')}{@render mixRoute(g.name, g.name)}{/if}
+            </span>
+          </div>
+        {/if}
+      {/each}
     {/if}
     {#if parts.length && (mini ? !eventsShut && everyUsed : true)}
       <!-- the play's own processors of events: each part's notes go through them first, each part on its own
@@ -2173,9 +2367,24 @@
             {:else if !events.length}<span class="none">–</span>{/if}
           </span>
           <span class="col ons" role="group" aria-label="{p.label}’s instruments">
+            {#if mine.length > 1 && !mini}
+              <!-- its notes split over its voices (decision 193 step 5), or a copy to each -->
+              {@const split = voiceSplitOf(perf, p.id)}
+              <div class="card voice-split" class:moved={moved(`split:${p.id}`)} role="group" aria-label="{p.label}, split over its voices">
+                <span class="card-name">Arrange</span>
+                <SplitFace
+                  group={split ?? { by: 'copy', at: [], drums: [], parts: mine.map(() => ({ stages: [] })), join: { same: 'both', atOnce: 'all' } }}
+                  label="{p.label}’s voices"
+                  {...notesAt(`events:${p.id}`)}
+                  tint={(i) => groupHex(i)}
+                  onchange={(g) => set(split && g.by === split.by ? withVoiceSplit(perf, p.id, g) : splitVoicesBy(perf, p.id, g.by))}
+                />
+              </div>
+            {/if}
             <!-- a card a voice (the mockups' instrument card): what it is, how it is set; the chosen part's open on their faces -->
             {#each mine as { v, i } (i)}
               {@const summary = cardSummary(voiceFace(v))}
+              {@const takes = zoneWords(p.id, v.zone)}
               <div class="card voice-card" class:subject={pinned[p.id] === v.to} class:moved={moved(`voice:${p.id}:${v.to}`)} data-voice={v.to}>
                 {#if pinned[p.id] === v.to && (!onpin || v.to === own)}
                   <span class="locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
@@ -2195,6 +2404,7 @@
                       <Icon name="close" />
                     </button>{/if}
                 {/if}
+                {#if takes}<span class="takes" style:--part={groupHex(v.zone!)} data-takes={v.zone}>{takes}</span>{/if}
                 {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary && !isChosen && !roomy ? ` · ${summary}` : ''}</span>
                 {:else}<span class="warn small">{v.to} is not here</span>{/if}
                 {#if (isChosen || roomy) && v.to !== own}
@@ -2313,6 +2523,7 @@
           <span class="col mix" class:moved={moved(`mix:${p.id}`)}>
             {#if joined}<span class="strip-name">{p.label}</span>{/if}
             <MixStrip label={p.label} strip={strip(p)} mixed={!mine.length ? undefined : mixedHere(p)} {soloed} shut={rowsShut.has('mix')} onchange={(x) => setStrip(p, x)} />
+            {#if joined && mixedHere(p) && !rowsShut.has('mix')}{@render mixRoute(stripName(perf, p.id), p.label)}{/if}
             <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
             {#if liveLevels.key === key}
               {@const level = Math.max(-1, ...mine.map(({ i }) => liveLevels.of[i] ?? -1))}
@@ -2415,6 +2626,7 @@
           <span class="col mix">
             {#if joined}<span class="strip-name">{a.name}</span>{/if}
             <MixStrip label={a.name} strip={st} mixed {soloed} shut={rowsShut.has('mix')} onchange={(x) => set(withStrip(perf, a.name, x))} />
+            {#if joined && !rowsShut.has('mix')}{@render mixRoute(a.name, a.name)}{/if}
           </span>
         </div>
         {#if audioMeters.of[a.name]}
@@ -2779,7 +2991,7 @@
   .parts {
     display: grid;
     grid-template-columns: 6.5rem repeat(var(--cols, 1), minmax(9.5rem, 1fr));
-    grid-template-rows: [arrange] auto [every] auto [part] auto [input] auto [events] auto [ons] auto [audio] auto [mixer] auto [mix] auto;
+    grid-template-rows: [arrange] auto [every] auto [part] auto [input] auto [events] auto [ons] auto [audio] auto [mixer] auto [mix] auto repeat(4, [bus] auto);
     column-gap: 0.35rem;
     overflow-x: auto;
   }
@@ -2950,6 +3162,7 @@
   }
   .outlet,
   .outlet:hover {
+    grid-column: var(--at);
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.5rem;
@@ -2982,7 +3195,7 @@
   }
   /* what joins them: one frame around the parts' strips, its name over them */
   .mixer {
-    grid-row: mixer / span 2;
+    grid-row: mixer / -1;
     grid-column: 2 / -1;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
@@ -3002,7 +3215,92 @@
     border-radius: 0;
   }
   .joined .heads > :nth-child(6) {
-    grid-row: mixer / span 2;
+    grid-row: mixer / -1;
+  }
+  /* a group of parts: a card under its parts' strips, their colours coming in at its top */
+  .bus {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.4rem 0.8rem;
+    min-width: 0;
+    margin: 0 0.3rem 0.4rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--raise);
+    --part: var(--soft);
+  }
+  .bus.away {
+    display: none;
+  }
+  .bus-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .tails {
+    position: absolute;
+    inset: 0 0.5rem auto;
+    display: flex;
+    gap: 0.2rem;
+  }
+  .tails i {
+    flex: 1;
+    height: 3px;
+  }
+  .bus-name {
+    min-width: 0;
+    max-width: 12rem;
+    font-weight: 600;
+  }
+  .bus > .soft {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .bus-chain {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .bus-chain .card {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  .bus-strip {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  /* which of its part's notes a voice plays */
+  .takes {
+    flex: 1 0 100%;
+    padding-left: 0.4rem;
+    border-left: 3px solid var(--part);
+    font-size: 0.8rem;
+    color: var(--soft);
+  }
+  .card.voice-split {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding: 0.35rem 0.45rem;
+    white-space: normal;
+    min-width: 0;
   }
   .joined .line > .col.audio {
     border-radius: 0 0 var(--radius) var(--radius);

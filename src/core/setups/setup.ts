@@ -6,7 +6,7 @@
  */
 
 import { COMPUTER, isHost, hostWords, linkTo, slotOfControl, type DevicePage, type PatchRoute, type Route, type SetupPage, type Signal } from '../format/library';
-import { crossingsOf, mixYaml, partsOfCrossings, partYaml, type PlayPart } from '../format/play';
+import { crossingsOf, mixSays, mixYaml, partsOfCrossings, partYaml, type PlayPart } from '../format/play';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
 import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
@@ -416,7 +416,7 @@ export function setupFrontmatter(
     ...(played.stranded.length
       ? { patch: played.stranded.map((r) => ({ from: end(r.from), to: linkTo(r.to), channel: typeof r.channel === 'number' ? r.channel : [...r.channel] })) }
       : {}),
-    ...(setup.mix && (setup.mix.strips.length || setup.mix.main.length) ? { mix: mixYaml(setup.mix) } : {}),
+    ...(mixSays(setup.mix) ? { mix: mixYaml(setup.mix) } : {}),
     ...(setup.controls?.length
       ? {
           controls: setup.controls.map((c) => {

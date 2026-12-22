@@ -5,7 +5,7 @@
  * output a line on the mix's node where there is no main chain);
  * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
  */
-import { stagesIn, treeOf, voicesIn } from './groups';
+import { busesIn, partsIn, stagesIn, treeOf, voicesIn } from './groups';
 
 /** What readiness says of a stage, a voice or a source, where it is not clear (decision 089's wheel): its verdict and why. */
 export interface Ready {
@@ -52,10 +52,23 @@ export interface GraphPart {
     { readonly kind: 'score'; readonly note?: string } | ({ readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string } & Ready);
   readonly events: readonly GraphStage[];
   readonly voices: readonly GraphVoice[];
+  /** Whether its notes are split over its voices, each a part of them (decision 193 step 5), not copied to each. */
+  readonly split?: boolean;
   /** Its processors of audio, after its voices (the part's, as the table keeps them). */
   readonly audio: readonly GraphStage[];
   /** Its strip, where it is mixed here. */
   readonly strip?: { readonly level: number; readonly mute?: boolean; readonly solo?: boolean };
+}
+
+/** Parts mixed among themselves before the mixer (decision 193 step 5): a drum bus, its processors of audio, its strip. */
+export interface GraphGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly colour: string;
+  /** Its parts, and the groups in it, by id. */
+  readonly parts: readonly string[];
+  readonly audio: readonly GraphStage[];
+  readonly strip: { readonly level: number; readonly mute?: boolean; readonly solo?: boolean };
 }
 
 export interface StageGraphIn {
@@ -64,6 +77,8 @@ export interface StageGraphIn {
   /** The play's own processors of events, on every part of the score before its own (decision 186). */
   readonly every: readonly GraphStage[];
   readonly parts: readonly GraphPart[];
+  /** Its parts mixed in groups of their own. */
+  readonly groups?: readonly GraphGroup[];
   /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
   readonly mixed: boolean;
   readonly main: readonly GraphStage[];
@@ -75,15 +90,15 @@ export interface StageGraphIn {
 
 /** A place in one of the play's chains: what a "+" on a wire inserts at, what a node's ✕ takes off (decision 189 step 3). */
 export interface ChainPlace {
-  /** The play's own events, a part's events, a part's audio, the main chain. */
-  readonly chain: 'every' | 'events' | 'audio' | 'main';
-  /** The part it is of, for a part's chain. */
+  /** The play's own events, a part's events, a part's audio, a group's audio, the main chain. */
+  readonly chain: 'every' | 'events' | 'audio' | 'group' | 'main';
+  /** The part it is of, for a part's chain; the group, for a group's. */
   readonly part?: string;
   /** Its place among the chain's stages: where an insert goes, which stage a ✕ takes off. */
   readonly index: number;
 }
 
-export type NodeKind = 'score' | 'arrange' | 'source' | 'every' | 'events' | 'instrument' | 'device' | 'audio' | 'mix' | 'main' | 'output';
+export type NodeKind = 'score' | 'arrange' | 'source' | 'every' | 'events' | 'instrument' | 'device' | 'audio' | 'bus' | 'mix' | 'main' | 'output';
 
 export interface GraphRow extends Ready {
   readonly label: string;
@@ -109,7 +124,7 @@ export interface GraphNode extends Ready {
   readonly part?: string;
   /** The page it stands for, where there is one: its link. */
   readonly page?: string;
-  /** A row each, with a handle each: the parts Arrange splits a score into, the play's own events on each, a device's voices, the mix's strips. */
+  /** A row each, with a handle each: the parts Arrange splits a score into, the play's own events on each, a device's voices, a group's or the mix's strips. */
   readonly rows?: readonly GraphRow[];
   /** The page the stage stands on: lit and locked. */
   readonly subject?: boolean;
@@ -130,6 +145,8 @@ export interface GraphWire {
   /** Notes or sound: a thin wire or a thick one. */
   readonly signal: 'events' | 'audio';
   readonly part?: string;
+  /** The group whose sound it is, past its mixer. */
+  readonly group?: string;
   /** Where a stage put on it goes, where one can be. */
   readonly at?: ChainPlace;
 }
@@ -169,7 +186,8 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   const wires: GraphWire[] = [];
   // (the play as its tree of groups, decision 193: its own chain, its parts' chains, the main chain)
   const tree = treeOf(g);
-  const chains = tree.group.parts.map(({ part, steps }) => ({ p: part!, events: stagesIn(steps, 'events'), voices: voicesIn(steps), audio: stagesIn(steps, 'audio') }));
+  const chains = partsIn(tree.group).map(({ part, steps }) => ({ p: part!, events: stagesIn(steps, 'events'), voices: voicesIn(steps), audio: stagesIn(steps, 'audio') }));
+  const buses = tree.group.join ? busesIn(tree.group) : [];
   const scored = g.parts.filter((p) => p.from.kind === 'score');
   const hasEvery = scored.length > 0 && tree.each.length > 0;
   // (a score of one part has nothing to split: its row stands on its own node)
@@ -188,7 +206,22 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   const xEvents = col(Math.max(0, ...chains.map((c) => c.events.length)));
   const xVoices = col(chains.some((c) => c.voices.length) ? 1 : 0);
   const xAudio = col(Math.max(0, ...chains.map((c) => (c.voices.some((v) => v.heard) || c.p.from.kind === 'audio' ? c.audio.length : 0))));
-  const mixRows = tree.group.join ? g.parts.filter((p) => p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio') : [];
+  // (each group in a column past those it holds, its mixer and then its processors)
+  const busHigh = (id: string): number => 1 + Math.max(0, ...buses.filter((b) => buses.find((x) => x.id === id)!.bus.parts.includes(b.id)).map((b) => busHigh(b.id)));
+  const xBus = Array.from({ length: Math.max(0, ...buses.map((b) => busHigh(b.id))) }, (_, i) =>
+    col(1 + Math.max(0, ...buses.filter((b) => busHigh(b.id) === i + 1).map((b) => b.bus.audio.length))),
+  );
+  const inMix = (p: GraphPart) => !!p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio';
+  type Row = { readonly part: GraphPart } | { readonly bus: GraphGroup };
+  const idOf = (r: Row) => ('part' in r ? r.part.id : r.bus.id);
+  const rowsIn = (ids: readonly string[]): Row[] =>
+    ids.flatMap((id): Row[] => {
+      const b = buses.find((x) => x.id === id);
+      if (b) return [{ bus: b.bus }];
+      const p = g.parts.find((x) => x.id === id);
+      return p && inMix(p) ? [{ part: p }] : [];
+    });
+  const mixRows = tree.group.join ? rowsIn(tree.group.parts.map((p) => p.id)) : [];
   const xMix = col(mixRows.length ? 1 : 0);
   const xMain = col(mixRows.length ? tree.after.length : 0);
   // (with no main chain, the output is a line on the mix's node, not a column of its own)
@@ -349,6 +382,8 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
 
   // each part's audio, its heard voices meeting in its first processor, then the mix
   const mixId = 'mix';
+  /** What each part and each group is heard out of, last. */
+  const outs = new Map<string, readonly { id: string; row?: number }[]>();
   for (const { p, audio } of chains) {
     let ends = heardFrom.get(p.id) ?? [];
     if (!ends.length) continue;
@@ -358,9 +393,60 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       for (const e of ends) wire(e, { id }, p, 'audio', at);
       ends = [{ id }];
     });
-    const row = mixRows.indexOf(p);
-    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio', { chain: 'audio', part: p.id, index: audio.length });
+    outs.set(p.id, ends);
   }
+  const stripRow = (r: Row): GraphRow => {
+    const x = 'part' in r ? r.part : r.bus;
+    const heard = 'bus' in r || r.part.voices.some((v) => v.heard) || r.part.from.kind === 'audio';
+    return {
+      label: x.label,
+      colour: x.colour,
+      part: x.id,
+      level: x.strip?.level ?? 1,
+      ...(x.strip?.mute ? { mute: true } : {}),
+      ...(x.strip?.solo ? { solo: true } : {}),
+      ...(heard ? {} : { dim: true, note: 'on its device' }),
+    };
+  };
+  /** The rows of a mixer, each wired from what its part or its group is heard out of. */
+  const wireRows = (rows: readonly Row[], id: string) =>
+    rows.forEach((r, row) => {
+      const own = 'part' in r ? { p: r.part, chain: 'audio' as const, index: r.part.audio.length } : { p: undefined, chain: 'group' as const, index: r.bus.audio.length };
+      for (const e of outs.get(idOf(r)) ?? []) {
+        wire(e, { id, row }, own.p, 'audio', { chain: own.chain, part: idOf(r), index: own.index });
+        if ('bus' in r) wires.push({ ...wires.pop()!, colour: r.bus.colour, group: r.bus.id });
+      }
+    });
+  const centreOf = (ids: readonly string[]): number[] => ids.flatMap((id) => (bands.has(id) ? [centre(id)] : centreOf(buses.find((b) => b.id === id)?.bus.parts ?? [])));
+  for (const { bus, steps } of buses) {
+    const id = `bus-${bus.id}`;
+    const rows = rowsIn(bus.parts);
+    const x0 = xBus[busHigh(bus.id) - 1]!;
+    const at = centreOf(bus.parts);
+    const mid = at.reduce((s, v) => s + v, 0) / Math.max(1, at.length);
+    nodes.push({
+      id,
+      kind: 'bus',
+      x: x0,
+      y: Math.max(0, mid - rowsHigh(rows.length) / 2),
+      title: bus.label,
+      sub: `${rows.length} mixed`,
+      colour: bus.colour,
+      part: bus.id,
+      rows: rows.map(stripRow),
+    });
+    wireRows(rows, id);
+    let end: { id: string } = { id };
+    stagesIn(steps, 'audio').forEach(({ stage: s, at }, k) => {
+      const next = `group-${bus.id}-${k}`;
+      nodes.push({ id: next, kind: 'audio', x: x0 + (k + 1) * GRAPH_COLUMN, y: Math.max(0, mid - GRAPH_NODE_HIGH / 2), ...stageNode(s), colour: bus.colour, part: bus.id, at });
+      wire(end, { id: next }, undefined, 'audio', at);
+      wires.push({ ...wires.pop()!, colour: bus.colour, group: bus.id });
+      end = { id: next };
+    });
+    outs.set(bus.id, [end]);
+  }
+  wireRows(mixRows, mixId);
   if (mixRows.length) {
     const high = rowsHigh(mixRows.length);
     const my = centred(
@@ -374,18 +460,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       y: my,
       title: 'Mixer',
       ...(tree.after.length ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
-      rows: mixRows.map((p) => {
-        const heard = p.voices.some((v) => v.heard) || p.from.kind === 'audio';
-        return {
-          label: p.label,
-          colour: p.colour,
-          part: p.id,
-          level: p.strip?.level ?? 1,
-          ...(p.strip?.mute ? { mute: true } : {}),
-          ...(p.strip?.solo ? { solo: true } : {}),
-          ...(heard ? {} : { dim: true, note: 'on its device' }),
-        };
-      }),
+      rows: mixRows.map(stripRow),
     });
     const mid = my + high / 2 - GRAPH_NODE_HIGH / 2;
     let from: { id: string } = { id: mixId };
@@ -420,6 +495,8 @@ export function pathOf(g: StageGraph, part: string): { readonly nodes: ReadonlyS
   const nodes = new Set<string>();
   for (const w of g.wires) if (wires.has(w.id)) (nodes.add(w.from), nodes.add(w.to));
   for (const n of g.nodes) if (n.part === part) nodes.add(n.id);
+  // (the groups it is in: their sound on to the mixer, each group's wires after those it holds)
+  for (const w of g.wires) if (w.group && nodes.has(w.from)) (wires.add(w.id), nodes.add(w.to));
   // (what Arrange splits, back to the score: no one part's wire, on every part's path)
   if (nodes.has('arrange')) for (const w of g.wires) if (w.to === 'arrange') (wires.add(w.id), nodes.add(w.from));
   return { nodes, wires };
@@ -451,7 +528,7 @@ export function dropPlace(g: StageGraph, id: string, x: number, y: number): Chai
 /** A node's height as laid out: its head and a row each, or a plain card's (a face opened in it is drawn above the wires). */
 export const nodeHigh = (n: GraphNode): number => (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH);
 /** A node's width as drawn: the mix's wider for its faders and meters, a node with rows a little wider than a card. */
-export const nodeWide = (n: GraphNode): number => (n.kind === 'mix' ? 220 : n.rows ? 200 : GRAPH_NODE_WIDE);
+export const nodeWide = (n: GraphNode): number => (n.kind === 'mix' || n.kind === 'bus' ? 220 : n.rows ? 200 : GRAPH_NODE_WIDE);
 
 /**
  * What the graph kit's router takes (decision 189, `routeWires` in src/ui/graph/route.ts): each node as a box, and each

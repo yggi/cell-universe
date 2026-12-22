@@ -54,6 +54,8 @@ export interface PlayChain {
   readonly eventValues?: readonly (StageValues | undefined)[];
   readonly instrument?: PlayInstrument;
   readonly layers?: readonly PlayChain[];
+  /** Who of its layers gets which notes (decision 193 step 5): by key, drum or velocity; absent, every layer gets them all. */
+  readonly split?: StageValues;
   readonly audio: readonly string[];
   /** Each audio stage's values where it is used, by its place (decision 186). */
   readonly audioValues?: readonly (StageValues | undefined)[];
@@ -93,11 +95,30 @@ export interface Strip {
   readonly solo?: boolean;
 }
 
+/**
+ * Parts mixed among themselves before the play's own mixer (decision 193 step 5): a drum bus. Its parts' strips come
+ * first, then its processors of audio, then its own strip, into the group it stands in or the mixer.
+ */
+export interface MixGroup {
+  /** Its name, no other group's nor part's: what a group around it calls it by. */
+  readonly name: string;
+  /** The parts and the groups it joins, by their names in the mix, 2 to 8, each in one group alone. */
+  readonly parts: readonly string[];
+  readonly level?: number;
+  readonly pan?: number;
+  readonly mute?: boolean;
+  readonly solo?: boolean;
+  readonly audio: readonly string[];
+  readonly audioValues?: readonly (StageValues | undefined)[];
+}
+
 export interface PlayMix {
   readonly strips: readonly Strip[];
   readonly main: readonly string[];
   /** Each main stage's values where it is used, by its place (decision 186). */
   readonly mainValues?: readonly (StageValues | undefined)[];
+  /** Its parts mixed in groups of their own (decision 193 step 5); absent, none. */
+  readonly groups?: readonly MixGroup[];
 }
 
 type Linked = (text: string) => string | undefined;
@@ -308,11 +329,14 @@ export function chainOf(
         .slice(0, LAYERS_MOST);
   if (!instrument && (!layers || layers.length < LAYERS_LEAST)) return undefined;
   const events = stagesOf(v.events, linked);
+  // (what splits its notes over its layers, decision 193 step 5: an Arrange with no parts of its own, the layers are them)
+  const split = layers && isMap(v.split) && v.split.engine === SPLIT ? valuesOf(v.split.values) : undefined;
   const level = depth > 0 && typeof v.level === 'number' && Number.isFinite(v.level) ? share(v.level) : undefined;
   return {
     events: events.stages,
     ...(events.values ? { eventValues: events.values } : {}),
     ...(instrument ? { instrument } : { layers: layers! }),
+    ...(split ? { split } : {}),
     audio: audio.stages,
     ...(audio.values ? { audioValues: audio.values } : {}),
     ...(level !== undefined && level !== 1 ? { level } : {}),
@@ -349,26 +373,63 @@ export function partsOf(v: unknown, linked: Linked, chainPage?: (page: string) =
 /** A part's name in the mix: its own, else its score part, its source's page, or `computer` (an audio part's, `audio`). */
 export const partName = (p: PlayPart): string => p.name ?? p.part ?? p.from ?? (p.audio ? 'audio' : HOST);
 
-/** A mix as written: strips that can be read (a level 0 to 1, a pan -1 to 1), and a main chain of up to three; none, none. */
+const flag = (v: unknown, k: 'mute' | 'solo') => (v === true ? { [k]: true } : {});
+/** A strip's settings as written: a level 0 to 1, a pan -1 to 1, muted, soloed. */
+function stripSet(s: Map_): Omit<Strip, 'part'> {
+  const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(lo, Math.min(hi, x)) * 1000) / 1000 : undefined);
+  const level = num(s.level, 0, 1);
+  const pan = num(s.pan, -1, 1);
+  return { ...(level !== undefined ? { level } : {}), ...(pan !== undefined ? { pan } : {}), ...flag(s.mute, 'mute'), ...flag(s.solo, 'solo') };
+}
+
+/**
+ * Groups of a mix that hold together (decision 193 step 5): each named once, a part or a group in the first that names
+ * it alone, no group within itself, `LAYERS_DEEP` deep at most, 2 to `LAYERS_MOST` parts each; one that isn't is passed
+ * by, its parts back in the mix it stood in.
+ */
+export function soundGroups(given: readonly MixGroup[]): MixGroup[] {
+  const named = given.filter((g, i) => given.findIndex((x) => x.name === g.name) === i);
+  const taken = new Set<string>();
+  let out = named.map((g) => ({ ...g, parts: g.parts.filter((x) => x !== g.name && !taken.has(x) && !!taken.add(x)).slice(0, LAYERS_MOST) }));
+  // (how deep each stands: one that comes back to itself never ends, so it is counted out)
+  const deep = (name: string) => {
+    let n = 1;
+    for (let at = out.find((g) => g.parts.includes(name)); at && n <= LAYERS_DEEP; at = out.find((g) => g.parts.includes(at!.name))) n++;
+    return n;
+  };
+  for (;;) {
+    const bad = out.find((g) => g.parts.length < LAYERS_LEAST || deep(g.name) > LAYERS_DEEP);
+    if (!bad) return out;
+    out = out
+      .filter((g) => g !== bad)
+      .map((g) => (g.parts.includes(bad.name) ? { ...g, parts: g.parts.flatMap((x) => (x === bad.name ? bad.parts : [x])).slice(0, LAYERS_MOST) } : g));
+  }
+}
+
+/** A mix as written: strips that can be read, its groups of parts, and a main chain of up to three; none, none. */
 export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
   if (!isMap(v)) return undefined;
   const strips: Strip[] = [];
   for (const s of Array.isArray(v.strips) ? v.strips : []) {
     if (!isMap(s) || typeof s.part !== 'string' || !s.part || strips.some((x) => x.part === s.part)) continue;
-    const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(lo, Math.min(hi, x)) * 1000) / 1000 : undefined);
-    const level = num(s.level, 0, 1);
-    const pan = num(s.pan, -1, 1);
-    strips.push({
-      part: s.part,
-      ...(level !== undefined ? { level } : {}),
-      ...(pan !== undefined ? { pan } : {}),
-      ...(s.mute === true ? { mute: true } : {}),
-      ...(s.solo === true ? { solo: true } : {}),
-    });
+    strips.push({ part: s.part, ...stripSet(s) });
   }
+  const groups = soundGroups(
+    (Array.isArray(v.groups) ? v.groups : []).flatMap((g): MixGroup[] => {
+      if (!isMap(g) || typeof g.name !== 'string' || !g.name.trim() || !Array.isArray(g.parts)) return [];
+      const audio = stagesOf(g.audio, linked);
+      const parts = g.parts.filter((x): x is string => typeof x === 'string' && !!x);
+      return [{ name: g.name.trim(), parts, ...stripSet(g), audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) }];
+    }),
+  );
   const main = stagesOf(v.main, linked);
-  return strips.length || main.stages.length ? { strips, main: main.stages, ...(main.values ? { mainValues: main.values } : {}) } : undefined;
+  return strips.length || groups.length || main.stages.length
+    ? { strips, main: main.stages, ...(main.values ? { mainValues: main.values } : {}), ...(groups.length ? { groups } : {}) }
+    : undefined;
 }
+
+/** Whether a mix says anything: a strip, a group, or a main chain. */
+export const mixSays = (m: PlayMix | undefined): m is PlayMix => !!m && (m.strips.length > 0 || m.main.length > 0 || !!m.groups?.length);
 
 const end = (n: string) => (n === HOST ? HOST : linkTo(n));
 const channelYaml = (c: number | readonly number[]): YamlValue => (typeof c === 'number' ? c : [...c]);
@@ -390,6 +451,7 @@ export function chainYaml(c: PlayChain, whole = false): YamlValue {
   if (c.page && !whole) return linkTo(c.page);
   return {
     ...(c.events.length ? { events: stagesYaml(c.events, c.eventValues) } : {}),
+    ...(c.layers?.length && c.split ? { split: { engine: SPLIT, values: { ...c.split } } } : {}),
     ...(c.instrument ? { instrument: instrumentYaml(c.instrument) } : c.layers?.length ? { layers: c.layers.map((l) => chainYaml(l)) } : {}),
     ...(c.audio.length ? { audio: stagesYaml(c.audio, c.audioValues) } : {}),
     ...(c.level !== undefined && c.level !== 1 ? { level: c.level } : {}),
@@ -412,6 +474,16 @@ export function partYaml(p: PlayPart): { [key: string]: YamlValue } {
 export function mixYaml(m: PlayMix): { [key: string]: YamlValue } {
   return {
     ...(m.strips.length ? { strips: m.strips.map((s) => ({ ...s })) } : {}),
+    ...(m.groups?.length
+      ? {
+          groups: m.groups.map(({ name, parts, audio, audioValues, ...set }) => ({
+            name,
+            parts: [...parts],
+            ...set,
+            ...(audio.length ? { audio: stagesYaml(audio, audioValues) } : {}),
+          })),
+        }
+      : {}),
     ...(m.main.length ? { main: stagesYaml(m.main, m.mainValues) } : {}),
   };
 }

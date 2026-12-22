@@ -1,12 +1,14 @@
 // An instrument's or a processor's page used in a play that exists (decision 190 step 5): the slots of the play it fits,
 // and the play with it put in one. An instrument takes a part's voice; a processor of events goes on a part's chain or on
 // every part's; a processor of audio on a part's sound or on the main chain. Nothing here reads the library.
-import type { StageValues } from '../format/play';
+import { STAGE_MOST, type StageValues } from '../format/play';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
 import { audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
 import { livePartsOf, withLiveEvents, withLiveParts } from './live-parts';
+import { mixGroupsOf, withGroupAudio, withMix } from './mix-groups';
 import { eventsOfPart, withEvents } from './rig';
+import { settledSplits } from './voice-split';
 
 /** What a page puts into a play: its instrument with its knobs, or a processor of events or of audio, by its page's name. */
 export type PlaySubject =
@@ -34,11 +36,14 @@ export function slotsFor(subject: PlaySubject, p: Performance, parts: readonly S
       .map((x) => ({ id: `events:${x.id}`, label: `${x.label}’s events` }));
     return [...every, ...each];
   }
+  const groups = mixGroupsOf(p)
+    .filter((g) => !g.audio.includes(subject.name) && g.audio.length < STAGE_MOST)
+    .map((g) => ({ id: `audio:group:${g.name}`, label: `${g.name}, its parts together` }));
   const main = (p.mix?.main ?? []).includes(subject.name) ? [] : [{ id: 'audio:main', label: 'The master, after every part' }];
   const each = voiced
     .filter((x) => !(p.voicings.find((v) => v.part === x.id)?.audio ?? []).includes(subject.name))
     .map((x) => ({ id: `audio:${x.id}`, label: `${x.label}’s sound` }));
-  return [...each, ...main];
+  return [...each, ...groups, ...main];
 }
 
 /** The play with the subject put in a slot of it: last on a chain, or a part's voices replaced by the instrument. */
@@ -52,12 +57,16 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
     // (its chain, its transposition and its place in the mix kept; the old instrument's sound let go)
     const { knobs: _k, sweeps: _s, chosen: _c, ...kept } = was;
     const voice = { ...kept, to: subject.to, ...(subject.knobs && Object.keys(subject.knobs).length ? { knobs: { ...subject.knobs } } : {}) };
-    return { ...p, voicings: [...p.voicings.slice(0, at).filter((v) => v.part !== part), voice, ...p.voicings.slice(at + 1).filter((v) => v.part !== part)] };
+    return settledSplits({ ...p, voicings: [...p.voicings.slice(0, at).filter((v) => v.part !== part), voice, ...p.voicings.slice(at + 1).filter((v) => v.part !== part)] });
   }
   if (subject.kind === 'events' && kind === 'events')
     return part === 'every' ? { ...p, events: [...(p.events ?? []), subject.name] } : withEvents(p, part, [...eventsOfPart(p, part), subject.name]);
   if (subject.kind === 'audio' && kind === 'audio') {
-    if (part === 'main') return { ...p, mix: { strips: p.mix?.strips ?? [], ...p.mix, main: [...(p.mix?.main ?? []), subject.name] } };
+    if (part === 'main') return withMix(p, { main: [...(p.mix?.main ?? []), subject.name] });
+    if (part.startsWith('group:')) {
+      const g = mixGroupsOf(p).find((x) => `group:${x.name}` === part);
+      return g ? withGroupAudio(p, g.name, [...g.audio, subject.name]) : p;
+    }
     return { ...p, voicings: p.voicings.map((v) => (v.part === part ? { ...v, audio: [...(v.audio ?? []), subject.name] } : v)) };
   }
   return p;
@@ -75,7 +84,7 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
   const at = rest.join(':');
   if (kind === 'voice') {
     if (p.voicings.some((v) => v.part === at && v.to === id)) return p;
-    return withEvents({ ...p, voicings: [...p.voicings, { part: at, to: id }] }, at, eventsOfPart(p, at));
+    return settledSplits(withEvents({ ...p, voicings: [...p.voicings, { part: at, to: id }] }, at, eventsOfPart(p, at)));
   }
   if (kind === 'events' || kind === 'audio') {
     const next = putInSlot(p, slot, { kind, name: id });

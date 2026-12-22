@@ -40,13 +40,14 @@
     instrument: 'instrument',
     device: 'device',
     audio: 'audio',
+    bus: 'group',
     mix: 'joins',
     main: 'audio',
     output: 'output',
   };
   const ins = $derived(['arrange', 'events', 'instrument', 'audio', 'main', 'output'].includes(data.kind));
   const outs = $derived(!!data.sends);
-  const rowIn = $derived(['every', 'mix', 'device'].includes(data.kind));
+  const rowIn = $derived(['every', 'bus', 'mix', 'device'].includes(data.kind));
   const rowOut = $derived(['score', 'arrange', 'every'].includes(data.kind));
   const live = getContext<GraphLive | undefined>(GRAPH_LIVE);
   const pct = (x: number) => `${Math.round(x * 100)} %`;
@@ -114,7 +115,7 @@
               <span class="fader" title="Its level: {pct(r.level)}"><i style:width={width(r.level)}></i></span>
               <span class="ms" class:on={r.mute} title={r.mute ? 'Muted' : undefined}>M</span>
               <span class="ms" class:on={r.solo} title={r.solo ? 'Soloed' : undefined}>S</span>
-              {#if data.kind === 'mix'}<span class="vu" data-meter={r.part}><i style:width={width(live?.levels[r.part] ?? 0)}></i></span>{/if}
+              {#if data.kind === 'mix' || data.kind === 'bus'}<span class="vu" data-meter={r.part}><i style:width={width(live?.levels[r.part] ?? 0)}></i></span>{/if}
             {:else if r.note}
               <span class="note">{r.note}</span>
             {/if}
@@ -147,6 +148,7 @@
     width: 200px;
     padding-bottom: 0;
   }
+  .node.bus,
   .node.mix {
     width: 220px;
   }
@@ -164,6 +166,7 @@
     max-width: 420px;
   }
   /* (the mixer's strips wrap in its own width: it stands last, at the graph's edge) */
+  .node.bus:has(.face),
   .node.mix:has(.face) {
     width: 220px;
   }

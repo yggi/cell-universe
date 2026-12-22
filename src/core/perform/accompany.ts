@@ -5,7 +5,9 @@
  */
 import type { MidiFile } from '../midi/smf';
 import { duet } from './duet';
+import type { StageValues } from '../format/play';
 import { voicingsOfChain, type Performance } from './performance';
+import { settledSplits } from './voice-split';
 
 /**
  * The play's score with every other score its parts name laid beside it, and its performance with those parts' voices; a
@@ -16,6 +18,7 @@ export function accompanied(file: MidiFile, p: Performance, scoreOf: (name: stri
   if (!others.length) return { file, performance: p };
   let at = file;
   const voicings = [...p.voicings];
+  const splits: Record<string, StageValues> = { ...p.splits };
   for (const score of [...new Set(others.map((x) => x.score!))]) {
     const other = scoreOf(score);
     if (!other) continue;
@@ -23,8 +26,10 @@ export function accompanied(file: MidiFile, p: Performance, scoreOf: (name: stri
     at = d.file;
     for (const x of others.filter((o) => o.score === score)) {
       const [track = '0', channel = '0'] = x.part!.split(':');
-      voicings.push(...voicingsOfChain(`${Number(track) + d.split}:${channel}`, x.chain!, [], undefined));
+      const part = `${Number(track) + d.split}:${channel}`;
+      if (x.chain!.split) splits[part] = x.chain!.split;
+      voicings.push(...voicingsOfChain(part, x.chain!, [], undefined));
     }
   }
-  return { file: at, performance: { ...p, voicings } };
+  return { file: at, performance: settledSplits({ ...p, voicings, ...(Object.keys(splits).length ? { splits } : {}) }) };
 }

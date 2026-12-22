@@ -7,6 +7,8 @@ import type { ScorePart } from '../midi/parts';
 import type { Performance } from '../perform/performance';
 import { ARRANGE_STAGE, MERGE_STAGE } from '../events/arrange';
 import { audioPartsOf } from '../perform/audio-parts';
+import { mixGroupsOf } from '../perform/mix-groups';
+import { STAGE_MOST } from '../format/play';
 import { livePartsOf } from '../perform/live-parts';
 import { eventsOfPart } from '../perform/rig';
 import { CANDIDATE_KINDS, type Candidate, type CandidateKind } from './candidates';
@@ -101,6 +103,9 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
       return full(on) ? [] : [{ id: `events-of:${x.name}`, label: `${x.name} › Events`, kinds: ['events'] as const, has: on }];
     }),
     ...audioPartsOf(p).flatMap((a) => (full(a.stages) ? [] : [{ id: `audio-of:${a.name}`, label: `${a.name} › Audio`, kinds: ['audio'] as const, has: a.stages }])),
+    ...mixGroupsOf(p).flatMap((g) =>
+      g.audio.length >= STAGE_MOST ? [] : [{ id: `audio:group:${g.name}`, label: `${g.name} › Audio`, kinds: ['audio'] as const, words: ['bus', 'group'], has: g.audio }],
+    ),
     ...(full(p.mix?.main ?? []) ? [] : [{ id: 'audio:main', label: 'Master › Audio', kinds: ['audio'] as const, has: p.mix?.main ?? [] }]),
     { id: 'over', label: 'A score laid over', kinds: ['score'] },
     { id: 'event-part', label: 'An event part', kinds: ['input'] },
