@@ -47,6 +47,7 @@ export * from './zoom-ms/index';
 export * from './package';
 export * from './packages';
 export * from './flows';
+export * from './stage';
 export * from './history';
 export * from './documents';
 export * from './releases';

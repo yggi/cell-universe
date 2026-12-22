@@ -113,9 +113,11 @@
             {#if r.verdict}<span class="said" title={r.says}>{r.verdict === 'warn' ? '⚠' : '?'}</span>{/if}
             {#if r.level !== undefined && !r.dim}
               <span class="fader" title="Its level: {pct(r.level)}"><i style:width={width(r.level)}></i></span>
-              <span class="ms" class:on={r.mute} title={r.mute ? 'Muted' : undefined}>M</span>
-              <span class="ms" class:on={r.solo} title={r.solo ? 'Soloed' : undefined}>S</span>
-              {#if data.kind === 'mix' || data.kind === 'bus'}<span class="vu" data-meter={r.part}><i style:width={width(live?.levels[r.part] ?? 0)}></i></span>{/if}
+              {#if !r.plain}
+                <span class="ms" class:on={r.mute} title={r.mute ? 'Muted' : undefined}>M</span>
+                <span class="ms" class:on={r.solo} title={r.solo ? 'Soloed' : undefined}>S</span>
+              {/if}
+              {#if !r.plain && (data.kind === 'mix' || data.kind === 'bus')}<span class="vu" data-meter={r.part}><i style:width={width(live?.levels[r.part] ?? 0)}></i></span>{/if}
             {:else if r.note}
               <span class="note">{r.note}</span>
             {/if}

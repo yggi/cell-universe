@@ -375,6 +375,12 @@ class Setups {
     return { rule: (t) => withKey(t, 'clock', yaml), say };
   }
 
+  /** The setup a device's own graph is drawn in: the loaded one where it holds the device (this computer always), else what is plugged in now. */
+  around(end: string): { readonly page?: SetupPage; readonly setup: SetupShape } {
+    const page = this.loadedPage();
+    return page && (isHost(end) || page.devices.includes(end)) ? { page, setup: this.folded(page).setup } : { setup: this.current() };
+  }
+
   graph(setup: SetupShape): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
     const pages = new Map(devices.pages().map((p) => [p.name, p]));
     // the computer's own interfaces drawn with the sides they have now: a tablet's speaker has no input (cell-universe#80)

@@ -11,6 +11,7 @@ export * from './package';
 // what it declares: jacks and what passes them, its flows, its clock, its look, its documents and releases
 export * from './jacks';
 export * from './flows';
+export * from './stage';
 export * from './clock';
 export * from './look';
 export * from './tools';

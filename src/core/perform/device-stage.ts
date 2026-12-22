@@ -1,0 +1,123 @@
+/**
+ * A device's stage as the stage's graph takes it (decision 196): what its driver declares, with what is known of it now
+ * (its parameters' values, its parts' channels) and what the setup has between its jacks (a part played outside it).
+ * Pure: the driver, the values and the wires come in, a play's shape goes out.
+ */
+import { groupHex } from '@yggi/cell-ui/dsp';
+import { channelsFor, type Driver } from '../devices/driver';
+import { anchorsOf } from '../devices/jacks';
+import type { StageProgram, StageStrip } from '../devices/stage';
+import { isHost } from '../format/library';
+import type { Wire } from '../setups/setup';
+import type { GraphPart, GraphVoice, StageGraphIn } from './stage-graph';
+
+/** What is known of the device and of the setup it stands in. */
+export interface DeviceStageKnows {
+  /** Its page, as the setup's wires name it. */
+  readonly id: string;
+  /** A parameter's value as its state knows it; undefined where nothing told it. */
+  readonly value: (parameter: string) => number | undefined;
+  /** The channels its page sets for its parts, by part id. */
+  readonly channels?: Readonly<Record<string, unknown>>;
+  readonly wires: readonly Wire[];
+  /** What the device at a wire's end is called. */
+  readonly title: (end: string) => string;
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Which program a parameter's value chooses, and its name; `assumed` where only what it ships with is known. */
+function programNow(d: Driver, p: StageProgram, k: DeviceStageKnows): { readonly program: number; readonly name: string; readonly assumed: boolean } | undefined {
+  const parameter = d.parameters?.find((x) => x.id === p.parameter);
+  const known = k.value(p.parameter);
+  const value = known ?? parameter?.initial;
+  if (!parameter || value === undefined) return undefined;
+  const assumed = known === undefined;
+  if (p.last !== undefined && parameter.domain.kind === 'range') {
+    const program = Math.round((value / parameter.domain.hi) * p.last);
+    return { program, name: p.names?.[program] ?? `slot ${program}`, assumed };
+  }
+  const label = parameter.domain.kind === 'choice' ? [...parameter.domain.choices].reverse().find((c) => c.from <= value)?.label : undefined;
+  return { program: value, name: label ?? String(value), assumed };
+}
+
+/** A part's strips as one row of the mixer: its level where it has one strip and it is known, else a word on it. */
+function stripOf(d: Driver, strips: readonly StageStrip[], k: DeviceStageKnows): NonNullable<GraphPart['strip']> {
+  if (strips.length > 1) return { plain: true, note: `${strips.length} strips` };
+  const s = strips[0];
+  const domain = d.parameters?.find((p) => p.id === s?.level)?.domain;
+  const value = s?.level ? k.value(s.level) : undefined;
+  if (value === undefined || domain?.kind !== 'range') return { plain: true, note: s?.said ?? (s?.level ? 'level not read' : 'level not told') };
+  return { plain: true, level: (value - domain.lo) / (domain.hi - domain.lo || 1) };
+}
+
+/**
+ * What stands between a jack out and a jack back in: the device whose sound comes back there, else the one the notes
+ * reach, a line on what the setup doesn't say; nothing known, a word on that.
+ */
+function outsideVoice(d: Driver, v: { readonly out: string; readonly back: string; readonly channel: number }, k: DeviceStageKnows): GraphVoice {
+  const anchors = anchorsOf(d.jacks ?? []);
+  const nameOf = (key: string) => anchors.find((a) => a.key === key);
+  const out = nameOf(v.out)?.jack.label ?? v.out;
+  const stream = nameOf(v.back)?.stream;
+  const back = `input ${stream?.names?.[v.channel - 1] ?? v.channel}`;
+  // (a wire that doesn't say its channels takes them all)
+  const backs = k.wires.filter((w) => w.to === k.id && w.signal === 'audio' && w.in === v.back && (!w.channels?.in.length || w.channels.in.includes(v.channel)));
+  const outs = k.wires.filter((w) => w.from === k.id && w.signal === 'midi' && w.out === v.out);
+  const from = backs[0]?.from;
+  const to = outs[0]?.to;
+  const page = (end: string) => (isHost(end) ? {} : { page: end });
+  if (from !== undefined) return { title: k.title(from), sub: outs.some((w) => w.to === from) ? `${out}, back on ${back}` : `on ${back}`, heard: true, ...page(from) };
+  if (to !== undefined) return { title: k.title(to), sub: `${out}, none on ${back}`, heard: true, ...page(to) };
+  return { title: 'Nothing patched', sub: `${out}, back on ${back}`, heard: true };
+}
+
+/** A device's stage now, as the graph takes it; undefined where its driver declares none. */
+export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | undefined {
+  const s = d.stage;
+  if (!s) return undefined;
+  const channels = channelsFor(d, k.channels);
+  const parts = s.parts.flatMap((p, i): GraphPart[] => {
+    const channel = typeof p.channel === 'number' ? p.channel : channels[p.channel.part];
+    let voice: GraphVoice;
+    if (p.plays.kind === 'outside') voice = outsideVoice(d, p.plays, k);
+    else {
+      const now = p.plays.program && programNow(d, p.plays.program, k);
+      if (now && now.program === p.plays.program?.none) return [];
+      // (named by its programs where they have names, else the part's own name and which program it is on)
+      const named = !!p.plays.program?.names;
+      voice = {
+        title: named && now ? now.name : p.plays.label,
+        sub: [named ? undefined : now ? `${p.plays.sub ?? 'program'} ${now.name}` : p.plays.sub, named && now?.assumed ? 'as it ships' : named ? p.plays.sub : undefined]
+          .filter(Boolean)
+          .join(' · '),
+        heard: true,
+      };
+    }
+    return [
+      {
+        id: p.id,
+        label: p.label,
+        colour: groupHex(i),
+        from: { kind: 'score', ...(p.note ? { note: p.note } : p.label === `Channel ${channel}` ? {} : { note: `ch ${channel}` }) },
+        events: [],
+        voices: [voice],
+        audio: [],
+        strip: stripOf(d, p.strips, k),
+      },
+    ];
+  });
+  const reached = new Set(s.parts.filter((p) => parts.some((x) => x.id === p.id)).flatMap((p) => p.from));
+  const jacks = d.jacks ?? [];
+  const to = s.to.map((key) => jacks.find((j) => key.startsWith(`${j.id}.`))?.label ?? key);
+  return {
+    sources: s.sources.filter((x) => reached.has(x.id)).map((x) => ({ title: x.label, ...(x.sub ? { sub: x.sub } : {}) })),
+    split: { title: 'Channels', sub: `by channel · into ${parts.length}` },
+    every: [],
+    parts,
+    mixed: true,
+    sends: (s.sends ?? []).map((e) => ({ name: e.id, title: e.label, sub: e.sub ?? 'shared · a send a strip' })),
+    main: s.main.map((e) => ({ name: e.id, title: e.label, ...(e.sub ? { sub: e.sub } : {}) })),
+    output: capital(to.join(', ')),
+  };
+}

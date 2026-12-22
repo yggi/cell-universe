@@ -1,0 +1,106 @@
+/**
+ * A device's inside as a stage (decision 196): what comes into it, its parts and what each plays, their strips, the
+ * effects they share, what the whole mix passes and the jacks it leaves by, declared by its driver as data and drawn as
+ * a play's stage is. Its ends are its jacks' streams, by the same keys a setup's wires name, so its setup and its stage
+ * meet there: a part played outside the device (a MIDI track heard back on an input) names the two jacks, and the setup
+ * says what stands between them. What a control holds is named by its parameter's id, known as the device's state knows
+ * it. Nothing here is sent to a device. Pure.
+ */
+import type { Driver } from './driver';
+import { streamKey } from './jacks';
+
+/** Where notes come from: a jack's streams, or something of its own (its sequencer, its pins), which has none. */
+export interface StageSource {
+  readonly id: string;
+  readonly label: string;
+  readonly sub?: string;
+  readonly streams?: readonly string[];
+}
+
+/** What a part plays, chosen by a parameter: named by the parameter's own choices, or by `names` where its value counts through them. */
+export interface StageProgram {
+  readonly parameter: string;
+  /** What each program is called, from the first; `last` is the program its highest value is. */
+  readonly names?: readonly string[];
+  readonly last?: number;
+  /** The program that means no instrument of its own: the part isn't there while it is chosen. */
+  readonly none?: number;
+}
+
+/** A part's instrument: one of its own, or whatever the setup has between a jack out and a jack back in. */
+export type StageVoice =
+  | { readonly kind: 'own'; readonly label: string; readonly sub?: string; readonly program?: StageProgram }
+  | { readonly kind: 'outside'; readonly out: string; readonly back: string; /** Its channel on the jack back, from 1. */ readonly channel: number };
+
+/** A strip of its mixer: the parameters that set its level, its pan and how much of it each shared effect gets. */
+export interface StageStrip {
+  readonly label: string;
+  readonly level?: string;
+  readonly pan?: string;
+  /** By the effect's id. */
+  readonly sends?: Readonly<Record<string, string>>;
+  /** Its level where no parameter tells it, in a word or two (`by CC 7`). */
+  readonly said?: string;
+}
+
+export interface StagePart {
+  readonly id: string;
+  readonly label: string;
+  /** A word on it where the split lists it, in place of its channel. */
+  readonly note?: string;
+  /** The sources that reach it, by id. */
+  readonly from: readonly string[];
+  /** Its channel: one of its driver's MIDI parts, set by the person, or always the same. */
+  readonly channel: { readonly part: string } | number;
+  readonly plays: StageVoice;
+  readonly strips: readonly StageStrip[];
+}
+
+/** Something the sound passes: an effect the parts send to, or a stage of the whole mix, with the parameters that set it. */
+export interface StageEffect {
+  readonly id: string;
+  readonly label: string;
+  readonly sub?: string;
+  readonly parameters?: readonly string[];
+}
+
+export interface DeviceStage {
+  readonly sources: readonly StageSource[];
+  readonly parts: readonly StagePart[];
+  /** The effects its strips send to, each shared by all of them. */
+  readonly sends?: readonly StageEffect[];
+  /** What the whole mix passes, in turn. */
+  readonly main: readonly StageEffect[];
+  /** Where it is heard, by stream key. */
+  readonly to: readonly string[];
+  /** Where all this was read. */
+  readonly seen: string;
+}
+
+/** What is wrong with a driver's stage, in words: a stream, a source, an effect, a part or a parameter it names that the driver hasn't. Empty when it stands. */
+export function stageProblems(d: Driver): string[] {
+  const s = d.stage;
+  if (!s) return [];
+  const problems: string[] = [];
+  const streams = new Set((d.jacks ?? []).flatMap((j) => j.modes.flatMap((m) => m.streams.map((x) => streamKey(j.id, x)))));
+  const parameters = new Set((d.parameters ?? []).map((p) => p.id));
+  const parts = new Set((d.remoteControl?.parts ?? d.parts ?? []).map((p) => p.id));
+  const need = (has: ReadonlySet<string>, id: string | undefined, what: string) => id !== undefined && !has.has(id) && problems.push(`${what} ${id} is not its own`);
+  const sources = new Set(s.sources.map((x) => x.id));
+  const effects = new Set((s.sends ?? []).map((x) => x.id));
+  for (const x of s.sources) for (const k of x.streams ?? []) need(streams, k, 'stream');
+  for (const k of s.to) need(streams, k, 'stream');
+  for (const e of [...(s.sends ?? []), ...s.main]) for (const p of e.parameters ?? []) need(parameters, p, 'parameter');
+  for (const p of s.parts) {
+    for (const f of p.from) need(sources, f, 'source');
+    if (typeof p.channel !== 'number') need(parts, p.channel.part, 'part');
+    if (p.plays.kind === 'outside') for (const k of [p.plays.out, p.plays.back]) need(streams, k, 'stream');
+    else need(parameters, p.plays.program?.parameter, 'parameter');
+    for (const t of p.strips) {
+      for (const id of [t.level, t.pan, ...Object.values(t.sends ?? {})]) need(parameters, id, 'parameter');
+      for (const id of Object.keys(t.sends ?? {})) need(effects, id, 'effect');
+    }
+  }
+  if (new Set(s.parts.map((p) => p.id)).size !== s.parts.length) problems.push('two parts share an id');
+  return problems;
+}

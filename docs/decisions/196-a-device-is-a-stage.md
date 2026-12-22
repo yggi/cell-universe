@@ -1,0 +1,38 @@
+# 196 · A device is a stage
+
+**Date:** 2026-12-22 · **Status:** accepted (the owner, 2026-12-22: "a device is a stage in universe"; "setup is the device as a single physical node. flow is its roles and parts / facets within the stage-setup"; of the proposed steps he chose "Setup and Flow, read-only") · Builds on [053](053-jacks-bundles-and-modes.md), [142](142-a-devices-mix-effects-and-recorder-are-driver-facts.md), [184](184-parts-chains-and-the-mix.md), [189](189-the-stage-as-a-graph.md) and [193](193-groups-a-split-its-parts-and-a-join.md)
+
+## Context
+
+A play is drawn as a stage: notes come in, are split over parts, each part's instrument sounds, a mixer joins them, processors and an output follow.
+A groovebox is the same thing in a box: Circuit Tracks has five parts, two of them heard through its inputs, two effects its strips send to, a master filter and an output.
+Its page drew only the outside, its jacks and what is plugged into them, and said the inside in several separate facts (its mix, its effects, its parts, its roles), none of them showing what goes where.
+
+## Decision
+
+1. **A device's page has two graphs, Setup and Flow.** Setup is the device as one node among the others, as before; Flow is its inside. The page keeps which one it shows, in this browser.
+2. **A driver declares its stage as data** (`Driver.stage`, `src/core/devices/stage.ts`): its sources, its parts with a channel, what each plays and its strips, the effects the strips send to, what the whole mix passes, and the jacks it leaves by.
+   A device without one has only its Setup.
+3. **The two graphs meet at the jacks' streams**: a stage names the same keys (`inputs.audio.in`) a setup's wires do.
+   A part played outside the device names the jack its notes leave by and the one it is heard back on, and the setup says what stands between them: "Nothing patched" until something does.
+4. **What a control holds is named by its parameter's id**, so the picture shows what the device was read to hold.
+   What was only assumed is shown as not read, and a level no parameter tells says so.
+5. **It is drawn by the play's own stage graph** (`deviceStageOf` makes the graph's input, `src/core/perform/device-stage.ts`), not by a second one.
+6. **Read-only**: opening Flow asks a connected device what it holds, by the same reads its remote control makes, and sets nothing.
+
+Two devices declare one: Circuit Tracks, from its User Guide and Programmer's Reference Guide, and protocell, from its firmware's source.
+The conformance suite holds that every stream, source, effect, part and parameter a stage names is the driver's own (`stageProblems`).
+
+## Alternatives
+
+- **Deriving the inside from the mix, the effects and the parts**: they don't say what feeds what, nor that a part sounds outside the device. The other way round works: the stage says all they do.
+- **A graph of any nodes and wires**: free wiring is what decision 193 refused for plays; a source, parts, a mixer and a chain describe both devices.
+
+## Consequences
+
+- The mix, the effects and the roles are still declared beside the stage, so two places say what Circuit Tracks' mixer has, until they are derived from it.
+- How much each strip sends to the reverb and the delay is declared, and neither drawn nor said; their return into the mix isn't drawn either.
+- Circuit Tracks' four drums are one part with four strips, drawn as one row.
+- protocell's pins are a source of their own and not a jack, so nothing in a setup is wired to them. Its first channel's level is the device's volume; the others' is CC 7, which the firmware takes and its manifest doesn't tell. What it plays with its engine set to the sine isn't told apart.
+- Its stage is written here for the one device; a manifest that declares its own would give every microcell device one.
+- Built and run against both devices' models (`tools/device-page/e2e.mjs`, `tools/microcell/pins-e2e.mjs`); not yet with either device.

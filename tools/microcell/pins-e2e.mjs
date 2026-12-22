@@ -114,6 +114,16 @@ try {
   routes = await sysex(page, 0x32);
   expect(routes.at(-1)[6] === 0x7f, `its route taken off: ${JSON.stringify(routes.at(-1))}`);
 
+  step('its Flow (decision 196): the channels with an instrument of their own, as it holds them');
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
+  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  const flow = page.locator('[data-stage-graph]');
+  await flow.locator('[data-node="voice-ch3-0"]').waitFor({ timeout: 10000 });
+  const parts = await flow.locator('[data-node="arrange"] [data-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row')));
+  expect(parts.join() === 'ch1,ch3,ch10', `channels 1, 3 and 10 its parts, as set above: ${parts.join()}`);
+  expect(!/as it ships/.test(await flow.innerText()), 'read from it, not assumed');
+  await shot(page, '3-flow');
+
   step('no longer asked for once left');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.waitForTimeout(500);

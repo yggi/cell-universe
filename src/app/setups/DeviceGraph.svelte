@@ -24,11 +24,11 @@
   const still = new MediaQuery('(prefers-reduced-motion: reduce)');
   const id = $derived(endOf(page));
   /** The setup it is drawn in: the loaded one where it holds the device, else what is plugged in now. */
-  const loaded = $derived((void session.library, setups.loadedPage()));
-  const inLoaded = $derived(!!loaded && (isHost(id) || loaded.devices.includes(id)));
+  const loaded = $derived((void session.library, setups.around(id).page));
+  const inLoaded = $derived(!!loaded);
   const setup = $derived.by(() => {
     void [devices.found, devices.audio, session.library];
-    return inLoaded && loaded ? setups.folded(loaded).setup : setups.current();
+    return setups.around(id).setup;
   });
   const graph = $derived.by(() => {
     void [devices.found, devices.audio];

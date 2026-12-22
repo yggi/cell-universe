@@ -61,6 +61,7 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   clock: 'one',
   sequencer: 'one',
   model: 'one',
+  stage: 'one',
 };
 
 const given = (g: LayerGives): (keyof LayerGives)[] => (Object.keys(g) as (keyof LayerGives)[]).filter((k) => g[k] !== undefined);

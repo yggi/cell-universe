@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { CIRCUIT_TRACKS_DRIVER, controlOf, driverOf, stageProblems, type Driver } from '../devices';
+import type { Wire } from '../setups/setup';
+import { deviceStageOf, type DeviceStageKnows } from './device-stage';
+import { stageGraphOf } from './stage-graph';
+
+const PROTOCELL = driverOf('microcell-protocell')!;
+const CT = 'devices/ct';
+const wire = (w: Partial<Wire> & Pick<Wire, 'from' | 'to' | 'signal'>): Wire => ({ key: `${w.from}>${w.to}:${w.signal}`, via: 'cable', cable: 'c', ...w });
+const knows = (more: Partial<DeviceStageKnows> = {}): DeviceStageKnows => ({
+  id: CT,
+  value: () => undefined,
+  wires: [],
+  title: (n) => n.replace('devices/', '').toUpperCase(),
+  ...more,
+});
+const voices = (d: Driver, k: DeviceStageKnows) => Object.fromEntries(deviceStageOf(d, k)!.parts.map((p) => [p.label, p.voices[0]!]));
+
+describe('a device’s inside as a stage (decision 196)', () => {
+  it('is none where its driver declares none', () => {
+    expect(deviceStageOf(driverOf('zoom-ms-70cdr')!, knows())).toBeUndefined();
+  });
+
+  it('says what a driver names that it hasn’t', () => {
+    const s = CIRCUIT_TRACKS_DRIVER.stage!;
+    const bad = { ...CIRCUIT_TRACKS_DRIVER, stage: { ...s, to: ['nowhere.audio.out'], parts: [{ ...s.parts[0]!, from: ['tape'] }] } };
+    expect(stageProblems(bad)).toEqual(['stream nowhere.audio.out is not its own', 'source tape is not its own']);
+  });
+
+  it('draws the Circuit Tracks from its sequencer and MIDI in through five parts, a mixer and the master filter to its outputs', () => {
+    const g = stageGraphOf(deviceStageOf(CIRCUIT_TRACKS_DRIVER, knows())!);
+    const node = (id: string) => g.nodes.find((n) => n.id === id);
+    expect(g.nodes.filter((n) => n.kind === 'source').map((n) => n.title)).toEqual(['Its sequencer', 'MIDI in']);
+    expect(node('arrange')!.rows!.map((r) => [r.label, r.note])).toEqual([
+      ['Synth 1', 'ch 1'],
+      ['Synth 2', 'ch 2'],
+      ['MIDI 1', 'ch 3'],
+      ['MIDI 2', 'ch 4'],
+      ['Drums', 'ch 10'],
+    ]);
+    expect(g.wires.filter((w) => w.to === 'arrange').map((w) => w.from)).toEqual(['source-0', 'source-1']);
+    expect(node('mix')!.rows!.map((r) => r.note)).toEqual(['level not read', 'level not read', 'level not told', 'level not told', '4 strips']);
+    expect(node('main-0')!.title).toBe('Master filter');
+    // its reverb and delay sent to from the mixer, on no part's way, and nothing said of where they come back
+    expect(g.wires.filter((w) => w.to.startsWith('send-')).map((w) => w.from)).toEqual(['mix', 'mix']);
+    expect(g.wires.some((w) => w.from.startsWith('send-'))).toBe(false);
+    expect(node('out')!.title).toBe('Outputs L/Mono and R, Headphones');
+    // nothing laid over anything else in a column
+    for (const a of g.nodes) for (const b of g.nodes) if (a !== b && a.x === b.x && a.y <= b.y) expect(b.y - a.y, `${a.id} over ${b.id}`).toBeGreaterThanOrEqual(58);
+  });
+
+  it('sets the levels its mix sets, by the same controls (decision 142)', () => {
+    const levels = CIRCUIT_TRACKS_DRIVER.stage!.parts.flatMap((p) => p.strips);
+    const mix = CIRCUIT_TRACKS_DRIVER.mix!;
+    expect(levels.map((s) => s.label)).toEqual(mix.tracks.map((t) => t.label));
+    for (const [i, t] of mix.tracks.entries())
+      for (const what of ['level', 'pan'] as const) {
+        const address = CIRCUIT_TRACKS_DRIVER.parameters!.find((p) => p.id === levels[i]![what])?.address;
+        const control = t[what] && controlOf(CIRCUIT_TRACKS_DRIVER, t[what]);
+        expect(address?.kind === 'cc' ? address.number : undefined, `${t.label} ${what}`).toBe(control?.number);
+      }
+    expect(CIRCUIT_TRACKS_DRIVER.stage!.to).toEqual(mix.to);
+  });
+
+  it('shows a level and a patch once known, and the channel its page sets', () => {
+    const values: Record<string, number> = { 'project.mix.Synth 1 level': 127, 'synth1.patch': 4 };
+    const s = deviceStageOf(CIRCUIT_TRACKS_DRIVER, knows({ value: (id) => values[id], channels: { synth1: 7 } }))!;
+    expect(s.parts[0]).toMatchObject({ from: { note: 'ch 7' }, strip: { level: 1, plain: true }, voices: [{ title: 'Synth 1', sub: 'patch 5' }] });
+  });
+
+  it('finds what a MIDI track plays by the setup: the device back on its input, the one its notes reach, or nothing', () => {
+    const audio = wire({
+      from: 'devices/nts',
+      to: CT,
+      signal: 'audio',
+      in: 'inputs.audio.in',
+      channels: { out: [1], in: [1], how: 'each', words: '' } as unknown as Wire['channels'],
+    });
+    const midi = wire({ from: CT, to: 'devices/nts', signal: 'midi', out: 'midi-out.midi.out' });
+    expect(voices(CIRCUIT_TRACKS_DRIVER, knows({ wires: [audio, midi] }))).toMatchObject({
+      'MIDI 1': { title: 'NTS', page: 'devices/nts', sub: 'MIDI Out, back on input 1' },
+      'MIDI 2': { title: 'NTS', sub: 'MIDI Out, none on input 2' },
+    });
+    expect(voices(CIRCUIT_TRACKS_DRIVER, knows({ wires: [audio] }))['MIDI 1']!.sub).toBe('on input 1');
+    expect(voices(CIRCUIT_TRACKS_DRIVER, knows())['MIDI 1']).toMatchObject({ title: 'Nothing patched' });
+  });
+
+  it('draws protocell’s channels that have an instrument of their own, as it ships and as read', () => {
+    const shipped = deviceStageOf(PROTOCELL, knows())!;
+    expect(shipped.parts.map((p) => [p.label, p.voices[0]!.title, p.voices[0]!.sub])).toEqual([
+      ['Channel 1', 'ensemble_keys', 'as it ships'],
+      ['Channel 10', 'ensemble_kit', 'as it ships'],
+    ]);
+    expect(shipped.sources!.map((s) => s.title)).toEqual(['USB MIDI', 'Pins 7 to 13']);
+    expect(shipped.output).toBe('Speaker');
+    // channel 2 given slot 9, channel 10 made to play channel 1's
+    const values: Record<string, number> = { 'cells.instrument': Math.round((5 / 127) * 16383), 'ch2.program': Math.round((9 / 128) * 16383), 'ch10.program': 16383 };
+    const read = deviceStageOf(PROTOCELL, knows({ value: (id) => values[id] }))!;
+    expect(read.parts.map((p) => [p.label, p.voices[0]!.title, p.strip!.note])).toEqual([
+      ['Channel 1', 'clarinet', 'full'],
+      ['Channel 2', 'slot 9', 'by CC 7'],
+    ]);
+  });
+
+  it('keeps the split where one part is left, its sources each into it', () => {
+    const one = deviceStageOf(PROTOCELL, knows({ value: (id) => (id === 'ch10.program' ? 16383 : undefined) }))!;
+    const g = stageGraphOf(one);
+    expect(g.wires.filter((w) => w.to === 'arrange')).toHaveLength(2);
+    expect(g.wires.some((w) => w.from === 'arrange' && w.to === 'voice-ch1-0')).toBe(true);
+  });
+});
