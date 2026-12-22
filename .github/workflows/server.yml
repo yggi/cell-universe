@@ -60,8 +60,8 @@ jobs:
           path: ${{ matrix.arch }}.tar.gz
           compression-level: 0
           retention-days: 1
-  # both platforms under one name: `latest`, and the commit's for a server that pins it. One pushed after the other, once
-  # all is checked: pushed at once, each by its own job, the layers they share met half there ("unknown blob", 2026-12-22)
+  # both platforms under one name: `latest`, and the commit's for a server that pins it. By skopeo, tried again when the
+  # registry refuses a layer: the arm64 runner's own `docker push` was refused twice of two, "unknown blob" (2026-12-22)
   publish:
     if: github.ref == 'refs/heads/main'
     needs: [image, module]
@@ -79,9 +79,11 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for arch in amd64 arm64; do
-            docker load < "$arch.tar.gz"
-            docker tag cell-universe:latest "$IMAGE:$GITHUB_SHA-$arch"
-            docker push "$IMAGE:$GITHUB_SHA-$arch"
+            for try in 1 2 3 4; do
+              skopeo copy --retry-times 3 "docker-archive:$arch.tar.gz" "docker://$IMAGE:$GITHUB_SHA-$arch" && break
+              [ "$try" -lt 4 ]
+              sleep 15
+            done
           done
           docker buildx imagetools create -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
   module:
