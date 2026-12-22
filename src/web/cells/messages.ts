@@ -2,6 +2,7 @@
 // a fragment's neighbours and a render out.
 import type { MidiFile } from '../../core/midi/smf';
 import type { CellsPerformance, Knob } from '../../core/cells/perform';
+import type { Piece } from '../../core/devices/microcell';
 import type { Take } from '../../core/cells/take';
 
 /** A fragment as the page lists it: what cells' catalogue says of it, its place, and the presets it is nearest. */
@@ -74,6 +75,8 @@ export type ToCells =
       readonly pages: readonly { readonly name: string; readonly text: string }[];
       readonly sounds?: Readonly<Record<string, Uint8Array>>;
     }
+  /** An instrument's page as a device takes it (decision 192): cored and written as cells' bytecode. */
+  | { readonly type: 'encode'; readonly id: number; readonly name: string; readonly page: string; readonly title: string }
   /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
   | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };
 
@@ -101,4 +104,5 @@ export type FromCells =
       /** Where it sounds good, its head's `range=`, as MIDI notes; null where it says nothing (decision 128). */
       readonly range: { readonly lo: number; readonly hi: number } | null;
     }
+  | { readonly type: 'encode'; readonly id: number; readonly piece: Piece }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };

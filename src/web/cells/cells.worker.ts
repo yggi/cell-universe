@@ -21,6 +21,7 @@ import {
 } from '../../core/cells/cells';
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
 import { drumMembersOf, headFor, headsOf, isCollection, panelOf, rangeOf } from '../../core/cells/perform';
+import { encodeInstrument } from '../../core/cells/encode';
 import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
@@ -97,6 +98,9 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       for (const ch of r.channels) for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]!));
       const wav = writeWav(r.channels, m.take.rate, 'float32');
       post({ type: 'render', id: m.id, wav, seconds: m.frames / m.take.rate, peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity, diagnostics: r.problems }, [wav.buffer]);
+    } else if (m.type === 'encode') {
+      const r = encodeInstrument(m.page, m.title, withPages(layer, [{ name: m.name, text: m.page }]));
+      post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'encode', id: m.id, piece: r });
     } else if (m.type === 'panel') {
       // an instrument's knobs (its signature's optional shares) or a kit's members, read off what cells compiles (decision 105)
       const text = instrumentText(m.page);

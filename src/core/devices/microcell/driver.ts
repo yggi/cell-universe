@@ -40,6 +40,8 @@ import {
   COMPANION_THROUGH,
   FIFTH_JACKS,
   FIFTH_SOURCE,
+  PROTOCELL_JACKS,
+  PROTOCELL_SOURCE,
   SOUNDPAL_JACKS,
   SOUNDPAL_SOURCE,
 } from './jacks';
@@ -56,13 +58,17 @@ import {
   FIFTH_COMMIT,
   FIFTH_MANIFEST,
   FIFTH_MANIFEST_TEXT,
+  PROTOCELL_COMMIT,
+  PROTOCELL_MANIFEST,
+  PROTOCELL_MANIFEST_TEXT,
   SOUNDPAL_COMMIT,
   SOUNDPAL_MANIFEST,
   SOUNDPAL_MANIFEST_TEXT,
   type Manifest,
   type ManifestRoute,
 } from './manifest';
-import { chipcellModel, chromafieldModel, companionModel, fifthModel, soundpalModel } from './model';
+import { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
+import { CELLS_DOC } from './cells';
 import { chromaParameters, chromaParts } from './parameters';
 import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, readManifestText, request } from './protocol';
@@ -390,7 +396,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           ]
         : []),
       // an engine's program edited live and kept as a page (cell-universe#301): the program editor (decision 146)
-      ...(spec.manifest.engines.length
+      ...(spec.manifest.controls.some((c) => c.preset && c.scope !== 'device')
         ? ([
             {
               id: 'program-edit',
@@ -410,6 +416,34 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                     icon: 'edit',
                     roles: spec.light ? (['visual'] as const) : (['synthesizer'] as const),
                     hint: 'an engine’s preset controls, read, set, kept and loaded',
+                    online: true,
+                  },
+                ],
+              },
+            },
+          ] satisfies Layer[])
+        : []),
+      // pieces of cells kept in its slots and played as programs (decision 192), as its manifest says it takes them
+      ...(spec.manifest.cells
+        ? ([
+            {
+              id: 'cells-slots',
+              capability: {
+                what: `Instruments of cells sent to its ${spec.manifest.cells.last - spec.manifest.cells.first + 1} slots, played without this app; read back, erased, their own knobs turned`,
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `SysEx 70 to 7D on its configuration port, ${CELLS_DOC}; asked first, what a slot held read and kept before it is overwritten (decision 004)`,
+              },
+              gives: {
+                tools: [
+                  {
+                    id: 'cells-slots',
+                    label: 'Instruments',
+                    group: 'control' as const,
+                    icon: 'cells',
+                    roles: ['synthesizer'] as const,
+                    hint: 'what plays and its knobs, its slots, an instrument sent to one',
                     online: true,
                   },
                 ],
@@ -652,9 +686,46 @@ export const FIFTH_DRIVER: Driver = microcellDriver({
   modelOf: fifthModel,
 });
 
+export const PROTOCELL_LINE = 'microcell-protocell';
+
+export const PROTOCELL_DRIVER: Driver = microcellDriver({
+  id: 'microcell-protocell',
+  name: 'protocell',
+  device: 'protocell',
+  model: MICROCELL_MODELS.protocell,
+  manifest: PROTOCELL_MANIFEST,
+  manifestText: PROTOCELL_MANIFEST_TEXT,
+  source: PROTOCELL_SOURCE,
+  board: 'src/main.cpp',
+  jacks: PROTOCELL_JACKS,
+  // a small board beside its amplifier's, a speaker round next to them
+  look: {
+    aspect: 1.6,
+    body: '#1d2230',
+    ink: '#3d465c',
+    parts: [
+      { kind: 'rect', x: 8, y: 10, w: 20, h: 42, fill: '#10131b', round: 2, tool: 'cells-slots' },
+      { kind: 'rect', x: 31, y: 20, w: 14, h: 22, fill: '#4b3a78', round: 2 },
+      { kind: 'rect', x: 52, y: 11, w: 40, h: 40, fill: '#2b2f3a', round: 20, tool: 'remote' },
+    ],
+    seen: `drawn after what it is (${PROTOCELL_SOURCE}, README.md): an ESP32-S3-Zero, a MAX98357A and a speaker; not a picture of a unit`,
+  },
+  commit: PROTOCELL_COMMIT,
+  what: 'Every control its manifest declares set: its volume and gain, its engine, its keys at once and its instrument’s knobs, its built-in instruments recalled',
+  modelOf: protocellModel,
+  notes: {
+    channels: `${PROTOCELL_SOURCE}, README.md "Playing it": notes on any channel reach the one instrument it plays`,
+    settable: 'any channel: all of them play the same instrument',
+    drums: `${PROTOCELL_SOURCE}, README.md "The instruments": a kit's drums on the General MIDI keys its page writes; another instrument plays them as pitches`,
+    melody: 'sounded by the instrument of cells it holds',
+    beat: 'sounded by its instrument where that is a kit',
+  },
+});
+
 /** Each one's read, by name (`<driver>.read`). */
 export const readChromafield = (link: Link): Promise<DeviceState> => CHROMAFIELD_DRIVER.read!(link);
 export const readChipcell = (link: Link): Promise<DeviceState> => CHIPCELL_DRIVER.read!(link);
 export const readSoundpal = (link: Link): Promise<DeviceState> => SOUNDPAL_DRIVER.read!(link);
 export const readCompanion = (link: Link): Promise<DeviceState> => COMPANION_DRIVER.read!(link);
 export const readFifth = (link: Link): Promise<DeviceState> => FIFTH_DRIVER.read!(link);
+export const readProtocell = (link: Link): Promise<DeviceState> => PROTOCELL_DRIVER.read!(link);
