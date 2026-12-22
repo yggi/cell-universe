@@ -1370,7 +1370,8 @@
     const snap = () => $state.snapshot(untrack(() => perf)) as Performance;
     // (stopped while the change settled: it stays stopped)
     const again = (live: typeof mixLive) => {
-      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || void play());
+      const { stops } = playback;
+      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || playback.stops !== stops || void play());
     };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
@@ -1401,7 +1402,8 @@
     lastFile = f;
     if (!untrack(() => playback.playing(key))) return;
     const t = setTimeout(() => {
-      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || void play());
+      const { stops } = playback;
+      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playback.stops !== stops || void play());
     }, 120);
     return () => clearTimeout(t);
   });
@@ -1997,7 +1999,11 @@
         playback.stop();
       }}
       onstop={() => playback.stop()}
-      onloop={(on) => set({ ...perf, loop: on })}
+      onloop={(on) => {
+        set({ ...perf, loop: on });
+        // (turned on what plays, but for a recording, which comes round or not as it started)
+        if (playing && !audioParts.length) liveTurn = JSON.stringify(perf);
+      }}
       ontempo={setTempo}
       onswing={(v) => set({ ...perf, swing: v })}
       onseek={seek}
