@@ -45,6 +45,8 @@ export type Said = Partial<Pick<Now, 'key' | 'title' | 'through' | 'page' | 'kin
   readonly loop?: boolean;
   /** Where in the WAV it starts, s: a tap on a playing recording's picture moves it there. */
   readonly offset?: number;
+  /** A bar's length (s), where it is a score's: what a transposition at the next bar waits for. */
+  readonly bar?: number;
 };
 
 /**

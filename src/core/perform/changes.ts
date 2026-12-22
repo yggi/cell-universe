@@ -68,3 +68,50 @@ export function stageChanges(now: Performance, was: Performance): Set<string> {
   chain('main', now.mix?.main ?? [], now.mix?.mainValues ?? [], was.mix?.main ?? [], was.mix?.mainValues ?? []);
   return out;
 }
+
+/**
+ * How a change made while a play plays is heard (the owner's ask of 2026-12-22: know what disrupts a performance before
+ * touching it): in place (`live`), or by playing it again from the next bar (`bar`), what sounds cut there.
+ */
+export type Disruption = 'live' | 'bar';
+
+/** What a stage can change while it plays, each heard its own way. */
+export type ChangeKind = 'knob' | 'voices' | 'events' | 'audio' | 'mix' | 'tempo' | 'transpose' | 'score' | 'click';
+
+/** How a play plays now, as far as its changes care: whether a live piece of cells plays it, and how. */
+export interface LiveFacts {
+  /** A live piece of cells plays it (decision 154), not notes sent from its score. */
+  readonly live: boolean;
+  /** Every part it plays is in that piece: nothing laid on a device or this browser beside it. */
+  readonly alone: boolean;
+  /** It plays from its score's text, not its notes. */
+  readonly text: boolean;
+  /** Its parts of cells can be put on other instruments of cells as it plays (#272). */
+  readonly revoice: boolean;
+  /** A voice of it in that piece plays pitches. */
+  readonly pitched: boolean;
+  /** Some of its voices play on pieces beside the one a take keeps. */
+  readonly beside: boolean;
+}
+
+/** How a change of a kind is heard while a play plays as `facts` say: what the live paths of perform.svelte.ts take in place. */
+export function disruptionOf(kind: ChangeKind, f: LiveFacts): Disruption {
+  switch (kind) {
+    case 'audio':
+      return 'live';
+    case 'knob':
+      return f.live ? 'live' : 'bar';
+    case 'voices':
+      return f.revoice ? 'live' : 'bar';
+    case 'mix':
+      return f.live && f.alone && !f.text ? 'live' : 'bar';
+    case 'tempo':
+    case 'score':
+      return f.live && f.alone && !f.beside ? 'live' : 'bar';
+    case 'transpose':
+      return f.beside || (f.live && f.pitched && (!f.alone || f.text)) ? 'bar' : 'live';
+    case 'events':
+    case 'click':
+      return 'bar';
+  }
+}

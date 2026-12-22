@@ -47,6 +47,11 @@ import {
   type Voicing,
   type YamlValue,
   audioPartsOf,
+  barSecondsOf,
+  disruptionOf,
+  type ChangeKind,
+  type Disruption,
+  type LiveFacts,
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
@@ -610,6 +615,28 @@ let around: {
   remix(p: Performance): boolean;
 } | null = null;
 
+/** How the play that plays now plays, as its changes care (`disruptionOf`): said again whenever its live piece changes. */
+const liveNow = $state<{ key: string; facts: LiveFacts }>({
+  key: '',
+  facts: { live: false, alone: false, text: false, revoice: false, pitched: false, beside: false },
+});
+function sayLive() {
+  const l = live;
+  liveNow.key = l?.key ?? around?.key ?? '';
+  liveNow.facts = {
+    live: !!l,
+    alone: !!l?.alone && (around?.alone ?? true),
+    text: !!l?.text,
+    revoice: !!l?.revoice,
+    pitched: !!l?.pitched,
+    beside: !!around && around.beside.length > 0,
+  };
+}
+/** How a change of a kind to the play under `key` is heard while it plays: in place, or again from its next bar. */
+export function disruptionWhile(key: string, kind: ChangeKind): Disruption {
+  return disruptionOf(kind, liveNow.key === key ? liveNow.facts : { live: false, alone: false, text: false, revoice: false, pitched: false, beside: false });
+}
+
 /** Whether some of its voices play on pieces beside the live one: what moves that one alone would leave them behind. */
 const besides = (key: string) => around?.key === key && around.beside.length > 0;
 
@@ -726,6 +753,7 @@ export async function reloadLive(key: string, file: MidiFile, p: Performance): P
       },
     };
     void meterLive(live);
+    sayLive();
   }
   return true;
 }
@@ -1297,6 +1325,7 @@ export async function perform(
           },
         };
         void meterLive(live);
+        sayLive();
         return true;
       };
       live = {
@@ -1357,7 +1386,7 @@ export async function perform(
     };
     const playing = playParts(
       out,
-      { ...said, kind: 'performance', through: where(used), loop: p.loop },
+      { ...said, kind: 'performance', through: where(used), loop: p.loop, bar: barSecondsOf(file, p.tempo) },
       lap,
       [],
       scoreBpm(file.tempos[0]?.micros, p.tempo),
@@ -1375,7 +1404,7 @@ export async function perform(
             close: () => {
               if (closed) return;
               closed = true;
-              if (live?.piece === it) live = null;
+              if (live?.piece === it) ((live = null), sayLive());
               if (!taken?.recording) return it.close();
               void keepTake(it, context, taken, heard, said.key);
             },
@@ -1412,10 +1441,11 @@ export async function perform(
       },
     };
     around = mine;
+    sayLive();
     // (each part's level read back as it plays, cells' taps: its meter on the page)
     if (it || beside.length) void meterLive(mine);
     const ends = handed.splice(0);
-    void playing.ended.then(() => (ends.forEach((f) => f()), around === mine && (around = null)));
+    void playing.ended.then(() => (ends.forEach((f) => f()), around === mine && ((around = null), sayLive())));
     const stopAlong = runAlong(p);
     void playing.ended.then(stopAlong);
     // its voices lit on a setup's graph while it plays, each in its part's colour (cell-universe#282)

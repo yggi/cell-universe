@@ -287,7 +287,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
       return true;
     },
     transpose(by: number, mode: TransposeMode) {
-      const r = shifted(shifts, by, mode, sentTo, seconds, loop);
+      const r = shifted(shifts, by, mode, sentTo, seconds, loop, said.bar ?? (bpm ? (4 * 60) / bpm : 0));
       shifts = r.shifts;
       const inMs = (t: number) => Math.max(0, (wallOf(t) - now()) * 1000);
       return { from: r.from, inMs: inMs(r.from), ...(r.back !== undefined ? { backInMs: inMs(r.back) } : {}) };

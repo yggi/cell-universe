@@ -19,7 +19,7 @@ The two said the same thing twice, a device's Audition sat a tab away from its k
 
 The owner: "transpose has three modes: immediate (next note, stay) next (next sequence/loop start, stay) once (like next, but go back at the end)".
 
-- **A transposition made while it plays is heard as its mode says**: Now (from the next note not yet sent, and it stays), Next (from the next lap's start, and it stays) or Once (that lap alone, then back, the widget's value with it); chosen beside Transpose, Now by default.
+- **A transposition made while it plays is heard as its mode says**: ASAP (from the next note not yet sent, and it stays), Next bar (from the next bar's start, its first meter at its tempo, and it stays; the owner's ask of 2026-12-22), Next loop (from the next lap's start, and it stays) or Once (that lap alone, then back, the widget's value with it); chosen beside Transpose, ASAP by default.
 - **The player keeps the moves** (`core/perform/shifts.ts`): semitones from a second of the score on, laps counted, read as each note is sent; a part of drums (`Part.fixed`) never moves.
 - **A live piece of cells playing pitches alone** is written anew at the new transposition and swapped in on its beat as that second comes (and back, once); beside parts laid from the score it plays again as changed, as before.
 

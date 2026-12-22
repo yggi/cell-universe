@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stageChanges } from './changes';
+import { disruptionOf, stageChanges, type LiveFacts } from './changes';
 import { withStrip } from './mix';
 import { plainPerformance as plain } from './performance';
 
@@ -31,5 +31,21 @@ describe('what changed on a stage', () => {
   it('marks a chain a stage was taken off', () => {
     const now = { ...was, voicings: [{ part: '0:1', to: 'cells/bass' }, was.voicings[1]!] };
     expect([...stageChanges(now, was)]).toEqual(['chain:events:0:1']);
+  });
+});
+
+describe('how a change is heard while it plays', () => {
+  const notes: LiveFacts = { live: false, alone: false, text: false, revoice: false, pitched: false, beside: false };
+  const piece: LiveFacts = { live: true, alone: true, text: false, revoice: true, pitched: true, beside: false };
+  it('played from its notes: audio and transposition in place, the rest again from the next bar', () => {
+    expect(disruptionOf('audio', notes)).toBe('live');
+    expect(disruptionOf('transpose', notes)).toBe('live');
+    for (const k of ['knob', 'voices', 'events', 'mix', 'tempo', 'score', 'click'] as const) expect(disruptionOf(k, notes)).toBe('bar');
+  });
+  it('played by a live piece of cells alone: its knobs, voices, mix, tempo and score in place', () => {
+    for (const k of ['knob', 'voices', 'mix', 'tempo', 'score'] as const) expect(disruptionOf(k, piece)).toBe('live');
+    expect(disruptionOf('events', piece)).toBe('bar');
+    expect(disruptionOf('transpose', { ...piece, text: true })).toBe('bar');
+    expect(disruptionOf('tempo', { ...piece, beside: true })).toBe('bar');
   });
 });
