@@ -4,7 +4,6 @@
   import DeviceControl from './DeviceControl.svelte';
   import DeviceMain from './DeviceMain.svelte';
   import Instrument from './Instrument.svelte';
-  import Pins from './Pins.svelte';
   import { MOCKS, type Mock } from './data';
 
   interface View {
@@ -91,25 +90,6 @@
       title: 'Instrument · cells',
       notes: ['The same layout: keys and auto-play, its knobs, its text folded under its signature (decision 122).', 'Its notes and Related stay below, as on every page.'],
     },
-    {
-      id: 'pc-pins',
-      title: 'protocell · use · pins',
-      notes: [
-        'A row a pin, as it stands now: how far it is pressed, how it was found to be read, what it plays, on which channel. A tap chooses it, its settings beside.',
-        'The note, channel and way are controls the firmware has (its remote control lists them); this puts them where the pin is. Where a touch starts and its range are found by the pin itself, so nothing here sets them.',
-        'New: pressing harder moves a knob of the instrument on its channel, a route (SysEx 30, as SoundPal’s pads). protocell declares no inputs or routes yet.',
-        'New: the four channels, each its instrument (yggi/microcell#161). Universe’s driver still says every channel plays the same one.',
-        'Gap: no message tells a host how a pin stands. The firmware needs one, asked for only while this page is open.',
-      ],
-    },
-    {
-      id: 'pc-pins-learn',
-      title: 'protocell · use · a pin learned',
-      notes: [
-        'Pins find themselves; Learn is for one that got it wrong. It is the serial console’s “learn 9”, with the same steps.',
-        'It starts from here today (the control “learn a pin”). Gap: what it asks for and what it found are said on the serial console alone; they need a message too.',
-      ],
-    },
   ];
   let hash = $state(location.hash.slice(1));
   $effect(() => {
@@ -136,8 +116,6 @@
       {:else if view.id === 'ins-ct'}<Instrument of="circuit" />
       {:else if view.id === 'ins-ct-unloaded'}<Instrument of="circuit" loaded={false} />
       {:else if view.id === 'ins-cells'}<Instrument of="cells" />
-      {:else if view.id === 'pc-pins'}<Pins />
-      {:else if view.id === 'pc-pins-learn'}<Pins learning />
       {/if}
     </main>
     <aside class="notes">

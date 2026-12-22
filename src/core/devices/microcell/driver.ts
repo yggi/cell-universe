@@ -69,6 +69,7 @@ import {
 } from './manifest';
 import { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
 import { CELLS_DOC } from './cells';
+import { pinsOf } from './inputs';
 import { chromaParameters, chromaParts } from './parameters';
 import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, readManifestText, request } from './protocol';
@@ -382,18 +383,50 @@ function microcellDriver(spec: MicrocellSpec): Driver {
               },
               gives: {},
             },
-            {
-              id: 'route-edit',
-              capability: {
-                what: 'Its routes set, stored and reset from here',
-                tier: 'spec' as const,
-                standing: 'planned' as const,
-                needs: ['midi' as const],
-                via: `SysEx 32 (set a route), 34 (store) and 35 (the defaults again), ${MICROCELL_DOC}; asked first (decision 022)`,
-              },
-              gives: {},
-            },
+            ...(pinsOf(spec.manifest).length
+              ? []
+              : [
+                  {
+                    id: 'route-edit',
+                    capability: {
+                      what: 'Its routes set, stored and reset from here',
+                      tier: 'spec' as const,
+                      standing: 'planned' as const,
+                      needs: ['midi' as const],
+                      via: `SysEx 32 (set a route), 34 (store) and 35 (the defaults again), ${MICROCELL_DOC}; asked first (decision 022)`,
+                    },
+                    gives: {},
+                  },
+                ]),
           ]
+        : []),
+      // its bare pins on one page (decision 195): as they stand, what each plays, learned, their pressure to a knob
+      ...(pinsOf(spec.manifest).length
+        ? ([
+            {
+              id: 'pins',
+              capability: {
+                what: `Its ${pinsOf(spec.manifest).length} bare pins shown as they stand: what each plays and on which channel, one learned, its pressure routed to a knob of the instrument there, and the channels' instruments`,
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `SysEx 36 (inputs), 32 and 34 (a route set and kept) and NRPN on its configuration port, ${MICROCELL_DOC}`,
+              },
+              gives: {
+                tools: [
+                  {
+                    id: 'pins',
+                    label: 'Pins',
+                    group: 'control' as const,
+                    icon: 'link',
+                    roles: ['control', 'synthesizer'] as const,
+                    hint: 'its bare pins as they stand, what each plays, and the channels’ instruments',
+                    online: true,
+                  },
+                ],
+              },
+            },
+          ] satisfies Layer[])
         : []),
       // an engine's program edited live and kept as a page (cell-universe#301): the program editor (decision 146)
       ...(spec.manifest.controls.some((c) => c.preset && c.scope !== 'device')
@@ -714,8 +747,8 @@ export const PROTOCELL_DRIVER: Driver = microcellDriver({
   what: 'Every control its manifest declares set: its volume and gain, its engine, its keys at once and its instrument’s knobs, its built-in instruments recalled',
   modelOf: protocellModel,
   notes: {
-    channels: `${PROTOCELL_SOURCE}, README.md "Playing it": notes on any channel reach the one instrument it plays`,
-    settable: 'any channel: all of them play the same instrument',
+    channels: `${PROTOCELL_SOURCE}, README.md "Four instruments at once": every channel plays; up to four have an instrument of their own, the others play channel 1's, and channel 10 is a kit as it comes`,
+    settable: 'any channel: which have an instrument of their own is set on its Pins page',
     drums: `${PROTOCELL_SOURCE}, README.md "The instruments": a kit's drums on the General MIDI keys its page writes; another instrument plays them as pitches`,
     melody: 'sounded by the instrument of cells it holds',
     beat: 'sounded by its instrument where that is a kit',

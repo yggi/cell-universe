@@ -2,7 +2,7 @@
  * Pieces of cells kept in a microcell device's slots (decision 192), over the control protocol's "Cells" messages (SysEx
  * 70 to 7D, its configuration port alone): what the device reads, its slots listed, a piece sent whole or not at all,
  * read back, erased, and what plays now with the knobs it brings. As yggi/microcell `docs/control-protocol.md` ("Cells")
- * and `lib/microcell_core/src/microcell/cells/library.h` @ 1152071 write them; this package's own firmware, so its
+ * and `lib/microcell_core/src/microcell/cells/library.h` @ c3b639e write them; this package's own firmware, so its
  * document is the vendor's (decision 004). A conversation as its receiver has it, byte for byte, is
  * `fixtures/microcell/cells-transcript.txt`, which these messages are held to. Pure.
  */
@@ -72,6 +72,9 @@ export interface PieceSlot {
   readonly name: string;
 }
 
+/** The nrpn of a knob no control turns: its CC does, 70 for the first, on the channel it plays. */
+export const BY_CC = 0x3fff;
+
 /** A knob of what plays: its name in the piece, the control that turns it, and where it stands, 0 to 16383. */
 export interface PieceKnob {
   readonly name: string;
@@ -87,6 +90,8 @@ export interface PiecePlaying {
   readonly name: string;
   readonly why: string;
   readonly knobs: readonly PieceKnob[];
+  /** A kit's drums in its order: the key each is played by; none said by an older firmware. */
+  readonly drums: readonly number[];
 }
 
 /** A piece as it is sent: its name and its bytecode, with what the bytecode's header says a reader needs. */
@@ -175,12 +180,13 @@ export function readPlaying(m: ArrayLike<number>): PiecePlaying | null {
   const [name, whyAt] = text(p, 4);
   const [why, countAt] = text(p, whyAt);
   const knobs: PieceKnob[] = [];
-  for (let i = 0, at = countAt + 1; i < (p[countAt] ?? 0) && at + 4 <= p.length; i++) {
+  let at = countAt + 1;
+  for (let i = 0; i < (p[countAt] ?? 0) && at + 4 <= p.length; i++) {
     const [knob, next] = text(p, at + 4);
     knobs.push({ nrpn: rd14(p, at), value: rd14(p, at + 2), name: knob });
     at = next;
   }
-  return { state: PLAYING[p[0]!] ?? 'nothing', program: rd14(p, 1), kit: p[3] === 1, name, why, knobs };
+  return { state: PLAYING[p[0]!] ?? 'nothing', program: rd14(p, 1), kit: p[3] === 1, name, why, knobs, drums: p.slice(at + 1, at + 1 + (p[at] ?? 0)) };
 }
 
 const refusal = (m: ArrayLike<number>): string => {
@@ -220,9 +226,9 @@ export async function pieceSlots(link: Link, ms = 1000): Promise<readonly PieceS
   return slots;
 }
 
-/** What plays now. */
-export async function piecePlaying(link: Link, ms = 1000): Promise<PiecePlaying | string> {
-  const got = await ask(link, frame(PIECE.PLAYING_REQ), PIECE.PLAYING, ms);
+/** What plays now, on channel 1 or the one given (a firmware whose channels have instruments of their own, decision 195). */
+export async function piecePlaying(link: Link, ms = 1000, channel?: number): Promise<PiecePlaying | string> {
+  const got = await ask(link, frame(PIECE.PLAYING_REQ, channel === undefined ? [] : [channel]), PIECE.PLAYING, ms);
   return typeof got === 'string' ? got : (readPlaying(got) ?? UNREAD);
 }
 

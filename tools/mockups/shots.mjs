@@ -21,8 +21,6 @@ const ALL = [
   'ins-ct',
   'ins-ct-unloaded',
   'ins-cells',
-  'pc-pins',
-  'pc-pins-learn',
 ];
 // those named after the script, else all
 const IDS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
