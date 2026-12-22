@@ -72,6 +72,7 @@ export * from './perform/shifts';
 export * from './perform/performance';
 export * from './perform/readiness';
 export * from './perform/face';
+export * from './perform/groups';
 export * from './perform/stage-graph';
 export * from './perform/stage-model';
 export * from './perform/rig';

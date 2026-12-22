@@ -5,6 +5,7 @@
  * output a line on the mix's node where there is no main chain);
  * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
  */
+import { stagesIn, treeOf, voicesIn } from './groups';
 
 /** What readiness says of a stage, a voice or a source, where it is not clear (decision 089's wheel): its verdict and why. */
 export interface Ready {
@@ -166,8 +167,11 @@ const rowsHigh = (n: number) => GRAPH_HEAD + n * GRAPH_ROW;
 export function stageGraphOf(g: StageGraphIn): StageGraph {
   const nodes: GraphNode[] = [];
   const wires: GraphWire[] = [];
+  // (the play as its tree of groups, decision 193: its own chain, its parts' chains, the main chain)
+  const tree = treeOf(g);
+  const chains = tree.group.parts.map(({ part, steps }) => ({ p: part!, events: stagesIn(steps, 'events'), voices: voicesIn(steps), audio: stagesIn(steps, 'audio') }));
   const scored = g.parts.filter((p) => p.from.kind === 'score');
-  const hasEvery = scored.length > 0 && g.every.length > 0;
+  const hasEvery = scored.length > 0 && tree.before.length > 0;
 
   // columns, each left out where nothing uses it
   let x = 0;
@@ -177,21 +181,21 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     return at;
   };
   const xSource = col(1);
-  const xEvery = col(hasEvery ? g.every.length : 0);
-  const xEvents = col(Math.max(0, ...g.parts.map((p) => p.events.length)));
-  const xVoices = col(g.parts.some((p) => p.voices.length) ? 1 : 0);
-  const xAudio = col(Math.max(0, ...g.parts.map((p) => (p.voices.some((v) => v.heard) || p.from.kind === 'audio' ? p.audio.length : 0))));
-  const mixRows = g.mixed ? g.parts.filter((p) => p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio') : [];
+  const xEvery = col(hasEvery ? tree.before.length : 0);
+  const xEvents = col(Math.max(0, ...chains.map((c) => c.events.length)));
+  const xVoices = col(chains.some((c) => c.voices.length) ? 1 : 0);
+  const xAudio = col(Math.max(0, ...chains.map((c) => (c.voices.some((v) => v.heard) || c.p.from.kind === 'audio' ? c.audio.length : 0))));
+  const mixRows = tree.group.join ? g.parts.filter((p) => p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio') : [];
   const xMix = col(mixRows.length ? 1 : 0);
-  const xMain = col(mixRows.length ? g.main.length : 0);
+  const xMain = col(mixRows.length ? tree.after.length : 0);
   // (with no main chain, the output is a line on the mix's node, not a column of its own)
-  const xOut = col(mixRows.length && g.main.length ? 1 : 0);
+  const xOut = col(mixRows.length && tree.after.length ? 1 : 0);
 
   // bands: a part as high as its voices, one lane at least
   const bands = new Map<string, { y: number; high: number }>();
   let y = 0;
-  for (const p of g.parts) {
-    const high = Math.max(1, p.voices.length) * GRAPH_LANE;
+  for (const { p, voices } of chains) {
+    const high = Math.max(1, voices.length) * GRAPH_LANE;
     bands.set(p.id, { y, high });
     y += high;
   }
@@ -237,12 +241,12 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     scored.forEach((p, i) => last.set(p.id, { id: 'score', row: i }));
     // the play's own events: a node a stage, a row a part, each part's notes through them in turn
     if (hasEvery)
-      g.every.forEach((s, k) => {
+      stagesIn(tree.before, 'events').forEach(({ stage: s, at }, k) => {
         const id = `every-${k}`;
         nodes.push({
           id,
           kind: 'every',
-          at: { chain: 'every', index: k },
+          at,
           x: xEvery + k * GRAPH_COLUMN,
           y: centred(ids, rowsHigh(scored.length)),
           ...stageNode(s),
@@ -250,7 +254,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           rows: scored.map((p) => ({ label: p.label, colour: p.colour, part: p.id, ...(p.voices.length ? {} : { dim: true }) })),
         });
         scored.forEach((p, i) => {
-          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events', { chain: 'every', index: k });
+          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events', at);
           last.set(p.id, { id, row: i });
         });
       });
@@ -274,11 +278,10 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   }
 
   // each part's events, in turn
-  for (const p of g.parts) {
-    if (!p.voices.length && p.from.kind !== 'audio') continue;
-    p.events.forEach((s, k) => {
+  for (const { p, events, voices } of chains) {
+    if (!voices.length && p.from.kind !== 'audio') continue;
+    events.forEach(({ stage: s, at }, k) => {
       const id = `events-${p.id}-${k}`;
-      const at: ChainPlace = { chain: 'events', part: p.id, index: k };
       nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
       wire(last.get(p.id)!, { id }, p, 'events', at);
       last.set(p.id, { id });
@@ -288,10 +291,10 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   // the instruments: a node a voice, a device's voices gathered on one node, a row each, where the first of them stands
   const devices = new Map<string, { id: string; rows: GraphRow[] }>();
   const heardFrom = new Map<string, { id: string; row?: number }[]>();
-  for (const p of g.parts) {
+  for (const { p, events, voices } of chains) {
     const band = bands.get(p.id)!;
     const ends: { id: string; row?: number }[] = [];
-    p.voices.forEach((v, i) => {
+    voices.forEach((v, i) => {
       let to: { id: string; row?: number };
       if (v.device) {
         let d = devices.get(v.device);
@@ -328,7 +331,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           ...readyOf(v),
         });
       }
-      wire(last.get(p.id)!, to, p, 'events', { chain: 'events', part: p.id, index: p.events.length });
+      wire(last.get(p.id)!, to, p, 'events', { chain: 'events', part: p.id, index: events.length });
       // (a device's node sends nothing on: what it plays is heard from it)
       if (v.heard && !v.device) ends.push(to);
     });
@@ -338,18 +341,17 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
 
   // each part's audio, its heard voices meeting in its first processor, then the mix
   const mixId = 'mix';
-  for (const p of g.parts) {
+  for (const { p, audio } of chains) {
     let ends = heardFrom.get(p.id) ?? [];
     if (!ends.length) continue;
-    p.audio.forEach((s, k) => {
+    audio.forEach(({ stage: s, at }, k) => {
       const id = `audio-${p.id}-${k}`;
-      const at: ChainPlace = { chain: 'audio', part: p.id, index: k };
       nodes.push({ id, kind: 'audio', x: xAudio + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
       for (const e of ends) wire(e, { id }, p, 'audio', at);
       ends = [{ id }];
     });
     const row = mixRows.indexOf(p);
-    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio', { chain: 'audio', part: p.id, index: p.audio.length });
+    if (row >= 0) for (const e of ends) wire(e, { id: mixId, row }, p, 'audio', { chain: 'audio', part: p.id, index: audio.length });
   }
   if (mixRows.length) {
     const high = rowsHigh(mixRows.length);
@@ -363,7 +365,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       x: xMix,
       y: my,
       title: 'Mix',
-      ...(g.main.length ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
+      ...(tree.after.length ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
       rows: mixRows.map((p) => {
         const heard = p.voices.some((v) => v.heard) || p.from.kind === 'audio';
         return {
@@ -379,16 +381,15 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     });
     const mid = my + high / 2 - GRAPH_NODE_HIGH / 2;
     let from: { id: string } = { id: mixId };
-    g.main.forEach((s, k) => {
+    stagesIn(tree.after, 'audio').forEach(({ stage: s, at }, k) => {
       const id = `main-${k}`;
-      const at: ChainPlace = { chain: 'main', index: k };
       nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain', at });
       wire(from, { id }, undefined, 'audio', at);
       from = { id };
     });
-    if (g.main.length) {
+    if (tree.after.length) {
       nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output', ...(g.outputPage ? { page: g.outputPage } : {}) });
-      wire(from, { id: 'out' }, undefined, 'audio', { chain: 'main', index: g.main.length });
+      wire(from, { id: 'out' }, undefined, 'audio', { chain: 'main', index: tree.after.length });
     }
   }
 

@@ -1,0 +1,32 @@
+# 193 · Groups: a split, its parts and a join
+
+**Date:** 2026-12-22 · **Status:** accepted, step 1 built (the owner, 2026-12-22: "we modularize it even more, turning part of the hardwired harness into another processor: "arrange" - a processor that splits a score into its parts … "merge" - a processor that combines multiple scores/parts into one … "mixer" becomes an audio processor: combining multiple audio parts into one … there could be a "crossover" that splits one audio part into multiple"; on the proposal, its six steps and format 12: "Yes, all six steps") · Builds on [184](184-parts-chains-and-the-mix.md), [186](186-format-9-stages-with-their-own-values.md), [189](189-the-stage-as-a-graph.md) and [190](190-the-stage-as-a-rack-and-a-ministage.md)
+
+## Context
+
+What splits and what joins on the stage is hardwired: a score into its parts by track and channel, a part's notes copied to each of its voices, every part into one mix at the end.
+So a keyboard can't be split over two instruments, two parts can't share a compressor, and sound can't be split at all.
+
+## Decision
+
+1. **Four processors in two pairs**: Arrange splits notes and Merge joins them, Crossover splits sound and Mixer joins it.
+2. **A group is a split, its parts and a join**, and stands wherever a processor or an instrument does: Arrange to Merge among events, Arrange to Mixer in an instrument's place, Crossover to Mixer among audio. The play is the outermost group; a part on several voices is a group whose split is a copy.
+3. **One tree in core** (`src/core/perform/groups.ts`) that the graph, the rack and later the player read, in place of a path each for the score's, the live and the audio parts. Still no free wiring (decision 189): a tree is all there is to draw.
+4. **A split never stands without its join**: adding one brings the other, taking either off takes the group.
+5. **Nothing is lost**: each note goes to one part, the last taking what no rule matched, but for a copy; a crossover's bands sum back to the sound that came in.
+6. **Format 12** (step 4) lets a slot of a chain hold a group (`split`, `parts`, `join`); what today's pages write keeps its spelling.
+7. **Bounds are today's**: 2 to 8 parts a group, 4 deep, 3 processors a chain.
+8. **In steps**: 1, the tree, with nothing sounding different (built); 2, Arrange and Mixer on the stage with their faces; 3, cell-ui's `Zones`, an axis cut into named zones, for Arrange's keys and Crossover's spectrum; 4, Arrange by range, drum, velocity or copy, and Merge; 5, groups of parts with a mixer and a chain of their own; 6, Crossover.
+
+## Why
+
+- A split and its join as one thing nests, so a keyboard split, a drum bus and a multiband effect are one mechanism, as layers were a first case of it.
+- A tree is what a rack can draw (a split opens columns, a join closes them), so the layout follows from the play and nothing about it is kept.
+
+## Consequences
+
+- The mockups: [the stage](193/proposed-stage.png), [the four faces](193/proposed-faces.png).
+- Built (step 1): `treeOf` reads a play as its own processors, the group of its parts and its main chain; `stageGraphOf` lays the graph out from it. `stageColumns` gives the parts' order and colours to the table and the graph alike, which had an order each: the score's, then the audio parts, then the live ones, an audio or a live part's column now in its own colour as on the graph.
+- A crossover of the browser's own filters (fourth-order Linkwitz-Riley, the lower bands put in phase by an all-pass) sums back within 0.001 dB from 30 Hz to 18 kHz at 2, 3 and 4 bands [measured: headless Chromium, 2026-12-22]; two filters of the second order a band leave a hole of 42 dB where they cross. In cells it waits for a piece with more than one output.
+- Bands are heard together, so a group waits for its slowest: a processor of audio adds its shell's ring, about 32 ms (yggi/cells#1214).
+- Sends and sidechains cross between parts, so they are no group: a tap by name, a decision of its own. Stem separation too.
