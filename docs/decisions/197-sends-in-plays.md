@@ -30,9 +30,9 @@ A send crosses between parts, so it is no group (decision 193's follow-up): it i
 - A part in a group sends past the group, so the group's level and processors don't reach what its parts send.
 - A render has no effects in it, as it has no other processor.
 - In cells a level on a reference to an input is that input's everywhere it is read, so the Tape echo hears its input twice, once for the tape and once as `dry`; a test holds the echo the same with `dry` at 0.
+- The seed has a Reverb: cells' `room` always lets its input through, so the same input is played once more and taken off (`&less * -1`), which leaves the room alone, no click of the input over a thousandth of it; `dry` is a third voice. No word of cells' own was needed.
 - Measured in Chromium (`tools/sends/e2e.mjs`): the band's drums sent whole to an open Filter are 5.6 dB louder than alone, near the 6 dB of the same sound twice at once.
 
 ## Follow-ups
 
-- The seed has no reverb: cells' `room` always lets its input through, so a shared one needs a way to bring back the room alone, cells' to say.
 - A group's own sends, and a sidechain, which is a tap into a processor's second input.

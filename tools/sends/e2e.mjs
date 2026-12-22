@@ -1,5 +1,5 @@
 // Effects a play's parts share by sends, end to end (decision 197), run by hand, not by verify: it needs Chromium and
-// takes about 60 s. The seed's band with a Tape echo its parts share: added from the Effects row with its dry at 0, the
+// takes about 75 s. The seed's band with a Tape echo its parts share: added from the Effects row with its dry at 0, the
 // drums sent to it, its amount moved as it plays with nothing played again, muted, renamed, kept over a reload, drawn on
 // the graph and kept as a play; taken away. What an effect plays is heard with what was sent to it: the drums through a
 // Filter that is open, added to themselves, are louder by what two of the same sound together are.
@@ -18,7 +18,7 @@ const step = (what) => console.log(`… ${what}`);
 const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
@@ -182,6 +182,43 @@ try {
   const both = await loudness();
   console.log(`  (the drums ${alone.toFixed(1)} dB, with themselves through the Filter ${both.toFixed(1)} dB)`);
   if (!(both - alone > 4.3 && both - alone < 6.5)) fail.push(`with the effect they are ${(both - alone).toFixed(1)} dB louder, not some 5 to 6`);
+
+  step('a recording and this computer’s input sent to an effect');
+  // the Filter's page plays either through a lane of its own: a riser, noise all through, sent whole to a second Filter is
+  // louder by two of the same sound at once only where the two come together (twice at two times would be 3 dB)
+  await page.goto(`http://localhost:${port}/#/processors/processors/seed/filter`);
+  const through = page.locator('section[aria-label="Play through it"]');
+  await through.locator('[data-audio-part="Through"]').waitFor({ timeout: 15000 });
+  const go2 = async (title) => {
+    // (a recording is picked in the pick window; the input's own list has the recordings too)
+    const input = through.getByLabel('Through: this computer’s input');
+    if (await input.count()) await input.selectOption({ label: title });
+    else await pickIn(through.getByLabel('Through: what it plays'), title);
+    await page.evaluate(() => ((window.__rec = []), 0));
+    await through.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(() => window.__rec.some((x) => Math.abs(x) > 0.002), null, { timeout: 30000 });
+    await page.waitForTimeout(4500);
+    await through.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Stop', exact: true }).click();
+    const db = await page.evaluate(() => {
+      const r = window.__rec;
+      window.__rec = undefined;
+      const i = r.findIndex((x) => Math.abs(x) > 0.002);
+      return 10 * Math.log10(r.slice(i, i + 48000 * 4).reduce((s, x) => s + x * x, 0) / (48000 * 4));
+    });
+    return { db };
+  };
+  const riser = await go2('Riser');
+  const mic = await go2('This computer’s input');
+  await pickIn(through.getByLabel('A new effect the parts share'), 'Filter');
+  const lane = through.getByRole('slider', { name: 'Through: to Filter' });
+  await lane.focus();
+  await lane.press('End');
+  const riser2 = await go2('Riser');
+  const mic2 = await go2('This computer’s input');
+  console.log(`  (a riser ${riser.db.toFixed(1)} dB, sent as well ${riser2.db.toFixed(1)}; the fake microphone ${mic.db.toFixed(1)} dB, sent as well ${mic2.db.toFixed(1)})`);
+  if (!(riser2.db - riser.db > 4.3 && riser2.db - riser.db < 6.5)) fail.push(`a recording sent is ${(riser2.db - riser.db).toFixed(1)} dB louder, not some 5 to 6`);
+  // (an input isn't held back for its effect, so the two needn't meet: louder, by any amount)
+  if (!(mic2.db - mic.db > 1)) fail.push(`an input sent is ${(mic2.db - mic.db).toFixed(1)} dB louder: its effect isn't heard`);
 } finally {
   await browser.close();
   process.kill(-vite.pid);

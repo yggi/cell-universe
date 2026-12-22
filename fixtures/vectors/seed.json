@@ -73,6 +73,7 @@
     "processors/seed/echo-on-the-highs.md": "sha256:9b691f85fc5e22231d62aaaa3a3fbde031b81a60c3a0e85ba315589eb6814ab9",
     "processors/seed/parallel-compression.md": "sha256:f4ca2d62075aa9e77796af4445256632fd1d307e5edd939f2513965faf745c9b",
     "processors/seed/tape-echo.md": "sha256:a2702f2d857eb20b3bceb3869131315ab1414838f731c3375727faa53672ae7b",
+    "processors/seed/reverb.md": "sha256:dd3da01eaf81ec8d1354cf9f3fb1f84e989976fe92b80cc92b6bf20d4277099e",
     "processors/seed/filter.md": "sha256:b5093cc3d09570cc33fb1d6e8d263d581f4d630d24bf51755c53c22ba6302ab6",
     "processors/seed/compressor.md": "sha256:63978cf429686fede10c998a624296e4bf20e8e876c13ae9888d4e047e2f772f",
     "instruments/seed/saw-bass.md": "sha256:0fbeceaacc6f2b9ef016a94ef2b455fd55ef763c86277419429ff914c33b82b7",

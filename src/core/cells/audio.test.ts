@@ -67,6 +67,42 @@ describe('a processor of audio written in cells (decision 180)', () => {
     near(at(heard(echo.text, [[0, 100]])), [0.1, 0.7, 1.3]);
   });
 
+  it('the reverb lets its input through as it came, and with its `dry` at 0 is the room alone (decision 197)', () => {
+    const reverb = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'reverb')!;
+    const r = compileSource(reverb.text);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([]);
+    const controls = controlsOf(r, reverb.text);
+    expect(controls.map((c) => [freeKeyOf(c, controls), c.played])).toEqual([
+      ['tone', true],
+      ['in', true],
+      ['dry', true],
+    ]);
+    const at = (key: string) => controls.find((c) => freeKeyOf(c, controls) === key)!.index;
+    const play = (sets: readonly [number, number][]) => {
+      const player = createPlayer({ sampleRate: RATE });
+      player.load(reverb.text);
+      for (const [free, value] of sets) player.set(free, value);
+      const click = new Float32Array(RATE);
+      for (let i = 0; i < 240; i++) click[4800 + i] = Math.sin(i / 3) * 0.8;
+      player.input(AUDIO_INPUT, 0, [click]);
+      const mix = player.render(RATE).mix[0];
+      const peak = (from: number, to: number) => mix.slice(from, to).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      return { click: peak(4800, 5040), tail: peak(9600, RATE) };
+    };
+    const both = play([]);
+    const wet = play([[at('dry'), 0]]);
+    const none = play([
+      [at('dry'), 0],
+      [at('in'), 0],
+    ]);
+    expect(both.click).toBeGreaterThan(1);
+    // (the room starts 10 ms after the click: nothing of the click itself is left)
+    expect(wet.click).toBeLessThan(both.click / 1000);
+    expect(wet.tail).toBeGreaterThan(0.005);
+    expect(wet.tail).toBeCloseTo(both.tail, 6);
+    expect(none.tail).toBeLessThan(1e-6);
+  });
+
   /** A sine of `hz` at `amp` through a text, its controls set: its level over the second half of a second, as an RMS. */
   function rms(text: string, hz: number, amp: number, sets: readonly [number, number][] = []): number {
     const player = createPlayer({ sampleRate: RATE });

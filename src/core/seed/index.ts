@@ -220,6 +220,22 @@ export const SEED_AUDIO_PROCESSORS: readonly SeedCellsProcessor[] = [
       'A tape echo over what an audio input plays, written in cells: a loop of tape a beat long (`time`, 40 to 600 bpm), its head a lap behind the write head, each lap wiped by `erase` (.1 leaves many repeats, 1 one), darkened and saturated as tape is, and the echo mixed under the input (`out`). The input itself is `dry`: 0 where the echo is an effect several parts share, so it brings back the echo alone. All four move as it plays.',
   },
   {
+    slug: 'reverb',
+    title: 'Reverb',
+    tags: ['effect', 'reverb', 'cells'],
+    text: [
+      '&tone free(6000, 500..18000) label="tone: how bright the room is"',
+      '&in s=input(in) room=free(.5, 0..1) lpf=&tone label="the input into the room"',
+      // (cells' room lets its input through: the same sound taken off again leaves the room alone, `dry` the input as it is heard)
+      '&less s=input(in) lpf=&tone label="what the room let through, taken off again"',
+      '&direct s=input(in) label="the input, as it is heard"',
+      '&dry [&direct * free(1, 0..1)]',
+      '&out map=sample [&in, &less * -1, &dry]',
+    ].join('\n'),
+    about:
+      'A reverb over what an audio input plays, written in cells: cells’ room (some 3 s long), how much of it (`in`) and how bright (`tone`, 500 to 18000 Hz), under the input. The input itself is `dry`: 0 where the reverb is an effect several parts share, so it brings back the room alone. All three move as it plays.',
+  },
+  {
     slug: 'filter',
     title: 'Filter',
     tags: ['effect', 'filter', 'cells'],
