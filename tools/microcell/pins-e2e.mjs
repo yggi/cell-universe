@@ -121,8 +121,22 @@ try {
   await flow.locator('[data-node="voice-ch3-0"]').waitFor({ timeout: 10000 });
   const parts = await flow.locator('[data-node="arrange"] [data-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row')));
   expect(parts.join() === 'ch1,ch3,ch10', `channels 1, 3 and 10 its parts, as set above: ${parts.join()}`);
+  expect(!/level not read|by CC 7/.test(await flow.innerText()), 'each level read from its own control (decision 199)');
   expect(!/as it ships/.test(await flow.innerText()), 'read from it, not assumed');
   await shot(page, '3-flow');
+
+  step('its levels in its remote control, a tab of their own, one turned down');
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/remote`);
+  await page.getByText('protocell · every control').click();
+  await page.getByRole('tab', { name: 'Levels' }).click({ timeout: 5000 });
+  const level = page.getByRole('slider', { name: 'Channel 3', exact: true });
+  await level.focus();
+  from = await sentSoFar(page);
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(300);
+  const turned = await changes(page, from);
+  expect(turned.some(([, , n, v]) => n === 98 && v === 2) && turned.some(([, , n, v]) => n === 99 && v === 1), `channel 3's level by its NRPN, 130: ${JSON.stringify(turned)}`);
+  await shot(page, '3-levels');
 
   step('no longer asked for once left');
   await page.goto(`http://localhost:${port}/#/devices`);

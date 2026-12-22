@@ -15,7 +15,8 @@ Two places can disagree, and a driver written later would have to keep both.
    - **Passages:** what comes back to a part played outside the device passes to each of its outputs.
 2. **Saying it twice is refused**: a driver whose stage gives a mix or a passage and that declares the same one doesn't load.
    A passage the stage doesn't show stays declared, a mode's MIDI Thru on its jack.
-3. **Only what can be set is a mix.** A stage none of whose strips has a control of the device's own gives none: protocell's levels are CC 7, which its manifest doesn't tell, so it is no mixer here until it does (the proposal's step 4).
+3. **Only what can be set is a mix.** A stage none of whose strips has a control of the device's own gives none: protocell's levels are CC 7, which its manifest doesn't tell, so it is no mixer here.
+   Its manifest tells them since [decision 199](199-a-devices-stage-from-its-manifest.md), which says why it is none still.
 4. **A stage with no part played outside says nothing of what passes through**, which stays unknown as before, not refused: a setup's route through such a device isn't cut.
 5. **A device with no stage declares its facts as before**: the EP-133's and the L6max's effects, the L6max's recorder.
 
