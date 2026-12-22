@@ -52,6 +52,15 @@ try {
   const more = (await sysex(page, 0x36)).length - asked;
   expect(more >= 5 && more <= 20, `asked for some ten times a second: ${more}`);
 
+  step('followed on when the library is read again, as a sync does');
+  await page.evaluate(async () => (await import('/src/app/session.svelte.ts')).session.reload());
+  await page.waitForTimeout(500);
+  const before = (await sysex(page, 0x36)).length;
+  await page.waitForTimeout(1000);
+  const since = (await sysex(page, 0x36)).length - before;
+  expect(since >= 5, `still asked for some ten times a second: ${since}`);
+  expect((await pins.getByText(/^Not read/).count()) === 0, 'and nothing said to be unread');
+
   step('one given another note, and its pressure a knob: a route set and kept');
   await row(9).click();
   const side = pins.getByRole('complementary', { name: 'Pin 9' });

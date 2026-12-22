@@ -251,10 +251,10 @@ class Devices {
     this.audio = discoverAudio(await audioPorts(), DRIVERS);
   }
 
-  /** The audio interface a page is, if it is plugged in. */
+  /** The audio interface a page is, if it is plugged in; by its name, as `foundFor`. */
   audioFor(page: DevicePage): AudioFound | undefined {
     const pages = this.pages();
-    return this.audio.find((a) => pageOfAudio(a, pages) === page);
+    return this.audio.find((a) => pageOfAudio(a, pages)?.name === page.name);
   }
 
   /** The library's page an audio interface is, if it was added. */
@@ -321,7 +321,6 @@ class Devices {
     return session.pages.filter((p): p is DevicePage => p.kind === 'device' && !driverOf((p as DevicePage).driver)?.host);
   }
 
-  /** The device found on the ports that a page is, if it is plugged in. */
   /** The device a port is, by its id and its way (`rx` an input, `tx` an output): the one it speaks for, not its other ports (decision 081). */
   foundAt(dir: 'rx' | 'tx', id: string): Found | undefined {
     return this.found.find((f) => (dir === 'rx' ? f.input?.id : f.output?.id) === id);
@@ -334,9 +333,13 @@ class Devices {
     return portLabel(dir === 'rx' ? ports.inputs : ports.outputs, id);
   }
 
+  /**
+   * The device found on the ports that a page is, if it is plugged in. The page goes by its name: the library read again
+   * (a sync, a snapshot kept) makes every page anew, and what follows a device holds the one it began with.
+   */
   foundFor(page: DevicePage): Found | undefined {
     const pages = this.pages();
-    return this.found.find((f) => pageOf(f, pages) === page);
+    return this.found.find((f) => pageOf(f, pages)?.name === page.name);
   }
 
   /** The library's page a found device is, if it was added. */

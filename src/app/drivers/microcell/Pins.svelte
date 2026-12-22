@@ -33,7 +33,8 @@
 
   let chosen = $state<string | null>(null);
   const pin = $derived(all.find((p) => p.source === chosen) ?? all[0]);
-  const now = (p: Pin): InputNow | undefined => (online ? at.now?.inputs[p.input] : undefined);
+  // (nothing where it can't be read: how a pin last stood is no longer how it stands)
+  const now = (p: Pin): InputNow | undefined => (online && !at.problem ? at.now?.inputs[p.input] : undefined);
   const playing = (channel: number) => at.playing?.get(channel);
   const ways = $derived(pin?.way.options ?? []);
   // (by itself first: its last)
