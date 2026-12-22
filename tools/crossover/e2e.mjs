@@ -264,6 +264,64 @@ try {
   const over = await part.evaluate((x) => x.scrollWidth - x.clientWidth);
   if (over > 1) fail.push(`its face is ${over} px wider than its card on a phone`);
   await shot(part, 'crossover-narrow');
+  await page.setViewportSize({ width: 1440, height: 1100 });
+
+  step('a page of its own: the seed’s Crossover played, its edge moved as it plays and kept, undone');
+  const at2 = (path) => page.goto(`http://localhost:${port}/#/processors/${path}`);
+  await at2('processors/seed/echo-on-the-highs');
+  const own = page.getByRole('group', { name: 'Through’s sound, split' });
+  await own.waitFor({ timeout: 20000 });
+  const lane = page.locator('section[aria-label="Play through it"]');
+  const ownPlay = lane.getByRole('button', { name: 'Play', exact: true });
+  await page.evaluate(() => (window.__rec = []));
+  await ownPlay.click();
+  await page.waitForFunction(() => window.__rec.some((x) => Math.abs(x) > 0.002), null, { timeout: 45000 }).catch(() => fail.push('the Crossover’s page plays nothing'));
+  await shot(page, 'crossover-page');
+  const ownEdge = own.getByRole('slider', { name: /bands: low to high/ });
+  const before = await ownEdge.getAttribute('aria-valuetext');
+  await ownEdge.focus();
+  await ownEdge.press('ArrowRight');
+  const after = await ownEdge.getAttribute('aria-valuetext');
+  await page.waitForTimeout(2000);
+  if (after === before) fail.push('the page’s edge did not move');
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push('the page’s edge went back once kept');
+  if (!(await lane.getByRole('button', { name: /^(Stop|Pause)$/ }).count())) fail.push('keeping its edge stopped it');
+  await lane
+    .getByRole('button', { name: /^(Stop|Pause)$/ })
+    .first()
+    .click();
+  await page.reload();
+  await ownEdge.waitFor({ timeout: 20000 });
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push(`its edge kept reads ${await ownEdge.getAttribute('aria-valuetext')}, not ${after}`);
+  await ownEdge.focus();
+  await ownEdge.press('ArrowRight');
+  await page.waitForTimeout(1500);
+  await page.locator('h1, h2').first().click();
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(1500);
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push(`undone, its edge reads ${await ownEdge.getAttribute('aria-valuetext')}, not ${after}`);
+
+  step('the seed’s Mixer: its copy’s level moved and kept; put in the band as a group of its own');
+  await at2('processors/seed/parallel-compression');
+  await page.getByText('A Mixer: the sound beside copies').waitFor({ timeout: 20000 });
+  const copy = own.getByRole('slider', { name: /copy 2: level/ });
+  await copy.focus();
+  await copy.press('ArrowUp');
+  await page.waitForTimeout(1500);
+  const level = await copy.getAttribute('aria-valuetext');
+  await shot(page, 'mixer-page');
+  await page.reload();
+  await copy.waitFor({ timeout: 20000 });
+  if ((await copy.getAttribute('aria-valuetext')) !== level || level === '33 %')
+    fail.push(`the Mixer’s level kept reads ${await copy.getAttribute('aria-valuetext')}, not ${level}`);
+  await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+  await perform.waitFor({ timeout: 20000 });
+  await pickIn(perform.getByLabel('Channel 1: its sound through a processor'), 'Parallel compression');
+  const mixed = perform.getByRole('group', { name: 'Channel 1’s sound, split' });
+  await mixed.waitFor({ timeout: 5000 });
+  if ((await mixed.getByRole('slider', { name: /copy 2: level/ }).getAttribute('aria-valuetext')) !== level) fail.push('the Mixer put in a play has not its page’s level');
+  if (!(await perform.locator('[data-audio="engine:crossover"]').filter({ hasText: 'Mixer' }).count())) fail.push('its card does not say Mixer');
+  await shot(mixed, 'mixer-in-play');
 } catch (e) {
   fail.push(String(e));
 } finally {

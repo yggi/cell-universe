@@ -8,6 +8,7 @@ import {
   engineCells,
   engineOfStage,
   eventEngineOf,
+  isSoundEngine,
   groupOf,
   groupOfPage,
   groupValues,
@@ -77,6 +78,11 @@ export const isEventProcessor = (p: { kind: string }): p is ItemPage =>
 /** A processor of audio written in cells (decision 180): `stream: audio`, `engine: cells`, its piece over the live input `&in`. */
 export const isAudioCellsProcessor = (p: { kind: string }): p is ItemPage =>
   isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'audio' && (p as ItemPage).engine === CELLS_ENGINE.id && !!(p as ItemPage).cells;
+/** A group of sound on a page of its own (decision 193): a Crossover or a Mixer, its parts beside it. */
+export const isSoundGroupPage = (p: { kind: string }): p is ItemPage =>
+  isItem(p as ItemPage) && p.kind === 'processor' && (p as ItemPage).stream === 'audio' && isSoundEngine((p as ItemPage).engine);
+/** Whether a page is a processor of audio this app plays. */
+export const isAudioProcessor = (p: { kind: string }): p is ItemPage => isAudioCellsProcessor(p) || isSoundGroupPage(p);
 /** An event processor written in cells (decision 059): `engine: cells`, its ```cells piece run over a score in cells' worker. */
 export const isCellsProcessor = (p: ItemPage): boolean => p.engine === CELLS_ENGINE.id && !!p.cells && p.stream !== 'audio';
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;

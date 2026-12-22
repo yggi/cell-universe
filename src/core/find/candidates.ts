@@ -29,6 +29,8 @@ export interface Candidate {
   /** Its id within its kind: a page's name, a target's id. */
   readonly id: string;
   readonly kind: CandidateKind;
+  /** What it stands on a chain as, where that is not its id: a group's page as its split (decision 193), which a chain holds once. */
+  readonly as?: string;
   readonly title: string;
   /** What it belongs to: a device's title, `This computer`. */
   readonly group?: string;

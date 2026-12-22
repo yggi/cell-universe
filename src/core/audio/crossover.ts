@@ -26,6 +26,11 @@ import {
 import type { YamlValue } from '../format/yaml';
 
 export const CROSSOVER_STAGE = engineStage('crossover');
+/**
+ * What a "+" offers a Mixer by, no stage of its own: a Mixer never stands without what splits its sound (decision 193 §4),
+ * so one added is a Crossover that gives a copy to each part, the sound beside itself.
+ */
+export const MIXER_PICK = engineStage('mixer');
 
 /** What Crossover tells sound apart by. */
 export const CROSSOVER_BY = ['frequency', 'sides', 'channels', 'copy'] as const;
@@ -110,6 +115,34 @@ export function soundGroupValues(g: SoundGroup, values?: StageValues): StageValu
 
 /** A new group: two bands parting at 200 Hz, with no processors. */
 export const newSoundGroup = (): SoundGroup => soundGroupOf(undefined);
+
+/** A new Mixer: the sound beside a copy of itself, with no processors. */
+export const newMixer = (): SoundGroup => soundGroupOf({ by: 'copy' });
+
+/** What a group goes by: a Mixer where each part is a copy, since its split does nothing then; else a Crossover. */
+export const soundGroupTitle = (g: SoundGroup): string => (g.by === 'copy' ? 'Mixer' : 'Crossover');
+
+/** The engines a group's own page is of (decision 193): `crossover`, its split among its `parameters`, or `mixer`, whose split is a copy. */
+export const isSoundEngine = (engine: string | undefined): boolean => engine === 'crossover' || engine === 'mixer';
+
+/** A group on a page of its own: its split's values its `parameters`, its `parts` beside them. */
+export const soundGroupOfPage = (engine: string | undefined, meta: Readonly<Record<string, YamlValue>>): SoundGroup =>
+  soundGroupOf({
+    ...(isMap(meta.parameters) ? meta.parameters : {}),
+    ...(engine === 'mixer' ? { by: 'copy' } : {}),
+    [GROUP_KEY]: { parts: Array.isArray(meta.parts) ? meta.parts : [] },
+  });
+
+/** A group as a page of its own keeps it: a Mixer's its `parts` alone, a Crossover's its `parameters`, `parts` and `join`. */
+export function soundGroupPage(g: SoundGroup): Readonly<Record<'engine' | 'parameters' | 'parts' | 'join', YamlValue | undefined>> {
+  const { [GROUP_KEY]: held, ...parameters } = soundGroupValues(g);
+  const { parts } = held as { readonly parts: YamlValue };
+  return g.by === 'copy' ? { engine: 'mixer', parameters: undefined, parts, join: undefined } : { engine: 'crossover', parameters, parts, join: { engine: 'mixer' } };
+}
+
+/** The group that what is picked puts on a chain: a new Crossover or Mixer, or a page's own as it stands; undefined where it is none. */
+export const soundGroupPicked = (id: string, page?: { readonly engine?: string | undefined; readonly meta: Readonly<Record<string, YamlValue>> }): SoundGroup | undefined =>
+  id === CROSSOVER_STAGE ? newSoundGroup() : id === MIXER_PICK ? newMixer() : page && isSoundEngine(page.engine) ? soundGroupOfPage(page.engine, page.meta) : undefined;
 
 /** Whether a group may be split another way with the parts it has. */
 export const canSplitBy = (g: SoundGroup, by: CrossoverBy): boolean => g.parts.length <= CROSSOVER_MOST[by];

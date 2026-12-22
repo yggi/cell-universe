@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { linkedPage } from '../format/library';
 import { stagesOf, stagesYaml } from '../format/play';
 import {
+  MIXER_PICK,
+  newMixer,
+  soundGroupOfPage,
+  soundGroupPage,
+  soundGroupPicked,
+  soundGroupTitle,
   CROSSOVER_STAGE,
   EDGE_APART,
   axisAt,
@@ -48,6 +54,23 @@ describe('Crossover (decision 193 step 6)', () => {
     const g = soundGroupOf(stagesOf([inner], linkedPage).values?.[0]);
     expect(soundGroupOf(g.parts[1]!.values?.[0]).at).toEqual([180, 3000]);
     expect(stagesOf([{ ...WRITTEN, split: { engine: 'stems' } }], linkedPage).stages).toEqual([]);
+  });
+  it('stands on a page of its own, a Mixer where its parts are copies', () => {
+    const g = withBandStrip(withBandEdge(newSoundGroup(), 0, 900), 1, { level: 0.5 });
+    const page = JSON.parse(JSON.stringify(soundGroupPage(g)));
+    expect(page).toEqual({ engine: 'crossover', parameters: { by: 'frequency', at: [900] }, parts: [{}, { level: 0.5 }], join: { engine: 'mixer' } });
+    expect(soundGroupOfPage(page.engine, page)).toEqual(g);
+    const mix = withBandStages(newMixer(), 1, ['processors/compressor']);
+    const own = JSON.parse(JSON.stringify(soundGroupPage(mix)));
+    expect(own).toEqual({ engine: 'mixer', parts: [{}, { audio: ['[[processors/compressor]]'] }] });
+    expect(soundGroupOfPage('mixer', own)).toEqual(mix);
+    expect([newSoundGroup(), mix].map(soundGroupTitle)).toEqual(['Crossover', 'Mixer']);
+  });
+  it('is what is picked: a new Crossover or Mixer, or a page’s own; no other processor', () => {
+    expect(soundGroupPicked(CROSSOVER_STAGE)).toEqual(newSoundGroup());
+    expect(soundGroupPicked(MIXER_PICK)?.by).toBe('copy');
+    expect(soundGroupPicked('processors/x', { engine: 'mixer', meta: { parts: [{}, {}, { level: 0.2 }] } })?.parts).toHaveLength(3);
+    expect(soundGroupPicked('processors/x', { engine: 'cells', meta: {} })).toBeUndefined();
   });
   it('is two bands at 200 Hz where nothing is said', () => {
     expect(newSoundGroup()).toEqual({ by: 'frequency', at: [200], parts: [{ stages: [] }, { stages: [] }] });

@@ -8,13 +8,18 @@
   import {
     ARRANGE_STAGE,
     CROSSOVER_STAGE,
+    MIXER_PICK,
     MERGE_STAGE,
     isAudioStage,
-    newSoundGroup,
     sameSplit,
     soundGroupOf,
     soundGroupValues,
     soundGroupWords,
+    soundGroupOfPage,
+    soundGroupPicked,
+    soundGroupTitle,
+    isItem,
+    isSoundEngine,
     type SoundGroup,
     TRANSPOSE_STEPS,
     groupOf,
@@ -148,7 +153,7 @@
   import { playback } from '../playback.svelte';
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
-  import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
+  import { isAudioProcessor, isEventProcessor } from '../auditions.svelte';
   import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, moveStage, revalueStage, stageTap } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
@@ -364,6 +369,8 @@
     const engine = engineOfStage(name);
     return engine !== undefined ? (eventEngineOf(engine)?.label ?? engine) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
   };
+  /** A stage of audio's title where it stands: a group's a Mixer where each of its parts is a copy. */
+  const audioTitle = (where: string, n: number, name: string) => (name === CROSSOVER_STAGE ? soundGroupTitle(soundGroupOf(chainAt(where).values[n])) : titleOf(name));
   /** The play's own processors of events, run on every part before its own (decision 186), set anew. */
   const setOwnEvents = (events: readonly string[]) => {
     const { events: was, eventValues: values, ...rest } = perf;
@@ -392,7 +399,7 @@
   /** The processors of audio a part or the main chain may go through: every one written in cells, by title. */
   const audioProcessors = $derived([
     ...everyPage()
-      .filter((x): x is ItemPage => isAudioCellsProcessor(x as ItemPage))
+      .filter((x): x is ItemPage => isAudioProcessor(x as ItemPage))
       .sort((a, b) => a.title.localeCompare(b.title)),
     // a device the setup the app runs on sends to and takes back from (the owner's ask of 2026-12-20): a pedal as a stage
     ...devices
@@ -545,6 +552,8 @@
   /** A processor of audio's card's values at a glance, where it is used. */
   const audioSummary = (where: string, n: number, name: string): string => {
     if (name === CROSSOVER_STAGE) return soundGroupWords(soundGroupOf(chainAt(where).values[n]));
+    const page = pageNamed(name);
+    if (page && isItem(page) && isSoundEngine(page.engine)) return soundGroupWords(soundGroupOfPage(page.engine, page.meta));
     const programs = programsOfStage(name);
     if (programs) {
       const v = chainAt(where).values[n]?.program;
@@ -1038,10 +1047,21 @@
       tags: ['split', 'bands', 'multiband', 'mid', 'side', 'parallel'],
       source: 'computer',
     },
+    {
+      id: MIXER_PICK,
+      as: CROSSOVER_STAGE,
+      kind: 'audio',
+      title: 'Mixer',
+      about: 'Sound beside copies of itself, each through its own processors, and mixed again',
+      tags: ['parallel', 'copy', 'dry', 'wet'],
+      source: 'computer',
+    },
     { id: TRANSPOSE_CARD, kind: 'events', title: 'Transpose', about: 'Its notes moved by semitones, drums kept', tags: ['transpose'], source: 'computer' },
-    ...processors.map((x) => pageCandidate(x, 'events')),
+    ...processors.map((x) => pageCandidate(x, 'events', x.engine === 'arrange' ? { as: ARRANGE_STAGE } : {})),
     ...audioProcessors.map((x) =>
-      x.kind === 'device' ? pageCandidate(x, 'audio', { source: 'device', about: 'A device the setup sends to and takes back from' }) : pageCandidate(x, 'audio'),
+      x.kind === 'device'
+        ? pageCandidate(x, 'audio', { source: 'device', about: 'A device the setup sends to and takes back from' })
+        : pageCandidate(x, 'audio', isItem(x) && isSoundEngine(x.engine) ? { as: CROSSOVER_STAGE } : {}),
     ),
     { id: 'input', kind: 'recording', title: 'This computer’s input', about: 'Its first two inputs, live', tags: [], source: 'computer' },
     ...recordings.map((x) => pageCandidate(x, 'recording', { facts: { length: lengthOf(x) } })),
@@ -1104,9 +1124,10 @@
   const idOfRow = (row: PickRow) => row.key.slice(row.key.indexOf(':') + 1);
   /** The play with a candidate put in: a group's page as the group it holds, its parts changed here from then on (decision 193). */
   function withPicked(p: Performance, slot: string, id: string): Performance {
-    if (id === CROSSOVER_STAGE) return addInSlot(p, slot, id, soundGroupValues(newSoundGroup()));
-    if (!/^events:/.test(slot)) return addInSlot(p, slot, id);
     const page = pageNamed(id) as ItemPage | undefined;
+    const sound = /^audio(-of)?:/.test(slot) ? soundGroupPicked(id, page) : undefined;
+    if (sound) return addInSlot(p, slot, CROSSOVER_STAGE, soundGroupValues(sound));
+    if (!/^events:/.test(slot)) return addInSlot(p, slot, id);
     const drums = parts.some((x) => `events:${x.id}` === slot && x.drums);
     const group = page?.engine === 'arrange' ? groupOfPage(page.meta) : id === ARRANGE_STAGE ? newGroup(drums) : undefined;
     return group ? addInSlot(p, slot, ARRANGE_STAGE, groupValues(group)) : addInSlot(p, slot, id);
@@ -1483,7 +1504,9 @@
   /** A chain of audio's stages for the graph, a Crossover's saying its parts. */
   const soundAt = (where: string) => {
     const { stages, values } = chainAt(where);
-    return stages.map((name, i) => (name === CROSSOVER_STAGE ? { ...stageOf(name), sub: soundGroupWords(soundGroupOf(values[i])) } : stageOf(name)));
+    return stages.map((name, i) =>
+      name === CROSSOVER_STAGE ? { ...stageOf(name), title: audioTitle(where, i, name), sub: soundGroupWords(soundGroupOf(values[i])) } : stageOf(name),
+    );
   };
   const graph = $derived.by(() => {
     if (!graphed) return undefined;
@@ -2247,12 +2270,12 @@
               {#each g.audio as a, n (a)}
                 <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
                   {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
-                  <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="{g.name} goes through {titleOf(a)}">{titleOf(a)}</a>
+                  <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="{g.name} goes through {audioTitle(own, n, a)}">{audioTitle(own, n, a)}</a>
                   {@render audioControlsOf(own, n, a, `${g.name}`)}
                   <button
                     type="button"
                     class="ghost icon"
-                    aria-label="Take {titleOf(a)} off {g.name}"
+                    aria-label="Take {audioTitle(own, n, a)} off {g.name}"
                     onclick={() =>
                       set(
                         withGroupAudio(
@@ -2538,17 +2561,17 @@
                 <a
                   href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
                   title={targetOf(mine[0]?.v.to ?? '')?.cells
-                    ? `Its sound goes through ${titleOf(a)}${n ? `, after ${titleOf(audio[n - 1]!)}` : ''}`
+                    ? `Its sound goes through ${audioTitle(`part:${p.id}`, n, a)}${n ? `, after ${titleOf(audio[n - 1]!)}` : ''}`
                     : `Kept on its chain: heard after an instrument of cells alone`}
                 >
-                  {titleOf(a)}
+                  {audioTitle(`part:${p.id}`, n, a)}
                 </a>
                 {@render audioControlsOf(`part:${p.id}`, n, a, `${p.label}’s sound`)}
                 <button
                   type="button"
                   class="ghost icon"
                   hidden={a === subject}
-                  aria-label="Take {titleOf(a)} off {p.label}’s sound"
+                  aria-label="Take {audioTitle(`part:${p.id}`, n, a)} off {p.label}’s sound"
                   onclick={() =>
                     setAudio(
                       p,
@@ -2638,15 +2661,18 @@
             {#each a.stages as x, n (x)}
               <div class:subject={x === subject} class="card audio-card" data-audio={x}>
                 {#if audioSummary(`audio:${a.name}`, n, x)}<span class="sum">{audioSummary(`audio:${a.name}`, n, x)}</span>{/if}
-                <a href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined} title="Its sound goes through {titleOf(x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}">
-                  {titleOf(x)}
+                <a
+                  href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined}
+                  title="Its sound goes through {audioTitle(`audio:${a.name}`, n, x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}"
+                >
+                  {audioTitle(`audio:${a.name}`, n, x)}
                 </a>
                 {@render audioControlsOf(`audio:${a.name}`, n, x, `${a.name}’s sound`)}
                 <button
                   type="button"
                   class="ghost icon"
                   hidden={x === subject}
-                  aria-label="Take {titleOf(x)} off {a.name}’s sound"
+                  aria-label="Take {audioTitle(`audio:${a.name}`, n, x)} off {a.name}’s sound"
                   onclick={() => changeAudioPart(a.name, { stages: a.stages.filter((y) => y !== x) })}
                 >
                   <Icon name="close" />
@@ -2787,16 +2813,16 @@
             class:moved={moved(`main:${a}`)}
             class="card audio-card"
             data-main={a}
-            title="What it plays on this computer goes through {titleOf(a)}"
+            title="What it plays on this computer goes through {audioTitle('main', n, a)}"
           >
             {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
-            {titleOf(a)}
+            {audioTitle('main', n, a)}
             {@render audioControlsOf('main', n, a, 'the main chain')}
             <button
               type="button"
               class="ghost icon"
               hidden={a === subject}
-              aria-label="Take {titleOf(a)} off the main chain"
+              aria-label="Take {audioTitle('main', n, a)} off the main chain"
               onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}
             >
               <Icon name="close" />

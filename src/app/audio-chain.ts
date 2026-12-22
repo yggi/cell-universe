@@ -7,7 +7,8 @@ import { SvelteMap } from 'svelte/reactivity';
 import { compileSource } from '@yggi/cells';
 import { controlsOf, type Control } from '@yggi/cells/edit';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
-import { CROSSOVER_STAGE, bandGains, isItem, sameSplit, soundGroupOf, type ItemPage, type SoundGroup, type StageValues } from '../core';
+import { CROSSOVER_STAGE, bandGains, isItem, isSoundEngine, sameSplit, soundGroupOf, soundGroupOfPage, type ItemPage, type SoundGroup, type StageValues } from '../core';
+import { LAYERS_DEEP } from '../core/format/play';
 import { freeValuesOf } from '../core/perform/face';
 import { takesInput, AUDIO_INPUT } from '../core/cells/audio';
 import { instrumentText } from '../core/cells/through';
@@ -84,20 +85,26 @@ export type ChainStage = { readonly text: string } | { readonly device: string }
 
 /**
  * Each processor's piece over its live input, by page, in order, a device's stage among them where its setup's routes
- * reach it (`stages`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here.
+ * reach it (`stages`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here, a group's own
+ * page linked from a chain as it stands there; `depth`, how many groups these are in.
  */
 export async function chainTexts(
   names: readonly string[],
   values: readonly (StageValues | undefined)[] = [],
+  depth = 0,
 ): Promise<{ readonly texts: string[]; readonly stages: ChainStage[] } | { readonly why: string }> {
   const texts: string[] = [];
   const stages: ChainStage[] = [];
   for (const [i, n] of names.slice(0, CHAIN_MOST).entries()) {
-    if (n === CROSSOVER_STAGE) {
-      const split = soundGroupOf(values[i]);
+    const own = pageNamed(n);
+    const linked = own && isItem(own) && isSoundEngine(own.engine) ? own : undefined;
+    if (n === CROSSOVER_STAGE || linked) {
+      // (a page of a group may name itself, or one that names it)
+      if (depth >= LAYERS_DEEP) return { why: `${linked?.title ?? 'A Crossover'} stands in more than ${LAYERS_DEEP} groups.` };
+      const split = linked ? soundGroupOfPage(linked.engine, linked.meta) : soundGroupOf(values[i]);
       const parts: ChainStage[][] = [];
       for (const p of split.parts) {
-        const inner = await chainTexts(p.stages, p.values);
+        const inner = await chainTexts(p.stages, p.values, depth + 1);
         if ('why' in inner) return inner;
         parts.push(inner.stages);
       }

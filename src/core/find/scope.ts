@@ -52,7 +52,7 @@ export const fieldScope = (slot: ScopeSlot, wider: Scope, label = slot.label): S
 
 /** The slots a candidate may go to in a scope: of its kind, it not already there, one the slot can take. */
 export const slotsTaking = (c: Candidate, scope: Scope): ScopeSlot[] =>
-  scope.slots.filter((s) => s.kinds.includes(c.kind) && !(s.has ?? []).includes(c.id) && (!s.only || s.only.includes(c.id)));
+  scope.slots.filter((s) => s.kinds.includes(c.kind) && !(s.has ?? []).includes(c.as ?? c.id) && (!s.only || s.only.includes(c.id)));
 
 /** Words a part is known by: its role from its range or drums (below E3 a bass, from C4 a lead or keys, between a pad), and the words of its name. */
 export function partWords(part: ScorePart): string[] {

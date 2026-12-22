@@ -12,14 +12,16 @@
     AXIS_LOW,
     CROSSOVER_MOST,
     CROSSOVER_STAGE,
+    MIXER_PICK,
     axisAt,
     axisHertz,
     bandWords,
     canSplitBy,
     hertz,
-    newSoundGroup,
     soundGroupBy,
     soundGroupOf,
+    soundGroupPicked,
+    soundGroupTitle,
     soundGroupValues,
     withBand,
     withBandEdge,
@@ -27,6 +29,8 @@
     withBandStrip,
     withoutBand,
     type CrossoverBy,
+    isSoundEngine,
+    type ItemPage,
     type LibraryPage,
     type SoundGroup,
     type StageValues,
@@ -91,7 +95,8 @@
   /** The processor whose controls are open, by its part and its place. */
   let opened = $state<string | null>(null);
 
-  const titleOf = (name: string) => (name === CROSSOVER_STAGE ? 'Crossover' : (pageNamed(name)?.title ?? name.split('/').pop() ?? name));
+  const titleOf = (name: string, here?: StageValues) =>
+    name === CROSSOVER_STAGE ? soundGroupTitle(soundGroupOf(here)) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
   const faceOf = (name: string, here: StageValues | undefined) => ({
     params: freeFace(controls[name]!, (c) => {
       const v = here?.[freeKeyOf(c, controls[name]!)];
@@ -129,13 +134,19 @@
 
   const pick = $derived(
     listPick('sound-part', 'A processor for this part', [
-      ...(depth + 1 < LAYERS_DEEP ? [{ value: CROSSOVER_STAGE, title: 'Crossover', about: 'Split into parts again', kind: 'audio' as const, source: 'computer' as const }] : []),
-      ...processors.map((x) => pageChoice(x, 'audio')),
+      ...(depth + 1 < LAYERS_DEEP
+        ? [
+            { value: CROSSOVER_STAGE, title: 'Crossover', about: 'Split into parts again', kind: 'audio' as const, source: 'computer' as const },
+            { value: MIXER_PICK, title: 'Mixer', about: 'Beside copies of itself', kind: 'audio' as const, source: 'computer' as const },
+          ]
+        : []),
+      ...processors.filter((x) => depth + 1 < LAYERS_DEEP || !isSoundEngine((x as ItemPage).engine)).map((x) => pageChoice(x, 'audio')),
     ]),
   );
   function add(part: number, row: PickRow) {
     const id = pick.valueOf(row);
-    setStages(part, [...stagesAt(part), [id, id === CROSSOVER_STAGE ? soundGroupValues(newSoundGroup()) : undefined]]);
+    const held = soundGroupPicked(id, pageNamed(id) as ItemPage | undefined);
+    setStages(part, [...stagesAt(part), held ? [CROSSOVER_STAGE, soundGroupValues(held)] : [id, undefined]]);
   }
 </script>
 
@@ -175,25 +186,25 @@
             {@const page = stage === CROSSOVER_STAGE ? undefined : pageNamed(stage)}
             {@const id = `${i}:${n}`}
             <span class="card part-stage" data-part-audio={stage}>
-              <a href={page ? pageHref(page) : undefined}>{titleOf(stage)}</a>
+              <a href={page ? pageHref(page) : undefined}>{titleOf(stage, here)}</a>
               {#if controls[stage]?.length}
                 <button
                   type="button"
                   class="ghost icon"
-                  aria-label="{titleOf(stage)}’s controls on {name} of {label}"
+                  aria-label="{titleOf(stage, here)}’s controls on {name} of {label}"
                   aria-pressed={opened === id}
                   onclick={() => (opened = opened === id ? null : id)}
                 >
                   <Icon name="settings" />
                 </button>
               {/if}
-              <button type="button" class="ghost icon" aria-label="Take {titleOf(stage)} off {name} of {label}" onclick={() => takeOff(i, n)}><Icon name="close" /></button>
+              <button type="button" class="ghost icon" aria-label="Take {titleOf(stage, here)} off {name} of {label}" onclick={() => takeOff(i, n)}><Icon name="close" /></button>
               {#if stage === CROSSOVER_STAGE}
                 <div class="inner">
                   <Self group={soundGroupOf(here)} label="{label}, {name}" {processors} depth={depth + 1} onchange={(g) => setValues(i, n, soundGroupValues(g, here))} />
                 </div>
               {:else if opened === id && controls[stage]?.length}
-                <div class="inner"><Face face={faceOf(stage, here)} label="{titleOf(stage)} on {name}" onchange={(k, x) => turned(i, n, stage, k, x)} /></div>
+                <div class="inner"><Face face={faceOf(stage, here)} label="{titleOf(stage, here)} on {name}" onchange={(k, x) => turned(i, n, stage, k, x)} /></div>
               {/if}
             </span>
           {/each}
