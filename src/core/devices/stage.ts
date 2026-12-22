@@ -52,6 +52,13 @@ export interface StageStrip {
   readonly said?: string;
 }
 
+/** What a part's notes pass before its instrument: the choice of it, a parameter whose choices are the processors it may be. */
+export interface StageProcessor {
+  readonly parameter: string;
+  /** The value that means none: the notes go straight to the instrument. */
+  readonly none: number;
+}
+
 export interface StagePart {
   readonly id: string;
   readonly label: string;
@@ -62,6 +69,8 @@ export interface StagePart {
   /** Its channel: one of its driver's MIDI parts, set by the person, or always the same. */
   readonly channel: { readonly part: string } | number;
   readonly plays: StageVoice;
+  /** Its processor of events, where the device has a place for one. */
+  readonly processor?: StageProcessor;
   readonly strips: readonly StageStrip[];
 }
 
@@ -107,6 +116,7 @@ export function stageProblems(d: Driver): string[] {
     if (typeof p.channel !== 'number') need(parts, p.channel.part, 'part');
     if (p.plays.kind === 'outside') for (const k of [p.plays.out, p.plays.back]) need(streams, k, 'stream');
     else need(parameters, p.plays.program?.parameter, 'parameter');
+    need(parameters, p.processor?.parameter, 'parameter');
     for (const t of p.strips) {
       for (const id of [t.level, t.pan, ...Object.values(t.sends ?? {})]) need(parameters, id, 'parameter');
       for (const id of Object.keys(t.sends ?? {})) need(effects, id, 'effect');

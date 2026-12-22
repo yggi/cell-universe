@@ -18,7 +18,7 @@ Its page drew only the outside, its jacks and what is plugged into them, and sai
 4. **What a control holds is named by its parameter's id**, so the picture shows what the device was read to hold.
    What was only assumed is shown as not read, and a level no parameter tells says so.
 5. **It is drawn by the play's own stage graph** (`deviceStageOf` makes the graph's input, `src/core/perform/device-stage.ts`), not by a second one.
-6. **Read-only**: opening Flow asks a connected device what it holds, by the same reads its remote control makes, and sets nothing.
+6. **Read-only**: opening Flow asks a connected device what it holds, by the same reads its remote control makes, and sets nothing. (Since [200](200-set-at-a-nodes-face.md) a node's face under the graph sets what it shows.)
 
 Two devices declare one: Circuit Tracks, from its User Guide and Programmer's Reference Guide, and protocell, from its firmware's source.
 The conformance suite holds that every stream, source, effect, part and parameter a stage names is the driver's own (`stageProblems`).

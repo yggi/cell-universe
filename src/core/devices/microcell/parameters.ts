@@ -52,6 +52,7 @@ export function chromaParameters(m: Manifest): readonly DeviceParameter[] {
           ? { kind: 'menu', where: `its web UI, ${c.group} (applied after a restart)` }
           : { kind: 'nrpn', part: part(c.scope), msb: c.nrpn! >> 7, lsb: c.nrpn! & 0x7f, fine: true },
         initial: toWire(c, c.def),
+        ...(c.type === 'int' || c.type === 'float' ? { reads: { lo: c.lo, hi: c.hi, ...(c.unit ? { unit: c.unit } : {}), ...(c.type === 'int' ? { step: 1 } : {}) } } : {}),
         seen,
       };
     });

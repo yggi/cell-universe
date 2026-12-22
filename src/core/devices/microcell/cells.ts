@@ -92,6 +92,8 @@ export interface PiecePlaying {
   readonly knobs: readonly PieceKnob[];
   /** A kit's drums in its order: the key each is played by; none said by an older firmware. */
   readonly drums: readonly number[];
+  /** The device's clock: the ticks since its start, 24 a beat, while it runs; none where the firmware has none. */
+  readonly clock?: { readonly running: boolean; readonly ticks: number };
 }
 
 /** A piece as it is sent: its name and its bytecode, with what the bytecode's header says a reader needs. */
@@ -186,7 +188,10 @@ export function readPlaying(m: ArrayLike<number>): PiecePlaying | null {
     knobs.push({ nrpn: rd14(p, at), value: rd14(p, at + 2), name: knob });
     at = next;
   }
-  return { state: PLAYING[p[0]!] ?? 'nothing', program: rd14(p, 1), kit: p[3] === 1, name, why, knobs, drums: p.slice(at + 1, at + 1 + (p[at] ?? 0)) };
+  const drums = p.slice(at + 1, at + 1 + (p[at] ?? 0));
+  const tail = at + 1 + drums.length;
+  const clock = p.length >= tail + 4 ? { running: p[tail] === 1, ticks: rd21(p, tail + 1) } : undefined;
+  return { state: PLAYING[p[0]!] ?? 'nothing', program: rd14(p, 1), kit: p[3] === 1, name, why, knobs, drums, ...(clock ? { clock } : {}) };
 }
 
 const refusal = (m: ArrayLike<number>): string => {
@@ -230,6 +235,18 @@ export async function pieceSlots(link: Link, ms = 1000): Promise<readonly PieceS
 export async function piecePlaying(link: Link, ms = 1000, channel?: number): Promise<PiecePlaying | string> {
   const got = await ask(link, frame(PIECE.PLAYING_REQ, channel === undefined ? [] : [channel]), PIECE.PLAYING, ms);
   return typeof got === 'string' ? got : (readPlaying(got) ?? UNREAD);
+}
+
+/** The processor slots of a device that has some: what it plays where the control's option is `option` on a channel; undefined for none. */
+export function processorSlot(takes: Pick<ManifestCells, 'processors'>, options: number, option: number, channel: number): number | undefined {
+  if (!takes.processors || option <= 0 || option >= options) return undefined;
+  return option === options - 1 ? takes.processors.channel + channel : takes.processors.own + option;
+}
+
+/** One slot as its list says it; undefined where it holds nothing. */
+export async function pieceAt(link: Link, slot: number, ms = 1000): Promise<PieceSlot | undefined | string> {
+  const got = await ask(link, frame(PIECE.LIST_REQ, u14(slot)), PIECE.LIST, ms);
+  return typeof got === 'string' ? got : readSlotsPart(got)?.slots.find((s) => s.slot === slot);
 }
 
 /** A slot's bytecode read back, checked against its hash. */

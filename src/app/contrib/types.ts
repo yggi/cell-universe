@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, GraphNode, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -216,6 +216,20 @@ export type AnyBlock = { [T in SubjectType]: Block<T> }[SubjectType];
 export type AnyTake = { [T in SubjectType]: Take<T> }[SubjectType];
 export type AnyGlance = { [T in SubjectType]: Glance<T> }[SubjectType];
 
+/**
+ * What a driver brings to the nodes of its devices' stage (decision 200) that its declaration can't say, because it is on
+ * the unit: what is followed while the stage is shown, what a node says and shows on its card, and what it adds to the
+ * face under the graph, below the parameters the stage names.
+ */
+export interface StageNodes {
+  readonly when: (page: DevicePage) => boolean;
+  /** Followed while the stage is shown, `parts` those there now; stopped by what it returns. */
+  readonly watch?: (page: DevicePage, parts: () => readonly string[]) => () => void;
+  readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors'>;
+  readonly glance?: Component<{ page: DevicePage; node: GraphNode }>;
+  readonly face?: Component<{ page: DevicePage; node: GraphNode }>;
+}
+
 /** What one provider offers. */
 export interface Provider {
   readonly id: string;
@@ -223,6 +237,7 @@ export interface Provider {
   readonly sections?: readonly AnySection[];
   readonly columns?: readonly Column[];
   readonly blocks?: readonly AnyBlock[];
+  readonly stageNodes?: StageNodes;
   /** What a subject says at a glance (decision 158). */
   readonly glances?: readonly AnyGlance[];
   readonly takes?: readonly AnyTake[];

@@ -10,8 +10,9 @@ describe('a microcell device’s stage (decision 199)', () => {
     const [declared, derived] = [manifestStage(PROTOCELL_MANIFEST)!, manifestStage(before)!];
     const levels = (d: typeof declared) => d.parts.flatMap((p) => p.strips.map((x) => x.level ?? x.said));
     expect([levels(declared)[1], levels(derived)[1]]).toEqual(['ch2.level', 'by CC 7']);
-    const bare = ({ seen: _, parts, ...d }: typeof declared) => ({ ...d, parts: parts.map(({ strips: __, ...p }) => p) });
+    const bare = ({ seen: _, parts, ...d }: typeof declared) => ({ ...d, parts: parts.map(({ strips: __, processor: ___, ...p }) => p) });
     expect(bare(declared)).toEqual(bare(derived));
+    expect(declared.parts[1]!.processor).toEqual({ parameter: 'ch2.processor', none: 0 });
     expect(stageProblems(PROTOCELL_DRIVER)).toEqual([]);
   });
 });

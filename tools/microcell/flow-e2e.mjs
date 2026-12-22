@@ -1,0 +1,166 @@
+// A device's Flow set at its nodes end to end (decision 200), run by hand, not by verify: it needs Chromium and takes
+// about 20 s. A fake protocell (its model, its clock running) is added; a node chosen opens its face under the graph, one
+// at a time: a level turned at the mixer, an instrument's own knob, a part given the Sequencer from the "+" before its
+// instrument. Its sequence is read from the device, lit as the clock goes, drawn on, asked once, sent whole to the
+// channel's own slot and the channel set to it, undone, drawn again and taken off; the same on a phone. SHOTS=<dir> keeps
+// pictures.
+//   node tools/microcell/flow-e2e.mjs      (starts Vite on a free port, and stops it)
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fakeDevices } from '../fakes/devices.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const fail = [];
+const expect = (ok, what) => ok || fail.push(what);
+const step = (s) => console.log(`· ${s}`);
+const port = 5200 + Math.floor(Math.random() * 700);
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
+await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
+const browser = await chromium.launch();
+const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
+/** The parameters set by NRPN since the `from`th message, as [number, value], each once its value is whole. */
+const set = (page, from) =>
+  page.evaluate((n) => {
+    const at = {};
+    return window.__fakes.log.slice(n).flatMap(({ bytes: [s, a, v] }) => {
+      if ((s & 0xf0) !== 0xb0) return [];
+      at[a] = v;
+      return a === 38 ? [[(at[99] << 7) | at[98], (at[6] << 7) | v]] : [];
+    });
+  }, from);
+const sentSoFar = (page) => page.evaluate(() => window.__fakes.log.length);
+/** How many pieces were begun to be sent, by slot. */
+const pieces = (page) => page.evaluate(() => window.__sent.filter((m) => m[0] === 0xf0 && m[1] === 0x7d && m[4] === 0x74).map((m) => (m[5] << 7) | m[6]));
+
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 })).newPage();
+  page.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && fail.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await page.addInitScript(fakeDevices, [{ driver: 'microcell-protocell', options: { clock: true } }]);
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await page
+    .getByText(/protocell/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.waitForTimeout(1000);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
+  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  const flow = page.locator('[data-stage-graph]');
+  const face = page.locator('[data-node-face]');
+  const open = (id) => flow.locator(`[data-node="${id}"] .title`).click();
+  await flow.locator('[data-node="voice-ch1-0"]').waitFor({ timeout: 10000 });
+
+  step('a level turned at the mixer');
+  expect((await face.count()) === 0, 'no face before a node is chosen');
+  await open('mix');
+  const level = face.getByRole('group', { name: 'Channel 1', exact: true }).getByRole('slider');
+  await level.focus();
+  let from = await sentSoFar(page);
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(300);
+  expect(
+    (await set(page, from)).some(([n, v]) => n === 128 && v === 0),
+    `channel 1's level by its NRPN, 128: ${JSON.stringify(await set(page, from))}`,
+  );
+  await shot(page, 'flow-1-mixer');
+
+  step('an instrument and its own knob');
+  await open('voice-ch1-0');
+  expect((await face.count()) === 1, 'one face at a time');
+  const bright = face.getByRole('slider', { name: /bright/ });
+  await bright.waitFor({ timeout: 5000 });
+  await bright.focus();
+  from = await sentSoFar(page);
+  await page.keyboard.press('End');
+  await page.waitForTimeout(300);
+  expect((await sentSoFar(page)) > from, 'the knob it brought sent');
+  await shot(page, 'flow-2-instrument');
+
+  step('the Sequencer before channel 1');
+  await flow.locator('[data-at="events:ch1:0"] button').first().click();
+  await page
+    .getByRole('button', { name: /Sequencer/ })
+    .or(page.getByRole('option', { name: /Sequencer/ }))
+    .first()
+    .click();
+  const node = flow.locator('[data-node="events-ch1-0"]');
+  await node.waitFor({ timeout: 5000 });
+  await node.getByText('16 steps').waitFor({ timeout: 8000 });
+  await open('events-ch1-0');
+  const notes = face.locator('[data-lane="note"]');
+  const slider = (n) => face.getByRole('slider', { name: `Step ${n}`, exact: true });
+  await notes.waitFor({ timeout: 5000 });
+  await notes.locator('.now').waitFor({ timeout: 5000 });
+  const lit = () => notes.locator('.step').evaluateAll((x) => x.findIndex((e) => e.classList.contains('now')));
+  const first = await lit();
+  await page.waitForTimeout(700);
+  expect((await lit()) !== first, 'the step heard moves with the clock');
+  const was = await slider(3).getAttribute('aria-valuenow');
+
+  step('drawn on: asked once, sent whole on letting go, the channel set to it');
+  const box = await notes.boundingBox();
+  const at = (n) => box.x + ((n - 0.5) / 16) * box.width;
+  await page.mouse.move(at(3), box.y + box.height * 0.8);
+  await page.mouse.down();
+  await page.mouse.move(at(3), box.y + 6, { steps: 4 });
+  await page.mouse.move(at(5), box.y + 6, { steps: 6 });
+  expect((await pieces(page)).length === 0, 'nothing sent under the hand');
+  from = await sentSoFar(page);
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Change them' }).click({ timeout: 5000 });
+  await page.waitForFunction(() => window.__sent.some((m) => m[0] === 0xf0 && m[1] === 0x7d && m[4] === 0x74), undefined, { timeout: 5000 });
+  await page.waitForTimeout(2500);
+  expect((await pieces(page)).join() === '1041', `sent once, to channel 1's own slot: ${await pieces(page)}`);
+  expect(
+    (await set(page, from)).some(([n]) => n === 144),
+    `channel 1's processor set, 144: ${JSON.stringify(await set(page, from))}`,
+  );
+  const drawn = await slider(3).getAttribute('aria-valuenow');
+  expect(drawn !== was && drawn === (await slider(4).getAttribute('aria-valuenow')), `steps 3 to 5 as drawn, read back: ${was} ${drawn}`);
+  expect((await face.getByRole('button', { name: 'Sent', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on what was sent');
+  await shot(page, 'flow-3-sequence');
+
+  step('undone: its own sequence again');
+  // (kept in the history, no message a stroke: undone as the bell's list does)
+  expect(await page.evaluate(async () => /sequence of channel 1/.test((await import('/src/app/changes.svelte.ts')).changes.latest?.what ?? '')), 'the change in the history');
+  await page.evaluate(async () => (await import('/src/app/changes.svelte.ts')).changes.undo(undefined, 'person'));
+  await page.waitForTimeout(3000);
+  expect((await slider(3).getAttribute('aria-valuenow')) === was, `step 3 as it was: ${await slider(3).getAttribute('aria-valuenow')}`);
+  expect((await face.getByRole('button', { name: 'Sequencer', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on the device’s own again');
+
+  step('changed again: not asked again, shorter');
+  const long = face.getByRole('slider', { name: /: steps$/ });
+  await long.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(3000);
+  expect((await notes.locator('.step').count()) === 15, `15 steps: ${await notes.locator('.step').count()}`);
+  expect((await page.getByRole('button', { name: 'Change them' }).count()) === 0, 'asked once');
+
+  step('on a phone');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page wider than the phone');
+  await face.scrollIntoViewIfNeeded();
+  await shot(page, 'flow-4-phone');
+  await page.setViewportSize({ width: 1440, height: 1100 });
+
+  step('taken off');
+  await node.getByRole('button', { name: /Remove|Take/ }).click();
+  await node.waitFor({ state: 'detached', timeout: 5000 });
+  expect((await face.count()) === 0, 'its face with it');
+} catch (e) {
+  fail.push(e.message);
+  for (const c of browser.contexts()) for (const p of c.pages()) await shot(p, 'flow-failed');
+} finally {
+  await browser.close();
+  process.kill(-vite.pid);
+}
+if (fail.length) {
+  console.error(fail.map((f) => `✗ ${f}`).join('\n'));
+  process.exit(1);
+}
+console.log('✓ Flow set at its nodes');

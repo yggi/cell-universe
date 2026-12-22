@@ -41,12 +41,23 @@
   const stepNote = (s: number | null) => (s === null ? '' : String(s));
   /** Where a range that runs through 0 (a pan's, a shift's) is drawn from and notched, cell-ui's decision 023. */
   const centreOf = (p: FaceParam) => (p.domain.kind === 'range' && p.domain.lo < 0 && p.domain.hi > 0 ? shareOf(p, 0) : undefined);
+  /** A key on a knob of a coarse range (a few whole steps) moves it a step: the knob's own hundredth would round back. */
+  function stepped(e: KeyboardEvent, p: FaceParam) {
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    const d = p.domain;
+    if (disabled || !by || d.kind !== 'range' || !d.step || (d.hi - d.lo) / d.step >= 100) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const to = Math.max(d.lo, Math.min(d.hi, Number(p.value) + by * d.step));
+    if (to !== p.value) onchange(p.name, valueAt(p, shareOf(p, to)));
+  }
 </script>
 
 <div class="face" class:disabled>
   {#each face.params as p (p.name)}
     {@const d = p.domain}
-    <div class="param {d.kind}" class:turned={d.kind === 'choice' && turned(d.choices)} title={titleOf(p)}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="param {d.kind}" onkeydowncapture={(e) => stepped(e, p)} class:turned={d.kind === 'choice' && turned(d.choices)} title={titleOf(p)}>
       {#if d.kind === 'range'}
         <Knob
           value={shareOf(p)}

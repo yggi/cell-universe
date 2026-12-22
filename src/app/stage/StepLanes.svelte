@@ -43,7 +43,7 @@
     const { i, share } = place(e);
     drawing = { lane, from: noteAt(share), note: steps[i]!.note, moved: false };
     if (lane !== 'note') onchange(laneWith(steps, i, lane, share));
-    else if (steps[i]!.note === null) onchange(noteWith(steps, i, noteAt(share))), (drawing.moved = true);
+    else if (steps[i]!.note === null) (onchange(noteWith(steps, i, noteAt(share))), (drawing.moved = true));
   }
   function draw(e: PointerEvent) {
     const { i, share } = place(e);
@@ -74,7 +74,15 @@
 <div class="lanes" class:disabled role="group" aria-label={label} style:--n={steps.length}>
   <span class="name">note</span>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="lane notes" data-lane="note" onpointerdown={(e) => press(e, 'note')} onpointermove={draw} onpointerup={lift} onpointercancel={lift} onpointerleave={() => (pointed = null)}>
+  <div
+    class="lane notes"
+    data-lane="note"
+    onpointerdown={(e) => press(e, 'note')}
+    onpointermove={draw}
+    onpointerup={lift}
+    onpointercancel={lift}
+    onpointerleave={() => (pointed = null)}
+  >
     {#each [0, 12] as o (o)}<i class="line" class:root={o === 0} style:bottom="{((o - FLOOR) / (CEIL - FLOOR + 1)) * 100}%"></i>{/each}
     {#each steps as s, i (i)}
       <span
