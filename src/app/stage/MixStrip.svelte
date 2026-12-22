@@ -45,6 +45,7 @@
     <Knob
       value={(pan + 1) / 2}
       rest={0.5}
+      centre={0.5}
       tint="var(--part)"
       label="{label}: pan"
       readout={panWords}
