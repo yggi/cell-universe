@@ -283,6 +283,7 @@ The transposition is such a stage, `engine: transpose` with `semitones` (−48 t
 | `events`     | optional: up to 3 links to processors of events (`stream: events`), in order, the events going through each before the instrument; those run here first, one of cells last ([decision 183](decisions/183-one-event-processor-contract-chains-of-three.md)) |
 | `instrument` | what the events sound on, a map (below); or, instead of it, `layers`                                                                                                                                                                                       |
 | `layers`     | 2 to 8 chains, each a link to a chain or a chain inline, each getting the same events: a stack, or a split where their processors keep apart what each takes; a layer may hold layers, at most 4 deep                                                      |
+| `split`      | optional, version 12's, beside `layers`: who of them gets which notes, `engine: arrange` and its `values` (`by` and `at` or `drums`, as a group's below), a layer a part of it; absent, every layer gets them all; on a layer's own layers passed by       |
 | `level`      | optional, a layer's: its level in its stack, 0 to 1; absent, 1 (version 9)                                                                                                                                                                                 |
 | `audio`      | optional: up to 3 links to processors of audio (`stream: audio`), in order, after the instrument, where its audio reaches this computer ([decision 180](decisions/180-audio-played-live-through-a-processor-of-cells.md))                                  |
 
@@ -330,10 +331,22 @@ A part with no `chain` is silent; two parts may share a source, each a strip.
 
 Where chains end, a map; a play's holds its parts' strips, a setup's its parts' strips and the main chain.
 
-| Key      | Value                                                                                                                                                                                                                                                                                                                       |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes |
-| `main`   | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                            |
+| Key      | Value                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes                                                                                       |
+| `groups` | optional, version 12's, a play's: its parts mixed among themselves first (a drum bus), a list, each a map: `name`, no other group's nor part's; `parts`, 2 to 8 names of parts or of other groups, each in one group alone, at most 4 deep; `level`, `pan`, `mute` and `solo`, its own strip; `audio`, up to 3 stages between its parts and that strip; one that isn't so is passed by, its parts back in the mix |
+| `main`   | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                                                                                                  |
+
+```yaml
+mix:
+  strips:
+    - { part: '1:9', level: 0.8 }
+  groups:
+    - name: Drum bus
+      parts: ['1:9', '2:9']
+      audio: ['[[processors/seed/compressor]]']
+      level: 0.9
+```
 
 ### `play`
 

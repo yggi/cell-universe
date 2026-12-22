@@ -1,7 +1,9 @@
 // A play's audio parts heard (decision 186's audio parts, played from decision 185's step 7): a recording decoded and laid
 // on the play's start, or this computer's audio input as it comes; each through its strip (level, pan, muted where it is
-// or another part is soloed) and its processors of audio (route A, ./audio-chain.ts), into the play's main chain.
-import type { AudioPart, Performance } from '../core';
+// or another part is soloed) and its processors of audio (route A, ./audio-chain.ts), into the play's main chain; and the
+// groups its parts are mixed in (decision 193 step 5), each its processors of audio and then its strip.
+import { engineOfStage, mixGroupsOf, silentIn, type AudioPart, type Performance } from '../core';
+import type { MixGroup } from '../core/format/play';
 import { openInput } from '../web/local/audio';
 import { chainPlaying, chainTexts, playChain } from './audio-chain';
 import { audioInput } from './audio-input.svelte';
@@ -20,7 +22,7 @@ const peakOf = (a: AnalyserNode, buf: Float32Array<ArrayBuffer>): number => {
 const METER_MS = 100;
 const METER_WINDOW = 8192;
 
-/** Each audio part's levels as it plays, by its name: what comes in, what its chain plays out, and how late it is heard. */
+/** Each audio part's levels, and each group's, as it plays, by its name: what comes in, what its chain plays out, and how late it is heard. */
 class AudioMeters {
   of = $state<Record<string, { readonly input: number; readonly out: number; readonly latency: number }>>({});
 }
@@ -29,7 +31,98 @@ export const audioMeters = new AudioMeters();
 /** A play's audio parts started: laid on its start (the context's second its first frame is heard at), and a stop. */
 export interface AudioParts {
   align(start: number): void;
+  /** Its strips as the mix has them now, heard at once; false where one is silent that wasn't, or the other way: played again. */
+  remix(p: Performance): boolean;
   close(): void;
+}
+
+/** Where a part's sound goes: the mixer, or the group it stands in, and the seconds that adds before the mixer. */
+export interface MixInto {
+  readonly head: AudioNode;
+  readonly latency: number;
+}
+
+/** A group of parts as it plays: where its parts play into, and its strip moved as it does. */
+export interface PlayedGroup extends MixInto {
+  remix(p: Performance): void;
+  close(): void;
+}
+
+/** How fast a strip moved as it plays gets there, s: no click, and heard at once. */
+const STRIP_GLIDE = 0.015;
+
+/** A meter over a node, silent into `into`: what it reads kept by `say` till it is stopped. */
+function metered(context: AudioContext, nodes: readonly AudioNode[], into: AudioNode, say: (peaks: number[]) => void): () => void {
+  // (pulled with the rest, silent: a meter off the way to the output is read as nothing in Chromium)
+  const hush = context.createGain();
+  hush.gain.value = 0;
+  hush.connect(into);
+  const meters = nodes.map((n) => {
+    const m = context.createAnalyser();
+    // (a window longer than a reading's interval, so no peak between two readings is missed)
+    m.fftSize = METER_WINDOW;
+    n.connect(m).connect(hush);
+    return m;
+  });
+  const buf = new Float32Array(METER_WINDOW);
+  const reading = setInterval(() => say(meters.map((m) => peakOf(m, buf))), METER_MS);
+  return () => {
+    clearInterval(reading);
+    hush.disconnect();
+  };
+}
+
+/** A group's mixer, its processors of audio, then its level and pan, into where the group goes (decision 193 step 5). */
+export async function startGroup(o: {
+  readonly context: AudioContext;
+  readonly group: MixGroup;
+  readonly into: MixInto;
+  readonly warn: (words: string) => void;
+}): Promise<PlayedGroup> {
+  const { context, group } = o;
+  const level = context.createGain();
+  const pan = context.createStereoPanner();
+  // (its solo is its parts': they are silent, not it)
+  const gainOf = (g: MixGroup) => (g.mute ? 0 : clamp(g.level ?? 1, 0, 1));
+  level.gain.value = gainOf(group);
+  pan.pan.value = clamp(group.pan ?? 0, -1, 1);
+  level.connect(pan).connect(o.into.head);
+  const at = group.audio.flatMap((a, n) => (engineOfStage(a) === undefined ? [n] : []));
+  const texts = await chainTexts(at.map((n) => group.audio[n]!));
+  if ('why' in texts) o.warn(`${group.name} is heard without its processors: ${texts.why}`);
+  const chain = await playChain(
+    context,
+    'why' in texts ? [] : texts.stages,
+    level,
+    undefined,
+    at.map((n) => group.audioValues?.[n]),
+  );
+  const head = context.createGain();
+  head.connect(chain.head);
+  const free = chainPlaying(`group:${group.name}`, chain.move);
+  const latency = chain.latency + o.into.latency;
+  const quiet = metered(context, [head, pan], o.into.head, ([input, out]) => {
+    audioMeters.of = { ...audioMeters.of, [group.name]: { input: input!, out: out!, latency } };
+  });
+  return {
+    head,
+    latency,
+    remix(p) {
+      const g = mixGroupsOf(p).find((x) => x.name === group.name);
+      if (!g) return;
+      level.gain.setTargetAtTime(gainOf(g), context.currentTime, STRIP_GLIDE);
+      pan.pan.setTargetAtTime(clamp(g.pan ?? 0, -1, 1), context.currentTime, STRIP_GLIDE);
+    },
+    close() {
+      quiet();
+      const { [group.name]: _, ...rest } = audioMeters.of;
+      audioMeters.of = rest;
+      free();
+      chain.close();
+      head.disconnect();
+      pan.disconnect();
+    },
+  };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -40,7 +133,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  */
 export async function startAudioParts(o: {
   readonly context: AudioContext;
-  readonly into: AudioNode;
+  /** Where each goes, by its name: the mixer, or its group. */
+  readonly into: (name: string) => MixInto;
   readonly parts: readonly AudioPart[];
   readonly performance: Performance;
   readonly from: number;
@@ -50,13 +144,14 @@ export async function startAudioParts(o: {
 }): Promise<AudioParts> {
   const { context } = o;
   const strips = o.performance.mix?.strips ?? [];
-  const soloed = strips.some((s) => s.solo);
+  const silent = new Map(o.parts.map((a) => [a.name, silentIn(o.performance, a.name)]));
+  const moves: ((p: Performance) => void)[] = [];
   const closes: (() => void)[] = [];
   const aligns: ((start: number) => void)[] = [];
   for (const a of o.parts) {
     if (o.stopped()) break;
     const s = strips.find((x) => x.part === a.name);
-    if (s?.mute || (soloed && !s?.solo)) continue;
+    if (silent.get(a.name)) continue;
     try {
       const texts = await chainTexts(a.stages);
       if ('why' in texts) throw new Error(texts.why);
@@ -66,35 +161,28 @@ export async function startAudioParts(o: {
       level.gain.value = clamp(s?.level ?? 1, 0, 1);
       const pan = context.createStereoPanner();
       pan.pan.value = clamp(s?.pan ?? 0, -1, 1);
+      moves.push((p) => {
+        const now = p.mix?.strips.find((x) => x.part === a.name);
+        level.gain.setTargetAtTime(clamp(now?.level ?? 1, 0, 1), context.currentTime, STRIP_GLIDE);
+        pan.pan.setTargetAtTime(clamp(now?.pan ?? 0, -1, 1), context.currentTime, STRIP_GLIDE);
+      });
       gate.connect(level).connect(pan);
+      const into = o.into(a.name);
       // (what comes in and what its chain plays out, metered)
       const out = context.createGain();
-      out.connect(o.into);
+      out.connect(into.head);
       const chain = await playChain(context, texts.stages, out, o.stopped, a.values);
       pan.connect(chain.head);
-      const inMeter = context.createAnalyser();
-      const outMeter = context.createAnalyser();
-      // (a window longer than a reading's interval, so no peak between two readings is missed)
-      inMeter.fftSize = outMeter.fftSize = METER_WINDOW;
-      gate.connect(inMeter);
-      out.connect(outMeter);
-      // (pulled with the rest, silent: a meter off the way to the output is read as nothing in Chromium)
-      const hush = context.createGain();
-      hush.gain.value = 0;
-      inMeter.connect(hush);
-      outMeter.connect(hush);
-      hush.connect(o.into);
-      const buf = new Float32Array(inMeter.fftSize);
-      const reading = setInterval(() => {
-        audioMeters.of = { ...audioMeters.of, [a.name]: { input: peakOf(inMeter, buf), out: peakOf(outMeter, buf), latency: chain.latency } };
-      }, METER_MS);
+      const latency = chain.latency + into.latency;
+      const quiet = metered(context, [gate, out], into.head, ([input, played]) => {
+        audioMeters.of = { ...audioMeters.of, [a.name]: { input: input!, out: played!, latency } };
+      });
       const free = chainPlaying(`audio:${a.name}`, chain.move);
       closes.push(() => {
-        clearInterval(reading);
+        quiet();
         const { [a.name]: _, ...rest } = audioMeters.of;
         audioMeters.of = rest;
         out.disconnect();
-        hush.disconnect();
         free();
         chain.close();
         pan.disconnect();
@@ -117,11 +205,11 @@ export async function startAudioParts(o: {
         });
         aligns.push((start) => {
           // (heard through its chain at the play's start: begun its chain's latency before it, or as far into it as it is late)
-          const at = start - chain.latency;
+          const at = start - latency;
           const late = Math.max(0, context.currentTime - at);
-          const into = o.from + late;
-          if (!o.loop && into >= buffer.duration) return;
-          source.start(Math.max(context.currentTime, at), o.loop ? into % buffer.duration : into);
+          const played = o.from + late;
+          if (!o.loop && played >= buffer.duration) return;
+          source.start(Math.max(context.currentTime, at), o.loop ? played % buffer.duration : played);
           gate.gain.setValueAtTime(1, Math.max(context.currentTime, at));
         });
       } else if ('input' in a.audio) {
@@ -145,6 +233,11 @@ export async function startAudioParts(o: {
   }
   return {
     align: (start) => aligns.forEach((f) => f(start)),
+    remix(p) {
+      if ([...silent].some(([name, was]) => silentIn(p, name) !== was)) return false;
+      moves.forEach((f) => f(p));
+      return true;
+    },
     close: () => closes.splice(0).forEach((f) => f()),
   };
 }

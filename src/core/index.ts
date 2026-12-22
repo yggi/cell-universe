@@ -68,6 +68,8 @@ export * from './perform/audio-parts';
 export * from './perform/live-parts';
 export * from './perform/accompany';
 export * from './perform/mix';
+export * from './perform/mix-groups';
+export * from './perform/voice-split';
 export * from './perform/changes';
 export * from './perform/kept-audition';
 export * from './perform/shifts';

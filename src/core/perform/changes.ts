@@ -1,7 +1,8 @@
 // What changed on a stage from what its page starts it as (the owner's ask, 2026-12-22): each thing that changed gets
 // a marker where it stands, so a change is seen where it is made and not only in the bar that offers Keep and Revert.
-import type { StageValues } from '../format/play';
+import type { MixGroup, StageValues } from '../format/play';
 import { stripOf } from './mix';
+import { mixGroupsOf } from './mix-groups';
 import type { Performance, Voicing } from './performance';
 import { eventsOfVoicing } from './rig';
 
@@ -12,7 +13,8 @@ import { eventsOfVoicing } from './rig';
  * `voice:<part>:<to>` (a voice added, or its sound set otherwise),
  * `events:<part>:<name>`, `events:play:<name>`, `audio:<part>:<name>`, `main:<name>` (a stage added or its values moved),
  * `chain:<where>` (a stage taken off the chain at `events:<part>`, `events:play`, `audio:<part>` or `main`),
- * `mix:<part>` (its strip moved).
+ * `mix:<part>` (its strip moved), `split:<part>` (its notes split over its voices otherwise),
+ * `group:<name>` (a group of parts new, or its strip or its parts other than they were), `groups` (one taken away).
  */
 export function stageChanges(now: Performance, was: Performance): Set<string> {
   const out = new Set<string>();
@@ -25,7 +27,7 @@ export function stageChanges(now: Performance, was: Performance): Set<string> {
     });
     if (b.some((name) => !a.includes(name)) || (a.length === b.length && a.some((x, i) => x !== b[i]))) out.add(`chain:${where}`);
   };
-  const sound = ({ part: _, to: __, through: ___, events: ____, eventValues: _____, audio: ______, audioValues: _______, ...rest }: Voicing) => rest;
+  const sound = ({ zone: _z, splitAfter: _s, part: _, to: __, through: ___, events: ____, eventValues: _____, audio: ______, audioValues: _______, ...rest }: Voicing) => rest;
   const parts = new Set([...now.voicings, ...was.voicings].map((v) => v.part));
   for (const part of parts) {
     const mine = now.voicings.filter((v) => v.part === part);
@@ -44,8 +46,16 @@ export function stageChanges(now: Performance, was: Performance): Set<string> {
     const [m, b] = [mine[0], before[0]];
     chain(`events:${part}`, m ? eventsOfVoicing(m) : [], m?.eventValues ?? [], b ? eventsOfVoicing(b) : [], b?.eventValues ?? []);
     chain(`audio:${part}`, m?.audio ?? [], m?.audioValues ?? [], b?.audio ?? [], b?.audioValues ?? []);
+    if (!same(now.splits?.[part], was.splits?.[part])) out.add(`split:${part}`);
     if (!same(stripOf(now, part), stripOf(was, part))) out.add(`mix:${part}`);
   }
+  for (const g of mixGroupsOf(now)) {
+    const b = mixGroupsOf(was).find((x) => x.name === g.name);
+    const set = (x: MixGroup | undefined) => x && [x.level, x.pan, x.mute, x.solo, x.parts];
+    if (!same(set(g), set(b))) out.add(`group:${g.name}`);
+    chain(`audio:group:${g.name}`, g.audio, g.audioValues ?? [], b?.audio ?? [], b?.audioValues ?? []);
+  }
+  if (mixGroupsOf(was).some((g) => !mixGroupsOf(now).some((x) => x.name === g.name))) out.add('groups');
   chain('events:play', now.events ?? [], now.eventValues ?? [], was.events ?? [], was.eventValues ?? []);
   chain('main', now.mix?.main ?? [], now.mix?.mainValues ?? [], was.mix?.main ?? [], was.mix?.mainValues ?? []);
   return out;

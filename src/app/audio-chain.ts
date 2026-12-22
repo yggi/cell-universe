@@ -136,6 +136,8 @@ export async function playChain(
 export interface Lane {
   /** The context's second its piece's first frame is heard at, out of its chain, before it is held back. */
   readonly heard: number;
+  /** Its instruments' piece, moved and loaded as the play's own is. */
+  readonly piece: LivePiece;
   /** Lays it on the play's start: what its piece plays at a second is heard when the play's piece plays that second. */
   align(start: number): boolean;
   move: PlayedChain['move'];
@@ -147,7 +149,13 @@ export interface Lane {
  * play's start, then held back by as much as its own start came before it.
  */
 export async function laneOf(
-  ask: Omit<LiveAsk, 'destination'> & { readonly into: AudioNode; readonly audio: readonly string[]; readonly values?: readonly (StageValues | undefined)[] },
+  ask: Omit<LiveAsk, 'destination'> & {
+    readonly into: AudioNode;
+    readonly audio: readonly string[];
+    readonly values?: readonly (StageValues | undefined)[];
+    /** The seconds what it plays into adds before the mixer (its group's processors, decision 193): held back by as much less. */
+    readonly after?: number;
+  },
 ): Promise<Lane> {
   const { context } = ask;
   const texts = await chainTexts(ask.audio);
@@ -165,9 +173,10 @@ export async function laneOf(
     chain.close();
     throw e;
   }
-  const heard = piece.start + chain.latency;
+  const heard = piece.start + chain.latency + (ask.after ?? 0);
   return {
     heard,
+    piece,
     align(start) {
       const by = start - heard;
       // (it began after the play's piece: nothing to hold it back by; heard as it is, late)

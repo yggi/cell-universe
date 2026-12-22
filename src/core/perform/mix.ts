@@ -3,6 +3,7 @@
  * its voices as a level, a pan and whether it is heard; a part with no strip plays as it is. Pure.
  */
 import type { Strip } from '../format/play';
+import { groupsAround, mixGroupsOf, withMix } from './mix-groups';
 import type { Performance } from './performance';
 
 /** A part's name in the mix: its own where the play gives one, else its `track:channel`. */
@@ -16,21 +17,34 @@ const plain = (s: Strip): boolean => (s.level ?? 1) === 1 && (s.pan ?? 0) === 0 
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/** Whether any strip of the mix, a group's too, is soloed: what isn't is quiet then. */
+export const anySoloed = (p: Performance): boolean => !!p.mix?.strips.some((s) => s.solo) || mixGroupsOf(p).some((g) => g.solo);
+
+/** Whether a part or a group is silent, by its name in the mix: muted, or in a group that is, or another soloed and neither it nor one around it. */
+export function silentIn(p: Performance, name: string): boolean {
+  const own = p.mix?.strips.find((s) => s.part === name) ?? mixGroupsOf(p).find((g) => g.name === name);
+  const all = [...(own ? [own] : []), ...groupsAround(mixGroupsOf(p), name)];
+  return all.some((s) => s.mute) || (anySoloed(p) && !all.some((s) => s.solo));
+}
+
 /**
- * The performance as its mix has it heard: each voice's level and pan from its part's strip, and muted where its part is,
- * or where another part is soloed and its own isn't. Its voices stay in their places, so a voice is found by its index still.
+ * The performance as its mix has it heard: each voice's level and pan from its part's strip, and muted where its part is
+ * (`silentIn`). Its voices stay in their places, so a voice is found by its index still. A group's level and pan come
+ * after its processors, where its sound passes through it; they are laid on the voices themselves where it doesn't: this
+ * browser's own, and every one with `whole` (a performance rendered, its processors of audio not in it).
  */
-export function mixed(p: Performance): Performance {
-  const strips = p.mix?.strips ?? [];
-  if (!strips.length) return p;
-  const soloed = strips.some((s) => s.solo);
+export function mixed(p: Performance, whole = false): Performance {
+  const groups = mixGroupsOf(p);
+  if (!p.mix?.strips.length && !groups.length) return p;
   return {
     ...p,
     voicings: p.voicings.map((v) => {
+      const name = stripName(p, v.part);
       const s = stripOf(p, v.part);
-      const muted = !!s?.mute || (soloed && !s?.solo);
-      const level = s?.level ?? 1;
-      const pan = s?.pan ?? 0;
+      const muted = silentIn(p, name);
+      const on = whole || v.to === 'browser' ? groupsAround(groups, name) : [];
+      const level = on.reduce((x, g) => x * (g.level ?? 1), s?.level ?? 1);
+      const pan = on.reduce((x, g) => x + (g.pan ?? 0), s?.pan ?? 0);
       return { ...v, ...(level !== 1 ? { level: clamp(level, 0, 1) } : {}), ...(pan ? { pan: clamp(pan, -1, 1) } : {}), ...(muted ? { muted } : {}) };
     }),
   };
@@ -51,7 +65,5 @@ export function withStrip(p: Performance, part: string, change: Partial<Omit<Str
     ...(next.solo ? { solo: true } : {}),
   };
   const strips = [...(p.mix?.strips ?? []).filter((s) => s.part !== name), ...(plain(tidy) ? [] : [tidy])];
-  const main = p.mix?.main ?? [];
-  const { mix: _, ...rest } = p;
-  return strips.length || main.length ? { ...rest, mix: { strips, main } } : rest;
+  return withMix(p, { strips });
 }
