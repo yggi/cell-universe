@@ -1,16 +1,49 @@
 /**
- * protocell's inside as a stage (decision 196), from its manifest: its notes over USB and its bare pins into the channels
- * that have an instrument of cells of their own, up to four, mixed to one speaker. Which those are its `ch<n>.program`
- * controls say, so a channel that plays channel 1's isn't a part. Read in its firmware, not in its manifest, which
- * doesn't declare a stage yet: `yggi/microcell devices/protocell` @ cf20825, src/channels.h, src/audio.h and
- * README.md ("Four instruments at once"). Pure.
+ * A microcell device's inside as a stage (decision 196), read from its manifest where its firmware declares one
+ * (decision 199). A firmware from before that says only which channels have an instrument of cells of their own, by its
+ * `ch<n>.program` controls: its stage is put together from those and from what was read in its source, `yggi/microcell
+ * devices/protocell` @ cf20825, src/channels.h, src/audio.h and README.md ("Four instruments at once"). Pure.
  */
 import { outp, inp, streamKey, type DeviceStage } from '../sdk';
 import { AS_CHANNEL_1, pinsOf, programControlsOf } from './inputs';
-import type { Manifest } from './manifest';
+import type { Manifest, ManifestStage } from './manifest';
 
-/** The stage of a device that plays cells by channel; undefined where its manifest gives no channel an instrument. */
-export function channelStage(m: Manifest): DeviceStage | undefined {
+/** The stage of a device: the one its manifest declares, else the one its channels' programs show; undefined where neither says. */
+export const manifestStage = (m: Manifest): DeviceStage | undefined => (m.stage ? declaredStage(m, m.stage) : channelStage(m));
+
+function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
+  return {
+    sources: s.sources.map(({ stream, ...x }) => ({ ...x, ...(stream ? { streams: [stream] } : {}) })),
+    parts: s.parts.map((p) => {
+      const engine = m.engines.find((e) => e.id === p.engine);
+      return {
+        id: p.id,
+        label: p.label,
+        ...(p.note ? { note: p.note } : {}),
+        from: p.from,
+        channel: p.channel,
+        plays: {
+          kind: 'own' as const,
+          label: 'An instrument',
+          sub: p.engine,
+          program: {
+            parameter: p.program,
+            names: engine?.factory ?? [],
+            last: m.controls.find((c) => c.id === p.program)?.hi ?? 127,
+            ...(p.none === undefined ? {} : { none: p.none }),
+          },
+        },
+        strips: [{ label: p.label, ...(p.level ? { level: p.level } : {}), ...(p.pan ? { pan: p.pan } : {}) }],
+      };
+    }),
+    main: s.main.map(({ controls, ...x }) => ({ ...x, parameters: controls })),
+    to: s.to,
+    seen: `its manifest's stage, ${m.label} ${m.version} (yggi/microcell docs/control-protocol.md, "The manifest"); read, not run`,
+  };
+}
+
+/** The stage of a device that plays cells by channel, its firmware from before manifests declared one; undefined where no channel has an instrument. */
+function channelStage(m: Manifest): DeviceStage | undefined {
   const engine = m.engines.find((e) => e.id === 'cells');
   const programs = [...programControlsOf(m)].sort(([a], [b]) => a - b);
   if (!engine || programs[0]?.[0] !== 1) return undefined;

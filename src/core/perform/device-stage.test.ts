@@ -112,12 +112,19 @@ describe('a device’s inside as a stage (decision 196)', () => {
     expect(shipped.sources!.map((s) => s.title)).toEqual(['USB MIDI', 'Pins 7 to 13']);
     expect(shipped.output).toBe('Speaker');
     // channel 2 given slot 9, channel 10 made to play channel 1's
-    const values: Record<string, number> = { 'cells.instrument': Math.round((5 / 127) * 16383), 'ch2.program': Math.round((9 / 128) * 16383), 'ch10.program': 16383 };
+    const values: Record<string, number> = {
+      'cells.instrument': Math.round((5 / 127) * 16383),
+      'ch2.program': Math.round((9 / 128) * 16383),
+      'ch10.program': 16383,
+      'ch1.level': 16383,
+      'ch2.level': 8191.5,
+    };
     const read = deviceStageOf(PROTOCELL, knows({ value: (id) => values[id] }))!;
-    expect(read.parts.map((p) => [p.label, p.voices[0]!.title, p.strip!.note])).toEqual([
-      ['Channel 1', 'clarinet', 'full'],
-      ['Channel 2', 'slot 9', 'by CC 7'],
+    expect(read.parts.map((p) => [p.label, p.voices[0]!.title, p.strip!.level])).toEqual([
+      ['Channel 1', 'clarinet', 1],
+      ['Channel 2', 'slot 9', 0.5],
     ]);
+    expect(shipped.parts.map((p) => p.strip!.note)).toEqual(['level not read', 'level not read']);
   });
 
   it('keeps the split where one part is left, its sources each into it', () => {

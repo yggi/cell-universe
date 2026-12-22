@@ -93,6 +93,39 @@ export interface ManifestCells {
   readonly last: number;
 }
 
+/** Something the whole mix passes, by the controls that set it. */
+export interface ManifestStageEffect {
+  readonly id: string;
+  readonly label: string;
+  readonly sub?: string;
+  readonly controls: readonly string[];
+}
+
+/**
+ * What is inside the device, as its firmware declares it (decision 199; yggi/microcell `docs/control-protocol.md`): its
+ * sources (`stream` the jack's, none for its own pins), its parts, up to `at_once` of them with an instrument, what the
+ * mix passes and the streams it is heard on. Controls, engines and sources by id.
+ */
+export interface ManifestStage {
+  readonly sources: readonly { readonly id: string; readonly label: string; readonly sub?: string; readonly stream?: string }[];
+  readonly parts: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly note?: string;
+    readonly channel: number;
+    readonly from: readonly string[];
+    readonly engine: string;
+    readonly program: string;
+    /** The program that means no instrument of its own. */
+    readonly none?: number;
+    readonly level?: string;
+    readonly pan?: string;
+  }[];
+  readonly at_once: number;
+  readonly main: readonly ManifestStageEffect[];
+  readonly to: readonly string[];
+}
+
 export interface Manifest {
   readonly protocol: number;
   readonly device: string;
@@ -107,6 +140,8 @@ export interface Manifest {
   readonly routes?: readonly ManifestRoute[];
   /** The pieces of cells it takes from a host, and its slots for them (decision 192). */
   readonly cells?: ManifestCells;
+  /** What is inside it (decision 199); none in a firmware that doesn't say. */
+  readonly stage?: ManifestStage;
   /**
    * The faces it draws (decision 171): `face`, in this app's DeviceFace shape, its controls bound by NRPN; read as the
    * vendor's document (`layout.ts`), never trusted to stand.
