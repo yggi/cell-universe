@@ -7,7 +7,15 @@
   // signature's shares, decision 105), and the voices of cells render to a recording, whole.
   import {
     ARRANGE_STAGE,
+    CROSSOVER_STAGE,
     MERGE_STAGE,
+    isAudioStage,
+    newSoundGroup,
+    sameSplit,
+    soundGroupOf,
+    soundGroupValues,
+    soundGroupWords,
+    type SoundGroup,
     TRANSPOSE_STEPS,
     groupOf,
     groupOfPage,
@@ -119,6 +127,7 @@
   } from '../perform.svelte';
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
+  import CrossoverFace from './CrossoverFace.svelte';
   import GroupFace from './GroupFace.svelte';
   import MergeFace from './MergeFace.svelte';
   import MixRoute from './MixRoute.svelte';
@@ -140,7 +149,7 @@
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, moveStage } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, moveStage, revalueStage, stageTap } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
@@ -351,6 +360,7 @@
   const setEvents = (part: ScorePart, events: readonly string[]) => set(withEvents(perf, part.id, events));
   /** A page's title where the library has it, else its name. */
   const titleOf = (name: string) => {
+    if (name === CROSSOVER_STAGE) return 'Crossover';
     const engine = engineOfStage(name);
     return engine !== undefined ? (eventEngineOf(engine)?.label ?? engine) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
   };
@@ -534,6 +544,7 @@
   });
   /** A processor of audio's card's values at a glance, where it is used. */
   const audioSummary = (where: string, n: number, name: string): string => {
+    if (name === CROSSOVER_STAGE) return soundGroupWords(soundGroupOf(chainAt(where).values[n]));
     const programs = programsOfStage(name);
     if (programs) {
       const v = chainAt(where).values[n]?.program;
@@ -640,9 +651,18 @@
     const { stages } = chainAt(where);
     // (moved on it as it plays: not played again for it)
     if (chainPlays(where)) liveTurn = JSON.stringify(perf);
-    // (its place on the chain as it plays: engines aren't on it)
-    const at = stages.slice(0, n).filter((a) => engineOfStage(a) === undefined).length;
-    void moveStage(where, at, c.index, freeValue(c, x));
+    void moveStage(where, playedAt(stages, n), c.index, freeValue(c, x));
+  }
+  /** A stage of audio's place on its chain as it plays: an engine's but a Crossover isn't on it. */
+  const playedAt = (stages: readonly string[], n: number): number => stages.slice(0, n).filter(isAudioStage).length;
+  /** A Crossover set anew where it stands: moved as it plays where its parts and their processors stay, else played again. */
+  function setSound(where: string, n: number, g: SoundGroup) {
+    const was = soundGroupOf(chainAt(where).values[n]);
+    setValuesAt(where, n, (v) => soundGroupValues(g, v));
+    if (!chainPlays(where) || !sameSplit(was, g)) return;
+    liveTurn = JSON.stringify(perf);
+    const { stages, values } = chainAt(where);
+    void revalueStage(where, playedAt(stages, n), $state.snapshot(values[n]) as StageValues).then((ok) => ok || void play());
   }
 
   // the front panel (decision 190 step 6): the stages toggled onto it, kept on the play (`panel: true`, format 11), their
@@ -1010,6 +1030,14 @@
       source: 'computer',
     },
     { id: MERGE_STAGE, kind: 'events', title: 'Merge', about: 'One note at a time, or a key struck once', tags: ['mono', 'merge'], source: 'computer' },
+    {
+      id: CROSSOVER_STAGE,
+      kind: 'audio',
+      title: 'Crossover',
+      about: 'Sound split into bands, middle and sides or copies, each through its own processors, and mixed again',
+      tags: ['split', 'bands', 'multiband', 'mid', 'side', 'parallel'],
+      source: 'computer',
+    },
     { id: TRANSPOSE_CARD, kind: 'events', title: 'Transpose', about: 'Its notes moved by semitones, drums kept', tags: ['transpose'], source: 'computer' },
     ...processors.map((x) => pageCandidate(x, 'events')),
     ...audioProcessors.map((x) =>
@@ -1076,6 +1104,7 @@
   const idOfRow = (row: PickRow) => row.key.slice(row.key.indexOf(':') + 1);
   /** The play with a candidate put in: a group's page as the group it holds, its parts changed here from then on (decision 193). */
   function withPicked(p: Performance, slot: string, id: string): Performance {
+    if (id === CROSSOVER_STAGE) return addInSlot(p, slot, id, soundGroupValues(newSoundGroup()));
     if (!/^events:/.test(slot)) return addInSlot(p, slot, id);
     const page = pageNamed(id) as ItemPage | undefined;
     const drums = parts.some((x) => `events:${x.id}` === slot && x.drums);
@@ -1278,14 +1307,18 @@
     if (now === liveTurn) return; // (turned live: heard already)
     if (!playback.playing(key)) return;
     const snap = () => $state.snapshot(untrack(() => perf)) as Performance;
+    // (stopped while the change settled: it stays stopped)
+    const again = (live: typeof mixLive) => {
+      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || void play());
+    };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
     if (unmixed(now) === unmixed(was)) {
-      const t = setTimeout(() => void mixLive(key, snap()).then((ok) => ok || void play()), 60);
+      const t = setTimeout(() => again(mixLive), 60);
       return () => clearTimeout(t);
     }
     // (its parts of cells put on other instruments of cells, or off, swapped in on its beat where it plays from its text, #272)
-    const t = setTimeout(() => void voicesLive(key, snap()).then((ok) => ok || void play()), 200);
+    const t = setTimeout(() => again(voicesLive), 200);
     return () => clearTimeout(t);
   });
 
@@ -1447,6 +1480,11 @@
       return { ...stageOf(name), sub: `${BY_WORDS[g.by]} · into ${g.parts.length}` };
     });
   };
+  /** A chain of audio's stages for the graph, a Crossover's saying its parts. */
+  const soundAt = (where: string) => {
+    const { stages, values } = chainAt(where);
+    return stages.map((name, i) => (name === CROSSOVER_STAGE ? { ...stageOf(name), sub: soundGroupWords(soundGroupOf(values[i])) } : stageOf(name)));
+  };
   const graph = $derived.by(() => {
     if (!graphed) return undefined;
     const scored = parts.map((p): GraphPart => ({
@@ -1461,7 +1499,7 @@
         return more.length ? { ...x, sub: [x.sub, ...more].filter(Boolean).join(' · ') } : x;
       }),
       ...(perf.splits?.[p.id] ? { split: true } : {}),
-      audio: audioOf(p).map(stageOf),
+      audio: soundAt(`part:${p.id}`),
       ...(strip(p) || mixedHere(p) ? { strip: { level: strip(p)?.level ?? 1, mute: !!strip(p)?.mute, solo: !!strip(p)?.solo } } : {}),
     }));
     const live = liveParts.map((x, at): GraphPart => ({
@@ -1488,7 +1526,7 @@
           : { kind: 'audio', title: audioInWords(a.audio, titleOf), sub: 'this computer’s input' },
       events: [],
       voices: [],
-      audio: a.stages.map(stageOf),
+      audio: soundAt(`audio:${a.name}`),
       strip: { level: audioStrip(a.name)?.level ?? 1, mute: !!audioStrip(a.name)?.mute, solo: !!audioStrip(a.name)?.solo },
     }));
     return stageGraphOf({
@@ -1509,7 +1547,7 @@
           })
           .sort((a, b) => a.at - b.at)
           .map((x) => x.id),
-        audio: g.audio.map(stageOf),
+        audio: soundAt(`group:${g.name}`),
         strip: { level: g.level ?? 1, mute: !!g.mute, solo: !!g.solo },
       })),
       mixed: audioLanes,
@@ -1580,7 +1618,7 @@
     const p = partOf(at.part);
     if (at.chain === 'audio' && p && !voicesOf(p).some(({ v }) => !!targetOf(v.to)?.cells)) return [];
     const pages = (audio ? audioProcessors : at.chain === 'events' && p?.drums ? [] : processors).map((x) => ({ value: x.name, title: x.title }));
-    const own = audio || (at.chain === 'events' && !p) ? [] : [ARRANGE_STAGE, MERGE_STAGE].map((value) => ({ value, title: titleOf(value) }));
+    const own = (audio ? [CROSSOVER_STAGE] : at.chain === 'events' && !p ? [] : [ARRANGE_STAGE, MERGE_STAGE]).map((value) => ({ value, title: titleOf(value) }));
     return [...own, ...pages].filter((x) => !on.includes(x.value));
   };
   const graphInsert = (at: ChainPlace, name: string) => {
@@ -1778,6 +1816,23 @@
   </button>
 {/snippet}
 
+{#snippet audioControlsOf(where: string, n: number, name: string, label: string)}
+  <!-- a Crossover's face is always on its card -->
+  {#if name !== CROSSOVER_STAGE}
+    <button
+      type="button"
+      class="ghost icon"
+      aria-label="{titleOf(name)}’s controls on {label}"
+      aria-pressed={opened?.where === where && opened.n === n}
+      title="Its controls here: kept on this play, moved as it plays"
+      onclick={() => openStage(where, n, name)}
+    >
+      <Icon name="settings" />
+    </button>
+    {@render panelToggle(where, n, name)}
+  {/if}
+{/snippet}
+
 {#snippet stageFace(where: string, n: number, label: string)}
   {@const programs = opened?.where === where && opened.n === n ? programsOfStage(opened.name) : undefined}
   {@const stage = chainAt(where).stages[n]}
@@ -1797,6 +1852,17 @@
   {:else if stage === MERGE_STAGE}
     <div class="stage-face">
       <MergeFace rules={mergeRulesOf(chainAt(where).values[n])} label="Merge on {label}" onchange={(r) => setValuesAt(where, n, (was) => ({ ...was, ...r }))} />
+    </div>
+  {:else if stage === CROSSOVER_STAGE}
+    <!-- a group of sound (decision 193 step 6): its split over the spectrum, its parts each with processors and a strip -->
+    <div class="stage-face group">
+      <CrossoverFace
+        group={soundGroupOf(chainAt(where).values[n])}
+        {label}
+        processors={audioProcessors}
+        tap={stageTap(where, playedAt(chainAt(where).stages, n))}
+        onchange={(g) => setSound(where, n, g)}
+      />
     </div>
   {:else if programs && opened}
     <!-- a device's stage: its program recalled as it starts, the one thing its driver may send it (decision 004) -->
@@ -2182,17 +2248,7 @@
                 <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
                   {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
                   <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="{g.name} goes through {titleOf(a)}">{titleOf(a)}</a>
-                  <button
-                    type="button"
-                    class="ghost icon"
-                    aria-label="{titleOf(a)}’s controls on {g.name}"
-                    aria-pressed={opened?.where === own && opened.n === n}
-                    title="Its controls here: kept on this play, moved as it plays"
-                    onclick={() => openStage(own, n, a)}
-                  >
-                    <Icon name="settings" />
-                  </button>
-                  {@render panelToggle(own, n, a)}
+                  {@render audioControlsOf(own, n, a, `${g.name}`)}
                   <button
                     type="button"
                     class="ghost icon"
@@ -2211,7 +2267,7 @@
                   {@render stageFace(own, n, g.name)}
                 </div>
               {/each}
-              {#if audioProcessors.length && g.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${g.name}: through a processor`, '+ audio')}{/if}
+              {#if g.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${g.name}: through a processor`, '+ audio')}{/if}
             </span>
             <span class="bus-strip">
               {@render groupStrip(g, rowsShut.has('mix'))}
@@ -2487,17 +2543,7 @@
                 >
                   {titleOf(a)}
                 </a>
-                <button
-                  type="button"
-                  class="ghost icon"
-                  aria-label="{titleOf(a)}’s controls on {p.label}’s sound"
-                  aria-pressed={opened?.where === `part:${p.id}` && opened.n === n}
-                  title="Its controls here: kept on this play, moved as it plays"
-                  onclick={() => openStage(`part:${p.id}`, n, a)}
-                >
-                  <Icon name="settings" />
-                </button>
-                {@render panelToggle(`part:${p.id}`, n, a)}
+                {@render audioControlsOf(`part:${p.id}`, n, a, `${p.label}’s sound`)}
                 <button
                   type="button"
                   class="ghost icon"
@@ -2514,7 +2560,7 @@
                 {@render stageFace(`part:${p.id}`, n, `${p.label}’s sound`)}
               </div>
             {/each}
-            {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audioProcessors.length && audio.length < CHAIN_MOST}
+            {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audio.length < CHAIN_MOST}
               <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
               {@render fieldPlus(`audio:${p.id}`, `${p.label}: its sound through a processor`, '+ audio')}
             {:else if !audio.length}<span class="none">–</span>{/if}
@@ -2595,17 +2641,7 @@
                 <a href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined} title="Its sound goes through {titleOf(x)}{n ? `, after ${titleOf(a.stages[n - 1]!)}` : ''}">
                   {titleOf(x)}
                 </a>
-                <button
-                  type="button"
-                  class="ghost icon"
-                  aria-label="{titleOf(x)}’s controls on {a.name}’s sound"
-                  aria-pressed={opened?.where === `audio:${a.name}` && opened.n === n}
-                  title="Its controls here: kept on this play, moved as it plays"
-                  onclick={() => openStage(`audio:${a.name}`, n, x)}
-                >
-                  <Icon name="settings" />
-                </button>
-                {@render panelToggle(`audio:${a.name}`, n, x)}
+                {@render audioControlsOf(`audio:${a.name}`, n, x, `${a.name}’s sound`)}
                 <button
                   type="button"
                   class="ghost icon"
@@ -2618,7 +2654,7 @@
                 {@render stageFace(`audio:${a.name}`, n, `${a.name}’s sound`)}
               </div>
             {/each}
-            {#if audioProcessors.length && a.stages.length < CHAIN_MOST}
+            {#if a.stages.length < CHAIN_MOST}
               {@render fieldPlus(`audio-of:${a.name}`, `${a.name}: its sound through a processor`, '+ audio')}
             {/if}
           </span>
@@ -2755,17 +2791,7 @@
           >
             {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
             {titleOf(a)}
-            <button
-              type="button"
-              class="ghost icon"
-              aria-label="{titleOf(a)}’s controls on the main chain"
-              aria-pressed={opened?.where === 'main' && opened.n === n}
-              title="Its controls here: kept on this play, moved as it plays"
-              onclick={() => openStage('main', n, a)}
-            >
-              <Icon name="settings" />
-            </button>
-            {@render panelToggle('main', n, a)}
+            {@render audioControlsOf('main', n, a, 'the main chain')}
             <button
               type="button"
               class="ghost icon"
@@ -2777,7 +2803,7 @@
             </button>
             {@render stageFace('main', n, 'the main chain')}
           </div>{/each}
-        {#if audioProcessors.length && (perf.mix?.main ?? []).length < CHAIN_MOST}
+        {#if (perf.mix?.main ?? []).length < CHAIN_MOST}
           {@render fieldPlus('audio:main', 'The main chain: through a processor', (perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio')}
         {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
         <span class="soft" aria-hidden="true">→</span>

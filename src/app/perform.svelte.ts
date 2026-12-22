@@ -7,7 +7,7 @@ import {
   accompanied,
   groupOfPage,
   groupValues,
-  engineOfStage,
+  isAudioStage,
   crossingsOf,
   groupsAround,
   groupsInward,
@@ -1003,8 +1003,8 @@ function runAlong(p: Performance): () => void {
   return along.run(crossingsOf(live));
 }
 
-/** A voicing's processors of audio played after its instrument (decision 185 step 7): those of pages, an engine's none yet. */
-const audioStagesOf = (v: Voicing | undefined): string[] => (v?.audio ?? []).filter((a) => engineOfStage(a) === undefined);
+/** A voicing's processors of audio played after its instrument (decision 185 step 7): those of pages, and a Crossover. */
+const audioStagesOf = (v: Voicing | undefined): string[] => (v?.audio ?? []).filter(isAudioStage);
 
 /** A score's text of cells: its own (decision 154), or a MIDI score's cells player (decision 187). */
 export type ScoreText = string | CellsPlayer;
@@ -1103,20 +1103,15 @@ export async function perform(
     if (back) handed.push(back);
     // its own main chain (decision 185 step 7): what it plays on this computer through it, then on as the rest is
     let into: AudioNode = node;
-    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [n] : []));
+    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (isAudioStage(a) ? [n] : []));
     const mainNames = mainAt.map((n) => p.mix!.main[n]!);
     if (mainNames.length) {
-      const texts = await chainTexts(mainNames);
+      const mainValues = mainAt.map((n) => p.mix?.mainValues?.[n]);
+      const texts = await chainTexts(mainNames, mainValues);
       if ('why' in texts) notify(`Its main chain is passed by: ${texts.why}`, 'warn');
       else {
-        const played = await playChain(
-          context,
-          texts.stages,
-          node,
-          undefined,
-          mainAt.map((n) => p.mix?.mainValues?.[n]),
-        );
-        const free = chainPlaying('main', played.move);
+        const played = await playChain(context, texts.stages, node, undefined, mainValues);
+        const free = chainPlaying('main', played);
         handed.push(() => (free(), played.close()));
         into = played.head;
       }
@@ -1156,7 +1151,7 @@ export async function perform(
           into: to.head,
           after: to.latency,
           audio: audioStagesOf(v),
-          values: (v.audio ?? []).flatMap((a, n) => (engineOfStage(a) === undefined ? [v.audioValues?.[n]] : [])),
+          values: (v.audio ?? []).flatMap((a, n) => (isAudioStage(a) ? [v.audioValues?.[n]] : [])),
         });
         lanes.push(lane);
         loaded.set(lane.piece, r.text);
@@ -1170,7 +1165,7 @@ export async function perform(
             return 'problem' in b ? null : b.text;
           },
         });
-        const free = audioStagesOf(v).length ? chainPlaying(`part:${v.part}`, lane.move) : () => {};
+        const free = audioStagesOf(v).length ? chainPlaying(`part:${v.part}`, lane.chain) : () => {};
         handed.push(() => (free(), lane.close()));
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');

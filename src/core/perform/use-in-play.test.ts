@@ -58,4 +58,14 @@ describe('the play’s "+" adding to a place (decision 191)', () => {
     expect(livePartsOf(addInSlot(live, 'events-of:Keys', 'processors/arp'))[0]!.chain?.events).toEqual(['processors/arp']);
     expect(addInSlot(play, 'nowhere', 'x')).toBe(play);
   });
+  it('puts a processor of audio in with what it is set to, on every chain of sound', () => {
+    const values = { by: 'sides' };
+    expect(addInSlot(play, 'audio:main', 'x', values).mix).toMatchObject({ main: ['x'], mainValues: [values] });
+    expect(addInSlot(play, 'audio:0:0', 'x', values).voicings[0]).toMatchObject({ audio: ['echo', 'x'], audioValues: [undefined, values] });
+    const grouped = { ...play, mix: { strips: [], main: [], groups: [{ name: 'Bus', parts: ['a', 'b'], audio: ['echo'] }] } };
+    expect(addInSlot(grouped, 'audio:group:Bus', 'x', values).mix?.groups?.[0]).toMatchObject({ audio: ['echo', 'x'], audioValues: [undefined, values] });
+    const withPart = addInSlot(play, 'audio-part', 'recordings/a');
+    const { name } = audioPartsOf(withPart)[0]!;
+    expect(audioPartsOf(addInSlot(withPart, `audio-of:${name}`, 'x', values))[0]).toMatchObject({ stages: ['x'], values: [values] });
+  });
 });

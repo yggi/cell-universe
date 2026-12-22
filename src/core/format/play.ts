@@ -125,6 +125,8 @@ type Linked = (text: string) => string | undefined;
 type Map_ = { readonly [key: string]: YamlValue };
 const isMap = (v: unknown): v is Map_ => !!v && typeof v === 'object' && !Array.isArray(v);
 const WORD = /^[A-Za-z]\w*$/;
+/** A value's name: a word, or several where a piece's cell has several controls (`in lpf`, `arp choice 2`: `freeKeyOf`). */
+const NAME = /^[A-Za-z]\w*(?: \w+)*$/;
 const PART = /^\d+:\d+$/;
 const share = (x: number) => Math.round(Math.max(0, Math.min(1, x)) * 1000) / 1000;
 
@@ -152,9 +154,11 @@ export const PANEL_KEY = '#panel';
  * front panel's toggle is under its own: `{ parts, join }`, the parts as a page writes them. `../events/arrange.ts` reads it.
  */
 export const GROUP_KEY = '#group';
-/** The engines a group is written with: what splits it, what joins it. */
+/** The engines a group is written with: what splits it, what joins it; notes by the first pair, sound by the second (step 6). */
 const SPLIT = 'arrange';
 const JOIN = 'merge';
+const SOUND_SPLIT = 'crossover';
+const SOUND_JOIN = 'mixer';
 
 /** Whether a stage's values put it on the front panel. */
 export const onPanel = (values: StageValues | undefined): boolean => values?.[PANEL_KEY] === true;
@@ -174,26 +178,29 @@ export function withPanel(values: StageValues | undefined, on: boolean): StageVa
   return on ? { ...(rest ?? {}), [PANEL_KEY]: true } : rest;
 }
 
-/** A stage's values as written: a map of names to values, a name a word; none, undefined. */
+/** A stage's values as written: a map of names to values; none, undefined. */
 function valuesOf(v: unknown): StageValues | undefined {
   if (!isMap(v)) return undefined;
-  const out = Object.fromEntries(Object.entries(v).filter(([k]) => WORD.test(k)));
+  const out = Object.fromEntries(Object.entries(v).filter(([k]) => NAME.test(k)));
   return Object.keys(out).length ? out : undefined;
 }
 
 /**
  * A group as written (decision 193 step 4, format 12), as its Arrange's values: `split` (the engine `arrange` and what it is
  * set to), `parts`, 2 to 8, each its `events`, and `join` (the engine `merge` and what it is set to). A part's stages may be
- * groups again, `LAYERS_DEEP` deep. Undefined where it can't be read.
+ * groups again, `LAYERS_DEEP` deep. A group of sound (step 6) splits by `crossover` and joins by `mixer`, its parts each
+ * their `audio` and their strip. Undefined where it can't be read.
  */
 function groupStage(x: Map_, linked: Linked, depth: number): StageValues | undefined {
-  if (!isMap(x.split) || x.split.engine !== SPLIT || !Array.isArray(x.parts) || depth >= LAYERS_DEEP) return undefined;
+  if (!isMap(x.split) || !Array.isArray(x.parts) || depth >= LAYERS_DEEP) return undefined;
+  const sound = x.split.engine === SOUND_SPLIT;
+  if (!sound && x.split.engine !== SPLIT) return undefined;
   const parts = x.parts
     .filter(isMap)
     .slice(0, LAYERS_MOST)
     .map((p): YamlValue => {
-      const st = stagesOf(p.events, linked, depth + 1);
-      return st.stages.length ? { events: stagesYaml(st.stages, st.values) } : {};
+      const st = stagesOf(sound ? p.audio : p.events, linked, depth + 1);
+      return { ...(sound ? stripSet(p) : {}), ...(st.stages.length ? { [sound ? 'audio' : 'events']: stagesYaml(st.stages, st.values) } : {}) };
     });
   if (parts.length < LAYERS_LEAST) return undefined;
   const join = isMap(x.join) ? valuesOf(x.join.values) : undefined;
@@ -212,7 +219,11 @@ export function stagesOf(v: unknown, linked: Linked, depth = 0): Stages {
     if (stages.length >= STAGE_MOST) break;
     const page = typeof x === 'string' ? linked(x) : isMap(x) && typeof x.page === 'string' ? linked(x.page) : undefined;
     const group = isMap(x) && page === undefined ? groupStage(x, linked, depth) : undefined;
-    const engine = group ? engineStage(SPLIT) : isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine) ? engineStage(x.engine) : undefined;
+    const engine = group
+      ? engineStage((x as { readonly split: { readonly engine: string } }).split.engine)
+      : isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine)
+        ? engineStage(x.engine)
+        : undefined;
     const stage = page ?? engine;
     if (stage === undefined) continue;
     stages.push(stage);
@@ -227,11 +238,11 @@ export function stageYaml(stage: string, values?: StageValues): YamlValue {
   const group = values?.[GROUP_KEY];
   const own = without(withoutPanel(values), GROUP_KEY);
   const panel = onPanel(values);
-  if (engine === SPLIT && isMap(group) && Array.isArray(group.parts))
+  if ((engine === SPLIT || engine === SOUND_SPLIT) && isMap(group) && Array.isArray(group.parts))
     return {
-      split: { engine: SPLIT, ...(own ? { values: { ...own } } : {}) },
+      split: { engine, ...(own ? { values: { ...own } } : {}) },
       parts: group.parts,
-      join: { engine: JOIN, ...(isMap(group.join) && Object.keys(group.join).length ? { values: group.join } : {}) },
+      join: { engine: engine === SPLIT ? JOIN : SOUND_JOIN, ...(isMap(group.join) && Object.keys(group.join).length ? { values: group.join } : {}) },
       ...(panel ? { panel: true } : {}),
     };
   if (engine === undefined && !own && !panel) return linkTo(stage);
@@ -375,7 +386,7 @@ export const partName = (p: PlayPart): string => p.name ?? p.part ?? p.from ?? (
 
 const flag = (v: unknown, k: 'mute' | 'solo') => (v === true ? { [k]: true } : {});
 /** A strip's settings as written: a level 0 to 1, a pan -1 to 1, muted, soloed. */
-function stripSet(s: Map_): Omit<Strip, 'part'> {
+export function stripSet(s: Map_): Omit<Strip, 'part'> {
   const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(lo, Math.min(hi, x)) * 1000) / 1000 : undefined);
   const level = num(s.level, 0, 1);
   const pan = num(s.pan, -1, 1);

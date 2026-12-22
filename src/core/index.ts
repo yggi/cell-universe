@@ -41,6 +41,7 @@ export * from './audio/markers';
 export * from './audio/hue';
 export * from './audio/atlas';
 export * from './audio/arrangements';
+export * from './audio/crossover';
 export * from './cells/effect';
 export * from './cells/samples';
 export * from './engines/circuit/patch';
