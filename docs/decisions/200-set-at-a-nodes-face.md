@@ -17,15 +17,16 @@ protocell plays cells' own Sequencer before each channel's instrument, and the s
 5. **A sequence is cells' own piece.** It is read back from the device, its steps found by the parts they play in the compiled piece (`src/core/cells/sequence.ts`), and a step drawn writes those numbers into the text; the rest of the piece stays as it was. A piece whose steps can't be found so says why and is left alone.
 6. **A sequence is sent whole when the hand lets go**, into the channel's own slot, and the channel's processor is then set to it ("Sent"). The device's own Sequencer is never overwritten. The person is asked once a visit, what the slot held before is kept in the library first, and Undo sends back what was there; strokes within ten seconds are one change.
 
+7. **How a processor is handed its keys is the device's to say, by controls its manifest lists with the part** (`processing`), drawn beside the choice of it. protocell has two (the owner, 2026-12-22: "a held c4 runs the sequence as-is. (first) noteon starts, (last) noteoff stops, (latest) note-value transposes", "switch on next note/next bar/next loop"): run by all keys held or by the latest, and when a new key is taken up. They hold for any processor, not for the Sequencer alone.
+
 ## Consequences
 
 - Flow is no longer read-only (196, point 6): opening it still sets nothing, a control turned on it does.
 - A stage's face no longer opens in its node (189, step 3).
 - A processor of events is put on a device's part from the "+" on its wire, and taken off by its ✕, where the stage says which control chooses it.
-- The step lit is worked out from the clock the device reports, a few times a second, and followed between; it may be a few hundredths of a second off what is heard.
-- Run against protocell's model (`tools/microcell/flow-e2e.mjs`), its answers written from the firmware's source; not yet with a board. It needs microcell's firmware from pull request 180 on; an older one shows its faces without the sequence.
+- The step lit is worked out from where the device says that channel's processor is (counted from the key that started it), a few times a second, and followed between; it may be a few hundredths of a second off what is heard.
+- Run against protocell's model (`tools/microcell/flow-e2e.mjs`), its answers written from the firmware's source; not yet with a board. It needs microcell's firmware from pull request 180 on, and the one after it for the two controls of the keys; an older one shows its faces without them.
 
 ## Open
 
 - The computer's own live stage in a setup draws the same graph without faces.
-- Running and transposing a sequence by the key held is the firmware's to add; its options will be controls on this face.

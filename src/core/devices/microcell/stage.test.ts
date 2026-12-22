@@ -12,7 +12,14 @@ describe('a microcell device’s stage (decision 199)', () => {
     expect([levels(declared)[1], levels(derived)[1]]).toEqual(['ch2.level', 'by CC 7']);
     const bare = ({ seen: _, parts, ...d }: typeof declared) => ({ ...d, parts: parts.map(({ strips: __, processor: ___, ...p }) => p) });
     expect(bare(declared)).toEqual(bare(derived));
-    expect(declared.parts[1]!.processor).toEqual({ parameter: 'ch2.processor', none: 0 });
+    expect(declared.parts[1]!.processor).toEqual({
+      parameter: 'ch2.processor',
+      none: 0,
+      controls: [
+        { parameter: 'ch2.run', label: 'runs by' },
+        { parameter: 'ch2.change', label: 'takes new keys' },
+      ],
+    });
     expect(stageProblems(PROTOCELL_DRIVER)).toEqual([]);
   });
 });

@@ -140,6 +140,16 @@ try {
   expect((await notes.locator('.step').count()) === 15, `15 steps: ${await notes.locator('.step').count()}`);
   expect((await page.getByRole('button', { name: 'Change them' }).count()) === 0, 'asked once');
 
+  step('run by the latest key, a new one at the next loop');
+  from = await sentSoFar(page);
+  await face.getByRole('button', { name: 'Latest key', exact: true }).click();
+  await face.getByRole('slider', { name: /takes new keys/ }).focus();
+  await page.keyboard.press('End');
+  await page.waitForTimeout(2000);
+  const by = await set(page, from);
+  expect(by.some(([n, v]) => n === 160 && v > 0) && by.some(([n, v]) => n === 176 && v > 0), `160 and 176 set: ${JSON.stringify(by)}`);
+  await shot(page, 'flow-3b-by-key');
+
   step('on a phone');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);

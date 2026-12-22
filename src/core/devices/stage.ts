@@ -57,6 +57,8 @@ export interface StageProcessor {
   readonly parameter: string;
   /** The value that means none: the notes go straight to the instrument. */
   readonly none: number;
+  /** What sets how it is handed the keys held, each by a word for its face. */
+  readonly controls?: readonly { readonly parameter: string; readonly label: string }[];
 }
 
 export interface StagePart {
@@ -117,6 +119,7 @@ export function stageProblems(d: Driver): string[] {
     if (p.plays.kind === 'outside') for (const k of [p.plays.out, p.plays.back]) need(streams, k, 'stream');
     else need(parameters, p.plays.program?.parameter, 'parameter');
     need(parameters, p.processor?.parameter, 'parameter');
+    for (const c of p.processor?.controls ?? []) need(parameters, c.parameter, 'parameter');
     for (const t of p.strips) {
       for (const id of [t.level, t.pan, ...Object.values(t.sends ?? {})]) need(parameters, id, 'parameter');
       for (const id of Object.keys(t.sends ?? {})) need(effects, id, 'effect');

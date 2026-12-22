@@ -33,7 +33,16 @@ function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
             ...(p.none === undefined ? {} : { none: p.none }),
           },
         },
-        ...(p.processor ? { processor: { parameter: p.processor, none: 0 } } : {}),
+        ...(p.processor
+          ? {
+              processor: {
+                parameter: p.processor,
+                none: 0,
+                // (each named by its group in the manifest, its own label the channel: "Processor runs by")
+                ...(p.processing?.length ? { controls: p.processing.map((id) => ({ parameter: id, label: wordOf(m, id) })) } : {}),
+              },
+            }
+          : {}),
         strips: [{ label: p.label, ...(p.level ? { level: p.level } : {}), ...(p.pan ? { pan: p.pan } : {}) }],
       };
     }),
@@ -42,6 +51,8 @@ function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
     seen: `its manifest's stage, ${m.label} ${m.version} (yggi/microcell docs/control-protocol.md, "The manifest"); read, not run`,
   };
 }
+
+const wordOf = (m: Manifest, id: string) => (m.controls.find((c) => c.id === id)?.group ?? id).replace(/^Processor /, '');
 
 /** The stage of a device that plays cells by channel, its firmware from before manifests declared one; undefined where no channel has an instrument. */
 function channelStage(m: Manifest): DeviceStage | undefined {

@@ -55,6 +55,7 @@ const key = (page: { readonly name: string }, channel: number) => `${page.name}\
 class ChannelCells {
   #processors = new SvelteMap<string, ChannelProcessor>();
   #playing = new SvelteMap<string, PiecePlaying>();
+  /** Where each channel's processor is, by channel: one run by its keys starts with them, not with the clock. */
   #clocks = new SvelteMap<string, { readonly ticks: number; readonly at: number }>();
   /** Now, while a clock runs. */
   #now = $state(0);
@@ -75,7 +76,7 @@ class ChannelCells {
   /** The step of a channel's sequence heard now; none while the clock stands. */
   step(page: DevicePage, channel: number): number | undefined {
     const s = this.processor(page, channel)?.sequence;
-    const c = this.#clocks.get(page.name);
+    const c = this.#clocks.get(key(page, channel));
     if (!s || !c) return undefined;
     const tempo = manifestOf(page)?.controls.some((x) => x.id === 'clock.bpm') ? this.#bpm(page) : 120;
     return stepAt(s, c.ticks + (Math.max(0, this.#now - c.at) / 1000) * (tempo / 60) * 24);
@@ -108,7 +109,7 @@ class ChannelCells {
       for (const channel of channels) {
         const k = key(page, channel);
         const plays = await piecePlaying(link, 1000, channel);
-        if (typeof plays !== 'string') (this.#playing.set(k, plays), this.#clock(page, plays));
+        if (typeof plays !== 'string') (this.#playing.set(k, plays), this.#clock(page, channel, plays));
         if (this.#busy.has(k) || this.#drawn.has(k)) continue;
         const c = this.#choice(page, channel);
         const slot = c && processorSlot(takes, c.last + 1, c.option, channel);
@@ -141,25 +142,32 @@ class ChannelCells {
       return { slot, hash, name, text: '', problem: e instanceof Error ? e.message : String(e) };
     }
   }
-  #clock(page: DevicePage, plays: PiecePlaying): void {
+  #runs(page: { readonly name: string }): boolean {
+    return [...this.#clocks.keys()].some((k) => k.startsWith(`${page.name}\n`));
+  }
+  #still(page: { readonly name: string }): void {
+    for (const k of [...this.#clocks.keys()]) if (k.startsWith(`${page.name}\n`)) this.#clocks.delete(k);
+  }
+  #clock(page: DevicePage, channel: number, plays: PiecePlaying): void {
     if (plays.clock?.running) {
       this.#now = performance.now();
-      this.#clocks.set(page.name, { ticks: plays.clock.ticks, at: this.#now });
-    } else this.#clocks.delete(page.name);
+      this.#clocks.set(key(page, channel), { ticks: plays.clock.ticks, at: this.#now });
+    } else this.#clocks.delete(key(page, channel));
   }
 
   /** Followed while its Flow is shown, `channels` the ones with a part there now; stopped by what it returns. */
   watch(page: DevicePage, channels: () => readonly number[]): () => void {
     let live = true;
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const frames = setInterval(() => this.#clocks.has(page.name) && !document.hidden && (this.#now = performance.now()), FRAME_MS);
+    const frames = setInterval(() => this.#runs(page) && !document.hidden && (this.#now = performance.now()), FRAME_MS);
     void slots.read(page);
     void (async () => {
       let looked = -Infinity;
+      let turn = 0;
       while (live) {
         const now = devices.pages().find((p) => p.name === page.name);
         if (document.hidden || !now || !devices.foundFor(now)) {
-          this.#clocks.delete(page.name);
+          this.#still(page);
           await pause(500);
           continue;
         }
@@ -168,11 +176,13 @@ class ChannelCells {
             await this.#look(now, channels());
             looked = performance.now();
           } else {
-            const first = channels()[0];
-            const plays = first === undefined ? 'none' : await devices.withLink(now, (link) => piecePlaying(link, 1000, first));
-            if (typeof plays !== 'string') this.#clock(now, plays);
+            // (those with a processor in turn)
+            const all = channels().filter((c) => this.processor(now, c));
+            const next = all[turn++ % all.length] ?? 0;
+            const plays = !all.length ? 'none' : await devices.withLink(now, (link) => piecePlaying(link, 1000, next));
+            if (typeof plays !== 'string') this.#clock(now, next, plays);
           }
-          await pause(this.#clocks.has(page.name) ? CLOCK_MS : LOOK_MS / 3);
+          await pause(this.#runs(page) ? CLOCK_MS : LOOK_MS / 3);
         } catch {
           // (busy with something else, or gone: looked at again)
           await pause(1000);
@@ -182,7 +192,7 @@ class ChannelCells {
     return () => {
       live = false;
       clearInterval(frames);
-      this.#clocks.delete(page.name);
+      this.#still(page);
     };
   }
 
