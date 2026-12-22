@@ -120,6 +120,17 @@ export async function chainTexts(
   return { texts, stages };
 }
 
+/**
+ * What cells' sound card multiplies all it plays by (`CARD_SCALE` in its `engine/render.ts` @ v0.40.1, which it doesn't
+ * export): divided out of a processor, so one that does nothing is as loud as what goes in (#418).
+ */
+const CELLS_CARD_SCALE = 2.5;
+/**
+ * A processor's input is always stereo: cells takes an input's channels from its first frames, so one whose sound starts
+ * later would be heard as mono, its right side dropped, and played 3 dB quieter than a stereo one.
+ */
+const STEREO: GainOptions = { channelCount: 2, channelCountMode: 'explicit' };
+
 /** Processors of audio played into `into`, the last first: the gain the first plays over is where its sound comes in. */
 export async function playChain(
   context: AudioContext,
@@ -157,15 +168,17 @@ export async function playChain(
         continue;
       }
       const text = typeof stage === 'string' ? stage : stage.text;
-      const piece = await playLive({ text, pages: [], sounds: {}, context, destination: next, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
+      const comesIn = new GainNode(context, STEREO);
+      const goesOut = new GainNode(context, { gain: 1 / CELLS_CARD_SCALE });
+      goesOut.connect(next);
+      const piece = await playLive({ text, pages: [], sounds: {}, context, destination: goesOut, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
       pieces.push(piece);
       at[i] = piece;
       controls[i] = audioControls(text);
       stand[i] = new Map(freeValuesOf(controls[i]!, values[i]).map((m) => [m.index, m.value]));
       for (const [index, value] of stand[i]!) await piece.set(index, value);
-      const gain = context.createGain();
-      piece.connect(AUDIO_INPUT, gain);
-      next = gain;
+      piece.connect(AUDIO_INPUT, comesIn);
+      next = comesIn;
     }
   } catch (e) {
     close();
