@@ -36,4 +36,4 @@ Decision 060 already keeps a library in the SilverBullet space the app is served
 - [server.md](../server.md) says how to set each up, what a device does first and how a library moves in.
 - The published image is private until the owner makes the package public once, in its settings on GitHub.
 - Changes still reach a device by its next look, every 10 s while the app is in sight; saying them at once, and one device controlling another's session, are to come as a decision of their own.
-- Run here: the image end to end in Docker and joined to a tailnet of Headscale's, the module in a virtual machine; HTTPS through Tailscale's own service and the arm64 image are not run yet.
+- Run: the image end to end in Docker on x86_64 and arm64, and joined to a tailnet of Headscale's, the module in a virtual machine; HTTPS through Tailscale's own service is not run yet.
