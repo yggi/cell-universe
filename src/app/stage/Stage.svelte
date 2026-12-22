@@ -25,6 +25,7 @@
     barSecondsOf,
     nextBarAt,
     type ChangeKind,
+    activityOf,
     groupOf,
     groupOfPage,
     groupValues,
@@ -101,7 +102,7 @@
   import { listPick, pageChoice, picked, pickHere, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { FrontPanel, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
-  import type { TransposeMode } from '../player';
+  import { timed, type TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
   import OutputPicker from '../OutputPicker.svelte';
@@ -296,6 +297,30 @@
     score: 'the score',
     click: 'the click',
   };
+  // what sounds, part by part, lit on its rows and its cards as it plays (the stage plan's step 5): its notes from the
+  // score at the readhead, read each frame; its sound from its voices' levels, as its mix's meter reads them
+  const activity = $derived.by(() =>
+    activityOf(timed(file, perf.tempo, perf.swing).map((n, i) => ({ part: `${file.notes[i]!.track}:${file.notes[i]!.channel}`, start: n.at, end: n.at + n.length }))),
+  );
+  let notesOn = $state.raw<ReadonlySet<string>>(new Set());
+  $effect(() => {
+    if (!playing) return void (notesOn.size && (notesOn = new Set()));
+    const act = activity;
+    let id = 0;
+    const step = () => {
+      const t = playback.at();
+      const on = t === undefined ? new Set<string>() : act(t);
+      if (on.size !== notesOn.size || [...on].some((x) => !notesOn.has(x))) notesOn = on;
+      id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  });
+  /** Whether a voicing's sound is heard now: its level over a whisper, where its level is read (a voice of cells). */
+  const soundOf = (i: number) => liveLevels.key === key && (liveLevels.of[i] ?? 0) > 0.02;
+  /** Whether a part sounds now: by its voices' levels where they are read, else by its notes. */
+  const partSounds = (part: string, voicings: readonly number[]) =>
+    playing && (voicings.some((i) => liveLevels.key === key && (liveLevels.of[i] ?? -1) >= 0) ? voicings.some(soundOf) : notesOn.has(part));
   const againAt = $derived((Object.keys(AGAIN_WORDS) as ChangeKind[]).filter((k) => k !== 'score' && (k !== 'click' || !!text) && again(k)));
   const busy = $derived(playback.preparing === key);
   const kept = $derived(page ? performancesOf(page.name) : []);
@@ -1907,6 +1932,11 @@
   });
 </script>
 
+{#snippet activityLight(on: boolean, what: string)}
+  <!-- a part's activity light (the stage plan's step 5): lit while what it says passes, read each frame as it plays -->
+  <span class="led" class:on data-lit={on || undefined} aria-hidden="true" title={on ? `Lit: ${what} now` : undefined}></span>
+{/snippet}
+
 {#snippet eventFace(where: string, n: number, e: string, label: string)}
   <!-- a processor of events' controls where it is used (decision 186's values): an engine's or the Transpose's have none here -->
   {#if engineOfStage(e) === undefined && e !== TRANSPOSE_STAGE && (pageNamed(e) as ItemPage | undefined)?.cells}
@@ -2461,6 +2491,11 @@
       {@const isChosen = chosenPart?.id === p.id}
       {@const events = eventsOfPart(perf, p.id)}
       {@const audio = audioOf(p)}
+      {@const noting = playing && notesOn.has(p.id)}
+      {@const sounding = partSounds(
+        p.id,
+        mine.map(({ i }) => i),
+      )}
       <div
         class="part"
         class:off={!mine.length}
@@ -2484,6 +2519,7 @@
             >
               {#if parts.length > 1}<span class="swatch" title="Its notes’ colour on the roll"></span>{/if}
               <span class="name">{p.label}</span>
+              {@render activityLight(noting, 'its notes')}
             </button>
           </span>
           <span class="col input">
@@ -2530,6 +2566,7 @@
             {/if}
             {#each events as e, n (e)}
               <span class:subject={e === subject} class:moved={moved(`events:${p.id}:${e}`)} class="card events-card" data-event={e}>
+                {@render activityLight(noting, 'notes through it')}
                 <a
                   href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
                   title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}"
@@ -2577,6 +2614,7 @@
               {@const summary = cardSummary(voiceFace(v))}
               {@const takes = zoneWords(p.id, v.zone)}
               <div class="card voice-card" class:subject={pinned[p.id] === v.to} class:moved={moved(`voice:${p.id}:${v.to}`)} class:again={again('knob')} data-voice={v.to}>
+                {@render activityLight(playing && (liveLevels.key === key && (liveLevels.of[i] ?? -1) >= 0 ? soundOf(i) : noting), 'its sound')}
                 {#if pinned[p.id] === v.to && (!onpin || v.to === own)}
                   <span class="locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
                     <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
@@ -2670,6 +2708,7 @@
           <span class="col audio" class:moved={moved(`chain:audio:${p.id}`)} role="group" aria-label="{p.label}’s processors of audio">
             {#each audio as a, n (a)}
               <div class:subject={a === subject} class:moved={moved(`audio:${p.id}:${a}`)} class="card audio-card" data-audio={a}>
+                {@render activityLight(sounding, 'its sound through it')}
                 {#if audioSummary(`part:${p.id}`, n, a)}<span class="sum">{audioSummary(`part:${p.id}`, n, a)}</span>{/if}
                 <a
                   href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
@@ -3991,6 +4030,20 @@
     flex-wrap: wrap;
     gap: 0.3rem;
     align-items: center;
+  }
+  /* a part's activity light: dim while it rests, its colour while its notes or sound pass */
+  .led {
+    display: inline-block;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--line);
+    vertical-align: middle;
+  }
+  .led.on {
+    background: var(--part, var(--accent));
+    box-shadow: 0 0 6px var(--part, var(--accent));
   }
   /* a place whose change plays it again from its next bar while it plays: a mark in its corner, the legend under the transport */
   .again {
