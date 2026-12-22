@@ -27,7 +27,7 @@ export function slotsFor(subject: PlaySubject, p: Performance, parts: readonly S
   const voiced = parts.filter((x) => p.voicings.some((v) => v.part === x.id));
   if (subject.kind === 'instrument') return voiced.map((x) => ({ id: `voice:${x.id}`, label: `${x.label}’s voice` }));
   if (subject.kind === 'events') {
-    const every = (p.events ?? []).includes(subject.name) || (p.events?.length ?? 0) >= CHAIN_MOST ? [] : [{ id: 'events:every', label: 'Every part, before it is split' }];
+    const every = (p.events ?? []).includes(subject.name) || (p.events?.length ?? 0) >= CHAIN_MOST ? [] : [{ id: 'events:every', label: 'Every part, each on its own' }];
     const each = voiced
       .filter((x) => !x.drums && !eventsOfPart(p, x.id).includes(subject.name) && eventsOfPart(p, x.id).length < CHAIN_MOST)
       .map((x) => ({ id: `events:${x.id}`, label: `${x.label}’s events` }));

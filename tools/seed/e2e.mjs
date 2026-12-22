@@ -566,18 +566,21 @@ try {
     if (!(await bar.textContent().catch(() => ''))?.includes('Band, four parts')) fail.push(`the bar says ${await bar.textContent().catch(() => '')}`);
     await shot(page, '6-perform');
 
-    // the same stage as a graph (decision 189): the score a row a part, the play's Transpose on every part, Channel 2 fanned
+    // the same stage as a graph (decision 189): Arrange a row a part, the play's Transpose on every part, Channel 2 fanned
     // out over its two voices, Channel 3 off; the choice kept in this browser, then back to the table
+    // (a screen its whole graph fits: six columns, and two more as processors are put on it)
+    const screen = page.viewportSize();
+    await page.setViewportSize({ width: 2200, height: 1100 });
     await perform.getByRole('button', { name: 'Graph', exact: true }).click();
     const graph = perform.locator('[data-stage-graph]');
     await graph
       .locator('[data-node="score"]')
       .waitFor({ timeout: 5000 })
       .catch(() => fail.push('the stage has no graph'));
-    const scoreRows = await graph.locator('[data-node="score"] li .rl').allTextContents();
-    if (scoreRows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the graph's score rows: ${JSON.stringify(scoreRows)}`);
+    const scoreRows = await graph.locator('[data-node="arrange"] li .rl').allTextContents();
+    if (scoreRows.join('|') !== 'Channel 1|Channel 2|Channel 3|Drums') fail.push(`the graph's Arrange rows: ${JSON.stringify(scoreRows)}`);
     if (!(await graph.locator('[data-kind="every"]', { hasText: 'Transpose' }).count())) fail.push('the graph has no Transpose on every part');
-    const ids = await graph.locator('[data-node="score"] li').evaluateAll((all) => all.map((li) => li.getAttribute('data-row')));
+    const ids = await graph.locator('[data-node="arrange"] li').evaluateAll((all) => all.map((li) => li.getAttribute('data-row')));
     const voices2 = await graph.locator(`[data-kind="instrument"][data-part="${ids[1]}"], [data-kind="device"] li[data-row="${ids[1]}"]`).count();
     if (voices2 !== 2) fail.push(`Channel 2 on ${voices2} nodes in the graph, not 2`);
     if (await graph.locator(`[data-wire][data-part="${ids[2]}"]`).count()) fail.push('Channel 3, off, is wired on the graph');
@@ -588,10 +591,19 @@ try {
     await page
       .waitForFunction(() => [...document.querySelectorAll('[data-stage-graph] [data-meter] i')].some((i) => parseFloat(i.style.width) > 0), undefined, { timeout: 5000 })
       .catch(() => fail.push('no meter moves on the graph’s mix as the band plays'));
-    await graph.locator(`[data-node="score"] li[data-row="${ids[1]}"]`).hover();
+    await graph.locator(`[data-node="arrange"] li[data-row="${ids[1]}"]`).hover();
     const faded = await graph.locator('.node.faded').evaluateAll((all) => all.map((n) => n.getAttribute('data-part')));
     if (!faded.length || faded.includes(ids[1])) fail.push(`Channel 2 followed fades ${JSON.stringify(faded)}`);
     await shot(page, '6g-graph');
+    // the Mixer's face on the graph (decision 193): its strips, the table's own
+    await graph.getByRole('button', { name: 'Mixer’s controls' }).click();
+    const strips = await graph
+      .locator('[data-node="mix"]')
+      .getByRole('slider', { name: /: level$/ })
+      .count();
+    if (strips !== 3) fail.push(`the mixer's face on the graph has ${strips} faders, not its 3 parts'`);
+    await shot(page, '6g-mixer');
+    await graph.getByRole('button', { name: 'Mixer’s controls' }).click();
     // edited on the graph (decision 189 steps 3 and 4): two processors of audio put on Channel 1's wire into the mix,
     // the first dragged past the second, one's face opened, both taken off by their ✕
     const one = ids[0];
@@ -629,17 +641,29 @@ try {
     await shot(page, '6g-graph-edited');
     for (const t of ['Tape echo', 'Compressor']) await graph.getByRole('button', { name: `Take ${t} off` }).click();
     if (await graph.locator('[data-kind="audio"]').count()) fail.push('a processor taken off by its ✕ is still on the graph');
-    await graph.locator(`[data-node="score"] li[data-row="${ids[0]}"] button`).click();
+    await graph.locator(`[data-node="arrange"] li[data-row="${ids[0]}"] button`).click();
     await perform.getByRole('button', { name: 'Table', exact: true }).click();
     if (!(await perform.locator(`.part.chosen[data-part="${ids[0]}"]`).count())) fail.push('a part chosen on the graph is not the table’s');
+    await perform.locator('.master').scrollIntoViewIfNeeded();
+    await shot(page, '6h-rack-wide');
+    await page.setViewportSize(screen);
+    await perform.locator('.master').scrollIntoViewIfNeeded();
+    await shot(page, '6h-rack');
     // the rack (decision 190): a column a part, its rows shut to their summaries for every column and kept in this browser
     {
       const xs = await perform.locator('.part[data-part] .col.ons').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().x)));
       if (new Set(xs).size !== xs.length) fail.push(`the parts are not columns side by side: ${xs.join(', ')}`);
-      await perform.getByRole('button', { name: /^Mix: shut/ }).click();
-      if (await perform.locator('.col.mix .fader, .col.mix .knob').first().isVisible()) fail.push('a shut Mix row still shows its faders');
+      // Arrange over them (decision 193): an outlet a part, each over the column it opens, choosing it
+      const outlets = perform.getByRole('group', { name: /^Arrange/ }).getByRole('button');
+      const over = await outlets.evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().x)));
+      if (over.length !== xs.length || over.some((x, i) => x < xs[i] - 2 || x > xs[i] + 30)) fail.push(`Arrange's outlets at ${over.join(', ')}, its columns at ${xs.join(', ')}`);
+      await outlets.nth(1).click();
+      if (!(await perform.locator(`.part.chosen[data-part="${ids[1]}"]`).count())) fail.push('an outlet of Arrange does not choose its part');
+      await outlets.nth(0).click();
+      await perform.getByRole('button', { name: /^Mixer: shut/ }).click();
+      if (await perform.locator('.col.mix .fader, .col.mix .knob').first().isVisible()) fail.push('a shut Mixer row still shows its faders');
       if ((await page.evaluate(() => localStorage.getItem('cell-universe.stage.rows.shut'))) !== 'mix') fail.push('the shut row is not kept');
-      await perform.getByRole('button', { name: /^Mix: open/ }).click();
+      await perform.getByRole('button', { name: /^Mixer: open/ }).click();
     }
 
     // what is heard, seen: the audio tab from the bar's speaker, the output and a picture (decision 076)
@@ -1516,7 +1540,7 @@ try {
         ),
       )
       .catch(() => []);
-    if (stages.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mix') fail.push(`the computer's stage: ${JSON.stringify(stages)}`);
+    if (stages.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mixer') fail.push(`the computer's stage: ${JSON.stringify(stages)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page

@@ -5,7 +5,7 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { dropPlace, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { dropPlace, nodeHigh, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
   import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
@@ -147,8 +147,14 @@
   });
   let box = $state(0);
   const zoom = $derived(box ? Math.max(LEAST, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
+  /** The mixer's face open under its rows: its strips two abreast, each this high. */
+  const STRIP_HIGH = 100;
+  const tall = $derived.by(() => {
+    const m = graph.nodes.find((n) => n.kind === 'mix' && isOpen?.(n));
+    return m ? Math.max(graph.height, m.y + nodeHigh(m) + Math.ceil((m.rows?.length ?? 0) / 2) * STRIP_HIGH) : graph.height;
+  });
   // (and room under it for its controls)
-  const high = $derived(Math.max(LOWEST, Math.min(TALLEST, graph.height * zoom + 2 * PAD + 36)));
+  const high = $derived(Math.max(LOWEST, Math.min(TALLEST, tall * zoom + 2 * PAD + 36)));
 </script>
 
 <GraphBox class="stage-graph" style="height: {high}px" bind:width={box} label="The stage as a graph" data-stage-graph>

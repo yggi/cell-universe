@@ -33,20 +33,21 @@
 
   const KIND: Record<GraphNode['kind'], string> = {
     score: 'score',
+    arrange: 'splits',
     source: 'input',
     every: 'events',
     events: 'events',
     instrument: 'instrument',
     device: 'device',
     audio: 'audio',
-    mix: 'mix',
+    mix: 'joins',
     main: 'audio',
     output: 'output',
   };
-  const ins = $derived(['events', 'instrument', 'audio', 'main', 'output'].includes(data.kind));
+  const ins = $derived(['arrange', 'events', 'instrument', 'audio', 'main', 'output'].includes(data.kind));
   const outs = $derived(!!data.sends);
   const rowIn = $derived(['every', 'mix', 'device'].includes(data.kind));
-  const rowOut = $derived(['score', 'every'].includes(data.kind));
+  const rowOut = $derived(['score', 'arrange', 'every'].includes(data.kind));
   const live = getContext<GraphLive | undefined>(GRAPH_LIVE);
   const pct = (x: number) => `${Math.round(x * 100)} %`;
   const width = (x: number) => `${Math.round(Math.max(0, Math.min(1, x)) * 100)}%`;
@@ -92,7 +93,7 @@
   </div>
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
   {#if data.seam}<a class="seam nodrag" href={data.seam.href} data-seam>{data.seam.words} ↗</a>{/if}
-  {#if data.open && data.face}<div class="face nodrag nowheel">{@render data.face(data)}</div>{/if}
+  {#if data.open && data.face && !data.rows}<div class="face nodrag nowheel">{@render data.face(data)}</div>{/if}
   {#if data.rows}
     <ul>
       {#each data.rows as r, i (i)}
@@ -123,6 +124,8 @@
       {/each}
     </ul>
   {/if}
+  <!-- (under its rows, which its wires come into where they are laid) -->
+  {#if data.open && data.face && data.rows}<div class="face under nodrag nowheel">{@render data.face(data)}</div>{/if}
   {#if outs}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
 </div>
 
@@ -148,6 +151,7 @@
     width: 220px;
   }
   .node.score,
+  .node.arrange,
   .node.every,
   .node.mix,
   .node.main,
@@ -159,8 +163,17 @@
     min-width: 184px;
     max-width: 420px;
   }
+  /* (the mixer's strips wrap in its own width: it stands last, at the graph's edge) */
+  .node.mix:has(.face) {
+    width: 220px;
+  }
   .face {
     margin-top: 6px;
+  }
+  .face.under {
+    margin: 0 -10px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--line);
   }
   .head :global(button.icon) {
     min-height: 0;

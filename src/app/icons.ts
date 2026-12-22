@@ -54,6 +54,8 @@ export const ICONS = {
   midi: 'circle:12,12,8.5|circle:8,11,1:fill|circle:16,11,1:fill|circle:12,8,1:fill|circle:9.5,15,1:fill|circle:14.5,15,1:fill',
   keyboard: 'M3.5 6.5h17v11h-17zM7 10v.1M10.5 10v.1M14 10v.1M17.5 10v.1M8 14h8',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  // one stream into several: Arrange (decision 193)
+  arrange: 'M3 12h5M8 12c5 0 4-7 9-7h4M8 12h13M8 12c5 0 4 7 9 7h4',
   gain: 'M3 17l5-6 5 3 8-9|circle:8,11,1.8:fill|circle:13,14,1.8:fill',
   flag: 'M6 21V4M6 4h11l-2.5 4L17 12H6',
   stereo: 'circle:9,12,5.5|circle:15,12,5.5',

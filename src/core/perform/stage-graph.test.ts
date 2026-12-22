@@ -28,13 +28,14 @@ const band: StageGraphIn = {
 };
 
 describe('a play’s stage as a graph', () => {
-  it('reads left to right as the table: score, the play’s events, the part’s, instruments, audio, mix, main, output', () => {
+  it('reads left to right as the table: score, Arrange, the play’s events, the part’s, instruments, audio, mix, main, output', () => {
     const g = stageGraphOf(band);
     const at = (id: string) => g.nodes.find((n) => n.id === id)!;
-    expect(['score', 'every-0', 'events-2-0', 'voice-1-0', 'audio-1-0', 'mix', 'main-0', 'out'].map((id) => at(id).x)).toEqual(
-      [0, 1, 2, 3, 4, 5, 6, 7].map((c) => c * GRAPH_COLUMN),
+    expect(['score', 'arrange', 'every-0', 'events-2-0', 'voice-1-0', 'audio-1-0', 'mix', 'main-0', 'out'].map((id) => at(id).x)).toEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => c * GRAPH_COLUMN),
     );
-    expect(at('score').rows!.map((r) => r.label)).toEqual(['Part 1', 'Part 2', 'Part 3']);
+    expect(at('score').rows).toBeUndefined();
+    expect(at('arrange').rows!.map((r) => r.label)).toEqual(['Part 1', 'Part 2', 'Part 3']);
     expect(at('every-0').sub).toBe('every part');
   });
 
@@ -93,7 +94,7 @@ describe('a play’s stage as a graph', () => {
 
   it('skips a part that plays on nothing past the score', () => {
     const g = stageGraphOf({ ...band, parts: [part('1'), part('2', { voices: [], strip: undefined })] });
-    expect(g.nodes.find((n) => n.id === 'score')!.rows![1]!.dim).toBe(true);
+    expect(g.nodes.find((n) => n.id === 'arrange')!.rows![1]!.dim).toBe(true);
     expect(g.wires.filter((w) => w.part === '2')).toEqual([]);
     expect(g.nodes.find((n) => n.id === 'mix')!.rows!.map((r) => r.part)).toEqual(['1']);
   });
@@ -101,13 +102,21 @@ describe('a play’s stage as a graph', () => {
   it('follows one part from score to strip', () => {
     const g = stageGraphOf(band);
     const p = pathOf(g, '2');
-    expect([...p.nodes].sort()).toEqual(['events-2-0', 'every-0', 'mix', 'score', 'voice-2-0', 'voice-2-1']);
+    expect([...p.nodes].sort()).toEqual(['arrange', 'events-2-0', 'every-0', 'mix', 'score', 'voice-2-0', 'voice-2-1']);
+    expect(p.wires.has(g.wires.find((w) => w.to === 'arrange')!.id)).toBe(true);
+  });
+
+  it('has nothing to arrange in a score of one part: its row stands on the score', () => {
+    const g = stageGraphOf({ ...band, parts: [part('1')] });
+    expect(g.nodes.some((n) => n.kind === 'arrange')).toBe(false);
+    expect(g.nodes.find((n) => n.id === 'score')!.rows!.map((r) => r.part)).toEqual(['1']);
   });
 
   it('says where a stage put on a wire goes, and which stage a node is in its chain', () => {
     const g = stageGraphOf(band);
     const at = (from: string, to: string) => g.wires.find((w) => w.from === from && w.to === to)!.at;
-    expect(at('score', 'every-0')).toEqual({ chain: 'every', index: 0 });
+    expect(at('score', 'arrange')).toBeUndefined();
+    expect(at('arrange', 'every-0')).toEqual({ chain: 'every', index: 0 });
     expect(at('every-0', 'events-2-0')).toEqual({ chain: 'events', part: '2', index: 0 });
     expect(at('events-2-0', 'voice-2-1')).toEqual({ chain: 'events', part: '2', index: 1 });
     expect(at('every-0', 'voice-1-0')).toEqual({ chain: 'events', part: '1', index: 0 });
