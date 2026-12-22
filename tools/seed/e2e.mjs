@@ -940,6 +940,13 @@ try {
     console.log(`  (as it plays: ${legend.replace(/\s+/g, ' ')})`);
     if (!/the click/.test(legend)) fail.push(`the click is not said to play it again from the next bar: ${legend}`);
     if (!(await perform.locator('button.again[aria-label="Click"]').count())) fail.push('the click is not marked as playing it again');
+    // (its part's lights lit as its notes and its sound pass, the stage plan's step 5)
+    const lit = await page
+      .waitForFunction(() => document.querySelectorAll('section[aria-label="Perform"] [data-lit]').length >= 2, null, { timeout: 4000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!lit) fail.push('the melody’s part and voice not lit as it plays');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lights.png` });
     if (!(heard >= 2)) fail.push(`the melody played again from the top as its click was added: its readhead at ${heard} s`);
     await perform.getByRole('button', { name: 'Click', exact: true }).click();
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
