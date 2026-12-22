@@ -1414,7 +1414,12 @@
     // (stopped while the change settled: it stays stopped)
     const again = (live: typeof mixLive) => {
       const { stops } = playback;
-      if (playback.playing(key)) void live(key, snap()).then((ok) => ok || playback.stops !== stops || playAgain());
+      // (else its piece written anew from its notes, its processors of events in it, and swapped in on its beat where it
+      // plays alone on cells' shell: an Arpeggiator's rate, a processor added or taken off; the stage plan's step 1.2)
+      if (playback.playing(key))
+        void live(key, snap())
+          .then((ok) => ok || (playback.stops === stops && reloadLive(key, file, snap())))
+          .then((ok) => ok || playback.stops !== stops || playAgain());
     };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
