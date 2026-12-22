@@ -127,6 +127,8 @@ export interface ManifestStage {
     readonly pan?: string;
     /** The control that chooses the processor its notes pass first, its first option none. */
     readonly processor?: string;
+    /** The controls that set how it is handed the keys held. */
+    readonly processing?: readonly string[];
   }[];
   readonly at_once: number;
   readonly main: readonly ManifestStageEffect[];

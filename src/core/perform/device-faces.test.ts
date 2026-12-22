@@ -55,6 +55,10 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
     expect(all.find((n) => n.kind === 'events')).toMatchObject({ id: 'events-ch1-0', title: 'Sequencer', part: 'ch1' });
     expect(all.find((n) => n.kind === 'instrument')!.title).toBe('My lead');
     expect(face(PROTOCELL, 'events-ch1-0', k).groups[0]!.params[0]).toMatchObject({ value: 'Sequencer', domain: { choices: ['Off', 'Sequencer', 'Sent'] } });
+    expect(face(PROTOCELL, 'events-ch1-0', k).groups[0]!.params.slice(1)).toMatchObject([
+      { label: 'runs by', value: 'All keys', domain: { choices: ['All keys', 'Latest key'] } },
+      { label: 'takes new keys', value: 'Next note', domain: { choices: ['Next note', 'Next bar', 'Next loop'] } },
+    ]);
     const plays = face(PROTOCELL, 'voice-ch1-0', k).groups[0]!.params[0]!;
     expect(plays.value).toBe('My lead');
     expect(deviceValue(PROTOCELL, 'cells.instrument', 'My lead', k)!.to).toBe(9 * 129);

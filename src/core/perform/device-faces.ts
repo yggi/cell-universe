@@ -136,7 +136,12 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
     case 'arrange':
       return says('Each note goes to the part on its channel.');
     case 'events':
-      return orSay(part?.processor ? [{ params: paramOf(d, part.processor.parameter, 'processor', k) }] : [], 'Its driver tells no control of it.');
+      return orSay(
+        part?.processor
+          ? [{ params: [...paramOf(d, part.processor.parameter, 'processor', k), ...(part.processor.controls ?? []).flatMap((c) => paramOf(d, c.parameter, c.label, k))] }]
+          : [],
+        'Its driver tells no control of it.',
+      );
     case 'instrument':
       if (part?.plays.kind === 'outside') return says('Played outside this device: it is set on its own page.');
       return orSay(part ? instrumentOf(d, part, k) : [], 'Its driver tells no control of it.');
