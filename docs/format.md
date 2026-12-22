@@ -252,7 +252,7 @@ patch:
 Events, then an instrument, then audio, each stage optional but the instrument.
 A chain is written whole where it is used (a map, **inline**), or as a page of kind `chain` named by a link; the keys are the same.
 
-A **stage** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults; and from version 11 `panel: true` where its controls stand on the front panel ([decision 190](decisions/190-the-stage-as-a-rack-and-a-ministage.md)), drawn there in the order the notes go through the play and numbered as slots a controller learned turns.
+A **stage** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults (a name one word, or several where a piece's cell has several controls, `in lpf`); and from version 11 `panel: true` where its controls stand on the front panel ([decision 190](decisions/190-the-stage-as-a-rack-and-a-ministage.md)), drawn there in the order the notes go through the play and numbered as slots a controller learned turns.
 A stage of `events` may also be a **group** (version 12, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md)): notes split into parts, each through stages of its own, and made one again.
 
 ```yaml
@@ -271,6 +271,21 @@ events:
 | `split` | `engine: arrange` and its `values`: `by`, one of `range` (by key), `velocity`, `drum` or `copy` (every note to every part); `at`, for `range` and `velocity` where each part but the first begins, rising, one fewer than the parts; `drums`, for `drum` the keys each part but the last takes, a list each. A note no part names goes to the last |
 | `parts` | 2 to 8 maps, each its `events`, up to 3 stages, a group among them again at most 4 deep; an empty map passes its notes as they are                                                                                                                                                                                                                 |
 | `join`  | `engine: merge` and its `values`: `same`, `once` (a key parts strike together is struck once; struck again while it sounds, it starts anew) or `both`; `atOnce`, `all` or `newest` (one note at a time, the highest of those struck together)                                                                                                      |
+
+A stage of `audio`, a mix's `main` or a group of parts' `audio` may be a group of sound, split by a Crossover and made one by a Mixer:
+
+```yaml
+audio:
+  - split: { engine: crossover, values: { by: frequency, at: [200, 2500] } }
+    parts:
+      - audio: ['[[processors/seed/compressor]]']
+      - level: 0.8
+      - { pan: 0.2, audio: ['[[processors/seed/tape-echo]]'] }
+    join: { engine: mixer }
+```
+
+Its `by` is `frequency` (2 to 4 bands), `sides` (a middle and sides), `channels` (a left and a right), the two of them 2 parts, or `copy` (2 to 8, the whole sound to each); `at`, for `frequency` alone, where each band but the first begins, in Hz, 40 to 16000, rising, a third of an octave apart at least.
+Each of its parts is a map of its `audio`, up to 3 stages, a group among them again at most 4 deep, and its strip on the Mixer, `level`, `pan`, `mute` and `solo`, as a mix's.
 
 A group that can't be read, with one part or another split, is passed by as any stage is.
 Merge stands on its own too, `engine: merge`, over the one part that reaches it.

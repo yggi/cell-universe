@@ -124,7 +124,7 @@ describe('a group on a chain (format 12)', () => {
   });
   it('is passed by where it can’t be read: one part, another split, too deep', () => {
     expect(stagesOf([{ ...WRITTEN, parts: [{}] }], LINKED).stages).toEqual([]);
-    expect(stagesOf([{ ...WRITTEN, split: { engine: 'crossover' } }], LINKED).stages).toEqual([]);
+    expect(stagesOf([{ ...WRITTEN, split: { engine: 'stems' } }], LINKED).stages).toEqual([]);
     let deep: (typeof WRITTEN)['parts'][number] | object = {};
     for (let i = 0; i < 6; i++) deep = { events: [{ ...WRITTEN, parts: [deep, {}] }] };
     const count = (x: unknown): number => (JSON.stringify(x).match(/"split"/g) ?? []).length;

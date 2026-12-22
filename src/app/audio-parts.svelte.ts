@@ -2,7 +2,7 @@
 // on the play's start, or this computer's audio input as it comes; each through its strip (level, pan, muted where it is
 // or another part is soloed) and its processors of audio (route A, ./audio-chain.ts), into the play's main chain; and the
 // groups its parts are mixed in (decision 193 step 5), each its processors of audio and then its strip.
-import { engineOfStage, mixGroupsOf, silentIn, type AudioPart, type Performance } from '../core';
+import { isAudioStage, mixGroupsOf, silentIn, type AudioPart, type Performance } from '../core';
 import type { MixGroup } from '../core/format/play';
 import { openInput } from '../web/local/audio';
 import { chainPlaying, chainTexts, playChain } from './audio-chain';
@@ -87,19 +87,17 @@ export async function startGroup(o: {
   level.gain.value = gainOf(group);
   pan.pan.value = clamp(group.pan ?? 0, -1, 1);
   level.connect(pan).connect(o.into.head);
-  const at = group.audio.flatMap((a, n) => (engineOfStage(a) === undefined ? [n] : []));
-  const texts = await chainTexts(at.map((n) => group.audio[n]!));
-  if ('why' in texts) o.warn(`${group.name} is heard without its processors: ${texts.why}`);
-  const chain = await playChain(
-    context,
-    'why' in texts ? [] : texts.stages,
-    level,
-    undefined,
-    at.map((n) => group.audioValues?.[n]),
+  const at = group.audio.flatMap((a, n) => (isAudioStage(a) ? [n] : []));
+  const values = at.map((n) => group.audioValues?.[n]);
+  const texts = await chainTexts(
+    at.map((n) => group.audio[n]!),
+    values,
   );
+  if ('why' in texts) o.warn(`${group.name} is heard without its processors: ${texts.why}`);
+  const chain = await playChain(context, 'why' in texts ? [] : texts.stages, level, undefined, values);
   const head = context.createGain();
   head.connect(chain.head);
-  const free = chainPlaying(`group:${group.name}`, chain.move);
+  const free = chainPlaying(`group:${group.name}`, chain);
   const latency = chain.latency + o.into.latency;
   const quiet = metered(context, [head, pan], o.into.head, ([input, out]) => {
     audioMeters.of = { ...audioMeters.of, [group.name]: { input: input!, out: out!, latency } };
@@ -153,7 +151,7 @@ export async function startAudioParts(o: {
     const s = strips.find((x) => x.part === a.name);
     if (silent.get(a.name)) continue;
     try {
-      const texts = await chainTexts(a.stages);
+      const texts = await chainTexts(a.stages, a.values);
       if ('why' in texts) throw new Error(texts.why);
       const gate = context.createGain();
       gate.gain.value = 0;
@@ -177,7 +175,7 @@ export async function startAudioParts(o: {
       const quiet = metered(context, [gate, out], into.head, ([input, played]) => {
         audioMeters.of = { ...audioMeters.of, [a.name]: { input: input!, out: played!, latency } };
       });
-      const free = chainPlaying(`audio:${a.name}`, chain.move);
+      const free = chainPlaying(`audio:${a.name}`, chain);
       closes.push(() => {
         quiet();
         const { [a.name]: _, ...rest } = audioMeters.of;

@@ -4,6 +4,7 @@
  * chain and strip stay as they were as it goes in and out. A group of fewer than two is none: its part goes back to the
  * mix the group stood in. Pure.
  */
+import { CROSSOVER_STAGE, soundGroupOf, splitShape } from '../audio/crossover';
 import { LAYERS_DEEP, LAYERS_MOST, mixSays, soundGroups, type MixGroup, type PlayMix, type StageValues } from '../format/play';
 import type { Performance } from './performance';
 
@@ -173,4 +174,8 @@ export function groupedOrder<T>(all: readonly T[], nameOf: (x: T) => string | un
  * What a change of mix must match to be heard on what plays rather than played again: the groups' parts and processors,
  * the main chain's. What each processor is set to is not in it: that is moved on it as it plays.
  */
-export const mixShape = (p: Performance): string => JSON.stringify([mixGroupsOf(p).map((g) => [g.name, g.parts, g.audio]), p.mix?.main ?? []]);
+export const mixShape = (p: Performance): string =>
+  JSON.stringify([mixGroupsOf(p).map((g) => [g.name, g.parts, splits(g.audio, g.audioValues)]), splits(p.mix?.main ?? [], p.mix?.mainValues)]);
+/** A chain's stages, a Crossover's parts and their processors with it (step 6). */
+const splits = (stages: readonly string[], values?: readonly (StageValues | undefined)[]) =>
+  stages.map((s, i) => (s === CROSSOVER_STAGE ? [s, splitShape(soundGroupOf(values?.[i]))] : s));
