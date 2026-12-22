@@ -13,7 +13,6 @@
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import { Dot, Segmented } from '@yggi/cell-ui/ui';
-  import Face from './stage/Face.svelte';
   import { Keys, Pads } from '@yggi/cell-ui/widgets';
   import Icon from './Icon.svelte';
   import InstrumentPanel from './InstrumentPanel.svelte';
@@ -97,6 +96,11 @@
   const firstBacking = $derived(stageParts.find((id) => !leadIds.includes(id)));
   /** The lead's level, as its strip has it: the front panel's level knob. */
   const level = $derived(staged && seed ? (stripOf(staged, leadIds[0] ?? '')?.level ?? 1) : 1);
+  // its level turned in the stage's mix row, as any part's (the owner's ask, 2026-12-22): kept as its audition's
+  $effect(() => {
+    const l = level;
+    if (staged && seed && untrack(() => instrument.levels[page.name] ?? 1) !== l) untrack(() => instrument.setLevel(page, l));
+  });
   /** Its page as an instrument of cells, whose knobs the front panel shows (its face, decision 190). */
   const cellsPage = $derived(isItem(page) && isCellsInstrument(page) ? page : undefined);
   $effect(() => {
@@ -316,21 +320,13 @@
         />
       {/key}
     {/if}
-    {#if cellsPage || (seed && ready)}
-      <!-- the front panel (decision 190): the subject's face and its level, between the stage and the keys -->
+    {#if cellsPage}
+      <!-- the front panel (decision 190): the subject's face, between the stage and the keys; its level in the stage's mix row -->
       <section class="front-panel" aria-label="Front panel">
         <div class="module">
           <span class="module-name"><Icon name="instrument" size="1em" />{playable?.voice?.label ?? page.title}</span>
           <div class="module-face">
             {#if cellsPage}<InstrumentPanel page={cellsPage} />{/if}
-            {#if seed && ready}<Face
-                face={{ params: [{ name: 'level', label: 'level', domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' }, value: Math.round(level * 100), rest: 100 }] }}
-                label={playable?.voice?.label ?? page.title}
-                onchange={(_, x) => {
-                  instrument.setLevel(page, Number(x) / 100);
-                  stage?.setLevel(leadIds, Number(x) / 100);
-                }}
-              />{/if}
           </div>
         </div>
       </section>

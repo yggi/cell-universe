@@ -12,6 +12,7 @@
     partVoice,
     performanceOf,
     samePerformance,
+    stageChanges,
     scorePartsOf,
     stripOf,
     withStrip,
@@ -229,6 +230,9 @@
   // marked on the stage and on the page's row in the tree
   const defaults = $derived(seed ?? (preset ? performanceOf(preset.meta) : pageDefault(page?.name ?? key, scorePartsOf(file))));
   const changedHere = $derived(changed || !samePerformance(perf, defaults));
+  /** Each place that changed from what the page starts it as, marked where it stands (the owner's ask, 2026-12-22). */
+  const changes = $derived(changedHere ? stageChanges(perf, defaults) : new Set<string>());
+  const moved = (k: string) => changes.has(k);
   const marked = $derived(subject ?? page?.name ?? preset?.name);
   $effect(() => {
     if (marked && hasTransport) unsaved.say(marked, changedHere);
@@ -241,7 +245,6 @@
     set(defaults);
     onrevert?.();
   };
-  const changedFromPreset = $derived(!!preset && !samePerformance(perf, performanceOf(preset.meta)));
 
   function set(next: Performance) {
     perf = next;
@@ -626,19 +629,25 @@
     if (!on && opened?.where === where && opened.n === n) opened = null;
     setValuesAt(where, n, (was) => withPanel(was, !on));
   };
-  /** Each stage's controls on the front panel, by page, read once. */
-  let panelControls = $state.raw<Readonly<Record<string, Control[]>>>({});
+  /** Every stage of the play whose controls may be drawn: on the front panel, or on every card where there is room. */
+  const facedStages = $derived.by(() =>
+    roomy
+      ? chainWheres.flatMap((where) => chainAt(where).stages.flatMap((name, n) => (engineOfStage(name) === undefined && name !== TRANSPOSE_STAGE ? [{ where, n, name }] : [])))
+      : panelStages,
+  );
+  /** Each stage's controls, by page, read once: for the front panel and the cards' faces. */
+  let cardControls = $state.raw<Readonly<Record<string, Control[]>>>({});
   $effect(() => {
-    for (const { where, name } of panelStages)
-      if (!(name in untrack(() => panelControls))) {
-        panelControls = { ...untrack(() => panelControls), [name]: [] };
-        if (where.startsWith('events:')) void eventControls(name).then((c) => (panelControls = { ...panelControls, [name]: c }));
-        else void chainTexts([name]).then((t) => (panelControls = { ...panelControls, [name]: 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]) }));
+    for (const { where, name } of facedStages)
+      if (!(name in untrack(() => cardControls))) {
+        cardControls = { ...untrack(() => cardControls), [name]: [] };
+        if (where.startsWith('events:')) void eventControls(name).then((c) => (cardControls = { ...cardControls, [name]: c }));
+        else void chainTexts([name]).then((t) => (cardControls = { ...cardControls, [name]: 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]) }));
       }
   });
-  /** A stage's face on the front panel: its controls at its values where it is used. */
-  const panelFace = (where: string, n: number, name: string): FaceOf | null => {
-    const controls = panelControls[name] ?? [];
+  /** A stage's face, on the front panel or its card: its controls at its values where it is used. */
+  const cardFace = (where: string, n: number, name: string): FaceOf | null => {
+    const controls = cardControls[name] ?? [];
     if (!controls.length) return null;
     const mine = chainAt(where).values[n];
     return {
@@ -1065,7 +1074,7 @@
 
   /**
    * A processor's ministage (decision 190 step 3): its subject's controls opened as it starts, drawn on the front panel and
-   * not again on its card; the parts it runs on, whose level the panel turns.
+   * not again on its card; the parts it runs on (their level in the mix row, as any part's).
    */
   const subjectParts = $derived(mini && subject ? parts.filter((p) => eventsOfPart(perf, p.id).includes(subject)) : []);
   $effect(() => {
@@ -1074,12 +1083,6 @@
     const n = p ? eventsOfPart(perf, p.id).indexOf(subject) : -1;
     if (p && n >= 0 && engineOfStage(subject) === undefined) untrack(() => openStage(`events:${p.id}`, n, subject));
   });
-  /** Its level on these parts, 0 to 1 (the first's): what a ministage's front panel turns. */
-  export const levelOf = (ids: readonly string[]): number => stripOf(perf, ids[0] ?? '')?.level ?? 1;
-  /** These parts' level set from the page (a ministage's front panel), heard as it plays as a strip's fader is. */
-  export function setLevel(ids: readonly string[], level: number) {
-    set(ids.reduce((p, id) => withStrip(p, id, { level }), perf));
-  }
 
   /** Played from where Play starts it, or stopped where it plays: what an instrument's Hear does. */
   export function hear(): Promise<void> {
@@ -1249,6 +1252,35 @@
   const narrow = new MediaQuery('max-width: 640px');
   /** The rack's columns as tabs when narrow (decision 190): the score's parts, then its audio parts and live parts. */
   const columnKeys = $derived([...parts.map((p) => p.id), ...audioParts.map((a) => `audio:${a.name}`), ...liveParts.map((x) => `live:${x.name}`)]);
+  // every card's face open where the rack has room for them (the owner's ask, 2026-12-22): a column this wide at least,
+  // measured on the stage's own width, which its page sets and its faces don't move
+  let partsWidth = $state(0);
+  let performerEl = $state<HTMLElement>();
+  // (read a frame later, not bound: the faces it opens move the page's layout within the observer's own frame)
+  $effect(() => {
+    const el = performerEl;
+    if (!el) return;
+    let frame = 0;
+    const watch = new ResizeObserver(([e]) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => (partsWidth = Math.round(e!.contentRect.width)));
+    });
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+  const ROOMY_COLUMN = 170;
+  // (the rows' heads take about half a column)
+  // (narrower again by a scrollbar's width or so it stays: the faces it opens must not close it, nor the page shake)
+  let roomy = $state(false);
+  $effect(() => {
+    const column = partsWidth / (columnKeys.length + 0.5);
+    const can = !mini && !narrow.current && partsWidth > 0;
+    const next = can && (untrack(() => roomy) ? column >= ROOMY_COLUMN - 20 : column >= ROOMY_COLUMN);
+    if (next !== untrack(() => roomy)) roomy = next;
+  });
   const columnTabs = $derived([
     ...parts.map((p) => ({ id: p.id, label: p.label })),
     ...audioParts.map((a) => ({ id: `audio:${a.name}`, label: a.name ?? 'audio' })),
@@ -1601,10 +1633,18 @@
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
       <Face face={openedFace} label={titleOf(opened.name)} onchange={stageMoved} />
     </div>
+  {:else if roomy && !onPanelAt(where, n)}
+    {@const name = chainAt(where).stages[n]}
+    {@const face = name ? cardFace(where, n, name) : null}
+    {#if name && face}
+      <div class="stage-face" role="group" aria-label="{titleOf(name)} on {label}" data-stage-face={where}>
+        <Face {face} label={titleOf(name)} onchange={(k, x) => movedAt(where, n, cardControls[name] ?? [], k, x)} />
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
-<section class="performer" aria-label="Perform">
+<section class="performer" aria-label="Perform" bind:this={performerEl}>
   {#if setupLine && setupLine.verdict !== 'clear'}
     <p class="row needs">
       <Dot tone="look" title={setupLine.verdict} />
@@ -1692,8 +1732,19 @@
     <p class="changed row" role="group" aria-label="Changed here" data-changed>
       <Dot tone="look" title="changed" />
       <span class="small">Changed from {seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet.</span>
+      <!-- Keep beside Revert (the owner's ask, 2026-12-22): kept as the page keeps it, or as a performance of its own -->
       {#if onsave}<button type="button" class="small" onclick={onsave}><Icon name="plus" size="0.9em" />{saveLabel}</button>
-      {:else if page && !preset}<span class="soft small">Keep it below, as a performance.</span>{/if}
+      {:else if preset}<button
+          type="button"
+          class="small"
+          onclick={() => preset && void updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, perf)}
+        >
+          <Icon name="import" size="0.9em" />Keep as it plays now
+        </button>
+      {:else if page}
+        <input type="text" class="naming" placeholder="{page.title}, performed" aria-label="The performance's title" bind:value={naming} />
+        <button type="button" class="small" onclick={keepAs} disabled={!perf.voicings.length}><Icon name="plus" size="0.9em" />Keep this performance</button>
+      {/if}
       <button type="button" class="ghost small" onclick={revert}>Revert</button>
     </p>
   {/if}
@@ -1861,7 +1912,7 @@
         <div class="line">
           <span class="head"><span class="name">{parts.length > 1 ? 'Every part' : 'The score'}</span></span>
           <span class="col input"><span class="chip" title="The score, before it is split into parts"><Icon name="score" size="1em" /></span></span>
-          <span class="col events" role="group" aria-label="The play’s own processors of events">
+          <span class="col events" class:moved={moved('chain:events:play')} role="group" aria-label="The play’s own processors of events">
             {#if perf.transpose || transposeShown}
               <span class="card events-card transpose-card" data-event="transpose">
                 <span class="card-name">Transpose</span>
@@ -1876,7 +1927,7 @@
               </span>
             {/if}
             {#each perf.events ?? [] as e, n (e)}
-              <span class:subject={e === subject} class="card events-card" data-event={e}>
+              <span class:subject={e === subject} class:moved={moved(`events:play:${e}`)} class="card events-card" data-event={e}>
                 <a href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}>{titleOf(e)}</a>
                 <button
                   type="button"
@@ -1911,7 +1962,7 @@
         data-part={p.id}
       >
         <div class="line">
-          <span class="head">
+          <span class="head" class:moved={moved(`part:${p.id}`)}>
             <input type="checkbox" class="on" checked={mine.length > 0} aria-label="Play {p.label}" onchange={(e) => toggle(p, e.currentTarget.checked)} />
             <button
               type="button"
@@ -1936,7 +1987,7 @@
                   <Icon name="keyboard" size="1em" /><span class="sr">keys</span>
                 </span>{/if}{/if}
           </span>
-          <span class="col events" role="group" aria-label="{p.label}’s processors of events">
+          <span class="col events" class:moved={moved(`chain:events:${p.id}`)} role="group" aria-label="{p.label}’s processors of events">
             {#if !p.drums && mine.length && (laneTransposed[p.id] || mine.some(({ v }) => v.transpose))}
               <!-- its voices' transpositions, a card among its processors (decision 185 step 8): one control a voice, as they may differ -->
               <span class="card events-card transpose-card" data-event="transpose">
@@ -1968,7 +2019,7 @@
               </span>
             {/if}
             {#each events as e, n (e)}
-              <span class:subject={e === subject} class="card events-card" data-event={e}>
+              <span class:subject={e === subject} class:moved={moved(`events:${p.id}:${e}`)} class="card events-card" data-event={e}>
                 <a
                   href={engineOfStage(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
                   title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}"
@@ -2000,7 +2051,7 @@
             <!-- a card a voice (the mockups' instrument card): what it is, how it is set; the chosen part's open on their faces -->
             {#each mine as { v, i } (i)}
               {@const summary = cardSummary(voiceFace(v))}
-              <div class="card voice-card" class:subject={pinned[p.id] === v.to} data-voice={v.to}>
+              <div class="card voice-card" class:subject={pinned[p.id] === v.to} class:moved={moved(`voice:${p.id}:${v.to}`)} data-voice={v.to}>
                 {#if pinned[p.id] === v.to && (!onpin || v.to === own)}
                   <span class="locked" data-pinned={v.to} title="{p.label} plays {targetOf(v.to)?.label ?? v.to}: this page’s instrument, chosen on the page">
                     <Icon name="instrument" size="1em" />{targetOf(v.to)?.label ?? v.to}
@@ -2019,9 +2070,9 @@
                       <Icon name="close" />
                     </button>{/if}
                 {/if}
-                {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary && !isChosen ? ` · ${summary}` : ''}</span>
+                {#if targetOf(v.to)}<span class="sum isum" data-summary={v.to}>{kindWords(targetOf(v.to)!)}{summary && !isChosen && !roomy ? ` · ${summary}` : ''}</span>
                 {:else}<span class="warn small">{v.to} is not here</span>{/if}
-                {#if isChosen && v.to !== own}
+                {#if (isChosen || roomy) && v.to !== own}
                   <div class="stage-face voice-face">
                     <Face face={voiceFace(v)} label={p.label} onchange={(name, x) => faceMoved(i, v, name, x)}>
                       {#snippet after(f)}
@@ -2090,9 +2141,9 @@
                 <Icon name="plus" size="0.9em" />voice
               </button>{/if}
           </span>
-          <span class="col audio" role="group" aria-label="{p.label}’s processors of audio">
+          <span class="col audio" class:moved={moved(`chain:audio:${p.id}`)} role="group" aria-label="{p.label}’s processors of audio">
             {#each audio as a, n (a)}
-              <div class:subject={a === subject} class="card audio-card" data-audio={a}>
+              <div class:subject={a === subject} class:moved={moved(`audio:${p.id}:${a}`)} class="card audio-card" data-audio={a}>
                 {#if audioSummary(`part:${p.id}`, n, a)}<span class="sum">{audioSummary(`part:${p.id}`, n, a)}</span>{/if}
                 <a
                   href={engineOfStage(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
@@ -2134,7 +2185,7 @@
               {@render fieldPlus(`audio:${p.id}`, `${p.label}: its sound through a processor`, '+ audio')}
             {:else if !audio.length}<span class="none">–</span>{/if}
           </span>
-          <span class="col mix">
+          <span class="col mix" class:moved={moved(`mix:${p.id}`)}>
             {#if mine.length && mixedHere(p)}
               {@render faders(
                 `${p.label}: level`,
@@ -2431,6 +2482,7 @@
         <span class="soft" aria-hidden="true">→</span>
         {#each perf.mix?.main ?? [] as a, n (a)}<div
             class:subject={a === subject}
+            class:moved={moved(`main:${a}`)}
             class="card audio-card"
             data-main={a}
             title="What it plays on this computer goes through {titleOf(a)}"
@@ -2467,32 +2519,13 @@
       </span>
     </div>{/if}
   {#if (mini && (subjectParts.length || handsVoice)) || panelStages.length}
-    <!-- the front panel (decision 190): on a ministage the page's subject's face and the level of what it runs on, and the
+    <!-- the front panel (decision 190): on a ministage the page's subject's face, and the
          face of what the keys play; the stages toggled onto it; between the stage and the keys, its controls numbered as
          cell-ui's slots (its decision 021) -->
     <FrontPanel bind:this={frontPanel} onslots={(all) => (slotNames = all.map((x) => x.label))}>
       {#if mini && subject && subjectParts.length}
         <PanelModule name={titleOf(subject)} kind="this page" pinned>
           {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
-          <Face
-            face={{
-              params: [
-                {
-                  name: 'level',
-                  label: 'level',
-                  domain: { kind: 'range', lo: 0, hi: 100, step: 1, unit: '%' },
-                  value: Math.round(levelOf(subjectParts.map((p) => p.id)) * 100),
-                  rest: 100,
-                },
-              ],
-            }}
-            label={titleOf(subject)}
-            onchange={(_, x) =>
-              setLevel(
-                subjectParts.map((p) => p.id),
-                Number(x) / 100,
-              )}
-          />
         </PanelModule>
       {/if}
       {#if mini && handsVoice && handsVoice.v.to !== own}
@@ -2501,9 +2534,9 @@
         </PanelModule>
       {/if}
       {#each panelStages as x (`${x.where} ${x.n}`)}
-        {@const f = panelFace(x.where, x.n, x.name)}
+        {@const f = cardFace(x.where, x.n, x.name)}
         <PanelModule name={titleOf(x.name)} kind={placeWords(x.where)} tint={placeTint(x.where)} onclose={() => togglePanel(x.where, x.n)}>
-          {#if f}<Face face={f} label="{titleOf(x.name)} on {placeWords(x.where)}" onchange={(name, v) => movedAt(x.where, x.n, panelControls[x.name] ?? [], name, v)} />
+          {#if f}<Face face={f} label="{titleOf(x.name)} on {placeWords(x.where)}" onchange={(name, v) => movedAt(x.where, x.n, cardControls[x.name] ?? [], name, v)} />
           {:else}<span class="soft small">its controls…</span>{/if}
         </PanelModule>
       {/each}
@@ -2605,14 +2638,6 @@
       <span class="label">Kept</span>
       {#if preset}
         <span>{preset.title}</span>
-        <button
-          type="button"
-          disabled={!changedFromPreset}
-          onclick={() => preset && void updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, perf)}
-        >
-          <Icon name="import" />Keep as it plays now
-        </button>
-        <button type="button" class="ghost" disabled={!changedFromPreset} onclick={() => preset && (perf = performanceOf(preset.meta))}>As kept</button>
       {:else if page}
         {#if kept.length}
           <PickButton
@@ -2627,8 +2652,7 @@
             }}
           />
         {/if}
-        <input type="text" placeholder="{page.title}, performed" aria-label="The performance's title" bind:value={naming} />
-        <button type="button" onclick={keepAs} disabled={!perf.voicings.length}><Icon name="plus" />Keep this performance</button>
+        {#if !kept.length}<span class="soft small">none yet: changed, it is kept from the bar above</span>{/if}
       {/if}
     </div>
   {/if}
@@ -2803,9 +2827,7 @@
   .part-head :global(.add) {
     max-width: 100%;
   }
-  /* a ministage (decision 190 step 3): only the rows that apply or hold something; its level on the front panel */
-  .mini .heads > :nth-child(6),
-  .mini .line > .col.mix,
+  /* a ministage (decision 190 step 3): only the rows that apply or hold something; its level in the mix row */
   .mini.shut-events .heads > :nth-child(3),
   .mini.shut-events .line > .col.events,
   .mini.shut-audio .heads > :nth-child(5),
@@ -3246,8 +3268,9 @@
     color: var(--warn);
     margin: 0;
   }
-  .presets input {
-    min-width: 12rem;
+  .changed .naming {
+    min-width: 8rem;
+    flex: 0 1 13rem;
   }
   .meters {
     display: grid;
@@ -3261,6 +3284,7 @@
   }
   .changed {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
     margin: 0;
@@ -3271,7 +3295,14 @@
   .stage-face {
     order: 10;
     flex-basis: 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
     padding: 0.3rem 0 0.2rem;
+  }
+  /* (a card with its face open takes its column's width, its face wrapping inside it) */
+  .card:has(.stage-face) {
+    width: 100%;
   }
   /* a transposition's card: its name, then its controls on its face (decision 185 step 8) */
   .card-name {
@@ -3284,6 +3315,21 @@
     flex-wrap: wrap;
     gap: 0.3rem;
     align-items: center;
+  }
+  /* a place changed from what the page starts it as, not kept yet: a dot in its corner, as the bar's */
+  .moved {
+    position: relative;
+  }
+  .moved::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--look, var(--accent));
+    pointer-events: none;
   }
   .card.subject {
     border-color: var(--accent);

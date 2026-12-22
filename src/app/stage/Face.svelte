@@ -29,9 +29,9 @@
     disabled?: boolean | undefined;
   } = $props();
 
-  /** Choices drawn side by side: a few, each short. */
+  /** Choices drawn side by side: a few, short enough together to fit a card in its column (an arpeggiator's order is not). */
   const SIDE_BY_SIDE = 5;
-  const sideBySide = (choices: readonly string[]) => choices.length <= SIDE_BY_SIDE && choices.join('').length <= 32;
+  const sideBySide = (choices: readonly string[]) => choices.length <= SIDE_BY_SIDE && choices.join('').length <= 18;
   const named = (p: FaceParam) => (label ? `${label}: ${p.label}` : p.label);
   const titleOf = (p: FaceParam) => [p.about, p.later ? `heard on the next beat (${p.later})` : ''].filter(Boolean).join(' · ') || undefined;
   const steps = $derived(face.widget?.kind === 'steps' ? face.widget : undefined);
@@ -135,6 +135,10 @@
     align-items: center;
     gap: 2px;
     min-width: 3.5rem;
+    max-width: 100%;
+  }
+  .param select {
+    max-width: 100%;
   }
   .param.range {
     --cell-ui-unit: 40px;
