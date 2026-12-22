@@ -49,6 +49,7 @@ describe('finding what to pick (decision 191)', () => {
       'audio:0:0',
       'audio:1:9',
       'audio:2:1',
+      'effect',
       'audio:main',
       'over',
       'event-part',

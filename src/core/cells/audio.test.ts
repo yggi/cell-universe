@@ -1,6 +1,7 @@
 import { compileSource, createPlayer } from '@yggi/cells';
 import { controlsOf } from '@yggi/cells/edit';
 import { describe, expect, it } from 'vitest';
+import { freeKeyOf } from '../perform/face';
 import { AUDIO_INPUT, takesInput } from './audio';
 import { SEED_AUDIO_PROCESSORS } from '../seed';
 
@@ -32,7 +33,7 @@ describe('a processor of audio written in cells (decision 180)', () => {
   });
 
   const echo = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'tape-echo')!;
-  it('the seed’s tape echo compiles with no diagnostic, over the input, its three controls moved live', () => {
+  it('the seed’s tape echo compiles with no diagnostic, over the input, its four controls moved live', () => {
     const r = compileSource(echo.text);
     expect(r.diagnostics.map((d) => d.message)).toEqual([]);
     expect(takesInput(echo.text)).toBe(true);
@@ -40,7 +41,20 @@ describe('a processor of audio written in cells (decision 180)', () => {
       [expect.any(String), true],
       [expect.any(String), true],
       [expect.any(String), true],
+      [expect.any(String), true],
     ]);
+  });
+  it('the tape echo with its `dry` at 0 brings back the echo alone, as a shared effect does (decision 197)', () => {
+    const controls = controlsOf(compileSource(echo.text), echo.text);
+    const dry = controls.find((c) => freeKeyOf(c, controls) === 'dry')!;
+    const wet = heard(echo.text, [[dry.index, 0]]);
+    const both = heard(echo.text);
+    expect(both.has(0.1)).toBe(true);
+    expect(wet.has(0.1)).toBe(false);
+    // (what comes back is what came back with the input beside it, to the sample's level)
+    both.delete(0.1);
+    expect(wet.size).toBeGreaterThan(3);
+    expect([...wet]).toEqual([...both]);
   });
   it('the tape echo repeats a click each lap of its loop, 0.4 s at 150 bpm, each repeat quieter; a lap of 0.6 s at 100 bpm, set live', () => {
     // (a repeat's start: the first of a run of windows, the head's wander moving it a window either way)
@@ -51,6 +65,42 @@ describe('a processor of audio written in cells (decision 180)', () => {
     const levels = at(first).map((t) => Math.max(first.get(t)!, first.get(Math.round((t + 0.05) * 1000) / 1000) ?? 0));
     for (let i = 2; i < 4; i++) expect(levels[i]!).toBeLessThan(levels[i - 1]!);
     near(at(heard(echo.text, [[0, 100]])), [0.1, 0.7, 1.3]);
+  });
+
+  it('the reverb lets its input through as it came, and with its `dry` at 0 is the room alone (decision 197)', () => {
+    const reverb = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'reverb')!;
+    const r = compileSource(reverb.text);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([]);
+    const controls = controlsOf(r, reverb.text);
+    expect(controls.map((c) => [freeKeyOf(c, controls), c.played])).toEqual([
+      ['tone', true],
+      ['in', true],
+      ['dry', true],
+    ]);
+    const at = (key: string) => controls.find((c) => freeKeyOf(c, controls) === key)!.index;
+    const play = (sets: readonly [number, number][]) => {
+      const player = createPlayer({ sampleRate: RATE });
+      player.load(reverb.text);
+      for (const [free, value] of sets) player.set(free, value);
+      const click = new Float32Array(RATE);
+      for (let i = 0; i < 240; i++) click[4800 + i] = Math.sin(i / 3) * 0.8;
+      player.input(AUDIO_INPUT, 0, [click]);
+      const mix = player.render(RATE).mix[0];
+      const peak = (from: number, to: number) => mix.slice(from, to).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      return { click: peak(4800, 5040), tail: peak(9600, RATE) };
+    };
+    const both = play([]);
+    const wet = play([[at('dry'), 0]]);
+    const none = play([
+      [at('dry'), 0],
+      [at('in'), 0],
+    ]);
+    expect(both.click).toBeGreaterThan(1);
+    // (the room starts 10 ms after the click: nothing of the click itself is left)
+    expect(wet.click).toBeLessThan(both.click / 1000);
+    expect(wet.tail).toBeGreaterThan(0.005);
+    expect(wet.tail).toBeCloseTo(both.tail, 6);
+    expect(none.tail).toBeLessThan(1e-6);
   });
 
   /** A sine of `hz` at `amp` through a text, its controls set: its level over the second half of a second, as an RMS. */

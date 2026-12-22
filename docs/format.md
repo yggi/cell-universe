@@ -1,6 +1,6 @@
-# The library's format, version 12
+# The library's format, version 13
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), and groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md), and effects its parts share, [decision 197](decisions/197-sends-in-plays.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -347,16 +347,25 @@ A part with no `chain` is silent; two parts may share a source, each a strip.
 
 Where chains end, a map; a play's holds its parts' strips, a setup's its parts' strips and the main chain.
 
-| Key      | Value                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strips` | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes                                                                                       |
-| `groups` | optional, version 12's, a play's: its parts mixed among themselves first (a drum bus), a list, each a map: `name`, no other group's nor part's; `parts`, 2 to 8 names of parts or of other groups, each in one group alone, at most 4 deep; `level`, `pan`, `mute` and `solo`, its own strip; `audio`, up to 3 stages between its parts and that strip; one that isn't so is passed by, its parts back in the mix |
-| `main`   | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                                                                                                  |
+| Key       | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `strips`  | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); and from version 13, in a play, `sends`, a map of how much of the part goes to each shared effect, by the effect's name, 0 to 1 (a name no effect has is passed by); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes |
+| `groups`  | optional, version 12's, a play's: its parts mixed among themselves first (a drum bus), a list, each a map: `name`, no other group's nor part's; `parts`, 2 to 8 names of parts or of other groups, each in one group alone, at most 4 deep; `level`, `pan`, `mute` and `solo`, its own strip; `audio`, up to 3 stages between its parts and that strip; one that isn't so is passed by, its parts back in the mix                                                                                |
+| `effects` | optional, version 13's, a play's: up to 4 effects its parts share ([decision 197](decisions/197-sends-in-plays.md)), a list, each a map: `name`, up to 40 characters, no other effect's; `audio`, 1 to 3 stages, what the parts send it goes through; `level`, `pan` and `mute`, how it comes back into the mix; one with no stage is passed by                                                                                                                                                  |
+| `main`    | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                                                                                                                                                                                 |
 
 ```yaml
 mix:
   strips:
     - { part: '1:9', level: 0.8 }
+    - part: '1:1'
+      sends: { Echo: 0.4 }
+  effects:
+    - name: Echo
+      audio:
+        - page: '[[processors/seed/tape-echo]]'
+          values: { dry: 0 }
+      level: 0.8
   groups:
     - name: Drum bus
       parts: ['1:9', '2:9']
@@ -436,6 +445,11 @@ mix:
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)) and `.heads/` its cache of the first second of recipes only their whole can give ([decision 121](decisions/121-a-recordings-head-plays-at-once.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list. `.history/` is the one that is the library's own ([decision 176](decisions/176-the-librarys-history-kept-in-history.md)): its history, a JSON line a change or a moment in a file a month (`2026-12.jsonl`), synced with a folder mirror, never read as pages.
+
+## From version 12
+
+`migrateLibrary` writes a library of version 12 as version 13 by its library page alone: no page of version 12 changes.
+Version 13 adds a play's shared effects and what its strips send them; a reader of version 12 writes a play whole from what it reads, so it would drop both, which is why it is a version.
 
 ## From version 11
 

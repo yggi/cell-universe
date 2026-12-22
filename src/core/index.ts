@@ -70,6 +70,7 @@ export * from './perform/live-parts';
 export * from './perform/accompany';
 export * from './perform/mix';
 export * from './perform/mix-groups';
+export * from './perform/mix-effects';
 export * from './perform/voice-split';
 export * from './perform/changes';
 export * from './perform/kept-audition';

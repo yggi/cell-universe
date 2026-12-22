@@ -11,7 +11,7 @@ import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/12';
+export const FORMAT = 'cell-universe/13';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -20,7 +20,7 @@ export const FORMAT = 'cell-universe/12';
  * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with stages set where used (decision 186),
  * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a stage's place on
  * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's stages (`split`, `parts` and `join`,
- * decision 193); `migrateLibrary` writes any as version 12.
+ * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197); `migrateLibrary` writes any as version 13.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -34,6 +34,7 @@ export const FORMATS = [
   'cell-universe/9',
   'cell-universe/10',
   'cell-universe/11',
+  'cell-universe/12',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -1283,7 +1284,7 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      // (version 11's and 12's pages are version 10's: only its library page says so)
+      // (the pages of versions 11 to 13 are version 10's: only its library page says so)
       const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
       const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];

@@ -1,11 +1,12 @@
 // An instrument's or a processor's page used in a play that exists (decision 190 step 5): the slots of the play it fits,
 // and the play with it put in one. An instrument takes a part's voice; a processor of events goes on a part's chain or on
 // every part's; a processor of audio on a part's sound or on the main chain. Nothing here reads the library.
-import { STAGE_MOST, type StageValues } from '../format/play';
+import { EFFECTS_MOST, STAGE_MOST, type StageValues } from '../format/play';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
 import { audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
 import { livePartsOf, withLiveEvents, withLiveParts } from './live-parts';
+import { mixEffectsOf, withEffect, withEffectAudio } from './mix-effects';
 import { mixGroupsOf, withGroupAudio, withMix } from './mix-groups';
 import { eventsOfPart, withEvents } from './rig';
 import { settledSplits } from './voice-split';
@@ -39,11 +40,15 @@ export function slotsFor(subject: PlaySubject, p: Performance, parts: readonly S
   const groups = mixGroupsOf(p)
     .filter((g) => !g.audio.includes(subject.name) && g.audio.length < STAGE_MOST)
     .map((g) => ({ id: `audio:group:${g.name}`, label: `${g.name}, its parts together` }));
+  const effects = mixEffectsOf(p)
+    .filter((e) => !e.audio.includes(subject.name) && e.audio.length < STAGE_MOST)
+    .map((e) => ({ id: `audio:effect:${e.name}`, label: `${e.name}, shared by the parts` }));
+  const shared = mixEffectsOf(p).length < EFFECTS_MOST ? [{ id: 'effect', label: 'A new effect the parts share' }] : [];
   const main = (p.mix?.main ?? []).includes(subject.name) ? [] : [{ id: 'audio:main', label: 'The master, after every part' }];
   const each = voiced
     .filter((x) => !(p.voicings.find((v) => v.part === x.id)?.audio ?? []).includes(subject.name))
     .map((x) => ({ id: `audio:${x.id}`, label: `${x.label}’s sound` }));
-  return [...each, ...groups, ...main];
+  return [...each, ...groups, ...effects, ...shared, ...main];
 }
 
 /** The play with the subject put in a slot of it: last on a chain, or a part's voices replaced by the instrument. */
@@ -61,11 +66,16 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
   }
   if (subject.kind === 'events' && kind === 'events')
     return part === 'every' ? { ...p, events: [...(p.events ?? []), subject.name] } : withEvents(p, part, [...eventsOfPart(p, part), subject.name]);
+  if (subject.kind === 'audio' && kind === 'effect') return withEffect(p, subject.name);
   if (subject.kind === 'audio' && kind === 'audio') {
     if (part === 'main') return withMix(p, { main: [...(p.mix?.main ?? []), subject.name] });
     if (part.startsWith('group:')) {
       const g = mixGroupsOf(p).find((x) => `group:${x.name}` === part);
       return g ? withGroupAudio(p, g.name, [...g.audio, subject.name]) : p;
+    }
+    if (part.startsWith('effect:')) {
+      const e = mixEffectsOf(p).find((x) => `effect:${x.name}` === part);
+      return e ? withEffectAudio(p, e.name, [...e.audio, subject.name]) : p;
     }
     return { ...p, voicings: p.voicings.map((v) => (v.part === part ? { ...v, audio: [...(v.audio ?? []), subject.name] } : v)) };
   }
@@ -94,11 +104,14 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
       if (at === 'main') return withMix(next, { mainValues: set(next.mix?.main ?? [], next.mix?.mainValues) });
       const g = mixGroupsOf(next).find((x) => `group:${x.name}` === at);
       if (g) return withGroupAudio(next, g.name, g.audio, set(g.audio, g.audioValues));
+      const e = mixEffectsOf(next).find((x) => `effect:${x.name}` === at);
+      if (e) return withEffectAudio(next, e.name, e.audio, set(e.audio, e.audioValues));
       return { ...next, voicings: next.voicings.map((v) => (v.part === at ? { ...v, audioValues: set(v.audio ?? [], v.audioValues) } : v)) };
     }
     if (at === 'every') return { ...next, eventValues: set(next.events ?? [], next.eventValues) };
     return { ...next, voicings: next.voicings.map((v) => (v.part === at ? { ...v, eventValues: set(eventsOfPart(next, at), v.eventValues) } : v)) };
   }
+  if (kind === 'effect') return withEffect(p, id, values);
   if (kind === 'events-of')
     return withLiveParts(
       p,

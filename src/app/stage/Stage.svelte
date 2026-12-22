@@ -40,7 +40,14 @@
     anySoloed,
     silentIn,
     stripName,
+    mixEffectsOf,
     mixGroupsOf,
+    renameEffect,
+    sendsOf,
+    withEffectAudio,
+    withEffectStrip,
+    withSend,
+    withoutEffect,
     groupHigh,
     groupsInward,
     partsInGroup,
@@ -445,6 +452,8 @@
     if (to) setLiveParts([...liveParts, livePartOf(from, to, livePartName(liveParts))]);
   }
   const mixGroups = $derived(groupsInward(mixGroupsOf(perf)));
+  /** The effects its parts share by sends (decision 197). */
+  const mixEffects = $derived(mixEffectsOf(perf));
   /** Its audio parts (a recording, this computer's input), each a lane after its score's parts (decision 185 step 7). */
   const audioParts = $derived(audioPartsOf(perf));
   const setAudioParts = (next: readonly AudioPart[]) => set(withAudioParts(perf, next));
@@ -542,7 +551,13 @@
   /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
   let stageControls = $state.raw<Readonly<Record<string, Control[]>>>({});
   const audioNames = $derived([
-    ...new Set([...perf.voicings.flatMap((v) => v.audio ?? []), ...audioParts.flatMap((a) => a.stages), ...mixGroupsOf(perf).flatMap((g) => g.audio), ...(perf.mix?.main ?? [])]),
+    ...new Set([
+      ...perf.voicings.flatMap((v) => v.audio ?? []),
+      ...audioParts.flatMap((a) => a.stages),
+      ...mixGroupsOf(perf).flatMap((g) => g.audio),
+      ...mixEffects.flatMap((e) => e.audio),
+      ...(perf.mix?.main ?? []),
+    ]),
   ]);
   $effect(() => {
     for (const name of audioNames)
@@ -598,6 +613,10 @@
       const g = groupNamed(where.slice(6));
       return { stages: g?.audio ?? [], values: g?.audioValues ?? [] };
     }
+    if (where.startsWith('effect:')) {
+      const e = mixEffects.find((x) => `effect:${x.name}` === where);
+      return { stages: e?.audio ?? [], values: e?.audioValues ?? [] };
+    }
     const v = perf.voicings.find((x) => `part:${x.part}` === where);
     return { stages: v?.audio ?? [], values: v?.audioValues ?? [] };
   };
@@ -639,6 +658,7 @@
       });
     else if (where.startsWith('audio:')) changeAudioPart(where.slice(6), { values: next });
     else if (where.startsWith('group:')) set(withGroupAudio(perf, where.slice(6), stages, next));
+    else if (where.startsWith('effect:')) set(withEffectAudio(perf, where.slice(7), stages, next));
     else
       set({
         ...perf,
@@ -682,6 +702,7 @@
     ...parts.flatMap((p) => [`events:${p.id}`, `part:${p.id}`]),
     ...audioParts.map((a) => `audio:${a.name}`),
     ...mixGroups.map((g) => `group:${g.name}`),
+    ...mixEffects.map((e) => `effect:${e.name}`),
     'main',
   ]);
   /** The stages on the front panel, in the order the play's notes go through them. */
@@ -756,7 +777,9 @@
           ? (partOf(where.slice(7))?.label ?? where.slice(7))
           : where.startsWith('part:')
             ? `${partOf(where.slice(5))?.label ?? where.slice(5)}’s sound`
-            : `${where.slice(6)}’s sound`;
+            : where.startsWith('effect:')
+              ? where.slice(7)
+              : `${where.slice(6)}’s sound`;
   const placeTint = (where: string): string | undefined => {
     const id = where.startsWith('events:') ? where.slice(7) : where.startsWith('part:') ? where.slice(5) : undefined;
     const part = id ? parts.find((p) => p.id === id) : undefined;
@@ -792,6 +815,16 @@
     const g = voiceSplitOf(perf, part);
     return g && zone !== undefined ? takesWords(g, zone, noteName, drumWords) : undefined;
   };
+  // the effects the parts share (decision 197): what each part's strip sends them, where its sound is this computer's
+  const sendsFrom = (name: string) => {
+    const now = new Map(sendsOf(perf, name).map((x) => [x.effect, x.amount]));
+    return mixEffects.map((e) => ({ name: e.name, amount: now.get(e.name) ?? 0 }));
+  };
+  /** A strip's sends and what moves them. */
+  const sendsOn = (name: string) => ({ sends: sendsFrom(name), onsend: (effect: string, x: number) => set(withSend(perf, name, effect, x)) });
+  const sendsProps = (part: ScorePart) => (sendable(part) ? sendsOn(stripName(perf, part.id)) : {});
+  /** Whether a part's sound can be sent on: an instrument of cells' (a device's or this browser's is not taken). */
+  const sendable = (part: ScorePart) => voicesOf(part).some(({ v }) => !!targetOf(v.to)?.cells);
   const audioStrip = (name: string) => perf.mix?.strips.find((x) => x.part === name);
   /** The recordings an audio part may play: a loop's length or more, by title, at most this many listed. */
   const RECORDINGS_LISTED = 200;
@@ -1076,7 +1109,7 @@
     const voicedOnCells = (id: string) => !!targetOf(perf.voicings.find((v) => v.part === id)?.to ?? '')?.cells;
     const slots = whole.slots
       .filter((x) => x.id !== 'over' && (x.id !== 'output' || interfaces.length > 0))
-      .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id.startsWith('audio-of:')))
+      .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id === 'effect' || x.id.startsWith('audio-of:')))
       .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || x.id.startsWith('audio:group:') || voicedOnCells(x.id.slice(6)))
       .map((x) => {
         if (x.id === 'events:every' && (perf.transpose || transposeShown)) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
@@ -1123,14 +1156,21 @@
   }));
   const idOfRow = (row: PickRow) => row.key.slice(row.key.indexOf(':') + 1);
   /** The play with a candidate put in: a group's page as the group it holds, its parts changed here from then on (decision 193). */
-  function withPicked(p: Performance, slot: string, id: string): Performance {
+  function withPicked(p: Performance, slot: string, id: string, wet?: StageValues): Performance {
     const page = pageNamed(id) as ItemPage | undefined;
-    const sound = /^audio(-of)?:/.test(slot) ? soundGroupPicked(id, page) : undefined;
+    const sound = /^(audio(-of)?:|effect$)/.test(slot) ? soundGroupPicked(id, page) : undefined;
     if (sound) return addInSlot(p, slot, CROSSOVER_STAGE, soundGroupValues(sound));
-    if (!/^events:/.test(slot)) return addInSlot(p, slot, id);
+    if (!/^events:/.test(slot)) return addInSlot(p, slot, id, wet);
     const drums = parts.some((x) => `events:${x.id}` === slot && x.drums);
     const group = page?.engine === 'arrange' ? groupOfPage(page.meta) : id === ARRANGE_STAGE ? newGroup(drums) : undefined;
     return group ? addInSlot(p, slot, ARRANGE_STAGE, groupValues(group)) : addInSlot(p, slot, id);
+  }
+  /** A processor's values on a shared effect: a control of it called `dry` at 0, the parts heard dry in the mixer already (decision 197). */
+  async function wetOf(slot: string, id: string): Promise<StageValues | undefined> {
+    if (slot !== 'effect' && !slot.startsWith('audio:effect:')) return undefined;
+    const t = await chainTexts([id]);
+    const controls = 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]);
+    return controls.some((c) => freeKeyOf(c, controls) === 'dry') ? { dry: 0 } : undefined;
   }
   /** What is picked put in its place: a Transpose card shown, a live part made for its input, else added to the play. */
   function putPicked(row: PickRow, place: PickPlace) {
@@ -1147,7 +1187,7 @@
       if (place.id === 'events:every') transposeShown = true;
       else laneTransposed = { ...laneTransposed, [place.id.slice(7)]: true };
     } else if (place.id === 'event-part') addLivePart(id);
-    else set(withPicked(perf, place.id, id));
+    else void wetOf(place.id, id).then((wet) => set(withPicked(perf, place.id, id, wet)));
     picked(row.key, place.id);
   }
   // a candidate heard on an ephemeral stage (the owner's ask, decision 191): a copy of the play with it put in, under a
@@ -1163,7 +1203,7 @@
     if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output' || place.id === 'go') return;
     hearingPick = true;
     try {
-      const copy = withPicked($state.snapshot(perf) as Performance, place.id, id);
+      const copy = withPicked($state.snapshot(perf) as Performance, place.id, id, await wetOf(place.id, id));
       await perform(file, copy, { key: `${key}#pick`, title: `${title}, with ${row.c.title}`, from }, false, played);
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -1575,6 +1615,18 @@
       })),
       mixed: audioLanes,
       main: (perf.mix?.main ?? []).map(stageOf),
+      sends: mixEffects.map((e) => ({
+        name: `effect:${e.name}`,
+        title: e.name,
+        sub: e.audio.map((a, n) => audioTitle(`effect:${e.name}`, n, a)).join(' · '),
+        back: true,
+        rows: columns.flatMap((c) => {
+          const part = partOf(c.id);
+          const name = mixNameOf(c.id);
+          if (name === undefined || (part && !sendable(part))) return [];
+          return [{ label: c.label, colour: c.colour, part: c.id, plain: true, level: sendsFrom(name).find((x) => x.name === e.name)?.amount ?? 0 }];
+        }),
+      })),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
       ...(rendered && ownOutput ? { outputPage: ownOutput } : {}),
     });
@@ -2080,8 +2132,8 @@
           {@const g = r.part.startsWith('group:') ? groupNamed(r.part.slice(6)) : undefined}
           {#if p || a || g}<div class="mixer-strip" style:--part={r.colour}>
               <span class="name">{r.label}</span>
-              {#if p}<MixStrip label={p.label} strip={strip(p)} mixed={mixedHere(p)} {soloed} onchange={(x) => setStrip(p, x)} />
-              {:else if a}<MixStrip label={a.name} strip={audioStrip(a.name)} mixed {soloed} onchange={(x) => set(withStrip(perf, a.name, x))} />
+              {#if p}<MixStrip label={p.label} strip={strip(p)} mixed={mixedHere(p)} {soloed} onchange={(x) => setStrip(p, x)} {...sendsProps(p)} />
+              {:else if a}<MixStrip label={a.name} strip={audioStrip(a.name)} mixed {soloed} onchange={(x) => set(withStrip(perf, a.name, x))} {...sendsOn(a.name)} />
               {:else if g}{@render groupStrip(g)}{/if}
               {@render mixRoute(p ? stripName(perf, p.id) : (a ?? g)!.name, r.label)}
             </div>{/if}
@@ -2590,7 +2642,15 @@
           </span>
           <span class="col mix" class:moved={moved(`mix:${p.id}`)}>
             {#if joined}<span class="strip-name">{p.label}</span>{/if}
-            <MixStrip label={p.label} strip={strip(p)} mixed={!mine.length ? undefined : mixedHere(p)} {soloed} shut={rowsShut.has('mix')} onchange={(x) => setStrip(p, x)} />
+            <MixStrip
+              label={p.label}
+              strip={strip(p)}
+              mixed={!mine.length ? undefined : mixedHere(p)}
+              {soloed}
+              shut={rowsShut.has('mix')}
+              onchange={(x) => setStrip(p, x)}
+              {...sendsProps(p)}
+            />
             {#if joined && mixedHere(p) && !rowsShut.has('mix')}{@render mixRoute(stripName(perf, p.id), p.label)}{/if}
             <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
             {#if liveLevels.key === key}
@@ -2686,7 +2746,7 @@
           </span>
           <span class="col mix">
             {#if joined}<span class="strip-name">{a.name}</span>{/if}
-            <MixStrip label={a.name} strip={st} mixed {soloed} shut={rowsShut.has('mix')} onchange={(x) => set(withStrip(perf, a.name, x))} />
+            <MixStrip label={a.name} strip={st} mixed {soloed} shut={rowsShut.has('mix')} onchange={(x) => set(withStrip(perf, a.name, x))} {...sendsOn(a.name)} />
             {#if joined && !rowsShut.has('mix')}{@render mixRoute(a.name, a.name)}{/if}
           </span>
         </div>
@@ -2804,6 +2864,71 @@
       </span>
     </div>
   {:else if audioLanes}
+    {#if !mini || mixEffects.length}
+      <!-- the effects its parts share (decision 197): what the strips send them, through their processors, back into the mixer -->
+      <div class="effects" role="group" aria-label="Shared effects">
+        <span class="row-label" class:moved={moved('effects')}><Icon name="wave" size="1em" />Effects</span>
+        <span class="mixrow">
+          {#each mixEffects as e (e.name)}
+            {@const own = `effect:${e.name}`}
+            <div class="effect" class:moved={moved(own) || moved(`chain:audio:${own}`)} role="group" aria-label="{e.name}, shared" data-effect={e.name}>
+              <span class="bus-head">
+                <input
+                  class="ghost bus-name"
+                  aria-label="{e.name}: its name"
+                  value={e.name}
+                  size={Math.max(6, e.name.length)}
+                  maxlength="40"
+                  onchange={(ev) => {
+                    const to = ev.currentTarget.value.trim();
+                    // (a name taken already is not kept)
+                    if (!to || mixEffects.some((x) => x.name === to)) ev.currentTarget.value = e.name;
+                    else set(renameEffect(perf, e.name, to));
+                  }}
+                />
+                <button type="button" class="ghost icon" aria-label="Take {e.name} away" title="The effect and what is sent to it" onclick={() => set(withoutEffect(perf, e.name))}>
+                  <Icon name="close" />
+                </button>
+              </span>
+              <span class="bus-chain">
+                {#each e.audio as a, n (a)}
+                  <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
+                    {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
+                    <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="What is sent to {e.name} goes through {audioTitle(own, n, a)}">{audioTitle(own, n, a)}</a>
+                    {@render audioControlsOf(own, n, a, e.name)}
+                    {#if e.audio.length > 1}<button
+                        type="button"
+                        class="ghost icon"
+                        aria-label="Take {audioTitle(own, n, a)} off {e.name}"
+                        onclick={() =>
+                          set(
+                            withEffectAudio(
+                              perf,
+                              e.name,
+                              e.audio.filter((x) => x !== a),
+                            ),
+                          )}
+                      >
+                        <Icon name="close" />
+                      </button>{/if}
+                    {@render stageFace(own, n, e.name)}
+                  </div>
+                {/each}
+                {#if e.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${e.name}: through a processor`, '+ audio')}{/if}
+              </span>
+              <span class="effect-strip">
+                <MixStrip label={e.name} strip={{ part: e.name, ...e }} mixed solos={false} onchange={(x) => set(withEffectStrip(perf, e.name, x))} />
+                {#if audioMeters.of[own]}
+                  <Meter thin value={meterShare(audioMeters.of[own]!.out)} label="{e.name}’s level" text={meterWords(audioMeters.of[own]!.out)} />
+                {/if}
+              </span>
+              {#if !perf.mix?.strips.some((s) => s.sends?.[e.name])}<span class="soft small">nothing sent to it yet: turn a strip’s {e.name} knob</span>{/if}
+            </div>
+          {/each}
+          {@render fieldPlus('effect', 'A new effect the parts share', mixEffects.length ? '+ effect' : 'no shared effect · + effect')}
+        </span>
+      </div>
+    {/if}
     <!-- past the mixer (decision 184): its main chain, out where this computer plays -->
     <div class="master" role="group" aria-label="Master">
       <span class="row-label"><Icon name="wave" size="1em" />Master</span>
@@ -3602,7 +3727,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .master {
+  .master,
+  .effects {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 0.8rem;
@@ -3611,9 +3737,32 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }
-  .master .row-label {
+  .master .row-label,
+  .effects .row-label {
     width: 6.5rem;
     padding: 0;
+  }
+  .effect {
+    display: grid;
+    grid-template: 'head head' auto 'strip chain' auto / auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.3rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    --part: var(--soft);
+  }
+  .effect .bus-chain {
+    grid-area: chain;
+  }
+  .effect .bus-head,
+  .effect > .soft {
+    grid-column: 1 / -1;
+  }
+  .effect-strip {
+    grid-area: strip;
+    display: grid;
+    gap: 0.3rem;
   }
   .mixrow {
     display: inline-flex;

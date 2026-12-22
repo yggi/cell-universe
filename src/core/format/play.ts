@@ -12,6 +12,9 @@ const HOST = 'computer';
 
 /** At most, a chain's event processors and its audio processors, a setup's main chain's (decisions 180, 183). */
 export const STAGE_MOST = 3;
+/** The most effects a play's parts share (decision 197), and the most characters the name of one, or of a group, has. */
+export const EFFECTS_MOST = 4;
+export const CHAIN_NAME_MOST = 40;
 
 /**
  * A stage named by an engine of this computer's rather than a page (decision 186): `engine:transpose`. A chain's stages
@@ -93,6 +96,8 @@ export interface Strip {
   readonly pan?: number;
   readonly mute?: boolean;
   readonly solo?: boolean;
+  /** How much of it goes to each effect the parts share, by the effect's name, over 0 to 1, after the strip (decision 197); one not named, none. */
+  readonly sends?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -112,6 +117,20 @@ export interface MixGroup {
   readonly audioValues?: readonly (StageValues | undefined)[];
 }
 
+/**
+ * An effect the parts share (decision 197): what their strips send it, through its processors of audio, then its own
+ * level and pan, into the play's mixer beside them.
+ */
+export interface MixEffect {
+  /** Its name, no other effect's: what a strip's `sends` call it by. */
+  readonly name: string;
+  readonly audio: readonly string[];
+  readonly audioValues?: readonly (StageValues | undefined)[];
+  readonly level?: number;
+  readonly pan?: number;
+  readonly mute?: boolean;
+}
+
 export interface PlayMix {
   readonly strips: readonly Strip[];
   readonly main: readonly string[];
@@ -119,6 +138,8 @@ export interface PlayMix {
   readonly mainValues?: readonly (StageValues | undefined)[];
   /** Its parts mixed in groups of their own (decision 193 step 5); absent, none. */
   readonly groups?: readonly MixGroup[];
+  /** The effects its parts share by sends (decision 197); absent, none. */
+  readonly effects?: readonly MixEffect[];
 }
 
 type Linked = (text: string) => string | undefined;
@@ -417,13 +438,28 @@ export function soundGroups(given: readonly MixGroup[]): MixGroup[] {
   }
 }
 
-/** A mix as written: strips that can be read, its groups of parts, and a main chain of up to three; none, none. */
+/** Effects that hold: each named once, with a processor at least, `EFFECTS_MOST` at most; the others passed by. */
+export const soundEffects = (given: readonly MixEffect[]): MixEffect[] =>
+  given.filter((e, i) => e.audio.length > 0 && given.findIndex((x) => x.name === e.name) === i).slice(0, EFFECTS_MOST);
+
+/** Strips whose sends are to effects there are, each over 0 to 1; a strip's with none left out. */
+export const soundSends = (strips: readonly Strip[], effects: readonly MixEffect[]): Strip[] =>
+  strips.map(({ sends, ...s }) => {
+    const kept = Object.entries(sends ?? {}).flatMap(([name, x]) => {
+      const amount = Math.round(Math.min(1, x) * 1000) / 1000;
+      return amount > 0 && effects.some((e) => e.name === name) ? [[name, amount] as const] : [];
+    });
+    return kept.length ? { ...s, sends: Object.fromEntries(kept) } : s;
+  });
+
+/** A mix as written: strips that can be read, its groups of parts, the effects they share, and a main chain of up to three; none, none. */
 export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
   if (!isMap(v)) return undefined;
   const strips: Strip[] = [];
   for (const s of Array.isArray(v.strips) ? v.strips : []) {
     if (!isMap(s) || typeof s.part !== 'string' || !s.part || strips.some((x) => x.part === s.part)) continue;
-    strips.push({ part: s.part, ...stripSet(s) });
+    const sends = Object.entries(isMap(s.sends) ? s.sends : {}).filter((x): x is [string, number] => typeof x[1] === 'number' && Number.isFinite(x[1]));
+    strips.push({ part: s.part, ...stripSet(s), ...(sends.length ? { sends: Object.fromEntries(sends) } : {}) });
   }
   const groups = soundGroups(
     (Array.isArray(v.groups) ? v.groups : []).flatMap((g): MixGroup[] => {
@@ -433,14 +469,28 @@ export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
       return [{ name: g.name.trim(), parts, ...stripSet(g), audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) }];
     }),
   );
+  const effects = soundEffects(
+    (Array.isArray(v.effects) ? v.effects : []).flatMap((e): MixEffect[] => {
+      if (!isMap(e) || typeof e.name !== 'string' || !e.name.trim()) return [];
+      const audio = stagesOf(e.audio, linked);
+      const { solo: _, ...set } = stripSet(e);
+      return [{ name: e.name.trim(), ...set, audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) }];
+    }),
+  );
   const main = stagesOf(v.main, linked);
-  return strips.length || groups.length || main.stages.length
-    ? { strips, main: main.stages, ...(main.values ? { mainValues: main.values } : {}), ...(groups.length ? { groups } : {}) }
+  return strips.length || groups.length || effects.length || main.stages.length
+    ? {
+        strips: soundSends(strips, effects),
+        main: main.stages,
+        ...(main.values ? { mainValues: main.values } : {}),
+        ...(groups.length ? { groups } : {}),
+        ...(effects.length ? { effects } : {}),
+      }
     : undefined;
 }
 
-/** Whether a mix says anything: a strip, a group, or a main chain. */
-export const mixSays = (m: PlayMix | undefined): m is PlayMix => !!m && (m.strips.length > 0 || m.main.length > 0 || !!m.groups?.length);
+/** Whether a mix says anything: a strip, a group, an effect, or a main chain. */
+export const mixSays = (m: PlayMix | undefined): m is PlayMix => !!m && (m.strips.length > 0 || m.main.length > 0 || !!m.groups?.length || !!m.effects?.length);
 
 const end = (n: string) => (n === HOST ? HOST : linkTo(n));
 const channelYaml = (c: number | readonly number[]): YamlValue => (typeof c === 'number' ? c : [...c]);
@@ -484,7 +534,7 @@ export function partYaml(p: PlayPart): { [key: string]: YamlValue } {
 
 export function mixYaml(m: PlayMix): { [key: string]: YamlValue } {
   return {
-    ...(m.strips.length ? { strips: m.strips.map((s) => ({ ...s })) } : {}),
+    ...(m.strips.length ? { strips: m.strips.map(({ sends, ...s }) => ({ ...s, ...(sends ? { sends: { ...sends } } : {}) })) } : {}),
     ...(m.groups?.length
       ? {
           groups: m.groups.map(({ name, parts, audio, audioValues, ...set }) => ({
@@ -495,6 +545,7 @@ export function mixYaml(m: PlayMix): { [key: string]: YamlValue } {
           })),
         }
       : {}),
+    ...(m.effects?.length ? { effects: m.effects.map(({ name, audio, audioValues, ...set }) => ({ name, audio: stagesYaml(audio, audioValues), ...set })) } : {}),
     ...(m.main.length ? { main: stagesYaml(m.main, m.mainValues) } : {}),
   };
 }

@@ -13,7 +13,7 @@ export const stripName = (p: Performance, part: string): string => p.names?.[par
 export const stripOf = (p: Performance, part: string): Strip | undefined => p.mix?.strips.find((s) => s.part === stripName(p, part));
 
 /** Whether a strip leaves its part as played: level 1, the middle, heard. */
-const plain = (s: Strip): boolean => (s.level ?? 1) === 1 && (s.pan ?? 0) === 0 && !s.mute && !s.solo;
+const plain = (s: Strip): boolean => (s.level ?? 1) === 1 && (s.pan ?? 0) === 0 && !s.mute && !s.solo && !s.sends;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -57,12 +57,14 @@ export function withStrip(p: Performance, part: string, change: Partial<Omit<Str
   const next: Strip = { ...was, ...change, part: name };
   const level = Math.round(clamp(next.level ?? 1, 0, 1) * 1000) / 1000;
   const pan = Math.round(clamp(next.pan ?? 0, -1, 1) * 1000) / 1000;
+  const sends = Object.entries(next.sends ?? {}).filter(([, x]) => x > 0);
   const tidy: Strip = {
     part: name,
     ...(level !== 1 ? { level } : {}),
     ...(pan ? { pan } : {}),
     ...(next.mute ? { mute: true } : {}),
     ...(next.solo ? { solo: true } : {}),
+    ...(sends.length ? { sends: Object.fromEntries(sends) } : {}),
   };
   const strips = [...(p.mix?.strips ?? []).filter((s) => s.part !== name), ...(plain(tidy) ? [] : [tidy])];
   return withMix(p, { strips });

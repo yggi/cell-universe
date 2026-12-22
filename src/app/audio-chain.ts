@@ -286,6 +286,48 @@ async function playSplit(context: AudioContext, stage: Extract<ChainStage, { gro
   };
 }
 
+/** An effect a part sends to (decision 197): where it plays in, and the seconds what it plays adds before the mixer. */
+export interface SendInto {
+  readonly name: string;
+  readonly head: AudioNode;
+  readonly latency: number;
+  readonly amount: number;
+}
+
+/** A part's sends as it plays: opened at a second, moved, taken off. */
+export interface PlayedSends {
+  /** Each opened from `start`, what it takes held back by `early` less what its effect adds, so both are heard together. */
+  open(start: number, early: number): void;
+  /** What each effect gets now, by its name; one not named, none. */
+  move(amounts: Readonly<Record<string, number>>): void;
+  close(): void;
+}
+
+/** What a node plays sent on to effects as well, each its amount: silent till opened. */
+export function playSends(context: AudioContext, from: AudioNode, sends: readonly SendInto[]): PlayedSends {
+  const taps = sends.map(({ name, head, latency, amount }) => {
+    const hold = context.createDelay(LANE_HOLD_MOST);
+    const gate = context.createGain();
+    gate.gain.value = 0;
+    const level = context.createGain();
+    level.gain.value = amount;
+    from.connect(hold).connect(gate).connect(level).connect(head);
+    return { name, latency, hold, gate, level };
+  });
+  return {
+    open(start, early) {
+      for (const t of taps) {
+        t.hold.delayTime.value = Math.max(0, Math.min(LANE_HOLD_MOST, early - t.latency));
+        t.gate.gain.setValueAtTime(1, Math.max(context.currentTime, start - t.latency));
+      }
+    },
+    move(amounts) {
+      for (const t of taps) t.level.gain.setTargetAtTime(amounts[t.name] ?? 0, context.currentTime, STRIP_GLIDE);
+    },
+    close: () => taps.forEach((t) => (from.disconnect(t.hold), t.level.disconnect())),
+  };
+}
+
 /** A part with processors of audio, played on its own: its instrument's piece, its chain, held back to be heard with the rest. */
 export interface Lane {
   /** The context's second its piece's first frame is heard at, out of its chain, before it is held back. */
@@ -294,6 +336,8 @@ export interface Lane {
   readonly piece: LivePiece;
   /** Lays it on the play's start: what its piece plays at a second is heard when the play's piece plays that second. */
   align(start: number): boolean;
+  /** What it sends to the effects it shares (decision 197). */
+  readonly sends: PlayedSends;
   readonly chain: PlayedChain;
   close(): void;
 }
@@ -309,6 +353,8 @@ export async function laneOf(
     readonly values?: readonly (StageValues | undefined)[];
     /** The seconds what it plays into adds before the mixer (its group's processors, decision 193): held back by as much less. */
     readonly after?: number;
+    /** The effects it sends to, tapped past its processors. */
+    readonly sends?: readonly SendInto[];
   },
 ): Promise<Lane> {
   const { context } = ask;
@@ -319,11 +365,15 @@ export async function laneOf(
   const hold = context.createDelay(LANE_HOLD_MOST);
   hold.connect(gate);
   gate.connect(ask.into);
-  const chain = await playChain(context, texts.stages, hold, undefined, ask.values);
+  const out = context.createGain();
+  out.connect(hold);
+  const chain = await playChain(context, texts.stages, out, undefined, ask.values);
+  const sends = playSends(context, out, ask.sends ?? []);
   let piece: LivePiece;
   try {
     piece = await playLive({ ...ask, destination: chain.head });
   } catch (e) {
+    sends.close();
     chain.close();
     throw e;
   }
@@ -336,11 +386,14 @@ export async function laneOf(
       // (it began after the play's piece: nothing to hold it back by; heard as it is, late)
       hold.delayTime.value = Math.max(0, Math.min(LANE_HOLD_MOST, by));
       gate.gain.setValueAtTime(1, Math.max(context.currentTime, start));
+      sends.open(start, by + (ask.after ?? 0));
       return by >= 0 && by <= LANE_HOLD_MOST;
     },
     chain,
+    sends,
     close() {
       piece.close();
+      sends.close();
       chain.close();
       gate.disconnect();
     },

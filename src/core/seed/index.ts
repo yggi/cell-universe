@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 23;
+export const SEED_VERSION = 24;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -207,14 +207,33 @@ export const SEED_AUDIO_PROCESSORS: readonly SeedCellsProcessor[] = [
     text: [
       '&lapNote label="A loop of tape as long as a beat: what the input plays is recorded, read back a lap later, and recorded over less than wholly, so it comes round again, quieter and darker each lap." about=&tape',
       '&in s=input(in) label="the input"',
-      '&dry [&in]',
+      '&feed [&in]',
       '&time step=free(150bpm, 40..600) 0 label="time: a repeat a beat at this tempo"',
-      '&tape write=&dry length=&time erase=free(.5, .1..1) tone=4500 drive=.3 hiss=.002 label="the tape: erase, how much of each lap is wiped"',
+      '&tape write=&feed length=&time erase=free(.5, .1..1) tone=4500 drive=.3 hiss=.002 label="the tape: erase, how much of each lap is wiped"',
       '&back read=&tape at=&time wander=.0005 wanderhz=.7 label="the head, a lap behind"',
-      '&out map=sample [&in, &back * free(.5, 0..1)]',
+      // (a voice of its own on the same input: a level on &in is &in's wherever it is read, the tape's too)
+      '&direct s=input(in) label="the input again, as it is heard"',
+      '&dry [&direct * free(1, 0..1)]',
+      '&out map=sample [&dry, &back * free(.5, 0..1)]',
     ].join('\n'),
     about:
-      'A tape echo over what an audio input plays, written in cells: a loop of tape a beat long (`time`, 40 to 600 bpm), its head a lap behind the write head, each lap wiped by `erase` (.1 leaves many repeats, 1 one), darkened and saturated as tape is, and the echo mixed under the input (`out`). All three move as it plays.',
+      'A tape echo over what an audio input plays, written in cells: a loop of tape a beat long (`time`, 40 to 600 bpm), its head a lap behind the write head, each lap wiped by `erase` (.1 leaves many repeats, 1 one), darkened and saturated as tape is, and the echo mixed under the input (`out`). The input itself is `dry`: 0 where the echo is an effect several parts share, so it brings back the echo alone. All four move as it plays.',
+  },
+  {
+    slug: 'reverb',
+    title: 'Reverb',
+    tags: ['effect', 'reverb', 'cells'],
+    text: [
+      '&tone free(6000, 500..18000) label="tone: how bright the room is"',
+      '&in s=input(in) room=free(.5, 0..1) lpf=&tone label="the input into the room"',
+      // (cells' room lets its input through: the same sound taken off again leaves the room alone, `dry` the input as it is heard)
+      '&less s=input(in) lpf=&tone label="what the room let through, taken off again"',
+      '&direct s=input(in) label="the input, as it is heard"',
+      '&dry [&direct * free(1, 0..1)]',
+      '&out map=sample [&in, &less * -1, &dry]',
+    ].join('\n'),
+    about:
+      'A reverb over what an audio input plays, written in cells: cells’ room (some 3 s long), how much of it (`in`) and how bright (`tone`, 500 to 18000 Hz), under the input. The input itself is `dry`: 0 where the reverb is an effect several parts share, so it brings back the room alone. All three move as it plays.',
   },
   {
     slug: 'filter',
