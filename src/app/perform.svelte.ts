@@ -11,10 +11,12 @@ import {
   crossingsOf,
   groupsAround,
   groupsInward,
+  mixEffectsOf,
   mixGroupsOf,
   mixShape,
   mixed,
   notesForVoice,
+  sendsOf,
   stripName,
   WITH_SETUP_TAG,
   forVoice,
@@ -48,7 +50,7 @@ import {
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
-import { chainPlaying, chainTexts, laneOf, playChain, type Lane } from './audio-chain';
+import { chainPlaying, chainTexts, laneOf, playChain, type Lane, type PlayedSends, type SendInto } from './audio-chain';
 import { startAudioParts, startGroup, type AudioParts, type MixInto, type PlayedGroup } from './audio-parts.svelte';
 import { heardOn } from './play-outputs';
 import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
@@ -1069,7 +1071,9 @@ export async function perform(
     const apart: number[][] = [];
     const sharing = new Map<string, number[]>();
     cellsVoices.of.forEach((vi, i) => {
-      const g = groupOfVoice(vi);
+      const name = stripName(p, p.voicings[vi]!.part);
+      // (a part that sends to an effect too, its voices together: what it sends is taken off its own, decision 197)
+      const g = sendsOf(p, name).length ? `part:${name}` : groupOfVoice(vi) && `group:${groupOfVoice(vi)}`;
       if (audioStagesOf(p.voicings[vi]).length) return void apart.push([i]);
       if (g === undefined) return;
       const on = sharing.get(g);
@@ -1081,6 +1085,8 @@ export async function perform(
     const laneAt = apart.flat();
     const past = p.voicings.some((_, vi) => !cellsVoices.of.includes(vi) && groupsAround(groups, stripName(p, p.voicings[vi]!.part)).some((g) => g.audio.length));
     if (past) notify('A group’s processors are heard on its instruments of cells and its audio parts: what a device or this browser plays passes them by.', 'warn');
+    if (p.voicings.some((v, vi) => !cellsVoices.of.includes(vi) && sendsOf(p, stripName(p, v.part)).length))
+      notify('A shared effect is heard on instruments of cells and audio parts: what a device or this browser plays is not sent to it.', 'warn');
     const unchained = p.voicings.filter((v, vi) => audioStagesOf(v).length && !cellsVoices.of.includes(vi));
     if (unchained.length) notify('A part’s processors of audio are heard after an instrument of cells alone: on a device or this browser it plays without them.', 'warn');
     const liveVoices: CellsVoicing = laneAt.length
@@ -1116,6 +1122,30 @@ export async function perform(
         into = played.head;
       }
     }
+    // the effects its parts share (decision 197), each into the mixer beside them
+    const shared = new Map<string, PlayedGroup>();
+    for (const effect of mixEffectsOf(p)) {
+      // (one no part sends to isn't started)
+      if (!p.mix?.strips.some((s) => s.sends?.[effect.name])) continue;
+      const at = effect.audio.flatMap((a, n) => (isAudioStage(a) ? [n] : []));
+      const texts = await chainTexts(
+        at.map((n) => effect.audio[n]!),
+        at.map((n) => effect.audioValues?.[n]),
+      );
+      if ('why' in texts) {
+        notify(`${effect.name} is not heard: ${texts.why}`, 'warn');
+        continue;
+      }
+      const e = await startGroup({ context, group: effect, shared: true, into: { head: into, latency: 0 }, warn: (w) => notify(w, 'warn') });
+      shared.set(effect.name, e);
+      handed.push(() => e.close());
+      if (playback.preparing !== said.key) return;
+    }
+    const sendsInto = (name: string): SendInto[] =>
+      sendsOf(p, name).flatMap(({ effect, amount }) => {
+        const e = shared.get(effect);
+        return e ? [{ name: effect, head: e.head, latency: e.latency, amount }] : [];
+      });
     // its groups, the outermost first, each into the one it stands in
     const played = new Map<string, PlayedGroup>();
     const goes = (name: string): MixInto => played.get(groupsAround(groups, name)[0]?.name ?? '') ?? { head: into, latency: 0 };
@@ -1128,6 +1158,7 @@ export async function perform(
     // its parts with processors of audio, each on its own shell into its chain, started first so they can be held back to it
     const beside: Beside[] = [];
     const lanes: Lane[] = [];
+    const sending: { readonly name: string; readonly sends: PlayedSends }[] = [];
     const laneName = (vi: number) => scorePartsOf(file).find((x) => x.id === p.voicings[vi]?.part)?.label ?? 'A part';
     for (const mine of apart) {
       const of = mine.map((i) => cellsVoices.of[i]!);
@@ -1150,10 +1181,12 @@ export async function perform(
           voices: true,
           into: to.head,
           after: to.latency,
+          sends: sendsInto(stripName(p, v.part)),
           audio: audioStagesOf(v),
           values: (v.audio ?? []).flatMap((a, n) => (isAudioStage(a) ? [v.audioValues?.[n]] : [])),
         });
         lanes.push(lane);
+        sending.push({ name: stripName(p, v.part), sends: lane.sends });
         loaded.set(lane.piece, r.text);
         beside.push({
           piece: lane.piece,
@@ -1178,6 +1211,7 @@ export async function perform(
       const started = await startAudioParts({
         context,
         into: goes,
+        sends: sendsInto,
         parts: audioParts,
         performance: p,
         from,
@@ -1331,7 +1365,8 @@ export async function perform(
     // its live parts (this computer's keys, a device's) through their chains while it plays (decision 184)
     // (its parts' chains and its main chain stop with it; with no piece of its own, its parts' chains laid on the latest of them)
     if (!it && (lanes.length || sounding)) {
-      const last = Math.max(context.currentTime + 0.1, ...lanes.map((l) => l.heard));
+      const late = Math.max(0, ...[...shared.values()].map((e) => e.latency)); // (time for what an effect adds, decision 197)
+      const last = Math.max(context.currentTime + 0.1, ...lanes.map((l) => l.heard)) + late;
       lanes.forEach((l) => l.align(last));
       sounding?.align(last);
     }
@@ -1344,6 +1379,8 @@ export async function perform(
       remix: (q: Performance) => {
         if (sounding && !sounding.remix(q)) return false;
         played.forEach((g) => g.remix(q));
+        shared.forEach((e) => e.remix(q));
+        for (const x of sending) x.sends.move(Object.fromEntries(sendsOf(q, x.name).map((y) => [y.effect, y.amount])));
         return true;
       },
     };

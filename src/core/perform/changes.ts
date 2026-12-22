@@ -2,6 +2,7 @@
 // a marker where it stands, so a change is seen where it is made and not only in the bar that offers Keep and Revert.
 import type { MixGroup, StageValues } from '../format/play';
 import { stripOf } from './mix';
+import { mixEffectsOf } from './mix-effects';
 import { mixGroupsOf } from './mix-groups';
 import type { Performance, Voicing } from './performance';
 import { eventsOfVoicing } from './rig';
@@ -14,6 +15,7 @@ import { eventsOfVoicing } from './rig';
  * `events:<part>:<name>`, `events:play:<name>`, `audio:<part>:<name>`, `main:<name>` (a stage added or its values moved),
  * `chain:<where>` (a stage taken off the chain at `events:<part>`, `events:play`, `audio:<part>` or `main`),
  * `mix:<part>` (its strip moved), `split:<part>` (its notes split over its voices otherwise),
+ * `effect:<name>` (an effect the parts share new, or its strip other than it was), `effects` (one taken away),
  * `group:<name>` (a group of parts new, or its strip or its parts other than they were), `groups` (one taken away).
  */
 export function stageChanges(now: Performance, was: Performance): Set<string> {
@@ -56,6 +58,12 @@ export function stageChanges(now: Performance, was: Performance): Set<string> {
     chain(`audio:group:${g.name}`, g.audio, g.audioValues ?? [], b?.audio ?? [], b?.audioValues ?? []);
   }
   if (mixGroupsOf(was).some((g) => !mixGroupsOf(now).some((x) => x.name === g.name))) out.add('groups');
+  for (const e of mixEffectsOf(now)) {
+    const b = mixEffectsOf(was).find((x) => x.name === e.name);
+    if (!b || !same([e.level, e.pan, e.mute], [b.level, b.pan, b.mute])) out.add(`effect:${e.name}`);
+    chain(`audio:effect:${e.name}`, e.audio, e.audioValues ?? [], b?.audio ?? [], b?.audioValues ?? []);
+  }
+  if (mixEffectsOf(was).some((e) => !mixEffectsOf(now).some((x) => x.name === e.name))) out.add('effects');
   chain('events:play', now.events ?? [], now.eventValues ?? [], was.events ?? [], was.eventValues ?? []);
   chain('main', now.mix?.main ?? [], now.mix?.mainValues ?? [], was.mix?.main ?? [], was.mix?.mainValues ?? []);
   return out;

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A part's strip on the Mixer (decision 193): its level a fader standing, its pan a knob beside it, muted, soloed. One
-  // for the stage's table and for the Mixer's face on its graph, the part's colour its own (--part).
+  // for the stage's table and for the Mixer's face on its graph, the part's colour its own (--part). Under them a small
+  // knob an effect the parts share, how much of the part goes to it (decision 197).
   import { Fader, Knob } from '@yggi/cell-ui/ui';
   import type { Strip } from '../../core/format/play';
 
@@ -9,7 +10,10 @@
     strip,
     mixed,
     soloed = false,
+    solos = true,
     shut = false,
+    sends = [],
+    onsend,
     onchange,
   }: {
     label: string;
@@ -18,8 +22,13 @@
     mixed?: boolean | undefined;
     /** Whether any part is soloed: one that isn't is quiet then. */
     soloed?: boolean;
+    /** Whether it can be soloed: a shared effect can't, it is heard with whichever part is. */
+    solos?: boolean;
     /** Shut to its summary: its level in words, no fader or knob. */
     shut?: boolean;
+    /** The effects it may send to, by name, and how much it does, 0 to 1. */
+    sends?: readonly { readonly name: string; readonly amount: number }[];
+    onsend?: ((effect: string, amount: number) => void) | undefined;
     onchange: (change: Partial<Omit<Strip, 'part'>>) => void;
   } = $props();
 
@@ -54,18 +63,35 @@
     >
       M
     </button>
-    <button
-      type="button"
-      class="ghost small"
-      class:quiet={soloed && !strip?.solo}
-      aria-pressed={!!strip?.solo}
-      aria-label="Solo {label}"
-      title="Solo: only the soloed parts heard"
-      onclick={() => onchange({ solo: !strip?.solo })}
-    >
-      S
-    </button>
+    {#if solos}<button
+        type="button"
+        class="ghost small"
+        class:quiet={soloed && !strip?.solo}
+        aria-pressed={!!strip?.solo}
+        aria-label="Solo {label}"
+        title="Solo: only the soloed parts heard"
+        onclick={() => onchange({ solo: !strip?.solo })}
+      >
+        S
+      </button>{/if}
   </span>
+  {#if mixed && !shut && sends.length}
+    <span class="sends" role="group" aria-label="{label}: its sends">
+      {#each sends as s (s.name)}
+        <span class="send" title="{label} to {s.name}, after its strip">
+          <Knob
+            value={s.amount}
+            rest={0}
+            tint="var(--part)"
+            label="{label}: to {s.name}"
+            readout="{Math.round(s.amount * 100)} %"
+            onmove={(x) => onsend?.(s.name, Math.round(clamp01(x) * 100) / 100)}
+          />
+          <span class="to">{s.name}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
 </span>
 
 <style>
@@ -104,6 +130,26 @@
   }
   .ms button[aria-pressed='true'] {
     background: color-mix(in srgb, var(--part) 30%, var(--raise));
+  }
+  .sends {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    --cell-ui-unit: 1.5rem;
+  }
+  .send {
+    display: grid;
+    justify-items: center;
+    max-width: 4rem;
+  }
+  .to {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
+    color: var(--soft);
   }
   .ms .quiet {
     opacity: 0.5;

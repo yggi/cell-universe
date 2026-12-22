@@ -36,7 +36,7 @@ describe('an instrument or a processor used in a play (decision 190 step 5)', ()
   });
   it('offers a processor of audio each part not through it already and the master', () => {
     const s = { kind: 'audio', name: 'echo' } as const;
-    expect(slotsFor(s, play, parts).map((x) => x.id)).toEqual(['audio:1:9', 'audio:main']);
+    expect(slotsFor(s, play, parts).map((x) => x.id)).toEqual(['audio:1:9', 'effect', 'audio:main']);
     expect(putInSlot(play, 'audio:main', s).mix?.main).toEqual(['echo']);
     expect(putInSlot(play, 'audio:1:9', s).voicings.find((v) => v.part === '1:9')?.audio).toEqual(['echo']);
   });

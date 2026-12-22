@@ -215,3 +215,25 @@ describe('parts in a group on the graph (decision 193 step 5)', () => {
     expect(pathOf(g, 'bass').nodes.has('bus-group:Drums')).toBe(false);
   });
 });
+describe('effects the parts share on the graph (decision 197)', () => {
+  const g = (main: readonly { name: string; title: string }[], back = true) =>
+    stageGraphOf({
+      every: [],
+      parts: [part('kick'), part('bass')],
+      mixed: true,
+      main,
+      sends: [{ name: 'effect:Echo', title: 'Echo', back, rows: [{ label: 'kick', colour: 'c', part: 'kick', level: 0.4 }] }],
+    });
+  it('stand between the mixer and what they come back into: the main chain, or the output', () => {
+    const chained = g([{ name: 'limit', title: 'Limiter' }]);
+    const at = (id: string) => chained.nodes.find((n) => n.id === id)!;
+    expect(at('mix').x < at('send-0').x && at('send-0').x < at('main-0').x).toBe(true);
+    expect(chained.wires.filter((w) => w.from === 'send-0').map((w) => w.to)).toEqual(['main-0']);
+    const bare = g([]);
+    expect(bare.wires.filter((w) => w.from === 'send-0').map((w) => w.to)).toEqual(['out']);
+    expect(bare.wires.some((w) => w.from === 'mix' && w.to === 'out')).toBe(true);
+  });
+  it('are drawn with no way back where it isn’t known, as a device’s are', () => {
+    expect(g([], false).wires.some((w) => w.from === 'send-0')).toBe(false);
+  });
+});

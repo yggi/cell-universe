@@ -1,6 +1,7 @@
 import { compileSource, createPlayer } from '@yggi/cells';
 import { controlsOf } from '@yggi/cells/edit';
 import { describe, expect, it } from 'vitest';
+import { freeKeyOf } from '../perform/face';
 import { AUDIO_INPUT, takesInput } from './audio';
 import { SEED_AUDIO_PROCESSORS } from '../seed';
 
@@ -32,7 +33,7 @@ describe('a processor of audio written in cells (decision 180)', () => {
   });
 
   const echo = SEED_AUDIO_PROCESSORS.find((p) => p.slug === 'tape-echo')!;
-  it('the seed’s tape echo compiles with no diagnostic, over the input, its three controls moved live', () => {
+  it('the seed’s tape echo compiles with no diagnostic, over the input, its four controls moved live', () => {
     const r = compileSource(echo.text);
     expect(r.diagnostics.map((d) => d.message)).toEqual([]);
     expect(takesInput(echo.text)).toBe(true);
@@ -40,7 +41,20 @@ describe('a processor of audio written in cells (decision 180)', () => {
       [expect.any(String), true],
       [expect.any(String), true],
       [expect.any(String), true],
+      [expect.any(String), true],
     ]);
+  });
+  it('the tape echo with its `dry` at 0 brings back the echo alone, as a shared effect does (decision 197)', () => {
+    const controls = controlsOf(compileSource(echo.text), echo.text);
+    const dry = controls.find((c) => freeKeyOf(c, controls) === 'dry')!;
+    const wet = heard(echo.text, [[dry.index, 0]]);
+    const both = heard(echo.text);
+    expect(both.has(0.1)).toBe(true);
+    expect(wet.has(0.1)).toBe(false);
+    // (what comes back is what came back with the input beside it, to the sample's level)
+    both.delete(0.1);
+    expect(wet.size).toBeGreaterThan(3);
+    expect([...wet]).toEqual([...both]);
   });
   it('the tape echo repeats a click each lap of its loop, 0.4 s at 150 bpm, each repeat quieter; a lap of 0.6 s at 100 bpm, set live', () => {
     // (a repeat's start: the first of a run of windows, the head's wander moving it a window either way)

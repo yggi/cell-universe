@@ -5,7 +5,7 @@
  * mix the group stood in. Pure.
  */
 import { CROSSOVER_STAGE, soundGroupOf, splitShape } from '../audio/crossover';
-import { LAYERS_DEEP, LAYERS_MOST, mixSays, soundGroups, type MixGroup, type PlayMix, type StageValues } from '../format/play';
+import { CHAIN_NAME_MOST, LAYERS_DEEP, LAYERS_MOST, mixSays, soundEffects, soundGroups, soundSends, type MixGroup, type PlayMix, type StageValues } from '../format/play';
 import type { Performance } from './performance';
 
 export const mixGroupsOf = (p: Performance): readonly MixGroup[] => p.mix?.groups ?? [];
@@ -34,8 +34,17 @@ export const groupsInward = (groups: readonly MixGroup[]): MixGroup[] => [...gro
 /** The performance with its mix set, its other settings kept; a mix that says nothing left out. */
 export function withMix(p: Performance, change: Partial<PlayMix>): Performance {
   const { mix: was, ...rest } = p;
-  const { groups, mainValues, ...mix } = { strips: [], main: [], ...was, ...change };
-  const next: PlayMix = { ...mix, ...(mainValues?.some((x) => x) ? { mainValues } : {}), ...(groups?.length ? { groups } : {}) };
+  const { groups, effects: given, mainValues, ...mix } = { strips: [], main: [], ...was, ...change };
+  // (what a strip sends to an effect that is gone goes with it, and the strip where that was all it said)
+  const effects = soundEffects(given ?? []);
+  const strips = soundSends(mix.strips, effects).filter((s, i) => !mix.strips[i]!.sends || Object.keys(s).length > 1);
+  const next: PlayMix = {
+    ...mix,
+    strips,
+    ...(mainValues?.some((x) => x) ? { mainValues } : {}),
+    ...(groups?.length ? { groups } : {}),
+    ...(effects.length ? { effects } : {}),
+  };
   return mixSays(next) ? { ...rest, mix: next } : rest;
 }
 
@@ -133,7 +142,7 @@ export const withGroupAudio = (p: Performance, name: string, audio: readonly str
 
 /** A group called otherwise; as it was where the name is another's or none. */
 export function renameGroup(p: Performance, from: string, to: string, names: readonly string[]): Performance {
-  const name = to.trim().slice(0, 40);
+  const name = to.trim().slice(0, CHAIN_NAME_MOST);
   if (!name || name === from || names.includes(name) || mixGroupsOf(p).some((g) => g.name === name)) return p;
   return withGroups(
     p,
@@ -172,10 +181,14 @@ export function groupedOrder<T>(all: readonly T[], nameOf: (x: T) => string | un
 
 /**
  * What a change of mix must match to be heard on what plays rather than played again: the groups' parts and processors,
- * the main chain's. What each processor is set to is not in it: that is moved on it as it plays.
+ * the shared effects' and which parts send to each, the main chain's. What each processor is set to is not in it: that is moved on it as it plays.
  */
 export const mixShape = (p: Performance): string =>
-  JSON.stringify([mixGroupsOf(p).map((g) => [g.name, g.parts, splits(g.audio, g.audioValues)]), splits(p.mix?.main ?? [], p.mix?.mainValues)]);
+  JSON.stringify([
+    mixGroupsOf(p).map((g) => [g.name, g.parts, splits(g.audio, g.audioValues)]),
+    (p.mix?.effects ?? []).map((e) => [e.name, splits(e.audio, e.audioValues), (p.mix?.strips ?? []).flatMap((s) => (s.sends?.[e.name] ? [s.part] : [])).sort()]),
+    splits(p.mix?.main ?? [], p.mix?.mainValues),
+  ]);
 /** A chain's stages, a Crossover's parts and their processors with it (step 6). */
 const splits = (stages: readonly string[], values?: readonly (StageValues | undefined)[]) =>
   stages.map((s, i) => (s === CROSSOVER_STAGE ? [s, splitShape(soundGroupOf(values?.[i]))] : s));
