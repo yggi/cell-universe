@@ -1,6 +1,6 @@
 // Crossover end to end (decision 193 step 6), run by hand, not by verify: it needs Chromium and takes about 60 s. Its split
 // measured on its own: a click through it comes out as flat as it went in at 2, 3 and 4 bands, middle and sides, left and
-// right. Then on the seed's band: put on a part's sound from the pick window, its bands' strips and edges moved as it plays
+// right. Each of the seed's effects at rest as loud as what goes in. Then on the seed's band: put on a part's sound from the pick window, its bands' strips and edges moved as it plays
 // with nothing played again, a processor on one band with the others held back to it, a band more, a reload; on the master.
 // SHOTS=<dir> keeps pictures.
 //   node tools/crossover/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -88,6 +88,48 @@ try {
   for (const f of flat) {
     console.log(`  (${f.what}: ${f.lo.toFixed(4)} to ${f.hi.toFixed(4)} dB)`);
     if (Math.max(Math.abs(f.lo), Math.abs(f.hi)) > 0.01) fail.push(`${f.what} does not sum flat`);
+  }
+
+  step('a processor at rest: as loud as what goes in, on each side (#418)');
+  const rest = await page.evaluate(async () => {
+    const { playChain } = await import('/src/app/audio-chain.ts');
+    const { SEED_AUDIO_PROCESSORS } = await import('/src/core/seed/index.ts');
+    // (at rest: the echo not mixed in, the compressor compressing nothing, so giving nothing back)
+    const still = { 'tape-echo': ['&back * free(.5, 0..1)', '&back * 0'], compressor: ['compressorRatio=free(4, 1..20)', 'compressorRatio=1'] };
+    const texts = [
+      ['nothing done', '&in s=input(in)\n&out map=sample [&in]'],
+      ...SEED_AUDIO_PROCESSORS.map(({ slug, text }) => {
+        const [was, now] = still[slug] ?? ['', ''];
+        if (!text.includes(was)) throw new Error(`${slug} no longer says ${was}`);
+        return [slug, text.replace(was, now)];
+      }),
+    ];
+    const out = [];
+    for (const [what, text] of texts) {
+      const c = new AudioContext({ sampleRate: 48000 });
+      const ear = c.createScriptProcessor(4096, 2, 2);
+      const got = [[], []];
+      ear.onaudioprocess = (e) => got.forEach((g, k) => g.push(...e.inputBuffer.getChannelData(k)));
+      ear.connect(c.destination);
+      const chain = await playChain(c, [text], ear);
+      // (its sound starting after its chain has run a while, and 12 dB quieter on the right)
+      const sides = [0.05, 0.0125];
+      const tone = c.createBuffer(2, 48000 * 1.5, 48000);
+      sides.forEach((a, k) => tone.getChannelData(k).forEach((_, i, x) => (x[i] = a * Math.sin((2 * Math.PI * 1000 * i) / 48000))));
+      const s = c.createBufferSource();
+      s.buffer = tone;
+      s.connect(chain.head);
+      s.start(c.currentTime + 0.3);
+      await new Promise((r) => setTimeout(r, 1500));
+      out.push({ what, db: got.map((g, k) => 20 * Math.log10(Math.sqrt((g.slice(-24000).reduce((a, v) => a + v * v, 0) / 24000) * 2) / sides[k])) });
+      chain.close();
+      await c.close();
+    }
+    return out;
+  });
+  for (const r of rest) {
+    console.log(`  (${r.what}: ${r.db.map((x) => x.toFixed(2)).join(' and ')} dB, left and right)`);
+    if (!r.db.every((x) => Math.abs(x) < 0.2)) fail.push(`${r.what} at rest changes the level`);
   }
 
   const perform = page.locator('section[aria-label="Perform"]').first();
@@ -222,6 +264,64 @@ try {
   const over = await part.evaluate((x) => x.scrollWidth - x.clientWidth);
   if (over > 1) fail.push(`its face is ${over} px wider than its card on a phone`);
   await shot(part, 'crossover-narrow');
+  await page.setViewportSize({ width: 1440, height: 1100 });
+
+  step('a page of its own: the seed’s Crossover played, its edge moved as it plays and kept, undone');
+  const at2 = (path) => page.goto(`http://localhost:${port}/#/processors/${path}`);
+  await at2('processors/seed/echo-on-the-highs');
+  const own = page.getByRole('group', { name: 'Through’s sound, split' });
+  await own.waitFor({ timeout: 20000 });
+  const lane = page.locator('section[aria-label="Play through it"]');
+  const ownPlay = lane.getByRole('button', { name: 'Play', exact: true });
+  await page.evaluate(() => (window.__rec = []));
+  await ownPlay.click();
+  await page.waitForFunction(() => window.__rec.some((x) => Math.abs(x) > 0.002), null, { timeout: 45000 }).catch(() => fail.push('the Crossover’s page plays nothing'));
+  await shot(page, 'crossover-page');
+  const ownEdge = own.getByRole('slider', { name: /bands: low to high/ });
+  const before = await ownEdge.getAttribute('aria-valuetext');
+  await ownEdge.focus();
+  await ownEdge.press('ArrowRight');
+  const after = await ownEdge.getAttribute('aria-valuetext');
+  await page.waitForTimeout(2000);
+  if (after === before) fail.push('the page’s edge did not move');
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push('the page’s edge went back once kept');
+  if (!(await lane.getByRole('button', { name: /^(Stop|Pause)$/ }).count())) fail.push('keeping its edge stopped it');
+  await lane
+    .getByRole('button', { name: /^(Stop|Pause)$/ })
+    .first()
+    .click();
+  await page.reload();
+  await ownEdge.waitFor({ timeout: 20000 });
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push(`its edge kept reads ${await ownEdge.getAttribute('aria-valuetext')}, not ${after}`);
+  await ownEdge.focus();
+  await ownEdge.press('ArrowRight');
+  await page.waitForTimeout(1500);
+  await page.locator('h1, h2').first().click();
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(1500);
+  if ((await ownEdge.getAttribute('aria-valuetext')) !== after) fail.push(`undone, its edge reads ${await ownEdge.getAttribute('aria-valuetext')}, not ${after}`);
+
+  step('the seed’s Mixer: its copy’s level moved and kept; put in the band as a group of its own');
+  await at2('processors/seed/parallel-compression');
+  await page.getByText('A Mixer: the sound beside copies').waitFor({ timeout: 20000 });
+  const copy = own.getByRole('slider', { name: /copy 2: level/ });
+  await copy.focus();
+  await copy.press('ArrowUp');
+  await page.waitForTimeout(1500);
+  const level = await copy.getAttribute('aria-valuetext');
+  await shot(page, 'mixer-page');
+  await page.reload();
+  await copy.waitFor({ timeout: 20000 });
+  if ((await copy.getAttribute('aria-valuetext')) !== level || level === '33 %')
+    fail.push(`the Mixer’s level kept reads ${await copy.getAttribute('aria-valuetext')}, not ${level}`);
+  await page.goto(`http://localhost:${port}/#/scores/scores/seed/band-a-minor`);
+  await perform.waitFor({ timeout: 20000 });
+  await pickIn(perform.getByLabel('Channel 1: its sound through a processor'), 'Parallel compression');
+  const mixed = perform.getByRole('group', { name: 'Channel 1’s sound, split' });
+  await mixed.waitFor({ timeout: 5000 });
+  if ((await mixed.getByRole('slider', { name: /copy 2: level/ }).getAttribute('aria-valuetext')) !== level) fail.push('the Mixer put in a play has not its page’s level');
+  if (!(await perform.locator('[data-audio="engine:crossover"]').filter({ hasText: 'Mixer' }).count())) fail.push('its card does not say Mixer');
+  await shot(mixed, 'mixer-in-play');
 } catch (e) {
   fail.push(String(e));
 } finally {

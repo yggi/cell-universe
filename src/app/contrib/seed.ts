@@ -4,7 +4,7 @@ import { cellsProcessorPage, eventEngineOf, isItem, isPerformancePage } from '..
 import { keep } from '../changes.svelte';
 import { route } from '../route.svelte';
 import { now, session } from '../session.svelte';
-import { addSeed, isAudioCellsProcessor, isEventProcessor } from '../auditions.svelte';
+import { addSeed, isAudioProcessor, isEventProcessor } from '../auditions.svelte';
 import ProcessorView from '../ProcessorView.svelte';
 import AudioProcessorStage from '../AudioProcessorStage.svelte';
 import PerformancePage from '../PerformancePage.svelte';
@@ -48,7 +48,7 @@ export const seed: Provider = {
   blocks: [
     block({ id: 'processor', on: 'page', order: 10, when: (s) => isEventProcessor(s.page), component: ProcessorView, props: (s) => ({ page: s.page }) }),
     // a processor of audio in cells, a live input played through it (decision 180)
-    block({ id: 'through', on: 'page', order: 10, when: (s) => isAudioCellsProcessor(s.page), component: AudioProcessorStage, props: (s) => ({ page: s.page }) }),
+    block({ id: 'through', on: 'page', order: 10, when: (s) => isAudioProcessor(s.page), component: AudioProcessorStage, props: (s) => ({ page: s.page }) }),
     // a kept performance (decision 069): its score performed as kept, changed and kept again
     block({
       id: 'performance',

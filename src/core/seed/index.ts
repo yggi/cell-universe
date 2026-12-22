@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 22;
+export const SEED_VERSION = 23;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -355,6 +355,29 @@ export const SEED_GROUPS: readonly {
   },
 ];
 
+/** What splits sound into parts and mixes them again (decision 193), a page each to start from. */
+export const SEED_SOUND_GROUPS: typeof SEED_GROUPS = [
+  {
+    slug: 'echo-on-the-highs',
+    title: 'Echo on the highs',
+    tags: ['effect', 'crossover', 'bands', 'echo'],
+    about: 'The sound split at 1 kHz: what is below passes as it is, what is above goes through the Tape echo, and both are mixed again, so the echo leaves the bass clear.',
+    page: {
+      engine: 'crossover',
+      parameters: { by: 'frequency', at: [1000] },
+      parts: [{}, { audio: ['[[processors/seed/tape-echo]]'] }],
+      join: { engine: 'mixer' },
+    },
+  },
+  {
+    slug: 'parallel-compression',
+    title: 'Parallel compression',
+    tags: ['effect', 'mixer', 'parallel', 'dynamics'],
+    about: 'The sound as it is, mixed with a copy of itself through the Compressor at a third of the level: what is quiet comes forward, and what is loud keeps its attack.',
+    page: { engine: 'mixer', parts: [{}, { level: 0.33, audio: ['[[processors/seed/compressor]]'] }] },
+  },
+];
+
 /** The seed's processors, written in cells but for those that split and merge: of events (over a score or the keys held) and of audio. The autochord's page left with seed 18: cells' Chords plays from the keys (cells#1234). */
 export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ...SEED_CELLS_PROCESSORS.map((p) =>
@@ -367,6 +390,12 @@ export const SEED_PROCESSOR_PAGES: readonly BroughtPage[] = [
   ...SEED_GROUPS.map((p) =>
     brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
       const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), stream: 'events', ...p.page };
+      return [{ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
+    }),
+  ),
+  ...SEED_SOUND_GROUPS.map((p) =>
+    brought(`processors/seed/${p.slug}`, p.title, p.about, () => {
+      const frontmatter = { kind: 'processor', ...common(p.title, p.tags, 'the cells engine'), stream: 'audio', ...p.page };
       return [{ path: `processors/seed/${p.slug}.md`, data: writePage({ frontmatter, body: `\n${p.about} Made by cell-universe’s seed, free to use (CC0).\n` }) }];
     }),
   ),

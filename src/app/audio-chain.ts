@@ -7,7 +7,8 @@ import { SvelteMap } from 'svelte/reactivity';
 import { compileSource } from '@yggi/cells';
 import { controlsOf, type Control } from '@yggi/cells/edit';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
-import { CROSSOVER_STAGE, bandGains, isItem, sameSplit, soundGroupOf, type ItemPage, type SoundGroup, type StageValues } from '../core';
+import { CROSSOVER_STAGE, bandGains, isItem, isSoundEngine, sameSplit, soundGroupOf, soundGroupOfPage, type ItemPage, type SoundGroup, type StageValues } from '../core';
+import { LAYERS_DEEP } from '../core/format/play';
 import { freeValuesOf } from '../core/perform/face';
 import { takesInput, AUDIO_INPUT } from '../core/cells/audio';
 import { instrumentText } from '../core/cells/through';
@@ -84,20 +85,26 @@ export type ChainStage = { readonly text: string } | { readonly device: string }
 
 /**
  * Each processor's piece over its live input, by page, in order, a device's stage among them where its setup's routes
- * reach it (`stages`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here.
+ * reach it (`stages`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here, a group's own
+ * page linked from a chain as it stands there; `depth`, how many groups these are in.
  */
 export async function chainTexts(
   names: readonly string[],
   values: readonly (StageValues | undefined)[] = [],
+  depth = 0,
 ): Promise<{ readonly texts: string[]; readonly stages: ChainStage[] } | { readonly why: string }> {
   const texts: string[] = [];
   const stages: ChainStage[] = [];
   for (const [i, n] of names.slice(0, CHAIN_MOST).entries()) {
-    if (n === CROSSOVER_STAGE) {
-      const split = soundGroupOf(values[i]);
+    const own = pageNamed(n);
+    const linked = own && isItem(own) && isSoundEngine(own.engine) ? own : undefined;
+    if (n === CROSSOVER_STAGE || linked) {
+      // (a page of a group may name itself, or one that names it)
+      if (depth >= LAYERS_DEEP) return { why: `${linked?.title ?? 'A Crossover'} stands in more than ${LAYERS_DEEP} groups.` };
+      const split = linked ? soundGroupOfPage(linked.engine, linked.meta) : soundGroupOf(values[i]);
       const parts: ChainStage[][] = [];
       for (const p of split.parts) {
-        const inner = await chainTexts(p.stages, p.values);
+        const inner = await chainTexts(p.stages, p.values, depth + 1);
         if ('why' in inner) return inner;
         parts.push(inner.stages);
       }
@@ -119,6 +126,17 @@ export async function chainTexts(
   }
   return { texts, stages };
 }
+
+/**
+ * What cells' sound card multiplies all it plays by (`CARD_SCALE` in its `engine/render.ts` @ v0.40.1, which it doesn't
+ * export): divided out of a processor, so one that does nothing is as loud as what goes in (#418).
+ */
+const CELLS_CARD_SCALE = 2.5;
+/**
+ * A processor's input is always stereo: cells takes an input's channels from its first frames, so one whose sound starts
+ * later would be heard as mono, its right side dropped, and played 3 dB quieter than a stereo one.
+ */
+const STEREO: GainOptions = { channelCount: 2, channelCountMode: 'explicit' };
 
 /** Processors of audio played into `into`, the last first: the gain the first plays over is where its sound comes in. */
 export async function playChain(
@@ -157,15 +175,17 @@ export async function playChain(
         continue;
       }
       const text = typeof stage === 'string' ? stage : stage.text;
-      const piece = await playLive({ text, pages: [], sounds: {}, context, destination: next, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
+      const comesIn = new GainNode(context, STEREO);
+      const goesOut = new GainNode(context, { gain: 1 / CELLS_CARD_SCALE });
+      goesOut.connect(next);
+      const piece = await playLive({ text, pages: [], sounds: {}, context, destination: goesOut, ring: HANDS_RING, voices: true, inputs: [AUDIO_INPUT] });
       pieces.push(piece);
       at[i] = piece;
       controls[i] = audioControls(text);
       stand[i] = new Map(freeValuesOf(controls[i]!, values[i]).map((m) => [m.index, m.value]));
       for (const [index, value] of stand[i]!) await piece.set(index, value);
-      const gain = context.createGain();
-      piece.connect(AUDIO_INPUT, gain);
-      next = gain;
+      piece.connect(AUDIO_INPUT, comesIn);
+      next = comesIn;
     }
   } catch (e) {
     close();

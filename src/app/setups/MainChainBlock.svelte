@@ -3,7 +3,7 @@
   // this computer plays before its outputs; run while the app runs on this setup. Its changes go to the setup's page.
   import type { SetupPage } from '../../core';
   import Icon from '../Icon.svelte';
-  import { isAudioCellsProcessor } from '../auditions.svelte';
+  import { isAudioProcessor } from '../auditions.svelte';
   import { MAIN_MOST, mainChain } from '../main-chain.svelte';
   import { everyPage } from '../remotes.svelte';
   import { session } from '../session.svelte';
@@ -18,7 +18,7 @@
   const processors = $derived.by(() => {
     void session.library;
     return everyPage()
-      .filter((p) => isAudioCellsProcessor(p))
+      .filter((p) => isAudioProcessor(p))
       .sort((a, b) => a.title.localeCompare(b.title));
   });
   // a processor added, picked in the window (decision 191 step 4)

@@ -290,6 +290,7 @@ Each of its parts is a map of its `audio`, up to 3 stages, a group among them ag
 A group that can't be read, with one part or another split, is passed by as any stage is.
 Merge stands on its own too, `engine: merge`, over the one part that reaches it.
 A processor's page of engine `arrange` is a group to start from: its split's values its `parameters`, its `parts` and `join` beside them; put in a play from the pick window it is copied into the chain, linked from a chain it plays as its page has it.
+A group of sound has pages the same way, `stream: audio`: of engine `crossover`, its split's values its `parameters`, its `parts` and `join` beside them, or of engine `mixer`, its `parts` alone, each a copy of the sound. In a chain both are a Crossover, a Mixer's `by: copy`.
 
 The transposition is such a stage, `engine: transpose` with `semitones` (−48 to 48) and `drums` (`keep`, a part of drums left on its keys, or `move`): no key of its own anywhere.
 

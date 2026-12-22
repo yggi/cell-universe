@@ -3,7 +3,7 @@
   // it the subject fits (a part's voice, a part's or every part's events, a part's sound or the master), as the page
   // auditions it; the play kept so and opened with its full stage. Building beyond an audition is a play's own page.
   import { isItem, isPerformancePage, performanceOf, scorePartsOf, type ItemPage, type LibraryPage } from '../../core';
-  import { putInSlot, slotsFor, type PlaySlot, type PlaySubject } from '../../core/perform/use-in-play';
+  import { addInSlot, putInSlot, slotsFor, type PlaySlot, type PlaySubject } from '../../core/perform/use-in-play';
   import { midiOf } from '../auditions.svelte';
   import { openPerformance, updatePerformance } from '../perform.svelte';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -12,7 +12,10 @@
   import { PickButton } from '../../ui/pick';
   import { listPick, pageChoice } from '../pick.svelte';
 
-  let { subject }: { subject: PlaySubject } = $props();
+  import type { StageValues } from '../../core/format/play';
+
+  /** `values`: what a processor is set to there (a group, its parts; decision 193). */
+  let { subject, values }: { subject: PlaySubject; values?: StageValues | undefined } = $props();
 
   /** The plays there are, by title: each a performance kept of a score. */
   const plays = $derived(
@@ -61,7 +64,8 @@
     const p = play;
     const score = p && scoreOf(p);
     if (!p || !score || !slot) return;
-    await updatePerformance(p, score.name, putInSlot(performanceOf(p.meta), slot, subject));
+    const was = performanceOf(p.meta);
+    await updatePerformance(p, score.name, values && subject.kind === 'audio' ? addInSlot(was, slot, subject.name, values) : putInSlot(was, slot, subject));
     openPerformance(p.name);
   }
 </script>

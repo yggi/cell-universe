@@ -207,7 +207,7 @@ function placedOf(index: FindIndex, scope: Scope, uses: readonly Use[]): Placed 
   const slotsOf = new Map(CANDIDATE_KINDS.map((k) => [k.kind, scope.slots.filter((s) => s.kinds.includes(k.kind))]));
   const out = new Map<string, { places: readonly ScopeSlot[]; fit: number }>();
   for (const e of index.entries) {
-    const places = slotsOf.get(e.c.kind)!.filter((s) => !s.has?.includes(e.c.id) && (!s.only || s.only.includes(e.c.id)));
+    const places = slotsOf.get(e.c.kind)!.filter((s) => !s.has?.includes(e.c.as ?? e.c.id) && (!s.only || s.only.includes(e.c.id)));
     if (!places.length) continue;
     const fits = places.map((s) => ({ s, fit: fitOf(e, s, counts) })).sort((a, b) => Number(!!b.s.lead) - Number(!!a.s.lead) || b.fit - a.fit);
     out.set(e.key, { places: fits.map((x) => x.s), fit: fits[0]!.fit });
