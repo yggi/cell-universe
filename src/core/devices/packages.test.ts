@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DRIVER_PACKAGES, DRIVERS } from './packages';
 import { flowControls, RECORDS_INTO_LIBRARY } from './flows';
 import { streamKey } from './jacks';
+import { stageProblems } from './stage';
 import { modelOf } from './model';
 import type { Driver } from './driver';
 import { faceProblems } from './device-face';
@@ -51,6 +52,11 @@ describe('every driver of a package (decision 144)', () => {
     expect(flowControls(d).filter((c) => !c.named)).toEqual([]);
     // a recorder onto one of its jacks' media, or into the library (decision 167)
     if (d.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY) expect(d.jacks?.some((j) => j.id === d.recorder!.onto)).toBe(true);
+  });
+
+  it.each(drivers)('%s, where it declares its stage, names only its own streams, parts and parameters (decision 196)', (_, d) => {
+    expect(stageProblems(d)).toEqual([]);
+    if (d.stage) expect(d.stage.seen).toBeTruthy();
   });
 
   it.each(drivers)('%s brings a model that is made, on ports of its own, or none', (_, d) => {

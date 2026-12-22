@@ -1,7 +1,7 @@
 <script lang="ts">
   // A device's own page below its head (decisions 130 and 177): two parts side by side, its graph and its uses. Its graph
   // is the device in the setup, its jacks and the wires that touch them (`DeviceGraph`), large on a tap as every picture
-  // is (`Expand`). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
+  // is (`Expand`), or, where its driver declares its stage, its inside from jack to jack (`DeviceFlow`, decision 196). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
   // (decision 102), each with why it is held (its driver's fact, the person's word, the probe's finding), and where they
   // cross what its providers declare for the role, the safest and the most its own first, then where the app does it
   // elsewhere (its clock in the setups, what this computer hears in Checks). What asks for attention about it lights its
@@ -11,12 +11,14 @@
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
-  import { Expand, Facts, type Fact, Matrix, type MatrixAxis, Split } from '@yggi/cell-ui/ui';
+  import { Expand, Facts, type Fact, Matrix, type MatrixAxis, Segmented, Split } from '@yggi/cell-ui/ui';
   import { attention } from '../attention/attention.svelte';
   import { clocks } from '../clock.svelte';
   import { fresh } from '../attention/moments';
   import { journalWhen } from '../journal/journal.svelte';
   import DeviceGraph from '../setups/DeviceGraph.svelte';
+  import DeviceFlow from './DeviceFlow.svelte';
+  import { keepText, keptText } from '../kept';
   import ComputerStage from '../setups/ComputerStage.svelte';
   import { setups } from '../setups.svelte';
   import Icon from '../Icon.svelte';
@@ -87,6 +89,19 @@
   /** The latest moment about it, said over the table; a line always there, so nothing moves. */
   const latest = $derived(attention.under(page.name)[0]);
   let large = $state(false);
+  // its graph in two views where its driver declares its inside (decision 196), the one looked at kept in this browser
+  type View = 'setup' | 'flow';
+  const VIEWS: readonly { value: View; label: string; title: string }[] = [
+    { value: 'setup', label: 'Setup', title: 'The device as one thing: its jacks and what is plugged in' },
+    { value: 'flow', label: 'Flow', title: 'Inside the device, from jack to jack: its parts, its mix, its output' },
+  ];
+  const viewKey = $derived(`device-graph.${page.name}`);
+  let looked = $state<Record<string, View>>({});
+  const view = $derived<View>(!driver?.stage ? 'setup' : (looked[viewKey] ?? (keptText(viewKey) === 'flow' ? 'flow' : 'setup')));
+  function look(v: View) {
+    looked[viewKey] = v;
+    keepText(viewKey, v);
+  }
   // the clocks devices send are heard while its page is open, so its starts and stops are moments (as on the home)
   $effect(() => clocks.watch());
   const run = (a: Activity) => (a.action!.run as (s: typeof subject) => unknown)(subject);
@@ -118,50 +133,69 @@
 </script>
 
 {#snippet graph()}<DeviceGraph {page} />{/snippet}
+{#snippet flow()}<DeviceFlow {page} />{/snippet}
 
-<Split shares={[2, 3]} min="19rem" label="{page.title}: its graph and its uses">
-  {#snippet start()}
-    <section class="part graph" aria-label="Its graph">
-      <h2 class="label">In the setup</h2>
-      <div class="stage"><Expand bind:open={large} label="{page.title} in the setup" live fill peek={graph} large={graph} /></div>
-    </section>
-  {/snippet}
-  {#snippet end()}
-    <section class="part" aria-label="Its uses">
-      <h2 class="label">Its uses</h2>
-      <p class="moment" class:fresh={!!latest && fresh(latest, attention.clock)} aria-live="polite">
-        {#if latest}<Icon name="bell" size="0.9em" /><time class="num">{journalWhen(latest.at)}</time>{latest.says}{:else}<span class="soft">
-            Nothing has happened to it yet.
-          </span>{/if}
-      </p>
-      {#if roles.length}
-        <Matrix label="What is done with it, by role" rows={groups} {columns}>
-          {#snippet cell(g: MatrixAxis, c: MatrixAxis)}
-            {@const here = uses(c.id as Role, g.id)}
-            <div class="uses">
-              {#each here.slice(0, 4) as q (q.id)}
-                {#if q.activity?.action}
-                  <button type="button" class="use" title={q.activity.brief ?? q.label} onclick={() => run(q.activity!)} disabled={session.busy && !q.activity.action.idle}>
-                    {#if q.icon}<Icon name={q.icon} size="0.9em" />{/if}<span>{q.label}</span>
-                  </button>
-                {:else}
-                  <a class="use" title={q.activity?.brief ?? q.label} href={q.activity ? tierHref(page, `${tierOfActivity(q.activity)}/${q.activity.id}`) : q.href}>
-                    {#if q.icon}<Icon name={q.icon} size="0.9em" />{/if}<span>{q.label}</span>
-                  </a>
-                {/if}
+{#snippet head()}
+  {#if driver?.stage}
+    <Segmented small label="Its graph’s view" options={VIEWS} value={view} onchange={look} />
+  {:else}<h2 class="label">In the setup</h2>{/if}
+{/snippet}
+{#snippet usesOf()}
+  <section class="part" aria-label="Its uses">
+    <h2 class="label">Its uses</h2>
+    <p class="moment" class:fresh={!!latest && fresh(latest, attention.clock)} aria-live="polite">
+      {#if latest}<Icon name="bell" size="0.9em" /><time class="num">{journalWhen(latest.at)}</time>{latest.says}{:else}<span class="soft">
+          Nothing has happened to it yet.
+        </span>{/if}
+    </p>
+    {#if roles.length}
+      <Matrix label="What is done with it, by role" rows={groups} {columns}>
+        {#snippet cell(g: MatrixAxis, c: MatrixAxis)}
+          {@const here = uses(c.id as Role, g.id)}
+          <div class="uses">
+            {#each here.slice(0, 4) as q (q.id)}
+              {#if q.activity?.action}
+                <button type="button" class="use" title={q.activity.brief ?? q.label} onclick={() => run(q.activity!)} disabled={session.busy && !q.activity.action.idle}>
+                  {#if q.icon}<Icon name={q.icon} size="0.9em" />{/if}<span>{q.label}</span>
+                </button>
               {:else}
-                <span class="none" aria-label="Nothing">–</span>
-              {/each}
-              {#if here.length > 4}<a class="more" href={tierHref(page, g.id)}>{here.length - 4} more</a>{/if}
-            </div>
-          {/snippet}
-        </Matrix>
-      {:else}
-        <p class="soft none">No role is known for it yet: say its roles, or probe it.</p>
-      {/if}
+                <a class="use" title={q.activity?.brief ?? q.label} href={q.activity ? tierHref(page, `${tierOfActivity(q.activity)}/${q.activity.id}`) : q.href}>
+                  {#if q.icon}<Icon name={q.icon} size="0.9em" />{/if}<span>{q.label}</span>
+                </a>
+              {/if}
+            {:else}
+              <span class="none" aria-label="Nothing">–</span>
+            {/each}
+            {#if here.length > 4}<a class="more" href={tierHref(page, g.id)}>{here.length - 4} more</a>{/if}
+          </div>
+        {/snippet}
+      </Matrix>
+    {:else}
+      <p class="soft none">No role is known for it yet: say its roles, or probe it.</p>
+    {/if}
+  </section>
+{/snippet}
+
+{#if view === 'flow'}
+  <!-- (the inside is wide, left to right: the page's width its own, its uses under it) -->
+  <div class="stacked">
+    <section class="part graph" aria-label="Its graph">
+      {@render head()}
+      <Expand bind:open={large} label="{page.title}’s flow" live peek={flow} large={flow} />
     </section>
-  {/snippet}
-</Split>
+    {@render usesOf()}
+  </div>
+{:else}
+  <Split shares={[2, 3]} min="19rem" label="{page.title}: its graph and its uses">
+    {#snippet start()}
+      <section class="part graph" aria-label="Its graph">
+        {@render head()}
+        <div class="stage"><Expand bind:open={large} label="{page.title} in the setup" live fill peek={graph} large={graph} /></div>
+      </section>
+    {/snippet}
+    {#snippet end()}{@render usesOf()}{/snippet}
+  </Split>
+{/if}
 
 <!-- the computer opens into what it plays, as the stage's graph draws a play (decision 189, setups and stages step 3), the
      page's width its own -->
@@ -175,6 +209,15 @@
 </div>
 
 <style>
+  .stacked {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .graph > :global(.seg) {
+    align-self: flex-start;
+  }
   .part {
     display: flex;
     flex-direction: column;

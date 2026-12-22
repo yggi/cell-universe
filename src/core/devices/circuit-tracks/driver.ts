@@ -12,6 +12,7 @@ import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS, CIRCUIT_TRACKS_MIX, CIRCUIT_TRACKS_THROUGH } from './jacks';
 import { foldFirmware, MIDI_1_0, PROBED_ON_DEMAND, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
+import { CIRCUIT_TRACKS_STAGE } from './stage';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
 import { CIRCUIT_ENGINE, readPatchSysex } from '../../engines/circuit';
 import { PROJECT_FORMAT, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
@@ -181,6 +182,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
   adds: [
     // its mix of eight tracks (decision 142): a fact the roles read, nothing sent
     { id: 'mix', gives: { mix: CIRCUIT_TRACKS_MIX } },
+    { id: 'stage', gives: { stage: CIRCUIT_TRACKS_STAGE } },
     {
       id: 'packs',
       capability: { what: 'Packs read into the library', tier: 'read', standing: 'done', via: '.circuittrackspack files' },

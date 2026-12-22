@@ -12,9 +12,31 @@
     class: cls = '',
     ...rest
   }: HTMLAttributes<HTMLDivElement> & { children: Snippet; width?: number; label: string; class?: string } = $props();
+
+  // Its width, read at once and then a frame after it changes: a graph sets the box's height from it, and a box resized
+  // while its own size is being told is an error the browser raises (one opened in a sheet, wide only once it shows).
+  let el = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!el) return;
+    const node = el;
+    let frame = 0;
+    const read = () => {
+      width = node.clientWidth;
+    };
+    read();
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    });
+    watch.observe(node);
+    return () => {
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
 </script>
 
-<div class="graph-box {cls}" bind:clientWidth={width} role="figure" aria-label={label} {...rest}>
+<div class="graph-box {cls}" bind:this={el} role="figure" aria-label={label} {...rest}>
   {@render children()}
 </div>
 

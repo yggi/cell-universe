@@ -57,7 +57,15 @@ export interface GraphPart {
   /** Its processors of audio, after its voices (the part's, as the table keeps them). */
   readonly audio: readonly GraphStage[];
   /** Its strip, where it is mixed here. */
-  readonly strip?: { readonly level: number; readonly mute?: boolean; readonly solo?: boolean };
+  readonly strip?: {
+    /** None where it isn't known: `note` says so in its place. */
+    readonly level?: number;
+    readonly mute?: boolean;
+    readonly solo?: boolean;
+    readonly note?: string;
+    /** A device's own (decision 196): its level alone, no mute, solo or meter of ours. */
+    readonly plain?: boolean;
+  };
 }
 
 /** Parts mixed among themselves before the mixer (decision 193 step 5): a drum bus, its processors of audio, its strip. */
@@ -74,6 +82,10 @@ export interface GraphGroup {
 export interface StageGraphIn {
   /** The score, where the play has one: its title and a line on it. */
   readonly score?: { readonly title: string; readonly sub?: string; readonly page?: string; readonly subject?: boolean };
+  /** Where its parts' notes come from instead of a score, each into the one split (a device's sequencer and its jacks, decision 196). */
+  readonly sources?: readonly { readonly title: string; readonly sub?: string }[];
+  /** What splits its notes into its parts, where it isn't Arrange by part. */
+  readonly split?: { readonly title: string; readonly sub: string };
   /** The play's own processors of events, on every part of the score before its own (decision 186). */
   readonly every: readonly GraphStage[];
   readonly parts: readonly GraphPart[];
@@ -82,6 +94,8 @@ export interface StageGraphIn {
   /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
   readonly mixed: boolean;
   readonly main: readonly GraphStage[];
+  /** Effects its strips share by sends, under the main chain (a device's reverb and delay, decision 196); where they come back isn't drawn. */
+  readonly sends?: readonly GraphStage[];
   /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
   readonly output?: string;
   /** The interface it is heard on, by its page, where it is one: the output's node its link. */
@@ -110,6 +124,8 @@ export interface GraphRow extends Ready {
   readonly level?: number;
   readonly mute?: boolean;
   readonly solo?: boolean;
+  /** Its level alone: no mute, solo or meter (a device's own strip). */
+  readonly plain?: boolean;
 }
 
 export interface GraphNode extends Ready {
@@ -191,7 +207,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   const scored = g.parts.filter((p) => p.from.kind === 'score');
   const hasEvery = scored.length > 0 && tree.each.length > 0;
   // (a score of one part has nothing to split: its row stands on its own node)
-  const arranged = scored.length > 1;
+  const arranged = scored.length > 1 || (scored.length > 0 && !!g.sources);
 
   // columns, each left out where nothing uses it
   let x = 0;
@@ -223,7 +239,8 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     });
   const mixRows = tree.group.join ? rowsIn(tree.group.parts.map((p) => p.id)) : [];
   const xMix = col(mixRows.length ? 1 : 0);
-  const xMain = col(mixRows.length ? tree.after.length : 0);
+  const sends = mixRows.length ? (g.sends ?? []) : [];
+  const xMain = col(mixRows.length ? Math.max(tree.after.length, sends.length ? 1 : 0) : 0);
   // (with no main chain, the output is a line on the mix's node, not a column of its own)
   const xOut = col(mixRows.length && tree.after.length ? 1 : 0);
 
@@ -264,20 +281,32 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       ...(p.from.kind === 'score' && p.from.note ? { note: p.from.note } : {}),
       ...(p.voices.length ? {} : { dim: true }),
     }));
-    nodes.push({
-      id: 'score',
-      kind: 'score',
-      x: xSource,
-      y: centred(ids, arranged ? GRAPH_NODE_HIGH : rowsHigh(scored.length)),
-      title: g.score?.title ?? 'The score',
-      ...(g.score?.sub ? { sub: g.score.sub } : {}),
-      ...(g.score?.page ? { page: g.score.page } : {}),
-      ...subjectOf(g.score ?? {}),
-      ...(arranged ? {} : { rows }),
-    });
+    const sources = g.sources ?? [];
+    const ys = centred(ids, sources.length * GRAPH_LANE);
+    sources.forEach((s, i) => nodes.push({ id: `source-${i}`, kind: 'source', x: xSource, y: ys + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2, ...s }));
+    if (!g.sources)
+      nodes.push({
+        id: 'score',
+        kind: 'score',
+        x: xSource,
+        y: centred(ids, arranged ? GRAPH_NODE_HIGH : rowsHigh(scored.length)),
+        title: g.score?.title ?? 'The score',
+        ...(g.score?.sub ? { sub: g.score.sub } : {}),
+        ...(g.score?.page ? { page: g.score.page } : {}),
+        ...subjectOf(g.score ?? {}),
+        ...(arranged ? {} : { rows }),
+      });
     if (arranged) {
-      nodes.push({ id: 'arrange', kind: 'arrange', x: xArrange, y: centred(ids, rowsHigh(scored.length)), title: 'Arrange', sub: `by part · into ${scored.length}`, rows });
-      wire({ id: 'score' }, { id: 'arrange' }, undefined, 'events');
+      nodes.push({
+        id: 'arrange',
+        kind: 'arrange',
+        x: xArrange,
+        y: centred(ids, rowsHigh(scored.length)),
+        title: g.split?.title ?? 'Arrange',
+        sub: g.split?.sub ?? `by part · into ${scored.length}`,
+        rows,
+      });
+      for (const from of g.sources ? sources.map((_, i) => `source-${i}`) : ['score']) wire({ id: from }, { id: 'arrange' }, undefined, 'events');
     }
     scored.forEach((p, i) => last.set(p.id, { id: arranged ? 'arrange' : 'score', row: i }));
     // the play's own events: a node a stage, a row a part, each part's notes through them in turn
@@ -402,7 +431,9 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       label: x.label,
       colour: x.colour,
       part: x.id,
-      level: x.strip?.level ?? 1,
+      ...(x.strip && x.strip.level === undefined ? {} : { level: x.strip?.level ?? 1 }),
+      ...('part' in r && r.part.strip?.note ? { note: r.part.strip.note } : {}),
+      ...('part' in r && r.part.strip?.plain ? { plain: true } : {}),
       ...(x.strip?.mute ? { mute: true } : {}),
       ...(x.strip?.solo ? { solo: true } : {}),
       ...(heard ? {} : { dim: true, note: 'on its device' }),
@@ -469,6 +500,12 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain', at });
       wire(from, { id }, undefined, 'audio', at);
       from = { id };
+    });
+    sends.forEach((s, k) => {
+      const id = `send-${k}`;
+      const under = Math.max(my + high, mid + GRAPH_NODE_HIGH) + GRAPH_LANE - GRAPH_NODE_HIGH;
+      nodes.push({ id, kind: 'main', x: xMain, y: under + k * GRAPH_LANE, title: s.title, ...(s.sub ? { sub: s.sub } : {}) });
+      wire({ id: mixId }, { id }, undefined, 'audio');
     });
     if (tree.after.length) {
       nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output', ...(g.outputPage ? { page: g.outputPage } : {}) });

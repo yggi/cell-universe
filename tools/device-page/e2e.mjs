@@ -77,6 +77,50 @@ try {
   expect((await scarlett.getAttribute('href'))?.includes('scarlett-2i2-usb'), 'the Scarlett a plate leading to its page');
   expect((await graph.getByRole('link', { name: /This computer/ }).count()) === 1, 'this computer a plate at its USB cable');
 
+  step('its inside (decision 196): five parts, its mixer, its shared effects and its outputs, a MIDI track unpatched');
+  {
+    const look = graph.getByRole('group', { name: 'Its graph’s view' });
+    await look.getByRole('button', { name: 'Flow' }).click();
+    const flow = graph.locator('[data-stage-graph]');
+    await flow.locator('[data-node="mix"]').waitFor({ timeout: 10000 });
+    const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\n/g, ' ');
+    const channels = await said('arrange');
+    expect(
+      ['Synth 1', 'Synth 2', 'MIDI 1', 'MIDI 2', 'Drums'].every((p) => channels.includes(p)),
+      `its five parts split by channel: ${channels}`,
+    );
+    expect(/Nothing patched/.test(await said('voice-midi1-0')), `MIDI 1 with no cable in Studio: ${await said('voice-midi1-0')}`);
+    expect(/Master filter/.test(await said('main-0')) && /Outputs/.test(await said('out')), 'its master filter into its outputs');
+    expect(/Reverb/.test(await said('send-0')) && /Delay/.test(await said('send-1')), 'its reverb and delay sent to');
+    await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xbf, 12, 64]));
+    await flow.locator('[data-node="mix"] [data-row="synth1"] .fader').waitFor({ timeout: 5000 });
+    expect(true, 'Synth 1’s level shown once the device sends it');
+    const seen = await flow.evaluate((g) => {
+      const box = g.getBoundingClientRect();
+      const out = g.querySelector('[data-node="out"]').getBoundingClientRect();
+      return out.right <= box.right && out.left >= box.left;
+    });
+    expect(seen, 'drawn whole, to its outputs');
+    await shot(page, '1-flow');
+    await graph.getByRole('button', { name: /flow large$/ }).click();
+    const wide = page.getByRole('dialog', { name: /flow$/ });
+    await wide.locator('[data-node="mix"]').waitFor({ timeout: 5000 });
+    await page.waitForTimeout(400);
+    await shot(page, '1-flow-large');
+    await page.keyboard.press('Escape');
+    await wide.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.reload();
+    await flow.locator('[data-node="mix"]').waitFor({ timeout: 15000 });
+    expect(true, 'the view looked at kept');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(600);
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'Flow scrolls nothing sideways on a phone');
+    await shot(page, '1-flow-phone');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await look.getByRole('button', { name: 'Setup' }).click();
+    await jacks.waitFor({ timeout: 5000 });
+  }
+
   step('its uses: a table, Use, Edit and Manage by its roles');
   const table = page.getByRole('table', { name: 'What is done with it, by role' });
   const heads = (await table.locator('thead th').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase());

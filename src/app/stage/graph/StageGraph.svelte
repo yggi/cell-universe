@@ -30,8 +30,11 @@
     canMove,
     seamOf,
     busy = new Set(),
+    least = 0.75,
   }: {
     graph: StageGraph;
+    /** How small it is drawn to fit its box, as a share of its own size: less where its whole shape matters over its words. */
+    least?: number | undefined;
     /** The part chosen, by id: its rows lit. */
     chosen?: string | undefined;
     /** A page's address, where it has one. */
@@ -69,12 +72,11 @@
   const follow = (part: string | null | undefined) => (followed = part ?? null);
   const path = $derived(followed ? pathOf(graph, followed) : undefined);
 
-  /** The box's height at most and at least, in pixels; the graph fitted into it, never past its own size nor below LEAST
+  /** The box's height at most and at least, in pixels; the graph fitted into it, never past its own size nor below `least`
    * of it (a wide play then reaches past the box's sides, dragged into view or zoomed out by its controls). */
   const TALLEST = 720;
   const LOWEST = 180;
   const PAD = 28;
-  const LEAST = 0.75;
 
   // (the meters reach the nodes by context: the nodes drawn anew ten times a second would draw the wires anew, and a
   // wire drawn anew starts its marks again)
@@ -146,7 +148,7 @@
     }));
   });
   let box = $state(0);
-  const zoom = $derived(box ? Math.max(LEAST, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
+  const zoom = $derived(box ? Math.max(least, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
   /** The mixer's face open under its rows: its strips two abreast, each this high. */
   const STRIP_HIGH = 100;
   const tall = $derived.by(() => {
@@ -180,7 +182,7 @@
     preventScrolling={false}
   >
     <Controls showLock={false} position="bottom-left" orientation="horizontal" />
-    <Fit {box} width={graph.width} pad={PAD} least={LEAST} />
+    <Fit {box} width={graph.width} pad={PAD} {least} />
   </SvelteFlow>
 </GraphBox>
 
