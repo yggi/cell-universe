@@ -31,9 +31,12 @@ export interface PlayGroup {
   readonly join?: 'mixer';
 }
 
-/** The play as a chain of its own: its own processors, the group of its parts, its main chain. */
+/**
+ * The play as its outermost group and what goes with it: its own processors, which each part's notes go through on their
+ * own once they are arranged (an arpeggio on every part arpeggiates each, not the whole), and its main chain past the mixer.
+ */
 export interface PlayTree {
-  readonly before: readonly ChainStep[];
+  readonly each: readonly ChainStep[];
   readonly group: PlayGroup;
   readonly after: readonly ChainStep[];
 }
@@ -51,7 +54,7 @@ function voiced(p: GraphPart): ChainStep[] {
 /** A play, as its stage has it, read as a tree of groups. */
 export function treeOf(g: StageGraphIn): PlayTree {
   return {
-    before: staged(g.every, 'events', 'every'),
+    each: staged(g.every, 'events', 'every'),
     group: {
       by: 'part',
       parts: g.parts.map((p) => ({ id: p.id, part: p, steps: [...staged(p.events, 'events', 'events', p.id), ...voiced(p), ...staged(p.audio, 'audio', 'audio', p.id)] })),

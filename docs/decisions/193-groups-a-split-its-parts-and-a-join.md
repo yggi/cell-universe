@@ -1,6 +1,6 @@
 # 193 · Groups: a split, its parts and a join
 
-**Date:** 2026-12-22 · **Status:** accepted, step 1 built (the owner, 2026-12-22: "we modularize it even more, turning part of the hardwired harness into another processor: "arrange" - a processor that splits a score into its parts … "merge" - a processor that combines multiple scores/parts into one … "mixer" becomes an audio processor: combining multiple audio parts into one … there could be a "crossover" that splits one audio part into multiple"; on the proposal, its six steps and format 12: "Yes, all six steps") · Builds on [184](184-parts-chains-and-the-mix.md), [186](186-format-9-stages-with-their-own-values.md), [189](189-the-stage-as-a-graph.md) and [190](190-the-stage-as-a-rack-and-a-ministage.md)
+**Date:** 2026-12-22 · **Status:** accepted, steps 1 and 2 built (the owner, 2026-12-22: "we modularize it even more, turning part of the hardwired harness into another processor: "arrange" - a processor that splits a score into its parts … "merge" - a processor that combines multiple scores/parts into one … "mixer" becomes an audio processor: combining multiple audio parts into one … there could be a "crossover" that splits one audio part into multiple"; on the proposal, its six steps and format 12: "Yes, all six steps") · Builds on [184](184-parts-chains-and-the-mix.md), [186](186-format-9-stages-with-their-own-values.md), [189](189-the-stage-as-a-graph.md) and [190](190-the-stage-as-a-rack-and-a-ministage.md)
 
 ## Context
 
@@ -16,7 +16,7 @@ So a keyboard can't be split over two instruments, two parts can't share a compr
 5. **Nothing is lost**: each note goes to one part, the last taking what no rule matched, but for a copy; a crossover's bands sum back to the sound that came in.
 6. **Format 12** (step 4) lets a slot of a chain hold a group (`split`, `parts`, `join`); what today's pages write keeps its spelling.
 7. **Bounds are today's**: 2 to 8 parts a group, 4 deep, 3 processors a chain.
-8. **In steps**: 1, the tree, with nothing sounding different (built); 2, Arrange and Mixer on the stage with their faces; 3, cell-ui's `Zones`, an axis cut into named zones, for Arrange's keys and Crossover's spectrum; 4, Arrange by range, drum, velocity or copy, and Merge; 5, groups of parts with a mixer and a chain of their own; 6, Crossover.
+8. **In steps**: 1, the tree, with nothing sounding different (built); 2, Arrange and Mixer on the stage with their faces (built); 3, cell-ui's `Zones`, an axis cut into named zones, for Arrange's keys and Crossover's spectrum; 4, Arrange by range, drum, velocity or copy, and Merge; 5, groups of parts with a mixer and a chain of their own; 6, Crossover.
 
 ## Why
 
@@ -27,6 +27,8 @@ So a keyboard can't be split over two instruments, two parts can't share a compr
 
 - The mockups: [the stage](193/proposed-stage.png), [the four faces](193/proposed-faces.png).
 - Built (step 1): `treeOf` reads a play as its own processors, the group of its parts and its main chain; `stageGraphOf` lays the graph out from it. `stageColumns` gives the parts' order and colours to the table and the graph alike, which had an order each: the score's, then the audio parts, then the live ones, an audio or a live part's column now in its own colour as on the graph.
+- Built (step 2): the table has an Arrange card under the score, an outlet a part over the column it opens, saying the track and channel that part is, and a Mixer card around the parts' strips; the graph has an Arrange node between the score and its parts, and its Mixer opens on the same strips (`MixStrip`). A score of one part has nothing to split, and a ministage shows neither.
+- The play's own processors stand after Arrange, not before it as decision 186 words it: each part's notes go through them on their own, so an arpeggiator there arpeggiates each part and not the whole. Nothing about how they play changed.
 - A crossover of the browser's own filters (fourth-order Linkwitz-Riley, the lower bands put in phase by an all-pass) sums back within 0.001 dB from 30 Hz to 18 kHz at 2, 3 and 4 bands [measured: headless Chromium, 2026-12-22]; two filters of the second order a band leave a hole of 42 dB where they cross. In cells it waits for a piece with more than one output.
 - Bands are heard together, so a group waits for its slowest: a processor of audio adds its shell's ring, about 32 ms (yggi/cells#1214).
 - Sends and sidechains cross between parts, so they are no group: a tap by name, a decision of its own. Stem separation too.

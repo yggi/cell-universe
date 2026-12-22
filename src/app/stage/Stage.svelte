@@ -50,7 +50,7 @@
   import { PickButton, type PickPlace, type PickRow } from '../../ui/pick';
   import { listPick, pageChoice, picked, pickHere, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
-  import { Fader as LevelFader, FrontPanel, Knob as PanKnob, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
+  import { FrontPanel, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
   import type { TransposeMode } from '../player';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons';
@@ -92,6 +92,7 @@
   } from '../perform.svelte';
   import { knobLearn } from '../knob-learn.svelte';
   import Face from './Face.svelte';
+  import MixStrip from './MixStrip.svelte';
   import Transport from './Transport.svelte';
   import { freeFace, freeKeyOf, freeValue, readoutOf, type Face as FaceOf, type FaceParam } from '../../core/perform/face';
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
@@ -272,8 +273,6 @@
   const setStrip = (part: ScorePart, change: Parameters<typeof withStrip>[2]) => set(withStrip(perf, part.id, change));
   /** Whether a part is heard through this computer (cells or this browser): its level and pan apply; a device's mix is its own. */
   const mixedHere = (part: ScorePart) => voicesOf(part).some(({ v }) => !!targetOf(v.to) && targetOf(v.to)!.kind !== 'midi');
-  const panWords = (x: number) => (Math.abs(x) < 0.025 ? 'middle' : `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? 'left' : 'right'}`);
-  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
   const soloed = $derived(!!perf.mix?.strips.some((x) => x.solo));
   const changeVoice = (
     i: number,
@@ -1300,6 +1299,11 @@
     tabbed = id;
     if (parts.some((p) => p.id === id)) selected = id;
   }
+  /** Whether the stage draws what splits the score and what joins the parts (decision 193): where there is more than one, off a ministage. */
+  const arranged = $derived(!mini && parts.length > 1);
+  const joined = $derived(!mini && audioLanes && columnKeys.length > 1);
+  /** What Arrange gives a part: the track and channel its notes are on. */
+  const outletWords = (p: ScorePart): string => `track ${p.track + 1} · ch ${p.channel + 1}`;
   const graphed = $derived(lens === 'graph' && !narrow.current && !mini);
   // what readiness says of each stage and voice, as the setup's computer judges it (decision 189): a page the library
   // lacks, a device not plugged in; an engine's stage is always here
@@ -1470,7 +1474,9 @@
     if (at.chain === 'events') return partOf(at.part) ? { where: `events:${at.part}`, n: at.index } : undefined;
     return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
   };
+  let mixerOpen = $state(false);
   const graphOpen = (n: GraphNode) => {
+    if (n.kind === 'mix') return void (mixerOpen = !mixerOpen);
     const pl = n.at && placeOf(n.at);
     const name = n.at && chainOf(n.at)[keptIndex(n.at)];
     if (pl && name) openStage(pl.where, pl.n, name);
@@ -1490,13 +1496,15 @@
     );
     graphInsert(to, name);
   };
-  /** Whether a stage has a face to open: a processor of audio's, or one of events written in cells. */
+  /** Whether a node has a face to open: the mixer's strips, a processor of audio's, or one of events written in cells. */
   const graphCanOpen = (n: GraphNode) => {
+    if (n.kind === 'mix') return true;
     const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
     if (!name) return false;
     return n.at!.chain === 'audio' || n.at!.chain === 'main' || (engineOfStage(name) === undefined && !!(pageNamed(name) as ItemPage | undefined)?.cells);
   };
   const graphOpened = (n: GraphNode) => {
+    if (n.kind === 'mix') return mixerOpen;
     const pl = n.at && placeOf(n.at);
     return !!pl && opened?.where === pl.where && opened.n === pl.n;
   };
@@ -1774,18 +1782,6 @@
     />
   {/snippet}
   <!-- a lane's +: anything added to it, whichever column it goes in, a shut column opened by what it adds -->
-  <!-- a strip's level, a fader standing, and its pan, a knob (decision 010's played controls) -->
-  {#snippet faders(label: string, level: number, pan: number, onlevel: (x: number) => void, onpan: (x: number) => void)}
-    <LevelFader value={level} {label} tint="var(--part)" readout="{Math.round(level * 100)} %" onmove={(x) => onlevel(Math.round(clamp01(x) * 100) / 100)} />
-    <PanKnob
-      value={(pan + 1) / 2}
-      rest={0.5}
-      tint="var(--part)"
-      label={label.replace(/level$/, 'pan')}
-      readout={panWords(pan)}
-      onmove={(x) => onpan(Math.round((clamp01(x) * 2 - 1) * 20) / 20)}
-    />
-  {/snippet}
   {#snippet lensSwitch()}
     <span class="lens">
       {@render playPlus()}
@@ -1810,6 +1806,20 @@
     </div>
   {/if}
   {#snippet graphFace(n: GraphNode)}
+    {#if n.kind === 'mix'}
+      <!-- the Mixer's face (decision 193): its strips side by side, as under the table's columns -->
+      <div class="mixer-face" role="group" aria-label="The mixer’s strips">
+        {#each n.rows ?? [] as r (r.part)}
+          {@const p = partOf(r.part)}
+          {@const a = audioPartOf(r.part)}
+          {#if p || a}<div class="mixer-strip" style:--part={r.colour}>
+              <span class="name">{r.label}</span>
+              {#if p}<MixStrip label={p.label} strip={strip(p)} mixed={mixedHere(p)} {soloed} onchange={(x) => setStrip(p, x)} />
+              {:else if a}<MixStrip label={a.name} strip={audioStrip(a.name)} mixed {soloed} onchange={(x) => set(withStrip(perf, a.name, x))} />{/if}
+            </div>{/if}
+        {/each}
+      </div>
+    {/if}
     {@const pl = n.at && placeOf(n.at)}
     {#if pl}{@render stageFace(pl.where, pl.n, partOf(n.part)?.label ?? n.part ?? 'every part')}{/if}
   {/snippet}
@@ -1854,6 +1864,7 @@
     class="parts"
     class:tabbed={narrow.current}
     class:mini
+    class:joined
     class:single={columnKeys.length === 1}
     class:one-voice={mini && parts.every((p) => voicesOf(p).every(({ v }) => v.to === own))}
     class:shut-events={mini && eventsShut}
@@ -1910,15 +1921,40 @@
             <Icon name="wave" size="1em" />+ audio
           </button>{:else}{@render rowHead('audio', 'wave', 'Audio')}{/if}
       </span>
-      {@render rowHead('mix', 'gain', 'Mix')}
+      {@render rowHead('mix', 'gain', 'Mixer')}
     </div>
+    {#if arranged}
+      <!-- Arrange (decision 193): what splits the score into its parts, its outlets in line with the columns they open -->
+      <span class="row-label arrange-label"><Icon name="arrange" size="1em" />Arrange</span>
+      <div class="arrange" role="group" aria-label="Arrange: the score into its parts" style:--span={narrow.current ? 1 : parts.length}>
+        <span class="group-name">Arrange <span class="soft small">by part, into {parts.length}</span></span>
+        {#each parts as p (p.id)}
+          <button
+            type="button"
+            class="outlet"
+            class:off={!voicesOf(p).length}
+            aria-pressed={chosenPart?.id === p.id}
+            aria-label="{p.label}: {outletWords(p)}"
+            title="{p.label}: {outletWords(p)} of the score. Click to choose it"
+            style:--part={colourOf(p.id)}
+            onclick={() => chooseColumn(p.id)}
+          >
+            <span class="name">{p.label}</span><span class="rule">{outletWords(p)}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+    {#if joined}
+      <!-- the Mixer (decision 193): what joins the parts again, a frame around their strips -->
+      <div class="mixer" aria-hidden="true"></div>
+      <span class="group-name mixer-name">Mixer <span class="soft small">{columnKeys.length} parts into one</span></span>
+    {/if}
     {#if parts.length && (mini ? !eventsShut && everyUsed : true)}
-      <!-- the play's own processors of events, after the score and before it is split into parts: each part's notes go through
-           them first (decision 186); its transposition one of them, a card like any other (decision 185 step 8) -->
+      <!-- the play's own processors of events: each part's notes go through them first, each part on its own
+           (decision 186); its transposition one of them, a card like any other (decision 185 step 8) -->
       <div class="part every" role="listitem" data-part="every" style:--part="var(--soft)">
         <div class="line">
           <span class="head"><span class="name">{parts.length > 1 ? 'Every part' : 'The score'}</span></span>
-          <span class="col input"><span class="chip" title="The score, before it is split into parts"><Icon name="score" size="1em" /></span></span>
           <span class="col events" class:moved={moved('chain:events:play')} role="group" aria-label="The play’s own processors of events">
             {#if perf.transpose || transposeShown}
               <span class="card events-card transpose-card" data-event="transpose">
@@ -2193,39 +2229,8 @@
             {:else if !audio.length}<span class="none">–</span>{/if}
           </span>
           <span class="col mix" class:moved={moved(`mix:${p.id}`)}>
-            {#if mine.length && mixedHere(p)}
-              {@render faders(
-                `${p.label}: level`,
-                strip(p)?.level ?? 1,
-                strip(p)?.pan ?? 0,
-                (x) => setStrip(p, { level: x }),
-                (x) => setStrip(p, { pan: x }),
-              )}
-            {:else if mine.length}<span class="soft small device-mix" title="Mixed on its device: its level and pan are the device’s own">on its device</span>{/if}
-            {#if mine.length && mixedHere(p)}<span class="sum-level">{strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}</span>{/if}
-            <span class="ms">
-              <button
-                type="button"
-                class="ghost small"
-                aria-pressed={!!strip(p)?.mute}
-                aria-label="Mute {p.label}"
-                title="Mute: {p.label} not heard as it plays"
-                onclick={() => setStrip(p, { mute: !strip(p)?.mute })}
-              >
-                M
-              </button>
-              <button
-                type="button"
-                class="ghost small"
-                class:quiet={soloed && !strip(p)?.solo}
-                aria-pressed={!!strip(p)?.solo}
-                aria-label="Solo {p.label}"
-                title="Solo: only the soloed parts heard"
-                onclick={() => setStrip(p, { solo: !strip(p)?.solo })}
-              >
-                S
-              </button>
-            </span>
+            {#if joined}<span class="strip-name">{p.label}</span>{/if}
+            <MixStrip label={p.label} strip={strip(p)} mixed={!mine.length ? undefined : mixedHere(p)} {soloed} shut={rowsShut.has('mix')} onchange={(x) => setStrip(p, x)} />
             <!-- its level as it plays live on cells' shell, read back by cells' taps (decision 133 there) -->
             {#if liveLevels.key === key}
               {@const level = Math.max(-1, ...mine.map(({ i }) => liveLevels.of[i] ?? -1))}
@@ -2326,36 +2331,8 @@
             {/if}
           </span>
           <span class="col mix">
-            {@render faders(
-              `${a.name}: level`,
-              st?.level ?? 1,
-              st?.pan ?? 0,
-              (x) => set(withStrip(perf, a.name, { level: x })),
-              (x) => set(withStrip(perf, a.name, { pan: x })),
-            )}
-            <span class="ms">
-              <button
-                type="button"
-                class="ghost small"
-                aria-pressed={!!st?.mute}
-                aria-label="Mute {a.name}"
-                title="Mute: {a.name} not heard as it plays"
-                onclick={() => set(withStrip(perf, a.name, { mute: !st?.mute }))}
-              >
-                M
-              </button>
-              <button
-                type="button"
-                class="ghost small"
-                class:quiet={soloed && !st?.solo}
-                aria-pressed={!!st?.solo}
-                aria-label="Solo {a.name}"
-                title="Solo: only the soloed parts heard"
-                onclick={() => set(withStrip(perf, a.name, { solo: !st?.solo }))}
-              >
-                S
-              </button>
-            </span>
+            {#if joined}<span class="strip-name">{a.name}</span>{/if}
+            <MixStrip label={a.name} strip={st} mixed {soloed} shut={rowsShut.has('mix')} onchange={(x) => set(withStrip(perf, a.name, x))} />
           </span>
         </div>
         {#if audioMeters.of[a.name]}
@@ -2472,17 +2449,10 @@
       </span>
     </div>
   {:else if audioLanes}
-    <!-- the mix (decision 184): the parts' strips into the main chain, out where this computer plays -->
-    <div class="master" role="group" aria-label="The mix">
-      <span class="row-label"><Icon name="gain" size="1em" />Master</span>
+    <!-- past the mixer (decision 184): its main chain, out where this computer plays -->
+    <div class="master" role="group" aria-label="Master">
+      <span class="row-label"><Icon name="wave" size="1em" />Master</span>
       <span class="mixrow">
-        {#each parts as p (p.id)}<span class="mx" style:--part={colourOf(p.id)} title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}">
-            <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
-          </span>{/each}
-        {#each audioParts as a (a.name)}<span class="mx" title="{a.name}: {audioStrip(a.name)?.mute ? 'muted' : `${Math.round((audioStrip(a.name)?.level ?? 1) * 100)} %`}">
-            <i style:height="{audioStrip(a.name)?.mute ? 0 : Math.round((audioStrip(a.name)?.level ?? 1) * 100)}%"></i>
-          </span>{/each}
-        <span class="soft" aria-hidden="true">→</span>
         {#each perf.mix?.main ?? [] as a, n (a)}<div
             class:subject={a === subject}
             class:moved={moved(`main:${a}`)}
@@ -2727,7 +2697,7 @@
   .parts {
     display: grid;
     grid-template-columns: 6.5rem repeat(var(--cols, 1), minmax(9.5rem, 1fr));
-    grid-template-rows: [every] auto [part] auto [input] auto [events] auto [ons] auto [audio] auto [mix] auto;
+    grid-template-rows: [arrange] auto [every] auto [part] auto [input] auto [events] auto [ons] auto [audio] auto [mixer] auto [mix] auto;
     column-gap: 0.35rem;
     overflow-x: auto;
   }
@@ -2857,6 +2827,105 @@
   .mini .line > .col.ons {
     border-radius: 0 0 var(--radius) var(--radius);
   }
+  /* what splits the score, across the parts it gives, its outlets standing over their columns (decision 193) */
+  .arrange-label {
+    grid-row: arrange;
+    grid-column: 1;
+  }
+  .arrange {
+    grid-row: arrange;
+    grid-column: 2 / span var(--span);
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: 0.25rem;
+    margin-bottom: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .arrange .group-name {
+    grid-column: 1 / -1;
+  }
+  .parts.tabbed .arrange {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+  }
+  .parts.tabbed .arrange .group-name {
+    flex-basis: 100%;
+  }
+  /* (narrow, its outlets side by side by name, their rule in their title) */
+  .parts.tabbed .outlet .rule {
+    display: none;
+  }
+  .group-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  .group-name .small {
+    font-weight: 400;
+  }
+  .outlet,
+  .outlet:hover {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    align-items: baseline;
+    justify-content: flex-start;
+    min-width: 0;
+    padding: 0.25rem 0.2rem 0.1rem;
+    border: 0;
+    border-top: 3px solid var(--part);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.82rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .outlet[aria-pressed='true'] {
+    border-top-color: var(--part);
+    background: color-mix(in srgb, var(--part) 14%, transparent);
+  }
+  .outlet.off {
+    opacity: 0.5;
+  }
+  .outlet .rule {
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.72rem;
+    color: var(--soft);
+  }
+  /* what joins them: one frame around the parts' strips, its name over them */
+  .mixer {
+    grid-row: mixer / span 2;
+    grid-column: 2 / -1;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .mixer-name {
+    grid-row: mixer;
+    grid-column: 2 / -1;
+    padding: 0.35rem 0.5rem;
+  }
+  .joined .line > .col.mix {
+    margin: 0 0.3rem 0.35rem;
+    border-top: 0;
+    border-left-width: 0;
+    background: none;
+    box-shadow: inset 0 3px 0 color-mix(in srgb, var(--part) 60%, transparent);
+    border-radius: 0;
+  }
+  .joined .heads > :nth-child(6) {
+    grid-row: mixer / span 2;
+  }
+  .joined .line > .col.audio {
+    border-radius: 0 0 var(--radius) var(--radius);
+    margin-bottom: 0.5rem;
+  }
   /* the play's own processors: a row of their own above the parts, across every column */
   .part.every .line > .head {
     grid-row: every;
@@ -2867,9 +2936,6 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--soft);
-  }
-  .part.every .line > .col.input {
-    display: none;
   }
   .part.every .line > .col.events {
     grid-row: every;
@@ -2888,18 +2954,8 @@
   .row-shut-ons .col.ons .add,
   .row-shut-audio .col.audio .stage-face,
   .row-shut-audio .col.audio :global(.pick-button.add),
-  .row-shut-mix .col.mix :global(.fader),
-  .row-shut-mix .col.mix :global(.knob),
   .row-shut-mix .col.mix .level {
     display: none;
-  }
-  .row-shut-mix .col.mix .sum-level {
-    display: inline;
-  }
-  .sum-level {
-    display: none;
-    font-size: 0.78rem;
-    color: var(--soft);
   }
   .heads :global(.col-head) {
     gap: 0.3rem;
@@ -3086,28 +3142,34 @@
     color: var(--soft);
     opacity: 0.6;
   }
-  /* a strip: its fader standing down the left, its pan knob over M S, its meter under them */
+  /* a strip (MixStrip), its meter under it */
+  .strip-name {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .col.mix {
+    align-content: flex-start;
+  }
+  .mixer-face {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .mixer-strip {
     display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
-    align-items: center;
-    column-gap: 0.35rem;
-    row-gap: 0.15rem;
-    --cell-ui-fader: 3.4rem;
-    --cell-ui-unit: 1.9rem;
+    gap: 0.3rem;
+    align-content: start;
+    padding-top: 0.25rem;
+    border-top: 3px solid var(--part);
   }
-  .col.mix :global(.fader) {
-    grid-row: span 2;
-    width: 1.5rem;
-    height: 3.6rem;
-  }
-  .col.mix :global(.knob) {
-    justify-self: center;
-  }
-  .col.mix .device-mix,
-  .col.mix .level {
-    grid-column: 1 / -1;
+  .mixer-strip .name {
+    max-width: 5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .master {
     display: flex;
@@ -3127,21 +3189,6 @@
     flex-wrap: wrap;
     gap: 0.4rem;
     align-items: center;
-  }
-  .mx {
-    position: relative;
-    width: 0.5rem;
-    height: 1.6rem;
-    border-radius: 2px;
-    background: var(--line);
-    overflow: hidden;
-  }
-  .mx i {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--part);
   }
   .part .who,
   .part .who:hover,
@@ -3187,21 +3234,6 @@
   .level {
     display: block;
     width: 2.5rem;
-  }
-  .ms {
-    display: inline-flex;
-    gap: 0.15rem;
-  }
-  .ms button {
-    min-width: 1.6rem;
-    padding: 0.1rem 0.3rem;
-    font-weight: 600;
-  }
-  .ms button[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--part) 30%, var(--raise));
-  }
-  .ms .quiet {
-    opacity: 0.5;
   }
   .add {
     color: var(--soft);

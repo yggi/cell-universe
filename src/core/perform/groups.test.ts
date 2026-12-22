@@ -22,9 +22,9 @@ const play: StageGraphIn = {
 };
 
 describe('a play as a tree of groups', () => {
-  it('is its own processors, the group of its parts joined by the mixer, its main chain', () => {
+  it('is the group of its parts joined by the mixer, its own processors on each, its main chain', () => {
     const t = treeOf(play);
-    expect(t.before).toMatchObject([{ kind: 'stage', signal: 'events', at: { chain: 'every', index: 0 } }]);
+    expect(t.each).toMatchObject([{ kind: 'stage', signal: 'events', at: { chain: 'every', index: 0 } }]);
     expect(t.group).toMatchObject({ by: 'part', join: 'mixer', parts: [{ id: '1' }, { id: '2' }] });
     expect(t.after).toMatchObject([{ kind: 'stage', signal: 'audio', at: { chain: 'main', index: 0 } }]);
   });
