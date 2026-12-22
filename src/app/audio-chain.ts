@@ -328,6 +328,44 @@ export function playSends(context: AudioContext, from: AudioNode, sends: readonl
   };
 }
 
+/** Where a part stands in the mix: 0 to 1, silent where it isn't heard, and -1 left to 1 right. */
+export interface StripAt {
+  readonly level?: number;
+  readonly pan?: number;
+}
+/** A strip as it plays: what plays into it, what comes out, and it moved. */
+export interface PlayedStrip {
+  readonly head: AudioNode;
+  readonly out: AudioNode;
+  /** Its level now, for what its part's meter reads before it. */
+  readonly level: number;
+  move(to: StripAt): void;
+}
+
+/** A part's level and pan past its processors (#416), as a group's are: turned down, its Compressor hears it as loud as before. */
+export function playStrip(context: AudioContext, at: StripAt = {}): PlayedStrip {
+  const gain = context.createGain();
+  const pan = context.createStereoPanner();
+  gain.connect(pan);
+  const levelOf = (x: StripAt) => Math.max(0, Math.min(1, x.level ?? 1));
+  const panOf = (x: StripAt) => Math.max(-1, Math.min(1, x.pan ?? 0));
+  let level = levelOf(at);
+  gain.gain.value = level;
+  pan.pan.value = panOf(at);
+  return {
+    head: gain,
+    out: pan,
+    get level() {
+      return level;
+    },
+    move(to) {
+      level = levelOf(to);
+      gain.gain.setTargetAtTime(level, context.currentTime, STRIP_GLIDE);
+      pan.pan.setTargetAtTime(panOf(to), context.currentTime, STRIP_GLIDE);
+    },
+  };
+}
+
 /** A part with processors of audio, played on its own: its instrument's piece, its chain, held back to be heard with the rest. */
 export interface Lane {
   /** The context's second its piece's first frame is heard at, out of its chain, before it is held back. */
@@ -339,6 +377,8 @@ export interface Lane {
   /** What it sends to the effects it shares (decision 197). */
   readonly sends: PlayedSends;
   readonly chain: PlayedChain;
+  /** Its strip, past its processors (#416), and it moved as it plays. */
+  readonly strip: PlayedStrip;
   close(): void;
 }
 
@@ -353,7 +393,9 @@ export async function laneOf(
     readonly values?: readonly (StageValues | undefined)[];
     /** The seconds what it plays into adds before the mixer (its group's processors, decision 193): held back by as much less. */
     readonly after?: number;
-    /** The effects it sends to, tapped past its processors. */
+    /** Its level and pan, past its processors. */
+    readonly strip?: StripAt;
+    /** The effects it sends to, tapped past its strip. */
     readonly sends?: readonly SendInto[];
   },
 ): Promise<Lane> {
@@ -365,10 +407,10 @@ export async function laneOf(
   const hold = context.createDelay(LANE_HOLD_MOST);
   hold.connect(gate);
   gate.connect(ask.into);
-  const out = context.createGain();
-  out.connect(hold);
-  const chain = await playChain(context, texts.stages, out, undefined, ask.values);
-  const sends = playSends(context, out, ask.sends ?? []);
+  const strip = playStrip(context, ask.strip);
+  strip.out.connect(hold);
+  const chain = await playChain(context, texts.stages, strip.head, undefined, ask.values);
+  const sends = playSends(context, strip.out, ask.sends ?? []);
   let piece: LivePiece;
   try {
     piece = await playLive({ ...ask, destination: chain.head });
@@ -391,6 +433,7 @@ export async function laneOf(
     },
     chain,
     sends,
+    strip,
     close() {
       piece.close();
       sends.close();

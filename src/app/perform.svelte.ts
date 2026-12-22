@@ -50,10 +50,10 @@ import {
 } from '../core';
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
-import { chainPlaying, chainTexts, laneOf, playChain, type Lane, type PlayedSends, type SendInto } from './audio-chain';
+import { chainPlaying, chainTexts, laneOf, playChain, type Lane, type PlayedSends, type PlayedStrip, type SendInto } from './audio-chain';
 import { startAudioParts, startGroup, type AudioParts, type MixInto, type PlayedGroup } from './audio-parts.svelte';
 import { heardOn } from './play-outputs';
-import { paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
+import { endlessText, paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
 import { eventsOfVoicing, rigOf, type RigKnows } from '../core/perform/rig';
@@ -368,7 +368,8 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
   const voices = c.voices.map((v, i) => {
     const { knobs, sweeps } = p.voicings[c.of[i]!] ?? {};
     return {
-      ...stripFor(p.voicings[c.of[i]!]),
+      // (one with processors of audio has its strip past them, on its lane: #416)
+      ...(audioStagesOf(p.voicings[c.of[i]!]).length ? {} : stripFor(p.voicings[c.of[i]!])),
       notes: v.notes,
       instrument: v.instrument,
       drums: v.drums,
@@ -412,6 +413,7 @@ function scoreText(
   if (p.voicings.some((v) => audioStagesOf(v).length)) return { why: 'a part goes through processors of audio' };
   // (its swing its bar's free(), decision 187: set where the text offers one)
   let text = typeof score === 'string' ? score : score.text;
+  if (p.loop) text = endlessText(text);
   if (p.swing !== 0.5) {
     if (!SWUNG.test(text)) return { why: 'it is swung, and its text offers no swing' };
     text = withSwing(text, p.swing);
@@ -511,7 +513,7 @@ const probed = (got: readonly object[], start: number) => {
 const FALL = 0.96;
 
 /** Every piece a performance plays its voices of cells on: its live piece, and those beside it, each with its voicings' voices. */
-const piecesOf = (key: string): readonly { readonly piece: LivePiece; readonly stems: readonly (readonly string[])[] }[] => [
+const piecesOf = (key: string): readonly { readonly piece: LivePiece; readonly stems: readonly (readonly string[])[]; readonly strip?: PlayedStrip }[] => [
   ...(live?.key === key ? [live] : []),
   ...(around?.key === key ? around.beside : []),
 ];
@@ -541,7 +543,7 @@ async function meterLive({ key }: { readonly key: string }): Promise<void> {
     const was = liveLevels.of;
     const next = Array.from({ length: Math.max(...all.map((x) => x.stems.length)) }, (_, v) => {
       const on = all.findIndex((x) => x.stems[v]?.length);
-      return on < 0 ? -1 : Math.max(Math.max(0, was[v] ?? 0) * FALL, ...all[on]!.stems[v]!.map((n) => peaks[on]!.get(voiceTap(n)) ?? 0));
+      return on < 0 ? -1 : Math.max(Math.max(0, was[v] ?? 0) * FALL, ...all[on]!.stems[v]!.map((n) => (peaks[on]!.get(voiceTap(n)) ?? 0) * (all[on]!.strip?.level ?? 1)));
     });
     if (next.some((x, v) => Math.abs(x - (was[v] ?? 0)) > 1e-4) || next.length !== was.length) liveLevels.of = next;
     requestAnimationFrame(step);
@@ -586,10 +588,12 @@ interface Beside {
   readonly stems: readonly (readonly string[])[];
   cell(voicing: number, knob: string): string | undefined;
   rebuild(p: Performance): string | null;
+  /** Its strip where that is past its processors of audio, not in its text (#416). */
+  readonly strip?: PlayedStrip;
 }
 
-/** What each voice is mixed at on its piece, whatever plays it: what a move of a group's strip alone leaves as it was. */
-const mixedAt = (p: Performance) => JSON.stringify(p.voicings.map((v) => [v.level ?? 1, v.pan ?? 0, !!v.muted]));
+/** What each voice is mixed at on its piece, whatever plays it, but one in `past`, its strip past its processors: what a strip moved at once leaves as it was. */
+const mixedAt = (p: Performance, past: ReadonlySet<number>) => JSON.stringify(p.voicings.map((v, i) => (past.has(i) ? null : [v.level ?? 1, v.pan ?? 0, !!v.muted])));
 
 /** What a performance plays beside its live piece, and what of its mix is moved on it as it plays (decision 193 step 5). */
 let around: {
@@ -598,6 +602,8 @@ let around: {
   /** What it was laid out by, as begun (`mixShape`), and what its voices are mixed at now. */
   readonly shape: string;
   at: string;
+  /** The voicings whose strip is past their processors of audio, moved on it. */
+  readonly past: ReadonlySet<number>;
   /** Nothing of it is laid from the score, on a device or this browser. */
   readonly alone: boolean;
   /** Its groups' and its audio parts' strips moved; false where one can't be. */
@@ -670,7 +676,7 @@ export async function mixLive(key: string, p: Performance): Promise<boolean> {
   const on = around;
   if (!on || on.key !== key || on.shape !== mixShape(p)) return false;
   const q = mixed(p);
-  const at = mixedAt(q);
+  const at = mixedAt(q, on.past);
   if (at === on.at) return on.remix(p);
   const now = live?.key === key ? live : null;
   if (!on.alone || now?.text) return false;
@@ -1020,6 +1026,9 @@ export async function perform(
   /** The score's text of cells, where it has one: played as it is, its parts on their instruments (decisions 154, 187). */
   text?: ScoreText,
 ): Promise<void> {
+  const { stops } = playback;
+  /** Whether Stop was pressed since it was asked for, also where another play of it was begun since (#417). */
+  const stopped = () => playback.stops !== stops || playback.preparing !== said.key;
   // its parts of other scores laid beside its own (decision 184): their text of cells no longer its own
   const others = await accompaniedOf(file, performed);
   if (others.file !== file) text = undefined;
@@ -1055,6 +1064,8 @@ export async function perform(
     else unsent.push(`${c.target.group} ${c.target.label}`);
   }
   if (unsent.length) notify(`Not sent: the score’s own controls on ${unsent.join(', ')}. Its notes play on.`, 'warn');
+  // (Stop pressed while its voices were found, what played before still sounding: it doesn't start, #417)
+  if (playback.stops !== stops) return;
   playback.prepare(said.key);
   let piece: LivePiece | null = null;
   /** What it started beside its piece (its chains), stopped with it, or here where it never began. */
@@ -1139,7 +1150,7 @@ export async function perform(
       const e = await startGroup({ context, group: effect, shared: true, into: { head: into, latency: 0 }, warn: (w) => notify(w, 'warn') });
       shared.set(effect.name, e);
       handed.push(() => e.close());
-      if (playback.preparing !== said.key) return;
+      if (stopped()) return;
     }
     const sendsInto = (name: string): SendInto[] =>
       sendsOf(p, name).flatMap(({ effect, amount }) => {
@@ -1153,7 +1164,7 @@ export async function perform(
       const g = await startGroup({ context, group, into: goes(group.name), warn: (w) => notify(w, 'warn') });
       played.set(group.name, g);
       handed.push(() => g.close());
-      if (playback.preparing !== said.key) return;
+      if (stopped()) return;
     }
     // its parts with processors of audio, each on its own shell into its chain, started first so they can be held back to it
     const beside: Beside[] = [];
@@ -1182,6 +1193,7 @@ export async function perform(
           into: to.head,
           after: to.latency,
           sends: sendsInto(stripName(p, v.part)),
+          strip: audioStagesOf(v).length ? stripFor(v) : {},
           audio: audioStagesOf(v),
           values: (v.audio ?? []).flatMap((a, n) => (isAudioStage(a) ? [v.audioValues?.[n]] : [])),
         });
@@ -1191,6 +1203,7 @@ export async function perform(
         beside.push({
           piece: lane.piece,
           of,
+          ...(audioStagesOf(v).length ? { strip: lane.strip } : {}),
           stems: lineStems(lone, p.voicings.length),
           cell: (w, k) => (of.includes(w) ? knobCellOf(voiceLine(of.indexOf(w)), k) : undefined),
           rebuild: (next) => {
@@ -1203,7 +1216,7 @@ export async function perform(
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');
       }
-      if (playback.preparing !== said.key) return; // stopped while it started
+      if (stopped()) return; // stopped while it started
     }
     // its audio parts (a recording, this computer's input), each through its strip and its processors of audio, laid on its start
     let sounding: AudioParts | null = null;
@@ -1217,18 +1230,20 @@ export async function perform(
         from,
         loop: p.loop,
         warn: (w) => notify(w, 'warn'),
-        stopped: () => playback.preparing !== said.key,
+        stopped,
       });
       sounding = started;
       handed.push(() => started.close());
-      if (playback.preparing !== said.key) return;
+      if (stopped()) return;
     }
+    // (whether its text is written with no end: from the start while it loops, else once Loop is turned on, and so from then on)
+    let endless = p.loop;
     // (the MIDI side's parts laid anew as it plays, once it plays)
     let reroute: ((parts: readonly Part[]) => void) | null = null;
     if (written) {
       piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: into, from, voices: true, probe: probing() });
       loaded.set(piece, written.text);
-      if (playback.preparing !== said.key) return piece.close(); // stopped while it started
+      if (stopped()) return piece.close(); // stopped while it started
       for (const l of lanes) if (!l.align(piece.start)) notify('A part with processors of audio started too late to be laid on the rest: heard late.', 'warn');
       sounding?.align(piece.start);
       // (its text's tempo moved as it starts, the transport laid at it: written as the score is, set on its bar's control)
@@ -1237,11 +1252,11 @@ export async function perform(
       const it = piece;
       // (a part moved onto a device or this browser, or off it, as it plays (#272): its MIDI laid anew from the next note not
       // yet sent, its part in the text turned off or on; a part kept where it was keeps what it was laid with, its controls too)
-      const rest = (q: Performance) => JSON.stringify({ ...q, voicings: [] });
+      const rest = (q: Performance) => JSON.stringify({ ...q, voicings: [], loop: undefined });
       const keyOf = (v: Voicing | undefined) => (v ? JSON.stringify([v.part, v.to, v.transpose ?? 0]) : '');
       let laid = out.map((part, k) => ({ key: keyOf(p.voicings[outOf[k]!]), part }));
       const revoice = async (score: ScoreText, next: Performance): Promise<boolean> => {
-        const q = followed(file, next);
+        const q = { ...followed(file, next), loop: endless };
         if (rest(q) !== rest(p)) return false;
         const v = await voicesOf(file, q);
         if (v.cellsVoices.problems.length) return false;
@@ -1277,7 +1292,7 @@ export async function perform(
           cell: (vi, k) => textKnobCell(r.names.get(vi) ?? [], k),
           stems: textStems(r.names, q.voicings.length),
           rebuild: (nx) => {
-            const b = scoreText(score, file, { ...q, voicings: nx.voicings }, v.cellsVoices);
+            const b = scoreText(score, file, { ...q, voicings: nx.voicings, loop: endless }, v.cellsVoices);
             return 'why' in b ? null : { text: b.text, lap: written.lap };
           },
         };
@@ -1291,7 +1306,7 @@ export async function perform(
         stems: fromText ? textStems(fromText.names, p.voicings.length) : lineStems(liveVoices, p.voicings.length),
         rebuild: (next) => {
           if (text && fromText) {
-            const r = scoreText(text, file, { ...p, voicings: next.voicings }, liveVoices);
+            const r = scoreText(text, file, { ...p, voicings: next.voicings, loop: endless }, liveVoices);
             return 'why' in r ? null : { text: r.text, lap: written.lap };
           }
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);
@@ -1349,6 +1364,14 @@ export async function perform(
       it
         ? {
             start: it.start,
+            endless: () => {
+              if (endless || !fromText || live?.piece !== it) return;
+              endless = true;
+              // (what it plays now, every change to it so far kept)
+              const { take } = live.take;
+              const text = endlessText(loaded.get(it)!);
+              if (text !== loaded.get(it)) void loadOn(it, text).then((l) => l.ok && take.moves.push({ frame: l.frame, load: text }));
+            },
             close: () => {
               if (closed) return;
               closed = true;
@@ -1370,14 +1393,18 @@ export async function perform(
       lanes.forEach((l) => l.align(last));
       sounding?.align(last);
     }
+    const stripped = new Set(beside.flatMap((b) => (b.strip ? b.of : [])));
     const mine = {
       key: said.key,
       beside,
       shape: mixShape(p),
-      at: mixedAt(p),
+      at: mixedAt(p, stripped),
+      past: stripped,
       alone: !out.length,
       remix: (q: Performance) => {
         if (sounding && !sounding.remix(q)) return false;
+        const heard = mixed(q);
+        for (const b of beside) b.strip?.move(stripFor(heard.voicings[b.of[0]!]));
         played.forEach((g) => g.remix(q));
         shared.forEach((e) => e.remix(q));
         for (const x of sending) x.sends.move(Object.fromEntries(sendsOf(q, x.name).map((y) => [y.effect, y.amount])));
@@ -1407,7 +1434,7 @@ export async function perform(
     piece?.close();
     handed.forEach((f) => f());
     void recording?.stop().then((f) => dropTake(f.path));
-    if (playback.preparing === said.key) playback.prepare(null);
+    if (!stopped()) playback.prepare(null);
   }
 }
 

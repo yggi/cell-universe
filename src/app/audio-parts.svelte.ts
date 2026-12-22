@@ -6,7 +6,7 @@
 import { isAudioStage, mixEffectsOf, mixGroupsOf, sendsOf, silentIn, type AudioPart, type Performance } from '../core';
 import type { MixEffect, MixGroup } from '../core/format/play';
 import { openInput } from '../web/local/audio';
-import { chainPlaying, chainTexts, playChain, playSends, LANE_HOLD_MOST, type SendInto } from './audio-chain';
+import { chainPlaying, chainTexts, playChain, playSends, playStrip, LANE_HOLD_MOST, type SendInto } from './audio-chain';
 import { audioInput } from './audio-input.svelte';
 import { fileOf } from './page-file';
 import { pageNamed } from './remotes.svelte';
@@ -163,19 +163,11 @@ export async function startAudioParts(o: {
       if ('why' in texts) throw new Error(texts.why);
       const gate = context.createGain();
       gate.gain.value = 0;
-      const level = context.createGain();
-      level.gain.value = clamp(s?.level ?? 1, 0, 1);
-      const pan = context.createStereoPanner();
-      pan.pan.value = clamp(s?.pan ?? 0, -1, 1);
-      moves.push((p) => {
-        const now = p.mix?.strips.find((x) => x.part === a.name);
-        level.gain.setTargetAtTime(clamp(now?.level ?? 1, 0, 1), context.currentTime, STRIP_GLIDE);
-        pan.pan.setTargetAtTime(clamp(now?.pan ?? 0, -1, 1), context.currentTime, STRIP_GLIDE);
-      });
-      gate.connect(level).connect(pan);
+      const strip = playStrip(context, s);
+      moves.push((p) => strip.move(p.mix?.strips.find((x) => x.part === a.name) ?? {}));
       const into = o.into(a.name);
-      // (what comes in and what its chain plays out, metered)
-      const out = context.createGain();
+      // (what comes in and what leaves its strip, past its chain, metered)
+      const { out } = strip;
       // (a recording begun early enough for what its effects add, itself held back by as much; an input heard as it comes)
       const to = o.sends?.(a.name) ?? [];
       const lead = 'recording' in a.audio ? Math.max(into.latency, ...to.map((x) => x.latency)) : into.latency;
@@ -183,8 +175,8 @@ export async function startAudioParts(o: {
       held.delayTime.value = lead - into.latency;
       // (joined up before its processors start: a player nothing pulls never says it plays)
       out.connect(held).connect(into.head);
-      const chain = await playChain(context, texts.stages, out, o.stopped, a.values);
-      pan.connect(chain.head);
+      const chain = await playChain(context, texts.stages, strip.head, o.stopped, a.values);
+      gate.connect(chain.head);
       const sends = playSends(context, out, to);
       moves.push((p) => sends.move(Object.fromEntries(sendsOf(p, a.name).map((x) => [x.effect, x.amount]))));
       const latency = chain.latency + lead;
@@ -202,7 +194,7 @@ export async function startAudioParts(o: {
         held.disconnect();
         free();
         chain.close();
-        pan.disconnect();
+        gate.disconnect();
       });
       if ('recording' in a.audio) {
         const page = pageNamed(a.audio.recording);

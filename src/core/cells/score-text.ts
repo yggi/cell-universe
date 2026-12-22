@@ -73,6 +73,12 @@ export function linesOf(text: string, parts: readonly TextPart[]): ReadonlyMap<n
   return out;
 }
 
+/** The laps a bar plays before its piece ends (`laps=4`, `laps=free(30, 1..60)`). */
+const BAR_LAPS = /^(&bar\b[^\n#]*?) laps=(?:free\([^)]*\)|\S+)/m;
+
+/** A score's text round and round with no end, its bar's `laps=` left out: what plays it while it loops (#417). */
+export const endlessText = (text: string): string => text.replace(BAR_LAPS, '$1');
+
 /**
  * A score of cells with its parts on the voices given, or why not: every part's voices taken by one `from` line of the
  * text. The cells that hold a part's knobs are its voice's (`bass` and `cutoff` give `bass_cutoff`).
