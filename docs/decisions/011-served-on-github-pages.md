@@ -12,7 +12,7 @@ The field surface is a tablet that may have no network (decision 002).
 ## Decision
 
 - **GitHub Pages, from `main`**: `.github/workflows/pages.yml` builds with `npm run build` and deploys on each push to `main` and by hand; Vite builds with relative paths (`base: './'`), so the app runs at `https://yggi.github.io/cell-universe/` or any folder.
-- **Offline after the first visit**: a service worker (`public/sw.js`) keeps the page and every file it names when installed, then answers from the network first and from what it kept when there is none. It holds only the app, never the library.
+- **Offline after the first visit**: a service worker (`public/sw.js`) keeps the page and every file it names when installed, then answers from the network first and from what it kept when there is none. It holds only the app, never the library: what else the origin serves (a SilverBullet space beside the app, decision 060) goes to the network untouched.
 - **Installable**: a web manifest and icons, so Chrome on the tablet can add it to the home screen.
 - Pull requests are not deployed; a branch is tried with `npm run dev` or `npm run build` and a local server.
 

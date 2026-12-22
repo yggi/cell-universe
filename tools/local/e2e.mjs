@@ -141,7 +141,7 @@ try {
   let fetched = 0;
   a.on('request', (r) => r.url().endsWith('/sb/.fs/recordings/kick-01.wav') && fetched++);
   await a.goto(`${base}/#/overview`);
-  check(await seen(a.getByText(/kept in SilverBullet at http:\/\/localhost:\d+\/sb/)), 'the app keeps its library in the declared space');
+  check(await seen(a.getByText(/SilverBullet http:\/\/localhost:\d+\/sb/)), 'the app keeps its library in the declared space');
   await a.goto(`${base}/#/recordings/recordings/kick-01`);
   check(await seen(a.getByText('44100 Hz')), 'a recording synced home has its file fetched when its page opens, and drawn');
   check(fetched === 1 && (await atHome(a, 'recordings/kick-01.md')) && !(await atHome(a, 'recordings/kick-01.wav')), 'its page is home, its file only fetched once and kept aside');
@@ -157,6 +157,14 @@ try {
     Array.isArray(index) && index.length === 1 && index[0].bytes === wav.length && /kick-01\.wav$/.test(index[0].path),
     `what .remote/ keeps is indexed by size and use, so it is held to its bound (${JSON.stringify(index)})`,
   );
+
+  // ── the service worker keeps the app alone: loaded again under it, the library read again from the space ────────────
+  await a.evaluate(() => navigator.serviceWorker.ready);
+  await a.reload();
+  await a.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 15000 });
+  await a.waitForResponse((r) => r.url().endsWith('/sb/.fs'), { timeout: 15000 });
+  const cached = await a.evaluate(async () => (await (await caches.open('cell-universe-app')).keys()).map((r) => new URL(r.url).pathname));
+  check(cached.includes('/') && !cached.some((p) => p.startsWith('/sb')), `the service worker keeps the app and nothing of the space (${cached.length} files)`);
 
   // ── a change here reaches the folder and another browser ──────────────────────────────────────────────────────────
   await a.goto(`${base}/#/settings`);
