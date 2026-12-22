@@ -23,7 +23,7 @@ Phase 0 under way: the order of work in [docs/roadmap.md](docs/roadmap.md), what
 - `node tools/<area>/e2e.mjs`: an area end to end in headless Chromium against fakes, 20 to 90 s each; which covers what is [docs/e2e.md](docs/e2e.md). Run the ones your change touches; `node tools/e2e.mjs [area…]` runs them all (or those named), as the nightly workflow does.
 - `npm run vectors`: rewrites `fixtures/vectors/` (renditions and the seed); with a rendition's change bump `RENDITION` (decision 010), with a seed file's bump `SEED_VERSION` (decision 049).
 - Skills: `mockups` for a page proposed before it is built (decision 130), `driver` for a new driver (decision 144).
-- The agent's bridge: `claude mcp add cell-universe -- node <clone>/tools/mcp/bridge.mjs`. The local stack: `nix-shell`, then `node tools/local/up.mjs [library folder]`.
+- The agent's bridge: `claude mcp add cell-universe -- node <clone>/tools/mcp/bridge.mjs`. The local stack: `nix-shell`, then `node tools/local/up.mjs [library folder]`; the server (a NixOS module and an image, `nix/`, decision 194): [docs/server.md](docs/server.md).
 
 ## Layers
 

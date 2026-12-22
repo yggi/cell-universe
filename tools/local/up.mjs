@@ -127,43 +127,17 @@ if (remote) {
 
 const sbPort = port + 1;
 const address = site ?? `http://:${port}`;
-const caddyfile = `# Written by tools/local/up.mjs (decision 058): the app, and SilverBullet's space under ${SPACE}, on one origin.
-{
-	admin off
-}
-${address} {
-${site ? '' : '\tbind 127.0.0.1\n'}	redir ${SPACE} ${SPACE}/ 308
-	handle /backend.json {
-		header Content-Type application/json
-		header Cache-Control no-cache
-		respond \`{"silverbullet": "${SPACE}"}\` 200
-	}
-	# the space, the server's other spaces (repositories of their own) and SilverBullet's own pages (its Dashboard)
-	@silverbullet path ${SPACE}/* /spaces/* /.*
-	handle @silverbullet {
-${
-  remote
-    ? `		reverse_proxy ${remote} {
-			header_up Host {upstream_hostport}
-		}`
-    : `		reverse_proxy 127.0.0.1:${sbPort}`
-}
-	}
-	handle {
-		root * ${JSON.stringify(dist)}
-		header /sw.js Cache-Control no-cache
-		try_files {path} /index.html
-		file_server
-	}
-}
-`;
-const caddyPath = join(DATA, '..', 'Caddyfile');
-mkdirSync(dirname(caddyPath), { recursive: true });
-writeFileSync(caddyPath, caddyfile);
+const caddyEnv = {
+  CELL_UNIVERSE_ADDRESS: address,
+  CELL_UNIVERSE_BIND: site ? '' : 'bind 127.0.0.1',
+  CELL_UNIVERSE_APP: JSON.stringify(dist),
+  CELL_UNIVERSE_SPACE: remote ?? `127.0.0.1:${sbPort}`,
+  CELL_UNIVERSE_PROXY: remote ? 'header_up Host {upstream_hostport}' : '',
+};
 
 const children = [];
-const start = (name, cmd, cmdArgs) => {
-  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+const start = (name, cmd, cmdArgs, env = {}) => {
+  const child = spawn(cmd, cmdArgs, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   const prefix = (chunk) =>
     String(chunk)
       .split('\n')
@@ -188,7 +162,7 @@ process.on('SIGINT', () => stop());
 process.on('SIGTERM', () => stop());
 
 if (!remote) start('silverbullet', 'silverbullet', ['-L', '127.0.0.1', '-p', String(sbPort), DATA]);
-start('caddy', 'caddy', ['run', '--config', caddyPath, '--adapter', 'caddyfile']);
+start('caddy', 'caddy', ['run', '--config', join(ROOT, 'tools', 'local', 'Caddyfile'), '--adapter', 'caddyfile'], caddyEnv);
 
 // ready when both answer through Caddy
 const base = site ? (site.includes('://') ? site : `https://${site}`) : `http://localhost:${port}`;
