@@ -7,6 +7,7 @@
  */
 import type { Capability, Driver } from './driver';
 import type { Hardware } from './firmware';
+import { stageReadings } from './stage';
 import type { EngineHold, EnginePackage } from '../engines';
 import { foldList } from '../layers';
 
@@ -114,12 +115,18 @@ function merged(layers: readonly Layer[]): LayerGives & { readonly engines: read
 /**
  * The driver a device of this hardware with these layers is: the layers' gifts combined by `MERGE`, the hardware over
  * them, a capability for each layer that names one. A stack with problems (`layerProblems`) is refused, as a firmware
- * chain naming what it lacks is.
+ * chain naming what it lacks is. What its stage says of it is read from there (decision 198), and refused where a
+ * layer or the hardware declares it as well.
  */
 export function stackOf(hardware: Hardware, layers: readonly Layer[]): Driver {
   const problems = layerProblems(hardware.id, layers);
   if (problems.length) throw new Error(problems.join('\n'));
-  return { ...merged(layers), ...hardware, capabilities: layers.flatMap((l) => (l.capability ? [l.capability] : [])) };
+  const driver: Driver = { ...merged(layers), ...hardware, capabilities: layers.flatMap((l) => (l.capability ? [l.capability] : [])) };
+  const { mix, through } = stageReadings(driver);
+  if (mix && driver.mix) throw new Error(`${hardware.id}: its mix is declared and its stage says it: only its stage should`);
+  const twice = through?.find((t) => driver.through?.some((x) => x.from === t.from && x.to === t.to));
+  if (twice) throw new Error(`${hardware.id}: ${twice.from} to ${twice.to} is declared to pass and its stage says it: only its stage should`);
+  return { ...driver, ...(mix ? { mix } : {}), ...(through ? { through: [...(driver.through ?? []), ...through] } : {}) };
 }
 
 /**

@@ -4,10 +4,13 @@
  * a play's stage is. Its ends are its jacks' streams, by the same keys a setup's wires name, so its setup and its stage
  * meet there: a part played outside the device (a MIDI track heard back on an input) names the two jacks, and the setup
  * says what stands between them. What a control holds is named by its parameter's id, known as the device's state knows
- * it. Nothing here is sent to a device. Pure.
+ * it. Its mix and what passes through it are read from it, never declared beside it (`stageReadings`,
+ * decision 198). Nothing here is sent to a device. Pure.
  */
-import type { Driver } from './driver';
-import { streamKey } from './jacks';
+import { channelsFor, controlsOn, midiPartsOf, type Driver } from './driver';
+import type { ControlRef, DeviceMix } from './flows';
+import { streamKey, type Through } from './jacks';
+import { nrpnNumber } from '../midi/controls';
 
 /** Where notes come from: a jack's streams, or something of its own (its sequencer, its pins), which has none. */
 export interface StageSource {
@@ -30,7 +33,13 @@ export interface StageProgram {
 /** A part's instrument: one of its own, or whatever the setup has between a jack out and a jack back in. */
 export type StageVoice =
   | { readonly kind: 'own'; readonly label: string; readonly sub?: string; readonly program?: StageProgram }
-  | { readonly kind: 'outside'; readonly out: string; readonly back: string; /** Its channel on the jack back, from 1. */ readonly channel: number };
+  | {
+      readonly kind: 'outside';
+      readonly out: string;
+      readonly back: string;
+      /** Its channel on the jack back, from 1. */ readonly channel: number;
+      /** Where it was read that what comes back reaches its outputs. */ readonly seen: string;
+    };
 
 /** A strip of its mixer: the parameters that set its level, its pan and how much of it each shared effect gets. */
 export interface StageStrip {
@@ -75,6 +84,8 @@ export interface DeviceStage {
   readonly to: readonly string[];
   /** Where all this was read. */
   readonly seen: string;
+  /** Where its mixer was read, where that is a place of its own. */
+  readonly mixer?: string;
 }
 
 /** What is wrong with a driver's stage, in words: a stream, a source, an effect, a part or a parameter it names that the driver hasn't. Empty when it stands. */
@@ -103,4 +114,46 @@ export function stageProblems(d: Driver): string[] {
   }
   if (new Set(s.parts.map((p) => p.id)).size !== s.parts.length) problems.push('two parts share an id');
   return problems;
+}
+
+/** The control a parameter is, as its driver names it: the one of its part's channel and its number; none where the driver names none. */
+function controlOfParameter(d: Driver, id: string | undefined): ControlRef | undefined {
+  const address = d.parameters?.find((p) => p.id === id)?.address;
+  if (address?.kind !== 'cc' && address?.kind !== 'nrpn') return undefined;
+  const channels = channelsFor(d);
+  const number = address.kind === 'cc' ? address.number : nrpnNumber(address.msb, address.lsb);
+  const c = controlsOn(d, channels).find((x) => x.kind === address.kind && x.number === number && x.channel === channels[address.part]);
+  return c?.part === undefined ? undefined : { part: c.part, name: c.name };
+}
+
+/**
+ * What a driver's stage says of it (decision 198), as the facts the rest reads: its mix (decision 142), a track a strip,
+ * where a control of its own sets any strip; and what passes through it, what comes back to a part played outside it
+ * to each of its outputs. Neither where the stage doesn't show it, which leaves what passes through unknown.
+ */
+export function stageReadings(d: Driver): { readonly mix?: DeviceMix; readonly through?: readonly Through[] } {
+  const s = d.stage;
+  if (!s) return {};
+  const voices = new Set(midiPartsOf(d).map((p) => p.id));
+  const tracks = s.parts.flatMap((p) =>
+    p.strips.map((t) => {
+      const level = controlOfParameter(d, t.level);
+      const pan = controlOfParameter(d, t.pan);
+      const voice = typeof p.channel === 'number' ? p.id : p.channel.part;
+      return {
+        label: t.label,
+        ...(p.plays.kind === 'outside' ? { stream: p.plays.back, channel: p.plays.channel - 1 } : voices.has(voice) ? { voice } : {}),
+        ...(level ? { level } : {}),
+        ...(pan ? { pan } : {}),
+      };
+    }),
+  );
+  const passes = new Map<string, Through>();
+  for (const p of s.parts)
+    if (p.plays.kind === 'outside')
+      for (const to of s.to) if (!passes.has(`${p.plays.back} ${to}`)) passes.set(`${p.plays.back} ${to}`, { from: p.plays.back, to, seen: p.plays.seen });
+  return {
+    ...(tracks.some((t) => 'level' in t || 'pan' in t) ? { mix: { tracks, to: s.to, seen: s.mixer ?? s.seen } } : {}),
+    ...(passes.size ? { through: [...passes.values()] } : {}),
+  };
 }

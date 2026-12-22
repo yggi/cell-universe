@@ -30,7 +30,7 @@ The conformance suite holds that every stream, source, effect, part and paramete
 
 ## Consequences
 
-- The mix, the effects and the roles are still declared beside the stage, so two places say what Circuit Tracks' mixer has, until they are derived from it.
+- The mix and what passes through a device are read from its stage, never declared beside it ([198](198-a-devices-mix-read-from-its-stage.md)).
 - Each shared effect lists how much every part sends it, a row a part (added the same day): a bar where it is known, else "not read" or, for the MIDI tracks, whose controls Novation's guide names no channel for, "not told".
   The driver doesn't read the project Circuit Tracks plays now, so its levels and sends are known once a knob moves, on it or here.
   Where the effects come back into the mix isn't documented, so it isn't drawn.
