@@ -124,6 +124,7 @@
   import { backOf, pageVerdict } from '../../core/perform/stage-model';
   import { busyOf, seamOf } from './graph/seams.svelte';
   import { traffic } from '../traffic.svelte';
+  import { audioColumn, stageColumns, liveColumn } from '../../core/perform/groups';
   import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
@@ -1251,7 +1252,18 @@
   const setLens = (l: 'table' | 'graph') => ((lens = l), keepText('lens.stage', l));
   const narrow = new MediaQuery('max-width: 640px');
   /** The rack's columns as tabs when narrow (decision 190): the score's parts, then its audio parts and live parts. */
-  const columnKeys = $derived([...parts.map((p) => p.id), ...audioParts.map((a) => `audio:${a.name}`), ...liveParts.map((x) => `live:${x.name}`)]);
+  // the parts as columns, one order and one colour each on the table and the graph (decision 193)
+  const columns = $derived(
+    stageColumns(
+      parts,
+      audioParts.map((a) => a.name),
+      liveParts.map((x) => x.name ?? ''),
+    ),
+  );
+  const columnFor = $derived(new Map(columns.map((c) => [c.id, c])));
+  const columnKeys = $derived(columns.map((c) => c.id));
+  const placed = (id: string) => (narrow.current ? 2 : (columnFor.get(id)?.at ?? 0) + 2);
+  const colourOf = (id: string) => columnFor.get(id)?.colour ?? 'var(--accent)';
   // every card's face open where the rack has room for them (the owner's ask, 2026-12-22): a column this wide at least,
   // measured on the stage's own width, which its page sets and its faces don't move
   let partsWidth = $state(0);
@@ -1281,11 +1293,7 @@
     const next = can && (untrack(() => roomy) ? column >= ROOMY_COLUMN - 20 : column >= ROOMY_COLUMN);
     if (next !== untrack(() => roomy)) roomy = next;
   });
-  const columnTabs = $derived([
-    ...parts.map((p) => ({ id: p.id, label: p.label })),
-    ...audioParts.map((a) => ({ id: `audio:${a.name}`, label: a.name ?? 'audio' })),
-    ...liveParts.map((x) => ({ id: `live:${x.name}`, label: x.name ?? 'live' })),
-  ]);
+  const columnTabs = $derived(columns.map(({ id, label }) => ({ id, label })));
   let tabbed = $state<string>();
   const shownColumn = $derived(tabbed && columnKeys.includes(tabbed) ? tabbed : (chosenPart?.id ?? columnKeys[0] ?? ''));
   function chooseColumn(id: string) {
@@ -1328,11 +1336,10 @@
   };
   const graph = $derived.by(() => {
     if (!graphed) return undefined;
-    const many = parts.length > 1;
-    const scored = parts.map((p, at): GraphPart => ({
+    const scored = parts.map((p): GraphPart => ({
       id: p.id,
       label: p.label,
-      colour: many ? groupHex(at) : 'var(--accent)',
+      colour: colourOf(p.id),
       from: { kind: 'score', note: String(p.notes) },
       events: eventsOfPart(perf, p.id).map(stageOf),
       voices: voicesOf(p).map(({ v, i }) => {
@@ -1345,7 +1352,7 @@
     const live = liveParts.map((x, at): GraphPart => ({
       id: `live:${x.name ?? at}`,
       label: x.name ?? `Live ${at + 1}`,
-      colour: groupHex(parts.length + at),
+      colour: colourOf(liveColumn(x.name ?? '')),
       from: {
         kind: 'live',
         title: x.from === COMPUTER ? 'This computer’s keys' : fromWords(x.from!),
@@ -1356,10 +1363,10 @@
       voices: liveTargetOf(x) ? [voiceOf(liveTargetOf(x)!)] : [],
       audio: [],
     }));
-    const audio = audioParts.map((a, at): GraphPart => ({
+    const audio = audioParts.map((a): GraphPart => ({
       id: `audio:${a.name}`,
       label: a.name,
-      colour: groupHex(parts.length + liveParts.length + at),
+      colour: colourOf(audioColumn(a.name)),
       from:
         'recording' in a.audio
           ? { kind: 'audio', title: titleOf(a.audio.recording), sub: 'a recording', page: a.audio.recording, ...judged(a.audio.recording) }
@@ -1372,7 +1379,7 @@
     return stageGraphOf({
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
       every: [...(perf.transpose ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose) }] : []), ...(perf.events ?? []).map(stageOf)],
-      parts: [...scored, ...live, ...audio],
+      parts: [...scored, ...audio, ...live],
       mixed: audioLanes,
       main: (perf.mix?.main ?? []).map(stageOf),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
@@ -1946,7 +1953,7 @@
         </div>
       </div>
     {/if}
-    {#each parts as p, at (p.id)}
+    {#each parts as p (p.id)}
       {@const mine = voicesOf(p)}
       {@const isChosen = chosenPart?.id === p.id}
       {@const events = eventsOfPart(perf, p.id)}
@@ -1957,8 +1964,8 @@
         class:chosen={isChosen}
         class:away={narrow.current && shownColumn !== p.id}
         role="listitem"
-        style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
-        style:--at={narrow.current ? 2 : at + 2}
+        style:--part={colourOf(p.id)}
+        style:--at={placed(p.id)}
         data-part={p.id}
       >
         <div class="line">
@@ -2231,14 +2238,14 @@
         </div>
       </div>
     {/each}
-    {#each audioParts as a, at (a.name)}
+    {#each audioParts as a (a.name)}
       {@const st = audioStrip(a.name)}
       <div
         class="part audio-part"
         class:away={narrow.current && shownColumn !== `audio:${a.name}`}
         role="listitem"
-        style:--part="var(--accent)"
-        style:--at={narrow.current ? 2 : parts.length + at + 2}
+        style:--part={colourOf(audioColumn(a.name))}
+        style:--at={placed(audioColumn(a.name))}
         data-audio-part={a.name}
       >
         <div class="line">
@@ -2369,8 +2376,8 @@
         class="part live-part"
         class:away={narrow.current && shownColumn !== `live:${x.name}`}
         role="listitem"
-        style:--part="var(--accent)"
-        style:--at={narrow.current ? 2 : parts.length + audioParts.length + at + 2}
+        style:--part={colourOf(liveColumn(x.name ?? ''))}
+        style:--at={placed(liveColumn(x.name ?? ''))}
         data-live-part={x.name}
       >
         <div class="line">
@@ -2469,11 +2476,7 @@
     <div class="master" role="group" aria-label="The mix">
       <span class="row-label"><Icon name="gain" size="1em" />Master</span>
       <span class="mixrow">
-        {#each parts as p, at (p.id)}<span
-            class="mx"
-            style:--part={parts.length > 1 ? groupHex(at) : 'var(--accent)'}
-            title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}"
-          >
+        {#each parts as p (p.id)}<span class="mx" style:--part={colourOf(p.id)} title="{p.label}: {strip(p)?.mute ? 'muted' : `${Math.round((strip(p)?.level ?? 1) * 100)} %`}">
             <i style:height="{voicesOf(p).length && !strip(p)?.mute ? Math.round((strip(p)?.level ?? 1) * 100) : 0}%"></i>
           </span>{/each}
         {#each audioParts as a (a.name)}<span class="mx" title="{a.name}: {audioStrip(a.name)?.mute ? 'muted' : `${Math.round((audioStrip(a.name)?.level ?? 1) * 100)} %`}">
