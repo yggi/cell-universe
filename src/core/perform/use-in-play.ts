@@ -77,7 +77,7 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
  * more layer of a part (its part's processors of events with it), a processor last on its chain (every part's, a
  * part's, a live part's `events-of:<name>`, a part's sound, the master, an audio part's `audio-of:<name>`), a recording
  * (or `input`, this computer's first two inputs) as an audio part, an output. Unchanged where the place takes it not.
- * `values`: what a processor of events of the play's own or a part's is set to there (a group, its parts; decision 193).
+ * `values`: what a processor is set to there (a group, its parts; decision 193).
  */
 export function addInSlot(p: Performance, slot: string, id: string, values?: StageValues): Performance {
   const [kind, ...rest] = slot.split(':');
@@ -88,8 +88,14 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
   }
   if (kind === 'events' || kind === 'audio') {
     const next = putInSlot(p, slot, { kind, name: id });
-    if (kind !== 'events' || !values) return next;
+    if (!values) return next;
     const set = (stages: readonly string[], was: readonly (StageValues | undefined)[] | undefined) => stages.map((s, i) => (s === id ? values : was?.[i]));
+    if (kind === 'audio') {
+      if (at === 'main') return withMix(next, { mainValues: set(next.mix?.main ?? [], next.mix?.mainValues) });
+      const g = mixGroupsOf(next).find((x) => `group:${x.name}` === at);
+      if (g) return withGroupAudio(next, g.name, g.audio, set(g.audio, g.audioValues));
+      return { ...next, voicings: next.voicings.map((v) => (v.part === at ? { ...v, audioValues: set(v.audio ?? [], v.audioValues) } : v)) };
+    }
     if (at === 'every') return { ...next, eventValues: set(next.events ?? [], next.eventValues) };
     return { ...next, voicings: next.voicings.map((v) => (v.part === at ? { ...v, eventValues: set(eventsOfPart(next, at), v.eventValues) } : v)) };
   }
@@ -101,7 +107,7 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
   if (kind === 'audio-of')
     return withAudioParts(
       p,
-      audioPartsOf(p).map((a) => (a.name === at ? { ...a, stages: [...a.stages, id] } : a)),
+      audioPartsOf(p).map((a) => (a.name === at ? { ...a, stages: [...a.stages, id], ...(values ? { values: [...a.stages.map((_, i) => a.values?.[i]), values] } : {}) } : a)),
     );
   if (kind === 'audio-part') return withAudioParts(p, [...audioPartsOf(p), { name: audioPartName(p), audio: id === 'input' ? { input: [1, 2] } : { recording: id }, stages: [] }]);
   if (kind === 'output') return { ...p, outputs: [id] };

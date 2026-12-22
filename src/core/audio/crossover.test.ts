@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { linkedPage } from '../format/library';
+import { stagesOf, stagesYaml } from '../format/play';
+import {
+  CROSSOVER_STAGE,
+  EDGE_APART,
+  axisAt,
+  axisHertz,
+  bandEdges,
+  bandGains,
+  bandWords,
+  canSplitBy,
+  hertz,
+  isAudioStage,
+  newSoundGroup,
+  pagesOfSound,
+  sameSplit,
+  soundGroupBy,
+  soundGroupOf,
+  soundGroupValues,
+  withBand,
+  withBandEdge,
+  withBandStages,
+  withBandStrip,
+  withoutBand,
+} from './crossover';
+
+/** A chain's stage as a page writes a group of sound. */
+const WRITTEN = {
+  split: { engine: 'crossover', values: { by: 'frequency', at: [180, 3000] } },
+  parts: [{ level: 0.8, mute: true }, {}, { pan: -0.5, audio: ['[[processors/filter]]', { page: '[[processors/compressor]]', values: { threshold: 0.4 } }] }],
+  join: { engine: 'mixer' },
+};
+
+describe('Crossover (decision 193 step 6)', () => {
+  it('is read from a page and written back as it was', () => {
+    const read = stagesOf([WRITTEN], linkedPage);
+    expect(read.stages).toEqual([CROSSOVER_STAGE]);
+    const g = soundGroupOf(read.values?.[0]);
+    expect(g.at).toEqual([180, 3000]);
+    expect(g.parts[0]).toEqual({ stages: [], level: 0.8, mute: true });
+    expect(g.parts[2]!.values?.[1]).toEqual({ threshold: 0.4 });
+    expect(pagesOfSound(g)).toEqual(['processors/filter', 'processors/compressor']);
+    expect(stagesYaml([CROSSOVER_STAGE], [soundGroupValues(g)])).toEqual([WRITTEN]);
+  });
+  it('holds a group in a part, and one whose split it does not know is passed by', () => {
+    const inner = { ...WRITTEN, parts: [{}, { audio: [WRITTEN] }] };
+    const g = soundGroupOf(stagesOf([inner], linkedPage).values?.[0]);
+    expect(soundGroupOf(g.parts[1]!.values?.[0]).at).toEqual([180, 3000]);
+    expect(stagesOf([{ ...WRITTEN, split: { engine: 'stems' } }], linkedPage).stages).toEqual([]);
+  });
+  it('is two bands at 200 Hz where nothing is said', () => {
+    expect(newSoundGroup()).toEqual({ by: 'frequency', at: [200], parts: [{ stages: [] }, { stages: [] }] });
+  });
+  it('keeps its edges rising, a third of an octave apart', () => {
+    expect(bandEdges([3000, 180, 190, 5], 3)).toEqual([180, 3000]);
+    expect(bandEdges([], 4)).toEqual([200, 2500, 6325]);
+    for (const given of [[16000], [40], [2500, 16000]]) {
+      const e = bandEdges(given, 4);
+      expect(e).toHaveLength(3);
+      e.slice(1).forEach((x, i) => expect(x / e[i]!).toBeGreaterThan(EDGE_APART - 0.01));
+    }
+    const g = withBand(newSoundGroup());
+    expect(withBandEdge(g, 0, 9000).at[0]).toBe(Math.round(2500 / EDGE_APART));
+    expect(withBandEdge(g, 1, 90000).at[1]).toBe(16000);
+  });
+  it('takes a band more up to four, and gives one taken off to its neighbour', () => {
+    const four = withBand(withBand(newSoundGroup()));
+    expect(withBand(four)).toBe(four);
+    expect(withoutBand(four, 0).at).toEqual([2500, 6325]);
+    expect(withoutBand(four, 3).at).toEqual([200, 2500]);
+    expect(withoutBand(newSoundGroup(), 0).parts).toHaveLength(2);
+    expect(four.parts.map((_, i) => bandWords(four, i))).toEqual(['low', 'low mid', 'high mid', 'high']);
+  });
+  it('is split another way only where no part is lost', () => {
+    const three = withBand(newSoundGroup());
+    expect(canSplitBy(three, 'sides')).toBe(false);
+    expect(soundGroupBy(three, 'sides')).toBe(three);
+    expect(soundGroupBy(newSoundGroup(), 'channels').by).toBe('channels');
+    expect(withBand(soundGroupBy(newSoundGroup(), 'sides')).parts).toHaveLength(2);
+  });
+  it('mixes its parts by their strips', () => {
+    const g = withBandStrip(withBand(newSoundGroup()), 1, { level: 0.5 });
+    expect(bandGains(g)).toEqual([1, 0.5, 1]);
+    expect(bandGains(withBandStrip(g, 1, { solo: true }))).toEqual([0, 0.5, 0]);
+    expect(withBandStrip(withBandStrip(g, 0, { mute: true }), 0, { mute: false }).parts[0]).toEqual({ stages: [] });
+  });
+  it('is moved as it plays where its processors stay, played again where they do not', () => {
+    const g = withBandStages(newSoundGroup(), 0, ['processors/filter'], [{ cutoff: 0.2 }]);
+    expect(sameSplit(g, withBandEdge(withBandStages(g, 0, ['processors/filter'], [{ cutoff: 0.9 }]), 0, 400))).toBe(true);
+    expect(sameSplit(g, withBandStages(g, 1, ['processors/filter']))).toBe(false);
+    expect(sameSplit(g, withBand(g))).toBe(false);
+  });
+  it('plays pages and itself among stages of audio, no other engine', () => {
+    expect(['processors/filter', CROSSOVER_STAGE, 'engine:arrange'].map(isAudioStage)).toEqual([true, true, false]);
+  });
+  it('reads a frequency on its axis and in words', () => {
+    expect(axisHertz(axisAt(440))).toBeCloseTo(440);
+    expect([200, 2500, 12000, 999.7].map(hertz)).toEqual(['200 Hz', '2.5 kHz', '12 kHz', '1 kHz']);
+  });
+});

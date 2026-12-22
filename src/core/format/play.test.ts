@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMAT, linkedPage, migrateLibrary, readLibrary, type SetupPage } from './library';
+import { readYaml, writeYaml, yamlValue, type YamlValue } from './yaml';
 import { readPage, writePage } from './page';
 import {
   chainOf,
@@ -270,11 +271,19 @@ describe('version 8 to 9 (decision 186)', () => {
 });
 
 describe('stages with their own values (decision 186)', () => {
+  it('keeps a value named in several words, as a piece whose cell has several controls names them', () => {
+    const values = { 'in lpf': 300, 'arp choice 2': 2, drive: 0.4 };
+    const read = readYaml(writeYaml({ audio: stagesYaml(['processors/filter'], [values]) }));
+    if (!('node' in read)) throw new Error('not read');
+    expect(stagesOf((yamlValue(read.node) as { audio: YamlValue }).audio, linkedPage).values).toEqual([values]);
+    // (what carries a toggle or a group is none of a page's to write)
+    expect(stagesOf([{ page: '[[processors/filter]]', values: { '#panel': true } }], linkedPage).values).toBeUndefined();
+  });
   it('names a page or an engine, each with what it is set to where it is used, at most three', () => {
     const st = stagesOf(
       [
         '[[processors/arp]]',
-        { page: '[[processors/arp]]', values: { octaves: 2, 'no name': 1 } },
+        { page: '[[processors/arp]]', values: { octaves: 2, '2 much': 1 } },
         { engine: 'transpose', values: { semitones: -12 } },
         { engine: 'not a word' },
         '[[processors/fourth]]',
