@@ -31,8 +31,10 @@ The conformance suite holds that every stream, source, effect, part and paramete
 ## Consequences
 
 - The mix, the effects and the roles are still declared beside the stage, so two places say what Circuit Tracks' mixer has, until they are derived from it.
-- How much each strip sends to the reverb and the delay is declared, and neither drawn nor said; their return into the mix isn't drawn either.
-- Circuit Tracks' four drums are one part with four strips, drawn as one row.
+- Each shared effect lists how much every part sends it, a row a part (added the same day): a bar where it is known, else "not read" or, for the MIDI tracks, whose controls Novation's guide names no channel for, "not told".
+  The driver doesn't read the project Circuit Tracks plays now, so its levels and sends are known once a knob moves, on it or here.
+  Where the effects come back into the mix isn't documented, so it isn't drawn.
+- Circuit Tracks' four drums are one part with four strips, drawn as one row with their four amounts in percent.
 - protocell's pins are a source of their own and not a jack, so nothing in a setup is wired to them. Its first channel's level is the device's volume; the others' is CC 7, which the firmware takes and its manifest doesn't tell. What it plays with its engine set to the sine isn't told apart.
 - Its stage is written here for the one device; a manifest that declares its own would give every microcell device one.
 - Built and run against both devices' models (`tools/device-page/e2e.mjs`, `tools/microcell/pins-e2e.mjs`); not yet with either device.

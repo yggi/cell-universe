@@ -41,14 +41,35 @@ function programNow(d: Driver, p: StageProgram, k: DeviceStageKnows): { readonly
   return { program: value, name: label ?? String(value), assumed };
 }
 
-/** A part's strips as one row of the mixer: its level where it has one strip and it is known, else a word on it. */
+/** Where a parameter stands in its range, 0 to 1; undefined where it isn't known. */
+function shareOf(d: Driver, parameter: string | undefined, k: DeviceStageKnows): number | undefined {
+  const domain = d.parameters?.find((p) => p.id === parameter)?.domain;
+  const value = parameter === undefined ? undefined : k.value(parameter);
+  return value === undefined || domain?.kind !== 'range' ? undefined : (value - domain.lo) / (domain.hi - domain.lo || 1);
+}
+
+/**
+ * What a row says of a part's strips, from the parameter each has for it: how far up it stands where there is one, each
+ * in percent where there are several (`–` one not known), else why not: nothing told it yet, or no parameter does.
+ */
+function amountOf(d: Driver, parameters: readonly (string | undefined)[], k: DeviceStageKnows): { readonly level: number } | { readonly note: string } {
+  const shares = parameters.map((p) => shareOf(d, p, k));
+  if (shares.every((x) => x === undefined)) return { note: parameters.some((p) => p !== undefined) ? 'not read' : 'not told' };
+  if (shares.length === 1) return { level: shares[0]! };
+  return { note: shares.map((x) => (x === undefined ? '–' : Math.round(x * 100))).join(' · ') };
+}
+
+/** A part's strips as one row of the mixer: their level, or a word on it. */
 function stripOf(d: Driver, strips: readonly StageStrip[], k: DeviceStageKnows): NonNullable<GraphPart['strip']> {
-  if (strips.length > 1) return { plain: true, note: `${strips.length} strips` };
-  const s = strips[0];
-  const domain = d.parameters?.find((p) => p.id === s?.level)?.domain;
-  const value = s?.level ? k.value(s.level) : undefined;
-  if (value === undefined || domain?.kind !== 'range') return { plain: true, note: s?.said ?? (s?.level ? 'level not read' : 'level not told') };
-  return { plain: true, level: (value - domain.lo) / (domain.hi - domain.lo || 1) };
+  const said = strips.length === 1 ? strips[0]!.said : undefined;
+  const amount = amountOf(
+    d,
+    strips.map((s) => s.level),
+    k,
+  );
+  if ('level' in amount) return { plain: true, ...amount };
+  const known = !amount.note.startsWith('not');
+  return { plain: true, note: said ?? (known ? amount.note : `${strips.length > 1 ? `${strips.length} levels` : 'level'} ${amount.note}`) };
 }
 
 /**
@@ -116,7 +137,22 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
     every: [],
     parts,
     mixed: true,
-    sends: (s.sends ?? []).map((e) => ({ name: e.id, title: e.label, sub: e.sub ?? 'shared · a send a strip' })),
+    sends: (s.sends ?? []).map((e) => ({
+      name: e.id,
+      title: e.label,
+      sub: e.sub ?? 'shared · how much of each',
+      rows: parts.map((p) => ({
+        label: p.label,
+        colour: p.colour,
+        part: p.id,
+        plain: true,
+        ...amountOf(
+          d,
+          s.parts.find((x) => x.id === p.id)!.strips.map((t) => t.sends?.[e.id]),
+          k,
+        ),
+      })),
+    })),
     main: s.main.map((e) => ({ name: e.id, title: e.label, ...(e.sub ? { sub: e.sub } : {}) })),
     output: capital(to.join(', ')),
   };

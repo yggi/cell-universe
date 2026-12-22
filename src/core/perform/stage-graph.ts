@@ -94,8 +94,8 @@ export interface StageGraphIn {
   /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
   readonly mixed: boolean;
   readonly main: readonly GraphStage[];
-  /** Effects its strips share by sends, under the main chain (a device's reverb and delay, decision 196); where they come back isn't drawn. */
-  readonly sends?: readonly GraphStage[];
+  /** Effects its strips share by sends, under the main chain (a device's reverb and delay, decision 196), each with how much every part sends it, a row a part; where they come back isn't drawn. */
+  readonly sends?: readonly (GraphStage & { readonly rows?: readonly GraphRow[] })[];
   /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
   readonly output?: string;
   /** The interface it is heard on, by its page, where it is one: the output's node its link. */
@@ -501,10 +501,14 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       wire(from, { id }, undefined, 'audio', at);
       from = { id };
     });
+    // (under the main chain, one under another, as high as their rows)
+    const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
+    let under = (tree.after.length ? mid + GRAPH_NODE_HIGH : my) + gap;
     sends.forEach((s, k) => {
       const id = `send-${k}`;
-      const under = Math.max(my + high, mid + GRAPH_NODE_HIGH) + GRAPH_LANE - GRAPH_NODE_HIGH;
-      nodes.push({ id, kind: 'main', x: xMain, y: under + k * GRAPH_LANE, title: s.title, ...(s.sub ? { sub: s.sub } : {}) });
+      const node: GraphNode = { id, kind: 'main', x: xMain, y: under, title: s.title, ...(s.sub ? { sub: s.sub } : {}), ...(s.rows ? { rows: s.rows } : {}) };
+      nodes.push(node);
+      under += nodeHigh(node) + gap;
       wire({ id: mixId }, { id }, undefined, 'audio');
     });
     if (tree.after.length) {

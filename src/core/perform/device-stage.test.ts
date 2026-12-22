@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_DRIVER, controlOf, driverOf, stageProblems, type Driver } from '../devices';
 import type { Wire } from '../setups/setup';
 import { deviceStageOf, type DeviceStageKnows } from './device-stage';
-import { stageGraphOf } from './stage-graph';
+import { nodeHigh, stageGraphOf } from './stage-graph';
 
 const PROTOCELL = driverOf('microcell-protocell')!;
 const CT = 'devices/ct';
@@ -39,7 +39,7 @@ describe('a device’s inside as a stage (decision 196)', () => {
       ['Drums', 'ch 10'],
     ]);
     expect(g.wires.filter((w) => w.to === 'arrange').map((w) => w.from)).toEqual(['source-0', 'source-1']);
-    expect(node('mix')!.rows!.map((r) => r.note)).toEqual(['level not read', 'level not read', 'level not told', 'level not told', '4 strips']);
+    expect(node('mix')!.rows!.map((r) => r.note)).toEqual(['level not read', 'level not read', 'level not told', 'level not told', '4 levels not read']);
     expect(node('main-0')!.title).toBe('Master filter');
     // its reverb and delay sent to from the mixer, on no part's way, and nothing said of where they come back
     expect(g.wires.filter((w) => w.to.startsWith('send-')).map((w) => w.from)).toEqual(['mix', 'mix']);
@@ -66,6 +66,24 @@ describe('a device’s inside as a stage (decision 196)', () => {
     const values: Record<string, number> = { 'project.mix.Synth 1 level': 127, 'synth1.patch': 4 };
     const s = deviceStageOf(CIRCUIT_TRACKS_DRIVER, knows({ value: (id) => values[id], channels: { synth1: 7 } }))!;
     expect(s.parts[0]).toMatchObject({ from: { note: 'ch 7' }, strip: { level: 1, plain: true }, voices: [{ title: 'Synth 1', sub: 'patch 5' }] });
+  });
+
+  it('says how much each part sends its reverb and its delay, the drums each their own, and what isn’t known', () => {
+    const values: Record<string, number> = { 'project.reverb.Synth 1 send': 127, 'project.reverb.Drum 1 send': 0, 'project.reverb.Drum 3 send': 127, 'drums.drum2.level': 127 };
+    const s = deviceStageOf(CIRCUIT_TRACKS_DRIVER, knows({ value: (id) => values[id] }))!;
+    const said = (rows: readonly { readonly label: string; readonly level?: number; readonly note?: string }[]) => rows.map((r) => [r.label, r.level ?? r.note]);
+    expect(said(s.sends![0]!.rows!)).toEqual([
+      ['Synth 1', 1],
+      ['Synth 2', 'not read'],
+      ['MIDI 1', 'not told'],
+      ['MIDI 2', 'not told'],
+      ['Drums', '0 · – · 100 · –'],
+    ]);
+    expect(said(s.sends![1]!.rows!).map((r) => r[1])).toEqual(['not read', 'not read', 'not told', 'not told', 'not read']);
+    expect(s.parts[4]!.strip!.note).toBe('– · 100 · – · –');
+    // each effect as high as its rows, none over another
+    const [a, b] = stageGraphOf(s).nodes.filter((n) => n.id.startsWith('send-'));
+    expect(b!.y - a!.y).toBeGreaterThanOrEqual(nodeHigh(a!));
   });
 
   it('finds what a MIDI track plays by the setup: the device back on its input, the one its notes reach, or nothing', () => {
