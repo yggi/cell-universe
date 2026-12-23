@@ -2,6 +2,7 @@
   // A drum score as a step sequencer (decision 118): the kit's drums its rows, its sixteenths its steps, a tap a hit or a
   // rest; heard as it is changed while it plays, kept as the score's own MIDI file, a seed's as a pattern of the person's.
   import { drumMidi, drumSteps, SEED_KIT_MEMBERS, toggled, withBars, type DrumSteps, type ItemPage, type MidiFile } from '../core';
+  import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { untrack } from 'svelte';
   import { stepEdits } from './step-edits.svelte';
@@ -29,6 +30,26 @@
   }
 
   const mine = $derived(savedInPlace(page));
+  // its steps' draft (decision 201): one change, kept or reverted whole
+  $effect(() => {
+    const p = page;
+    if (!p) return;
+    const at = `${p.name}#its steps`;
+    if (!changed) return void drafts.say(at, undefined);
+    const n = grid.rows.reduce((sum, r) => sum + r.hits.filter((h) => h > 0).length, 0);
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its steps',
+      saved: { steps: 'as saved' },
+      now: { steps: n },
+      label: () => 'Its steps',
+      detail: () => `${n} steps on`,
+      set: () => revert(),
+      write: () => save(),
+    });
+    return () => drafts.say(at, undefined);
+  });
   function save() {
     const p = page;
     const by = edit;
@@ -59,6 +80,7 @@
       <ChangesBar
         inline
         label="Its steps changed"
+        changes={drafts.changesOf(`${page?.name}#its steps`)}
         summary="Its steps changed, not saved yet."
         changed
         keep={{ kind: 'here', label: mine ? 'Save steps' : 'Save as a pattern of my own', onkeep: save }}

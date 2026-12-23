@@ -4,6 +4,7 @@
   // repository's page shown as it is. Hearing it as kept, rendering it, its neighbours and making a remote page the
   // person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
+  import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
@@ -82,6 +83,25 @@
     if (await cells.save(page, after)) saved = after;
   }
   const revert = () => block && (draft = block.text);
+  // its text's draft (decision 201): one change, kept or reverted whole
+  $effect(() => {
+    const at = `${page.name}#its text`;
+    if (!dirty || !block) return void drafts.say(at, undefined);
+    const was = block.text.split('\n').length;
+    const n = draft.split('\n').length;
+    drafts.say(at, {
+      page: page.name,
+      title: page.title,
+      kind: 'its text',
+      saved: { text: 'as saved' },
+      now: { text: 'edited' },
+      label: () => 'Its text',
+      detail: () => (n === was ? `${n} lines, edited` : `${was} → ${n} lines`),
+      set: () => revert(),
+      write: () => save(),
+    });
+    return () => drafts.say(at, undefined);
+  });
   function keys(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
@@ -98,6 +118,7 @@
   {#if dirty}
     <ChangesBar
       label="Its text changed"
+      changes={drafts.changesOf(`${page.name}#its text`)}
       summary="Its text changed, not saved yet (Ctrl S saves it)."
       changed
       keep={{ kind: 'here', label: 'Save', onkeep: save, disabled: session.busy }}

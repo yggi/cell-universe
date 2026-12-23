@@ -19,7 +19,7 @@
   import { audible, hearing } from './item/hearing.svelte';
   import PlayButton from './item/PlayButton.svelte';
   import { setups } from './setups.svelte';
-  import { unsaved } from './unsaved.svelte';
+  import { drafts } from './drafts.svelte';
   import { listed, pageNamed, remotes } from './remotes.svelte';
   import { devices } from './devices.svelte';
   import { folderOf, KIND_ORDER, pluralOf, lengthOf, seconds, type PageKind } from './kinds';
@@ -589,7 +589,7 @@
               >
                 {#snippet icon()}{#if d.mixed}<KindTag page={p} />{/if}{#if p.kind === 'crate'}<CrateIcon page={p as CratePage} />{/if}<Waveicon
                     page={p}
-                  />{#if unsaved.of[p.name]}<span class="unsaved" data-unsaved={p.name} title="Its play changed here, not kept: Save or Revert on its page">●</span>{/if}{/snippet}
+                  />{#if drafts.has(p.name)}<span class="unsaved" data-unsaved={p.name} title="Its play changed here, not kept: Save or Revert on its page">●</span>{/if}{/snippet}
                 {#snippet action()}{#if audible(p)}<PlayButton page={p} />{/if}{/snippet}
               </TreeEntry>
             {/if}

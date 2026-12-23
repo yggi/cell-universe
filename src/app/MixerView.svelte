@@ -3,6 +3,7 @@
   // mix heard as it stands, kept on the page as the bundle's `mix` with an Undo, and bounced into a stereo recording of
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';
+  import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Slider } from '@yggi/cell-ui/ui';
   import { dbSaid } from '@yggi/cell-ui/dsp';
@@ -28,6 +29,24 @@
     title = untrack(() => `${page.title} mix`);
   });
   const dirty = $derived(JSON.stringify(mix) !== JSON.stringify(kept));
+  // its mix's draft (decision 201): each strip's move a change of its own, kept or reverted one by one
+  $effect(() => {
+    const at = `${page.name}#its mix`;
+    if (!dirty) return void drafts.say(at, undefined);
+    const now = $state.snapshot(mix) as Mix;
+    const p = page;
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its mix',
+      saved: $state.snapshot(kept),
+      now,
+      label: (c) => `Its mix: ${c.path.join(' ')}`,
+      set: (x) => (mix = structuredClone(x) as Mix),
+      write: (x) => void setMix(p, x as Mix),
+    });
+    return () => drafts.say(at, undefined);
+  });
   const tracks = $derived(page.slots.tracks ?? []);
   const master = $derived(get(page.slots.master?.[0] ?? null));
   const soloing = $derived(mix.tracks.some((t) => t.solo));
@@ -114,6 +133,7 @@
     {#if dirty}
       <ChangesBar
         label="Its mix changed"
+        changes={drafts.changesOf(`${page.name}#its mix`)}
         summary="Its mix changed, not kept yet."
         changed
         keep={{ kind: 'here', label: 'Keep the mix', onkeep: () => setMix(page, mix), disabled: session.busy }}

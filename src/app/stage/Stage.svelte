@@ -27,6 +27,7 @@
     type ChangeKind,
     activityOf,
     changesSaid,
+    performanceChangeLabel,
     groupOf,
     groupOfPage,
     groupValues,
@@ -173,7 +174,7 @@
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
   import { audioMeters } from '../audio-parts.svelte';
-  import { unsaved } from '../unsaved.svelte';
+  import { drafts } from '../drafts.svelte';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -343,12 +344,41 @@
     })),
   );
   const marked = $derived(subject ?? page?.name ?? preset?.name);
+  /** A change's path as the kind of change it is, for whether it waits for Restart. */
+  const kindAt = (head: unknown): ChangeKind =>
+    head === 'tempo' || head === 'swing' || head === 'loop'
+      ? 'tempo'
+      : head === 'transpose'
+        ? 'transpose'
+        : head === 'mix' || head === 'splits'
+          ? 'mix'
+          : head === 'events' || head === 'eventValues'
+            ? 'events'
+            : 'voices';
+  // its draft (decision 201): what the page starts it as and what it plays as now, read by the tree's mark and the open changes
   $effect(() => {
-    if (marked && hasTransport) unsaved.say(marked, changedHere);
+    if (!marked || !hasTransport) return;
+    const at = `${marked}#its stage`;
+    if (!changedHere) return void drafts.say(at, undefined);
+    const now = $state.snapshot(perf) as Performance;
+    const was = $state.snapshot(defaults) as Performance;
+    const names = { part: (id: string) => parts.find((x) => x.id === id)?.label ?? id, page: (n: string) => titleOf(n) };
+    const on = preset;
+    drafts.say(at, {
+      page: marked,
+      title: titleOf(marked),
+      kind: 'its stage',
+      saved: was,
+      now,
+      label: (c) => performanceChangeLabel(c.path, now, was, names),
+      waits: (c) => waiting && (waitingFor.has(kindAt(c.path[0])) || again(kindAt(c.path[0]))),
+      set: (x) => set(x as Performance),
+      ...(on ? { write: (x: unknown) => void updatePerformance(on, on.source && 'page' in on.source ? on.source.page : key, x as Performance) } : {}),
+    });
   });
   // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its mark)
   $effect(() => () => {
-    if (seed && marked) unsaved.say(marked, false);
+    if (seed && marked) drafts.say(`${marked}#its stage`, undefined);
   });
   /** How the changes bar keeps them: as the page keeps them, as its preset, or as a performance of its own. */
   const keep = $derived.by((): KeepWay | undefined => {

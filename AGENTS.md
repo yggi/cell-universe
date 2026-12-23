@@ -13,6 +13,7 @@ Phase 0 under way: the order of work in [docs/roadmap.md](docs/roadmap.md), what
 - **Setups**: their clock, presets, loads, patch, chains and controls (`src/core/setups/`, `src/app/patch.svelte.ts`, `chains.svelte.ts`, `knob-learn.svelte.ts`); soundcheck (`src/core/soundcheck/`).
 - **Checks and probes**: declared by providers tier by tier, captured as pages and verified (`src/core/checks/`, `src/app/contrib/checks.ts`, `src/app/Checks.svelte`, `probe.svelte.ts`, `device-probe.svelte.ts`).
 - **Finding**: what an add may pick, found in a scope (`src/core/find/`, decision 191).
+- **Open changes**: each editable page's draft, its changes read at their paths and kept or reverted one by one (`src/app/drafts.svelte.ts`, `src/core/changes/`, `src/ui/changes/`, decision 201).
 - **The app's contributions**: actions, blocks and views declared by providers (`src/app/contrib/`); the agent's tools over MCP (`tools/mcp/bridge.mjs`, `src/app/contrib/agent*.ts`).
 
 ## Tools

@@ -1,0 +1,34 @@
+# 201 · Open changes, kept on a page or as a layer
+
+**Date:** 2026-12-23 · **Status:** accepted, step 1 built (the owner, 2026-12-23: one element for changes, "a flexible, reusable 'page-changed' mechanism with UI components", "one global 'ephemeral changes' list", kept "as a (setup) layer" like "cherry-picking changes for a git commit"; the proposal's questions answered, "format change accepted, go ahead") · Builds on [168](168-setups-in-layers-with-absences-and-ranges.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
+
+## Context
+
+Five pages kept and reverted their changes five ways: a stage, a score's notes, a pattern's steps, a mix and a cells text.
+The tree marked only a stage's, from a list of its own (`unsaved.svelte.ts`).
+What was changed across pages could be seen nowhere at once, kept only page by page, and never together as a setup.
+
+## Decision
+
+1. **A page says its draft, nothing more**: what it saved, what it holds now, how to set the one and write the other (`src/app/drafts.svelte.ts`, `drafts.say(key, draft)`); a page may have several (its stage, its notes).
+2. **Changes are read, never kept**: `src/core/changes/` finds each change at its path from the two (`diff`), and keeps (`apply`) or reverts (`unapply`) only the picked, as `git add -p` does; a performance's said by `performanceChangeLabel`.
+3. **One element draws a page's**: `src/ui/changes/ChangesBar`, fed from its draft; the tree marks a page with any draft open.
+4. **One list draws every page's** ([open-changes.png](201/open-changes.png)): ticked, then kept each on its page or as a layer, or reverted; kept in the browser until kept or reverted.
+5. **The tree's ▶ plays a page as saved**, on its own voices, whatever is open on it.
+6. **The current setup's stage is every stage playing now**, a tree each joined at the mix ([global-stage.png](201/global-stage.png)); two stages on one device's voice are said, and drawn as a second edge into it in both.
+7. **A layer keeps changes as overrides** ([layer.png](201/layer.png)), format 14: a setup's `changes:` by page and path and `stage:` the pages it arms; the pages themselves stay as saved; what its stage needs (devices, paths) is read from it, never written, and matched as a setup is; a change whose page moved under it is a conflict, its value still winning.
+8. **A text score keeps its text with processors** once cells writes a processor over a voice ([yggi/cells#1286](https://github.com/yggi/cells/issues/1286)).
+
+The shape: [engine.png](201/engine.png).
+
+## Why not the others
+
+- **Each page its own Keep and Revert**: five ways for one act, and no list across them.
+- **A layer as copies of the pages it changes**: more pages, and unloading it would leave them; overrides go with it.
+- **Changes kept as an edit history**: what moved is the difference between two states, read whenever asked; a history would be a second truth beside them.
+
+## Consequences
+
+- `unsaved.svelte.ts` is gone: the tree reads the drafts.
+- A draft holds plain data: a page's changes are what its frontmatter would say.
+- Built: step 1 (drafts, `core/changes`, every page's bar fed from them). Steps 2 to 6 follow, one pull request each.

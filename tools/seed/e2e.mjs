@@ -933,6 +933,8 @@ try {
           .click();
         const waits = await bar.locator('li.waits').count();
         if (!waits) fail.push('the changes bar lists no change waiting for Restart');
+        // (its draft, decision 201: the tree's row marked by what the stage says it changed)
+        if (!(await page.locator('[data-unsaved*="melody"]').count())) fail.push('the melody changed on its stage is not marked in the tree');
         await bar.getByRole('button', { name: /Restart/ }).click();
       } else await perform.getByRole('button', { name: 'Play', exact: true }).click();
       await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push(`the melody${clicked ? ' with a click' : ''} not played live`));

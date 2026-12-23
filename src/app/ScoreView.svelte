@@ -4,6 +4,7 @@
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, a tap there moving where it
   // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
+  import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy, type Snippet } from 'svelte';
@@ -118,6 +119,27 @@
   let editing = $state(false);
   let sixteenths = $state(2);
   const changed = $derived(edited?.of === content);
+  // its notes' draft (decision 201): one change, kept or reverted whole
+  $effect(() => {
+    const p = page;
+    if (!p) return;
+    const at = `${p.name}#its notes`;
+    if (!changed || drums || 'problem' in saved || 'problem' in file) return void drafts.say(at, undefined);
+    const was = saved.notes.length;
+    const n = file.notes.length;
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its notes',
+      saved: { notes: was },
+      now: { notes: n === was ? `${n}, moved` : n },
+      label: () => 'Its notes',
+      detail: () => (n === was ? `${n} notes, moved` : `${was} → ${n} notes`),
+      set: () => revertNotes(),
+      write: () => saveNotes(),
+    });
+    return () => drafts.say(at, undefined);
+  });
 
   // a score of cells' own text (decision 154): its page's, or the page a kept performance performs; played as it is
   // where its notes are as kept
@@ -245,6 +267,7 @@
       <ChangesBar
         inline
         label="Its notes changed"
+        changes={drafts.changesOf(`${page.name}#its notes`)}
         summary="Its notes changed, not saved yet."
         changed
         keep={{ kind: 'here', label: savedInPlace(page) ? 'Save notes' : 'Save as a score of my own', onkeep: saveNotes }}
