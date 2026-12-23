@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { routeWires } from '../../ui/graph/route';
-import { GRAPH_COLUMN, GRAPH_STEP, dropPlace, graphStages, nodeHigh, nodeWide, pathOf, stageEnds, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
+import {
+  GRAPH_COLUMN,
+  GRAPH_HEAD,
+  GRAPH_INSIDE,
+  GRAPH_STEP,
+  dropPlace,
+  graphStages,
+  nodeHigh,
+  nodeWide,
+  pathOf,
+  stageEnds,
+  stageGraphOf,
+  type GraphPart,
+  type StageGraphIn,
+} from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
@@ -207,6 +221,25 @@ describe('a play’s stage as a graph', () => {
     const five = { value: 5, lo: -24, hi: 24, rest: 0, words: '+5' };
     const g = stageGraphOf({ ...band, every: [{ name: 'engine:transpose', title: 'Transpose', knobs: { '1': five } }] });
     expect(g.nodes.find((n) => n.id === 'every-0')!.rows!.map((r) => r.knob)).toEqual([{ ...five, of: 'Transpose' }, undefined, undefined]);
+  });
+
+  it('leaves room where a processor shows what it holds: on a card, on a step of a chain, over the rows of the play’s own', () => {
+    const arp = { name: 'arp', title: 'Arpeggiator' };
+    const lock = { name: 'lock', title: 'Scale lock' };
+    const [first, ...rest] = band.parts;
+    const alone = { ...band, every: [], parts: [{ ...first!, events: [arp] }, ...rest] };
+    const card = (holds: boolean) => stageGraphOf(alone, () => holds).nodes.find((n) => n.id === `events-${first!.id}-0`)!;
+    expect(card(false).inside).toBeUndefined();
+    expect(nodeHigh(card(true)) - nodeHigh(card(false))).toBe(GRAPH_INSIDE);
+    const two = stageGraphOf({ ...alone, parts: [{ ...first!, events: [arp, lock] }, ...rest] }, (at) => at.index === 0);
+    const steps = two.nodes.find((n) => n.steps && n.part === first!.id)!.steps!;
+    expect(steps[1]!.y - steps[0]!.y).toBe(GRAPH_STEP + GRAPH_INSIDE);
+    // (its wires level all the same: the part's row on Arrange at its chain's middle)
+    const { ends } = stageEnds(stageGraphOf(alone, () => true));
+    const into = ends.find((e) => e.to === `events-${first!.id}-0`)!;
+    expect(into.sy).toBe(into.ty);
+    const every = stageGraphOf({ ...band, every: [arp] }, (at) => at.chain === 'every').nodes.find((n) => n.id === 'every-0')!;
+    expect(every.rows![0]!.y).toBe(GRAPH_HEAD + GRAPH_INSIDE);
   });
 
   it('gives a device a node of its own again where another instrument stands between its voices', () => {

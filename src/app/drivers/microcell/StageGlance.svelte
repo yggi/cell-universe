@@ -10,10 +10,4 @@
   const sequence = $derived(channel === undefined ? undefined : channelCells.processor(page, channel)?.sequence);
 </script>
 
-{#if node.kind === 'events' && sequence}<div class="glance"><StepGlance steps={sequence.steps} at={channelCells.step(page, channel!)} /></div>{/if}
-
-<style>
-  .glance {
-    margin-top: 6px;
-  }
-</style>
+{#if node.kind === 'events' && sequence}<StepGlance steps={sequence.steps} at={channelCells.step(page, channel!)} />{/if}

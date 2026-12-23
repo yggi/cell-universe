@@ -7,7 +7,7 @@
   // way out each on its right; the page the stage stands on lit and locked, as on the table.
   import { Handle, Position, useSvelteFlow, type Node, type NodeProps } from '@xyflow/svelte';
   import { Knob } from '@yggi/cell-ui/ui';
-  import { nodeWide, type GraphNode } from '../../../core';
+  import { nodeHigh, nodeWide, stepHigh, type GraphNode } from '../../../core';
   import { getContext, type Snippet } from 'svelte';
   import Icon from '../../Icon.svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
@@ -51,6 +51,8 @@
     onopen?: () => void;
     /** A small view of what it holds, on its card. */
     glance?: Snippet<[GraphNode]> | undefined;
+    /** What the play's own processors hold of one part, under its name on its row. */
+    rowGlance?: Snippet<[GraphNode, string]> | undefined;
     /** Where it meets the setup: a link and its words. */
     seam?: { readonly href: string; readonly words: string } | undefined;
   };
@@ -129,7 +131,7 @@
   data-verdict={data.verdict}
   style:--c={data.colour ?? 'var(--line-strong)'}
   style:width={data.rows ? `${nodeWide(data)}px` : undefined}
-  style:height={data.rows ? `${data.rows.at(-1)!.y + data.rows.at(-1)!.high}px` : undefined}
+  style:height={data.rows || data.inside ? `${nodeHigh(data)}px` : undefined}
   data-node={data.id}
   data-kind={data.chain ? 'chain' : data.kind}
   data-part={data.part}
@@ -170,6 +172,8 @@
           class:look={n.verdict === 'look'}
           class:dragged={dragged?.id === n.id && dragged.by !== 0}
           style:translate={dragged?.id === n.id ? `0 ${dragged.by / flow.getZoom()}px` : undefined}
+          style:height="{stepHigh(n)}px"
+          class:holding={n.inside}
           data-node={n.id}
           data-kind={n.kind}
           data-part={n.part}
@@ -192,6 +196,7 @@
             {#if n.verdict}<div class="said" title={n.says}>{n.verdict === 'warn' ? '⚠' : '?'} {n.says}</div>
             {:else if n.sub}<div class="sub">{n.sub}</div>{/if}
           </div>
+          {#if n.inside && data.glance}<div class="inside">{@render data.glance(n)}</div>{/if}
           {#if n.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
           {#if s.openable}<button
               type="button"
@@ -217,7 +222,7 @@
   {/if}
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
   {#if data.seam}<a class="seam nodrag" href={data.seam.href} data-seam>{data.seam.words} ↗</a>{/if}
-  {#if data.glance && !data.chain}{@render data.glance(data)}{/if}
+  {#if data.glance && data.inside && !data.chain}<div class="inside">{@render data.glance(data)}</div>{/if}
   {#if sends.length}<div class="heads" aria-hidden="true">
       {#each sends as s, k (k)}<span title="How much of each part goes to {s.title}">{s.title}</span>{/each}
     </div>{/if}
@@ -253,6 +258,7 @@
                 {#if typeof x === 'number'}<span class="fader"><i style:width={width(x)}></i></span>{:else}–{/if}
               </span>{/each}
           </button>
+          {#if data.kind === 'every' && data.rowGlance && !r.dim}<div class="under">{@render data.rowGlance(data, r.part)}</div>{/if}
           {#if r.knob && !r.dim}
             {@const k = r.knob}
             <!-- (a drag on it turns it, never the graph) -->
@@ -346,7 +352,7 @@
     outline: 2px solid var(--text);
     outline-offset: 2px;
   }
-  /* (a chain's head and each step as high as core lays them: GRAPH_CHAIN_HEAD, GRAPH_STEP) */
+  /* (a chain's head and each step as high as core lays them: GRAPH_CHAIN_HEAD, GRAPH_STEP, GRAPH_INSIDE) */
   .chain > .head {
     height: 14px;
   }
@@ -361,7 +367,6 @@
   }
   li.step {
     box-sizing: border-box;
-    height: 44px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -394,6 +399,25 @@
   li.step.dragged {
     z-index: 2;
     box-shadow: 0 4px 14px rgb(0 0 0 / 50%);
+  }
+  /* what a processor holds, in the strip core leaves at its foot (GRAPH_INSIDE) */
+  .inside {
+    position: absolute;
+    inset: 60px 10px auto;
+    height: 30px;
+    display: grid;
+    align-items: center;
+  }
+  li.step.holding {
+    padding-bottom: 36px;
+  }
+  li.step .inside {
+    inset: auto 10px 5px;
+  }
+  .under {
+    position: absolute;
+    inset: calc(50% + 9px) 12px auto 24px;
+    pointer-events: none;
   }
   .words {
     flex: 1;

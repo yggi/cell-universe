@@ -20,7 +20,7 @@ export function knownOfChannels(page: DevicePage) {
     processors: Object.fromEntries(
       parts.flatMap((p) => {
         const x = channelCells.processor(page, p.channel);
-        return x?.name ? [[p.id, { title: x.name, ...(x.sequence ? { sub: `cells · ${x.sequence.steps.length} steps` } : {}) }]] : [];
+        return x?.name ? [[p.id, { title: x.name, ...(x.sequence ? { sub: `cells · ${x.sequence.steps.length} steps`, inside: true } : {}) }]] : [];
       }),
     ),
   };

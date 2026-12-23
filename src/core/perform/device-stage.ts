@@ -21,8 +21,8 @@ export interface DeviceStageKnows {
   /** The channels its page sets for its parts, by part id. */
   readonly channels?: Readonly<Record<string, unknown>>;
   readonly wires: readonly Wire[];
-  /** What a part's processor is, where its own piece says more than the choice of it, by part. */
-  readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
+  /** What a part's processor is, where its own piece says more than the choice of it, by part; `inside`, that its card shows what it holds. */
+  readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string; readonly inside?: boolean }>>;
   /** What a part's own instrument holds now, where its driver reads it (a group's pads), by part. */
   readonly voices?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
   /** What stands in a place of its main chain now, where that changes (a pedal's patch), by the effect's id; `none` where nothing does. */

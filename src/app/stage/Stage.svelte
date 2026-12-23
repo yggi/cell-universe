@@ -136,6 +136,9 @@
   import { heardOver } from '../../core/cells/sequencer';
   import { playedByOf } from '../../core/perform/play-rules';
   import SequencerFace from './SequencerFace.svelte';
+  import SequencerGlance from './SequencerGlance.svelte';
+  import KeysGlance from './KeysGlance.svelte';
+  import { insideKey, Insides, type Passing } from './insides.svelte';
   import { handsThrough, handsVoiceOf, partInputs, Struck } from '../part-inputs.svelte';
   import { devices } from '../devices.svelte';
   import {
@@ -765,7 +768,8 @@
     const tick = by === undefined && playing ? playClock()?.tickAt(globalThis.performance.now()) : undefined;
     if (tick === undefined || tick < 0) return by;
     if (playedByOf(chainAt(where).values[n]).run === 'transport') return tick;
-    return scorePlaces.length ? scorePlaces[Math.floor(tick) % scorePlaces.length]?.place : undefined;
+    const places = scorePlaces[insideKey(where, n)];
+    return places?.length ? places[Math.floor(tick) % places.length]?.place : undefined;
   };
   /** The same for keys written into it (decision 204): with the transport where it is silent, its gate shut. */
   const recordedPlace = (where: string, n: number): number | undefined => {
@@ -812,14 +816,24 @@
       return runAlong({ ...($state.snapshot(perf) as Performance), others: (perf.others ?? []).filter((x) => names.has(x.name)) }, rehearsed);
     });
   });
-  /** Where the sequencer whose face is open is as its part's notes play it, tick by tick of the score. */
+  /** Where each sequencer shown is as its part's notes play it, tick by tick of the score, by `insideKey`: the one whose face is open, and all of the play's on its graph. */
   const scorePlaces = $derived.by(() => {
-    const text = opened && !opened.where.startsWith(LIVE_EVENTS) ? sequencers[opened.name] : undefined;
-    if (!opened || text === undefined) return [];
-    const part = parts.find((p) => `events:${p.id}` === opened!.where);
-    const values = chainAt(opened.where).values[opened.n];
-    const s = sequenceOf(withStageValues(text, values));
-    return 'problem' in s ? [] : heardOver(Math.round((s.steps.length / s.rate) * 24), part ? { ...file, notes: notesOfPart(file.notes, part) } : file, values);
+    const out: Record<string, ReturnType<typeof heardOver>> = {};
+    const shown = graphed
+      ? ['events:play', ...parts.map((p) => `events:${p.id}`)].flatMap((where) => chainAt(where).stages.map((stage, n) => ({ where, n, stage })))
+      : opened && !opened.where.startsWith(LIVE_EVENTS)
+        ? [{ where: opened.where, n: opened.n, stage: opened.name }]
+        : [];
+    for (const { where, n, stage } of shown) {
+      const text = sequencers[stage];
+      if (text === undefined) continue;
+      const part = parts.find((p) => `events:${p.id}` === where);
+      const values = chainAt(where).values[n];
+      const s = sequenceOf(withStageValues(text, values));
+      if ('problem' in s) continue;
+      out[insideKey(where, n)] = heardOver(Math.round((s.steps.length / s.rate) * 24), part ? { ...file, notes: notesOfPart(file.notes, part) } : file, values);
+    }
+    return out;
   });
   /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
   let stageControls = $state.raw<Readonly<Record<string, Control[]>>>({});
@@ -2038,7 +2052,74 @@
     if (now === undefined || now === to) return;
     set({ ...perf, voicings: perf.voicings.map((v) => (v.part === id ? shiftedBy(v, to - now) : v)) });
   }
-  const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn) : undefined);
+  // what its processors of events hold (cell-universe#442): a sequencer its steps, the others the notes given to them or
+  // the chord they give, read from each part's notes stage by stage while the graph is drawn
+  const insides = new Insides();
+  const passing = $derived.by((): Passing[] => {
+    if (!graphed) return [];
+    const all = (where: string) => {
+      const { stages, values } = chainAt(where);
+      return stages.map((stage, n) => ({ where, n, stage, values: values[n] }));
+    };
+    return parts
+      .filter((p) => voicesOf(p).length)
+      .map((part) => ({ part, stages: [...all('events:play'), ...all(`events:${part.id}`)] }))
+      .filter((p) => p.stages.length);
+  });
+  // (asked again only where a chain, its values or how it is played says something else)
+  const passingKey = $derived(JSON.stringify([passing.map((p) => [p.part.id, p.stages]), perf.tempo, perf.swing, perf.transpose]));
+  const INSIDES_MS = 250;
+  $effect(() => {
+    const f = file;
+    void passingKey;
+    // (and as a processor's own page is changed)
+    for (const name of eventNames) pageNamed(name);
+    const asked = untrack(() => ({ passing, play: { tempo: perf.tempo, swing: perf.swing, transpose: perf.transpose ?? 0 } }));
+    if (!asked.passing.length) return untrack(() => insides.clear());
+    const wait = setTimeout(() => void insides.read(f, asked.passing, asked.play), INSIDES_MS);
+    return () => clearTimeout(wait);
+  });
+  /** The keys each holds now, by `insideKey`, followed a frame at a time as it plays. */
+  let holding = $state.raw<Readonly<Record<string, readonly number[]>>>({});
+  $effect(() => {
+    const all = Object.entries(insides.of);
+    if (!playing || !all.length) return void (holding = {});
+    let frame = 0;
+    let said = '';
+    const follow = () => {
+      const t = playback.at();
+      const now = Object.fromEntries(all.map(([k, x]) => [k, t === undefined ? [] : x.keys(t)]));
+      const says = JSON.stringify(now);
+      if (says !== said) {
+        said = says;
+        holding = now;
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  });
+  type Place = { readonly where: string; readonly n: number };
+  /** A sequencer's piece at a place, where one stands there. */
+  const sequencerAt = ({ where, n }: Place) => sequencers[chainAt(where).stages[n] ?? ''];
+  /** Whether a processor shows what it holds on its node; one of the play's own that is no sequencer says it on each part's row. */
+  const showsInside = (at: ChainPlace): boolean => {
+    const x = at.chain === 'every' || at.chain === 'events' ? placeOf(at) : undefined;
+    return !!x && (sequencerAt(x) !== undefined || (at.chain === 'events' && !!insides.of[insideKey(x.where, x.n, at.part!)]));
+  };
+  /** What one holds of a part now: the keys by hand over the score's, where they are what goes through it. */
+  const heldNow = ({ where, n }: Place, part: string) => {
+    const id = insideKey(where, n, part);
+    const x = insides.of[id];
+    if (!x) return undefined;
+    const h = handsVoice;
+    if (x.kind === 'held' && h?.part.id === part && where === `events:${part}` && hands.playing(handsId) && chainAt(where).stages[n] === handsThrough(h.v).through) {
+      const by = hands.held.size ? [...hands.held].sort((a, b) => a - b) : hands.latched;
+      if (by.length) return { kind: x.kind, keys: by };
+    }
+    return { kind: x.kind, keys: holding[id] ?? [] };
+  };
+  const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn, showsInside) : undefined);
   // (what it needs of a setup, read as it stands, for a layer that arms it: decision 201)
   $effect(() => {
     const name = subject ?? page?.name;
@@ -2790,6 +2871,24 @@
       ])}
     {:else if n.kind === 'source'}<p class="soft small">What it hears is chosen on the table, in its part’s column.</p>{/if}
   {/snippet}
+  {#snippet graphGlance(n: GraphNode)}
+    {@const x = n.at && placeOf(n.at)}
+    {@const text = x && sequencerAt(x)}
+    {#if x && text !== undefined}
+      <SequencerGlance {text} values={chainAt(x.where).values[x.n]} place={() => sequencerPlace(x.where, x.n)} />
+    {:else if x && n.part}
+      {@const held = heldNow(x, n.part)}
+      {#if held}<KeysGlance {...held} />{/if}
+    {/if}
+  {/snippet}
+  <!-- (the last of the play's own that holds anything of the part) -->
+  {#snippet graphRowGlance(_: GraphNode, part: string)}
+    {@const held = (perf.events ?? [])
+      .map((_, n) => heldNow({ where: 'events:play', n }, part))
+      .filter((x) => x)
+      .at(-1)}
+    {#if held}<KeysGlance {...held} />{/if}
+  {/snippet}
   {#if graph}<StageGraph
       {graph}
       chosen={chosenPart?.id}
@@ -2809,6 +2908,8 @@
       face={graphFace}
       {seamOf}
       busy={graphBusy}
+      glance={graphGlance}
+      rowGlance={graphRowGlance}
     />{/if}
   <!-- the stage as a rack (decisions 185, 190): a column a part, read top to bottom as its notes go: its input, its
        processors of events, its voices, its processors of audio, its strip; the play's own processors above them -->

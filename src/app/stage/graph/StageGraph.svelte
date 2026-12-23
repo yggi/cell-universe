@@ -30,6 +30,7 @@
     canOpen,
     face,
     glance,
+    rowGlance,
     onmove,
     onturn,
     canMove,
@@ -61,8 +62,10 @@
     canOpen?: ((n: Node_) => boolean) | undefined;
     /** The face of the node that is open, drawn under the graph at its width (decision 200): a node is as small as it is named. */
     face?: Snippet<[Node_]> | undefined;
-    /** A small view of what a node holds, on its card; nothing is set on it. */
+    /** A small view of what a node holds, on its card where the graph left room for it (`inside`); nothing is set on it. */
     glance?: Snippet<[Node_]> | undefined;
+    /** What the play's own processors hold of one part, on its row. */
+    rowGlance?: Snippet<[Node_, string]> | undefined;
     /** A stage dragged to another place in its chain, or onto another part's chain of its kind (decision 189 step 4). */
     onmove?: ((n: Node_, to: ChainPlace) => void) | undefined;
     canMove?: ((n: Node_) => boolean) | undefined;
@@ -112,7 +115,8 @@
   const shapeOf = (n: Node_) =>
     JSON.stringify([
       n.rows?.map((r) => [r.y, r.high]),
-      n.steps?.map((s) => s.id),
+      n.steps?.map((s) => [s.id, s.inside]),
+      n.inside,
       n.outs,
       n.out,
       graph.wires.flatMap((w) => (w.from === n.id ? [`${w.fromRow}/${w.fromOut}`] : w.to === n.id ? [`>${w.toRow}`] : [])),
@@ -146,6 +150,7 @@
         open: !n.steps && !!isOpen?.(n),
         onopen: () => onopen?.(n),
         glance,
+        rowGlance,
         seam: seamOf?.(n),
         chain: n.steps?.map((s, k) => ({
           step: s,
