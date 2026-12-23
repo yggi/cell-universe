@@ -63,7 +63,7 @@
     "scores/seed/band-a-minor.mid": "sha256:90605afea5545ade496ee8a1d48f836d4481dc1ba0341c15bc00f354340acaa5",
     "scores/seed/band-a-minor.md": "sha256:7099ad23964622a178a84cb817a031d554e8de0456f8be5a13ec37c8c502f6e4",
     "processors/seed/arpeggiator.md": "sha256:e9d994640ee12ec31dc6abeddb785e6c77f90903dd01fa3944cbd7a6d1d19221",
-    "processors/seed/sequencer.md": "sha256:9f2c168a4de51a93318e4239a4b798fb9ba83e29b09e25109a899f6954b7a738",
+    "processors/seed/sequencer.md": "sha256:5c5ad4aa2bb981ed9e2fd63431676833d5f9e52f237157b819b38a629b75369d",
     "processors/seed/euclid.md": "sha256:310539e271bddf5c77810615c035a03bc4d1c1542df8756b4fabd0eda224d1da",
     "processors/seed/chords.md": "sha256:92426352dc01631d351006696ad548a029e26447b5a00a588774c37f879e9888",
     "processors/seed/transpose.md": "sha256:4ee5e9ed69fee9a51b13832f11462a595c1bcfa086ee36948554af095caf04ce",
