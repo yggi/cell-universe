@@ -1,7 +1,7 @@
 <script lang="ts">
   // A device's own page below its head (decisions 130 and 177): two parts side by side, its graph and its uses. Its graph
   // is the device in the setup, its jacks and the wires that touch them (`DeviceGraph`), large on a tap as every picture
-  // is (`Expand`), or, where its driver declares its stage, its inside from jack to jack (`DeviceFlow`, decision 196). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
+  // is (`Expand`), or, where its driver declares its stage, its inside from jack to jack (`DeviceFlow`, decision 196; this computer's, `ComputerStage`). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
   // (decision 102), each with why it is held (its driver's fact, the person's word, the probe's finding), and where they
   // cross what its providers declare for the role, the safest and the most its own first, then where the app does it
   // elsewhere (its clock in the setups, what this computer hears in Checks). What asks for attention about it lights its
@@ -133,7 +133,13 @@
 </script>
 
 {#snippet graph()}<DeviceGraph {page} />{/snippet}
-{#snippet flow()}<DeviceFlow {page} />{/snippet}
+<!-- (this computer's inside is what the setup the app runs on plays through it, decision 184, drawn by the same graph) -->
+{#snippet flow()}
+  {#if driver?.stage?.filled}
+    {@const loaded = (void session.library, setups.loadedPage())}
+    <ComputerStage page={loaded} heading={false} />
+  {:else}<DeviceFlow {page} />{/if}
+{/snippet}
 
 {#snippet head()}
   {#if driver?.stage}
@@ -195,13 +201,6 @@
     {/snippet}
     {#snippet end()}{@render usesOf()}{/snippet}
   </Split>
-{/if}
-
-<!-- the computer opens into what it plays, as the stage's graph draws a play (decision 189, setups and stages step 3), the
-     page's width its own -->
-{#if isHostDevice(page)}
-  {@const loaded = (void session.library, setups.loadedPage())}
-  <ComputerStage page={loaded} />
 {/if}
 
 <div class="line soft">

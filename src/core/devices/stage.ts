@@ -148,6 +148,8 @@ export interface StageJoin {
 }
 
 export interface DeviceStage {
+  /** Whose its parts, its mix and its main chain are where they are none of its own: this computer's, a setup's (decision 184). It then names none. */
+  readonly filled?: 'setup';
   readonly clock?: StageClock;
   readonly sources: readonly StageSource[];
   readonly parts: readonly StagePart[];
@@ -175,6 +177,8 @@ export function stageProblems(d: Driver): string[] {
   const streams = new Set((d.jacks ?? []).flatMap((j) => j.modes.flatMap((m) => m.streams.map((x) => streamKey(j.id, x)))));
   const parameters = new Set((d.parameters ?? []).map((p) => p.id));
   const parts = new Set((d.remoteControl?.parts ?? d.parts ?? []).map((p) => p.id));
+  const own = s.sources.length + s.parts.length + (s.sends ?? []).length + s.main.length > 0;
+  if (s.filled ? own : !own) problems.push(s.filled ? `its stage is filled by a ${s.filled} and names some of its own` : 'its stage has nothing in it');
   const need = (has: ReadonlySet<string>, id: string | undefined, what: string) => id !== undefined && !has.has(id) && problems.push(`${what} ${id} is not its own`);
   const sources = new Set(s.sources.map((x) => x.id));
   const effects = new Set((s.sends ?? []).map((x) => x.id));

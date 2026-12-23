@@ -1615,8 +1615,9 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
-    // the computer's device page opens into the same row
+    // the computer's device page opens into the same row, its Flow (decision 196)
     await page.goto(`http://localhost:${port}/#/devices/computer`);
+    await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click({ timeout: 10000 });
     await page
       .locator('[data-computer-stage] [data-node="events-live:Circuit Tracks-0"]')
       .waitFor({ timeout: 10000 })
