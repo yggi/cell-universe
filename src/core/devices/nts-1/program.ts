@@ -7,6 +7,7 @@
  * Implementation 1.00, 1-4, (1), (3), NOTE 1 and TABLE 2, 2026-12-12]; not yet seen on the unit (cell-universe#60).
  * Nothing is written: the dump request is a read, and the program dump the unit takes is never sent. Pure.
  */
+import type { Link } from '../sdk';
 import { NTS_1_TYPES } from './parameters';
 
 /** The request, on the unit's channel (1–16). */
@@ -127,3 +128,13 @@ export function readProgram(b: Uint8Array): NtsProgram | { readonly problem: str
   }
   return { name: text(b, 12, 16), units, controls, problems };
 }
+
+/** The program a unit on `channel` plays now, by its dump; why not, in words. */
+export async function readNtsProgram(link: Link, channel: number): Promise<NtsProgram | { readonly problem: string }> {
+  const dump = await link.request(programRequest(channel), isProgramDump, 1000);
+  return dump ? readProgram(decode7(dump.slice(7, -1))) : { problem: 'no program dump in answer to its request in a second' };
+}
+
+/** The user units a program plays, by engine: those its type knob can't name, so no CC says them. */
+export const userUnits = (p: NtsProgram): Partial<NtsProgram['units']> =>
+  Object.fromEntries(Object.entries(p.units).filter(([engine, name]) => name && choiceOf(NTS_1_TYPES[engine as keyof NtsProgram['units']].names, name) < 0));

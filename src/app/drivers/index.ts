@@ -6,7 +6,8 @@ import { circuitTracks } from './circuit-tracks/provider';
 import { ep133 } from './ep-133/provider';
 import { liveTrak } from './livetrak/provider';
 import { microcell } from './microcell/provider';
+import { nts1 } from './nts-1/provider';
 import { samplers } from './samples';
 import { zoomMs } from './zoom-ms/provider';
 
-export const DRIVER_PROVIDERS = [circuitTracks, ep133, liveTrak, microcell, samplers, zoomMs];
+export const DRIVER_PROVIDERS = [circuitTracks, ep133, liveTrak, microcell, nts1, samplers, zoomMs];

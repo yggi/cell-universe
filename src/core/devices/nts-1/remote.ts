@@ -7,7 +7,7 @@
  */
 import type { Panel } from '@yggi/webmidi/panels';
 import { channelsOf, parameterControls, sectionGroup, type ImpactClass, type Link, type RemoteControl } from '../sdk';
-import { decode7, isProgramDump, programRequest, readProgram } from './program';
+import { readNtsProgram } from './program';
 import { nts1Face } from './face';
 import { NTS_1_MANUAL, NTS_1_MIDI, NTS_1_PART, NTS_1_SECTIONS } from './parameters';
 
@@ -39,9 +39,7 @@ export const NTS_1_CONTROL: RemoteControl = {
   // what the unit holds, by its current program's dump (a read, 1-4 (1)): each knob and type as the CC that sets it
   async recall(link: Link, given) {
     const channel = channelsOf(NTS_1_CONTROL, given)[NTS_1_PART.id]!;
-    const dump = await link.request(programRequest(channel), isProgramDump, 1000);
-    if (!dump) return { messages: [], problems: ['no program dump in answer to its request in a second'] };
-    const program = readProgram(decode7(dump.slice(7, -1)));
+    const program = await readNtsProgram(link, channel);
     if ('problem' in program) return { messages: [], problems: [program.problem] };
     return { messages: program.controls.map(([cc, v]) => [0xb0 | (channel - 1), cc, v]), problems: program.problems };
   },

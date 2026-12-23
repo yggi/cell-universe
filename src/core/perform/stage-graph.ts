@@ -103,6 +103,8 @@ export interface StageGraphIn {
   readonly groups?: readonly GraphGroup[];
   /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
   readonly mixed: boolean;
+  /** What its parts meet in, where it isn't the Mixer. */
+  readonly join?: string;
   /** Its one part goes straight into the main chain, no mixer between (a pedal, decision 196). */
   readonly straight?: boolean;
   readonly main: readonly GraphStage[];
@@ -300,7 +302,9 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
   for (const c of chains) {
     const { p, voices } = c;
-    const high = Math.max(Math.max(1, voices.length) * GRAPH_LANE, chainHigh(c.events.length) + gap, chainHigh(heardAudio(c)) + gap);
+    // (the parts the score's sources play at least as high together as those sources, so none stands on the next part's own)
+    const sourced = p.from.kind === 'score' ? ((g.sources?.length ?? 0) * GRAPH_LANE) / scored.length : 0;
+    const high = Math.max(Math.max(1, voices.length) * GRAPH_LANE, sourced, chainHigh(c.events.length) + gap, chainHigh(heardAudio(c)) + gap);
     bands.set(p.id, { y, high });
     y += high;
   }
@@ -576,7 +580,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
         kind: 'mix',
         x: xMix,
         y: my,
-        title: 'Mixer',
+        title: g.join ?? 'Mixer',
         ...(outed ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
         rows: mixRows.map(stripRow),
       });

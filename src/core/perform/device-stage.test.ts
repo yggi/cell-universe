@@ -190,7 +190,7 @@ describe('a device’s inside as a stage (decision 196)', () => {
     const d = driverOf('ep-133')!;
     const k = knows({ value: (id) => (id === 'fx-x' ? 127 : undefined), voices: { 'ep133:A': { title: '3 pads with a sound', sub: 'project 1' } } });
     const s = deviceStageOf(d, k)!;
-    expect(s.split).toEqual({ title: 'Groups', sub: 'by note · into 5' });
+    expect(s.split).toEqual({ title: 'Groups', sub: 'by note · into 4' });
     expect(s.parts.map((p) => [p.label, p.from.kind === 'score' ? p.from.note : p.from.title, p.voices[0]?.title, p.strip!.note])).toEqual([
       ['Group A', 'notes 36–47', '3 pads with a sound', 'by its fader'],
       ['Group B', 'notes 48–59', 'Twelve pads', 'by its fader'],
@@ -217,5 +217,42 @@ describe('a device’s inside as a stage (decision 196)', () => {
     expect(face('Twelve pads')).toEqual({ groups: [], says: expect.stringMatching(/in sound edit/) });
     expect(face('Groups').says).toMatch(/the group its number is in/);
     expect(g.nodes.at(-1)!.title).toBe('Output');
+  });
+
+  it('draws the NTS-1’s voice and its audio in into its effects in turn, each saying the type it is on', () => {
+    const d = driverOf('nts-1-mk2')!;
+    const types: Record<string, number> = { 'osc.type': 18, 'delay.type': 45 };
+    const k = knows({ value: (id) => types[id] });
+    const s = deviceStageOf(d, k)!;
+    expect(s.parts.map((p) => [p.label, p.voices[0]?.sub, p.strip!.note])).toEqual([
+      ['Voice', 'oscillator SAW', 'all of it'],
+      ['Audio In', undefined, 'by Input Gain'],
+    ]);
+    const g = stageGraphOf(s);
+    expect(g.nodes.find((n) => n.kind === 'mix')!.title).toBe('Input route');
+    // (its two sources of notes and its audio in, none on another)
+    const sources = g.nodes.filter((n) => n.kind === 'source').sort((a, b) => a.y - b.y);
+    expect(sources.map((n) => n.title)).toEqual(['Its keys', 'MIDI in', 'Audio In']);
+    sources.slice(1).forEach((n, i) => expect(n.y).toBeGreaterThan(sources[i]!.y + nodeHigh(sources[i]!)));
+    expect(g.nodes.find((n) => n.id === 'chain-main')!.steps!.map((n) => [n.title, n.sub])).toEqual([
+      ['Mod FX', 'not read'],
+      ['Delay', 'TAPE'],
+      ['Reverb', 'not read'],
+      ['Master volume', 'level'],
+    ]);
+    const face = (id: string) =>
+      deviceFaceOf(
+        d,
+        graphStages(g).find((n) => n.id === id)!,
+        k,
+        ['voice', 'input'],
+      );
+    expect(face('main-1').groups.flatMap((x) => x.params.map((p) => p.name))).toEqual(['delay.type', 'delay.a', 'delay.b', 'delay.mix']);
+    expect(face('mix').says).toMatch(/before Mod as it ships/);
+    // (its voice sets what is the voice's: nothing of its effects or its volume)
+    const voice = face('voice-voice-0').groups.flatMap((x) => x.params.map((p) => p.name));
+    expect(voice).toContain('filter.cutoff');
+    expect(voice.filter((n) => /^(mod|delay|reverb|master)/.test(n))).toEqual([]);
+    expect(d.through?.map((t) => [t.from, t.to])).toEqual([['audio-in.audio.in', 'audio-out.audio.out']]);
   });
 });

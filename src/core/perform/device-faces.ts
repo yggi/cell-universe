@@ -171,7 +171,7 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
             return params.length ? [{ label: t.label, part: p.id, params }] : [];
           }),
         ),
-        'Its levels are set on the device: its driver tells no control of them.',
+        s.join?.says ?? 'Its levels are set on the device: its driver tells no control of them.',
       );
     case 'main': {
       if (n.id.startsWith('main-')) {
