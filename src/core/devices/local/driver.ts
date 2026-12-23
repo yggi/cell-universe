@@ -16,6 +16,7 @@ import {
   jack,
   outp,
   stackOf,
+  streamKey,
   type Driver,
   type Hardware,
   type Host,
@@ -152,6 +153,26 @@ export const LOCAL_LAYERS: readonly Layer[] = [
       via: 'OPFS, a folder (decision 015) or a SilverBullet space (decision 060), repositories (decision 040)',
     },
     gives: { library: { seen: 'the app’s own storage (decisions 015, 040 and 060)' } },
+  },
+  // its inside (decision 196): what a setup plays through it, so its Flow is drawn from the setup the app runs on
+  {
+    id: 'stage',
+    capability: {
+      what: 'Plays a setup’s live parts through their chains, its mix and its main chain',
+      tier: 'read',
+      standing: 'done',
+      via: 'the setup’s own parts and mix (decision 184), drawn as every device’s inside is (decision 196)',
+    },
+    gives: {
+      stage: {
+        filled: 'setup',
+        sources: [],
+        parts: [],
+        main: [],
+        to: [streamKey('usb', outp('audio'))],
+        seen: 'decision 184: its parts, their chains and the mix kept in the setup the app runs on',
+      },
+    },
   },
   // its keys played on screen (decision 106), into its engines' voices or a device's (decision 150)
   {

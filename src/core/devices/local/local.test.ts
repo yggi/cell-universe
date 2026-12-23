@@ -15,6 +15,7 @@ import {
   outputRouting,
   playsFromUsb,
   SAMPLES_ENGINE,
+  stageProblems,
   unmet,
   driverRoles,
   foundByPorts,
@@ -100,7 +101,14 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(12);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(13);
+  });
+
+  it('has a stage a setup fills, naming nothing of its own (decision 196)', () => {
+    const s = LOCAL_DRIVER.stage!;
+    expect([s.filled, s.parts, s.main]).toEqual(['setup', [], []]);
+    expect(stageProblems({ ...LOCAL_DRIVER, stage: { ...s, main: [{ id: 'echo', label: 'Echo' }] } })).toEqual(['its stage is filled by a setup and names some of its own']);
+    expect(stageProblems({ ...LOCAL_DRIVER, stage: { ...s, filled: undefined } as never })).toEqual(['its stage has nothing in it']);
   });
 
   it('gives its pages as facts any driver may give, not as the app’s exceptions (decision 167)', () => {

@@ -8,7 +8,8 @@
   import { isHost, NOW, stageGraphOf, stageNowOf, type SetupPage } from '../../core';
   import { stagesNow } from '../stage-now.svelte';
   import { devices } from '../devices.svelte';
-  import { pageHref } from '../route.svelte';
+  import { output } from '../output.svelte';
+  import { hrefOf as urlOf, pageHref, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import StageGraph from '../stage/graph/StageGraph.svelte';
@@ -24,7 +25,8 @@
   // (the setup the app runs on: what plays now joins it, its tree beside the live parts', decision 201)
   const current = $derived(!page || page.name === NOW || page.name === setups.loaded);
   const playing = $derived(current ? stagesNow.playing : undefined);
-  const now = $derived(stageNowOf(stage.input, playing));
+  // (heard on the output chosen in this browser, by its name)
+  const now = $derived(stageNowOf(current && output.label ? { ...stage.input, output: output.label } : stage.input, playing));
   const graph = $derived(stageGraphOf(now.input));
   // the wires into a device lit while the app sees MIDI pass to it, as the setup's are
   $effect(() => traffic.watch());
@@ -43,7 +45,8 @@
     <StageGraph {graph} {hrefOf} onselect={() => {}} {seamOf} {busy} />
   {:else}
     <p class="soft small" data-computer-main>
-      No live part goes through this computer in this setup{#if stage.input.main.length}; its main chain: {stage.input.main.map((m) => m.title).join(' → ')}{/if}.
+      No live part goes through this computer in this setup{#if stage.input.main.length}; its main chain: {stage.input.main.map((m) => m.title).join(' → ')}{/if}.{#if !heading}
+        <a href={page ? tierHref(page, 'routes/patch') : urlOf('setups', NOW, 'routes/patch')}>Add one on its Patch</a>.{/if}
     </p>
   {/if}
   {#if now.lines.length}

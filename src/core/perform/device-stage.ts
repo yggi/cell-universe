@@ -147,10 +147,10 @@ function sendSays(d: Driver, e: StageSend, k: DeviceStageKnows): string {
 }
 const jackOf = (d: Driver, key: string) => d.jacks?.find((j) => key.startsWith(`${j.id}.`))?.label ?? key;
 
-/** A device's stage now, as the graph takes it; undefined where its driver declares none. */
+/** A device's stage now, as the graph takes it; undefined where its driver declares none, or a setup fills it (`liveStageOf`). */
 export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | undefined {
   const s = d.stage;
-  if (!s) return undefined;
+  if (!s || s.filled) return undefined;
   const channels = channelsFor(d, k.channels);
   const parts = s.parts.flatMap((p, i): GraphPart[] => {
     if (p.plays.kind === 'input')
