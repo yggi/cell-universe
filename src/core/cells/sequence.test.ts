@@ -12,8 +12,8 @@ const read = (text: string): Sequence => {
 describe('a sequencer of cells as steps', () => {
   it('reads cells’ own, its core’s names gone', () => {
     const s = read(SEQUENCER);
-    expect(s.steps.map((x) => x.note)).toEqual([0, 0, 12, 0, 3, null, 7, 0, 0, 12, null, 10, 0, 7, 12, 3]);
-    expect(s.steps[0]).toEqual({ note: 0, velocity: 1, gate: 0.5, chance: 0, repeats: 1 });
+    expect(s.steps.map((x) => x.notes[0] ?? null)).toEqual([0, 0, 12, 0, 3, null, 7, 0, 0, 12, null, 10, 0, 7, 12, 3]);
+    expect(s.steps[0]).toEqual({ notes: [0], velocity: 1, gate: 0.5, chance: 0, repeats: 1 });
     expect(s.steps[1]!.velocity).toBe(0.5);
     expect(s.rate).toBe(4);
     expect(s.params.map((p) => [p.label, p.value])).toEqual([
@@ -24,7 +24,7 @@ describe('a sequencer of cells as steps', () => {
   });
   it('writes a step’s five and its controls, the rest of the piece as it was, and is encoded as before', () => {
     const was = read(SEQUENCER);
-    const steps = was.steps.map((s, i) => (i === 3 ? { note: -5, velocity: 0.8, gate: 0.25, chance: 0.4, repeats: 3 } : i === 0 ? { ...s, note: null } : s));
+    const steps = was.steps.map((s, i) => (i === 3 ? { notes: [-5], velocity: 0.8, gate: 0.25, chance: 0.4, repeats: 3 } : i === 0 ? { ...s, notes: [] } : s));
     const rate = was.params.find((p) => p.label === 'rate')!;
     const text = withSequence(SEQUENCER, { steps, params: { [rate.name]: 2 } });
     const now = read(text);
@@ -34,6 +34,17 @@ describe('a sequencer of cells as steps', () => {
     const changed = text.split('\n').filter((l, i) => l !== SEQUENCER.split('\n')[i]);
     expect(changed).toHaveLength(6);
     expect(withSequence(SEQUENCER, {})).toBe(SEQUENCER);
+  });
+  it('reads and writes chords and notes held over steps', () => {
+    const was = read(SEQUENCER);
+    const steps = was.steps.map((s, i) => (i === 0 ? { ...s, notes: [0, 4, 7], gate: 3 } : i === 1 || i === 2 ? { ...s, notes: [] } : s));
+    const text = withSequence(SEQUENCER, { steps });
+    expect(text).toContain('[0,4,7]*&k?');
+    expect(read(text).steps).toEqual(steps);
+    // written by hand as cells holds a note, `_`: the same steps
+    const held = withSequence(SEQUENCER, { steps: steps.map((s) => ({ ...s, gate: 1 })) }).replace('[0,4,7]*&k? ~ ~', '[7,0,4]*&k? _ _');
+    expect(read(held).steps[0]).toMatchObject({ notes: [0, 4, 7], gate: 3 });
+    expect(read(held).steps[1]!.notes).toEqual([]);
   });
   it('is made longer by coming round again, and shorter from its end', () => {
     const { steps } = read(SEQUENCER);

@@ -42,7 +42,7 @@ describe('a score of one part as a sequence’s steps', () => {
       const score = file(s.notes, s.end);
       const got = steps(score);
       expect(got.steps.length).toBeLessThanOrEqual(STEPS_MOST);
-      for (const x of got.steps) if (x.note !== null) expect(x.note >= FLOOR && x.note <= CEIL).toBe(true);
+      for (const x of got.steps) for (const n of x.notes) expect(n >= FLOOR && n <= CEIL).toBe(true);
       const beats = got.steps.length / got.rate;
       const out = played(got);
       const say = (f: MidiFile) => f.notes.map((n) => [Math.round((n.tick / f.ppq) * 100) / 100, n.key] as const).filter(([at]) => at < beats);
@@ -55,18 +55,38 @@ describe('a score of one part as a sequence’s steps', () => {
     const octaves = steps(file(seed('bassline-octaves').notes, seed('bassline-octaves').end));
     expect([octaves.rate, octaves.steps.length, octaves.left]).toEqual([4, 32, ['only its first 2 bars of 4']]);
     expect(steps(file([0, 1 / 3, 2 / 3, 1].map((at) => note(at, 0.3, 60)))).rate).toBe(3);
-    expect(steps(file([note(0, 2, 60), note(2, 2, 67)])).steps.map((s) => [s.note, s.gate])).toEqual([
+    expect(steps(file([note(0, 2, 60), note(2, 2, 67)])).steps.map((s) => [s.notes[0] ?? null, s.gate])).toEqual([
       [0, 2],
       [null, 0.5],
       [7, 2],
       [null, 0.5],
     ]);
   });
-  it('says what it leaves out, and what can’t be steps at all', () => {
-    expect(steps(file([note(0, 1, 60), note(0, 1, 64), note(1, 1, 62), note(2.2, 1, 65)])).left).toEqual([
-      '1 note above another on its step left out',
-      '1 note moved to the nearest step',
+  it('takes a chord as one step, as loud and as long as its loudest and longest note, up to six notes', () => {
+    const got = steps(file([note(0, 2, 60, 80), note(0, 1, 64, 100), note(0, 2, 67, 90), note(2, 0.5, 65), ...[60, 62, 64, 66, 68, 70, 72].map((k) => note(3, 1, k))]));
+    expect(got.steps.map((s) => [s.notes, s.gate])).toEqual([
+      [[0, 4, 7], 2],
+      [[], 0.5],
+      [[5], 0.5],
+      [[0, 2, 4, 6, 8, 10], 1],
     ]);
+    expect(got.steps[0]!.velocity).toBe(0.62);
+    expect(got.left).toEqual(['1 note above six others on its step left out', '1 chord held as long as its longest note']);
+  });
+  it('the seed’s chords: played by cells’ sequencer, they are the score', () => {
+    const s = seed('chords-am-f-c-g');
+    const score = file(s.notes, s.end);
+    const got = steps(score);
+    const beats = got.steps.length / got.rate;
+    const say = (f: MidiFile) =>
+      f.notes
+        .flatMap((n) => (n.tick / f.ppq < beats ? [[Math.round((n.tick / f.ppq) * 100) / 100, n.key, Math.round((n.ticks / f.ppq) * 20) / 20]] : []))
+        .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!);
+    expect(got.steps.some((x) => x.notes.length > 2 && x.gate > 1)).toBe(true);
+    expect(say(played(got))).toEqual(say(score));
+  });
+  it('says what it leaves out, and what can’t be steps at all', () => {
+    expect(steps(file([note(0, 1, 60), note(0, 1, 64), note(1, 1, 62), note(2.2, 1, 65)])).left).toEqual(['1 note moved to the nearest step']);
     expect(scoreSteps(file([]), 32)).toEqual({ problem: 'it has no notes' });
     expect(scoreSteps(file([note(0, 1, 36, 100, 9)]), 32)).toEqual({ problem: expect.stringContaining('drum') });
     expect(scoreSteps(file([note(0, 1, 60), note(1, 1, 60, 100, 2)]), 32)).toEqual({ problem: expect.stringContaining('2 parts') });

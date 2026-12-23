@@ -244,7 +244,7 @@ describe('a processor’s piece on a microcell device (decision 200)', { timeout
     if (typeof code === 'string') throw new Error(code);
     const was = sequenceOf(decodeCore(code));
     if ('problem' in was) throw new Error(was.problem);
-    const steps = was.steps.map((s, i) => (i === 5 ? { ...s, note: 7, repeats: 2 } : s));
+    const steps = was.steps.map((s, i) => (i === 5 ? { ...s, notes: [7], repeats: 2 } : s));
     const changed = { name: 'Sequencer', code: encodeCore(withSequence(decodeCore(code), { steps })) };
     expect(await pieceAt(link, 1041)).toBeUndefined();
     expect(await sendPiece(link, 1041, changed)).toBeNull();

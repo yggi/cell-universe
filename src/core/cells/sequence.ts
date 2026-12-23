@@ -8,7 +8,7 @@
 import { compileSource } from '@yggi/cells';
 import { controlsOf, withHeld, type Control } from '@yggi/cells/edit';
 import { freeKeyOf, type FaceParam } from '../perform/face';
-import type { Step } from '../perform/steps';
+import { NOTES_MOST, type Step } from '../perform/steps';
 
 /** The most steps a sequence is given here, as many as fifth's. */
 export const STEPS_MOST = 32;
@@ -27,7 +27,7 @@ type Cell = Compiled['cells'] extends ReadonlyMap<string, infer C> ? C : never;
 interface Read {
   readonly compiled: Compiled;
   readonly controls: readonly Control[];
-  readonly notes: Lane;
+  readonly notes: Notes;
   readonly gate?: Lane;
   readonly chance?: Lane;
   readonly ratchet?: Lane & { readonly name: string };
@@ -39,8 +39,14 @@ interface Lane {
   /** A value a step; null, a rest. */
   readonly values: readonly (number | null)[];
 }
+/** The notes: each step's, and for how many steps as written it is held (`0@3`, `0 _ _`). */
+interface Notes {
+  readonly control: Control;
+  readonly values: readonly (readonly number[])[];
+  readonly long: readonly number[];
+}
 
-/** A braid's steps one by one; undefined where it is written as steps can't show (a chord, a tie, a subsequence, a choice). */
+/** A braid's steps one by one; undefined where it is written as steps can't show (a chord, a subsequence, a choice). */
 function laneOf(c: Cell | undefined, controls: readonly Control[]): Lane | undefined {
   const control = controls.find((x) => x.cell === c?.name && x.key === 'braid' && x.written);
   if (!c || !control || !Array.isArray(c.units)) return undefined;
@@ -54,6 +60,28 @@ function laneOf(c: Cell | undefined, controls: readonly Control[]): Lane | undef
   return values.length ? { control, values } : undefined;
 }
 
+/** A line's notes step by step, chords and notes held among them; undefined where one is written as steps can't show. */
+function notesOf(c: Cell, controls: readonly Control[]): Notes | undefined {
+  const control = controls.find((x) => x.cell === c.name && x.key === 'braid' && x.written);
+  if (!control || !Array.isArray(c.units)) return undefined;
+  const values: (readonly number[])[] = [];
+  const long: number[] = [];
+  for (const u of c.units) {
+    const a = u.atom;
+    if (u.subdivide !== 1 || !Number.isInteger(u.elongate)) return undefined;
+    if (a.kind === 'note' ? a.alter !== 0 || a.pitched : a.kind === 'chord' ? a.alters.some((x: number) => x) || a.pitched?.some((x: boolean) => x) || a.levels : a.kind !== 'rest')
+      return undefined;
+    const notes: number[] = a.kind === 'note' ? [a.value] : a.kind === 'chord' ? [...new Set<number>(a.notes)].sort((x, y) => x - y) : [];
+    if (notes.length > NOTES_MOST) return undefined;
+    for (let i = 0; i < u.repeat; i++)
+      for (let k = 0; k < u.elongate; k++) {
+        values.push(k ? [] : notes);
+        long.push(k || !notes.length ? 1 : u.elongate);
+      }
+  }
+  return values.length ? { control, values, long } : undefined;
+}
+
 function read(text: string): Read | { readonly problem: string } {
   const compiled = compileSource(text);
   if (!compiled.ok) return { problem: 'cells can’t read it' };
@@ -65,8 +93,8 @@ function read(text: string): Read | { readonly problem: string } {
   const lines = free.filter((c) => c.chanceFrom !== undefined || c.paramCells?.legato || c.units.some((u) => u.subdivideBy !== undefined));
   if (lines.length !== 1) return { problem: lines.length ? 'it has more than one line of notes' : 'it has no steps left free' };
   const line = lines[0]!;
-  const notes = laneOf(line, controls);
-  if (!notes) return { problem: 'its notes are written in a way steps don’t show (a chord, a tie or a choice)' };
+  const notes = notesOf(line, controls);
+  if (!notes) return { problem: 'its notes are written in a way steps don’t show (a choice, steps within a step)' };
   const strikes = [...new Set(line.units.flatMap((u) => (u.subdivideBy === undefined ? [] : [u.subdivideBy])))];
   if (strikes.length > 1) return { problem: 'its steps are struck by more than one count' };
   const driver = (c: Cell) => (c.step && 'driver' in c.step ? c.step.driver : undefined);
@@ -96,11 +124,13 @@ export function sequenceOf(text: string): Sequence | { readonly problem: string 
   const n = Math.max(...[r.notes, r.gate, r.chance, r.ratchet, r.velocity].map((l) => l?.values.length ?? 1));
   const at = (l: Lane | undefined, i: number, rest: number) => l?.values[i % l.values.length] ?? rest;
   for (const l of [r.notes, r.gate, r.chance, r.ratchet, r.velocity]) if (l && n % l.values.length) return { problem: 'its lanes come round at lengths of their own' };
+  const longAt = (i: number) => r.notes.long[i % r.notes.long.length]!;
+  if (Array.from({ length: n }, (_, i) => i).some((i) => longAt(i) > 1 && at(r.ratchet, i, 1) !== 1)) return { problem: 'a step held over others is struck several times' };
   return {
     steps: Array.from({ length: n }, (_, i) => ({
-      note: r.notes.values[i % r.notes.values.length]!,
+      notes: r.notes.values[i % r.notes.values.length]!,
       velocity: at(r.velocity, i, 1),
-      gate: at(r.gate, i, 1),
+      gate: at(r.gate, i, 1) * longAt(i),
       chance: at(r.chance, i, 0),
       repeats: at(r.ratchet, i, 1),
     })),
@@ -133,7 +163,10 @@ function heldBy(r: Read, set: SequenceSet): Map<number, number | string> {
     // (a hit reads its count of strikes at the step, as cells writes a sequencer's: decision 143)
     const hit = r.ratchet ? `*&${r.ratchet.name}?` : '?';
     const lane = (l: Lane | undefined, of: (s: Step) => number) => l && held.set(l.control.index, steps.map((s) => number(of(s))).join(' '));
-    held.set(r.notes.control.index, steps.map((s) => (s.note === null ? '~' : `${number(s.note)}${hit}`)).join(' '));
+    held.set(
+      r.notes.control.index,
+      steps.map((s) => (!s.notes.length ? '~' : `${s.notes.length > 1 ? `[${s.notes.map(number).join(',')}]` : number(s.notes[0]!)}${hit}`)).join(' '),
+    );
     lane(r.gate, (s) => s.gate);
     lane(r.chance, (s) => s.chance);
     lane(r.ratchet, (s) => s.repeats);

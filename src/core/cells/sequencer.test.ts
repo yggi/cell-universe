@@ -7,7 +7,14 @@ import { sequenceOf, sequenceValues, setTo, withSequence, type Sequence } from '
 import { patternOf, sequencedScore } from './sequencer';
 
 const seed = (slug: string) => SEED_CELLS_PROCESSORS.find((p) => p.slug === slug)!.text;
-const step = (note: number | null, over = {}) => ({ note, velocity: 1, gate: 0.5, chance: 0, repeats: 1, ...over });
+const step = (note: number | null | readonly number[], over = {}) => ({
+  notes: note === null ? [] : typeof note === 'number' ? [note] : note,
+  velocity: 1,
+  gate: 0.5,
+  chance: 0,
+  repeats: 1,
+  ...over,
+});
 const LINE = withSequence(seed('sequencer'), { steps: [step(0), step(7, { velocity: 0.5 }), step(null), step(12, { repeats: 2 })] });
 
 describe('a sequencer of cells by the rules every sequencer keeps', () => {

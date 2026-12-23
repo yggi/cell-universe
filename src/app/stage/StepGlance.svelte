@@ -8,18 +8,18 @@
   const y = (n: number) => (1 - (Math.max(FLOOR, Math.min(CEIL, n)) - FLOOR) / (CEIL - FLOOR)) * (HIGH - 4);
 </script>
 
-<svg viewBox="0 0 {steps.length * 10} {HIGH}" preserveAspectRatio="none" role="img" aria-label="{steps.length} steps, {steps.filter((s) => s.note !== null).length} notes">
+<svg viewBox="0 0 {steps.length * 10} {HIGH}" preserveAspectRatio="none" role="img" aria-label="{steps.length} steps, {steps.filter((s) => s.notes.length).length} played">
   {#if at !== undefined}<rect class="now" x={at * 10} y="0" width="10" height={HIGH} />{/if}
   {#each steps as s, i (i)}
     {#if i % 4 === 0}<rect class="beat" x={i * 10} y="0" width="0.6" height={HIGH} />{/if}
-    {#if s.note !== null}<rect
+    {#each s.notes as n (n)}<rect
         class="note"
         x={i * 10 + 1}
-        y={y(s.note)}
-        width={Math.max(2, Math.min(1, s.gate) * 9)}
+        y={y(n)}
+        width={Math.max(2, Math.min(steps.length - i, s.gate) * 10 - 1)}
         height="4"
         opacity={(0.4 + 0.6 * s.velocity) * (s.chance > 0 ? 0.5 : 1)}
-      />{/if}
+      />{/each}
   {/each}
 </svg>
 

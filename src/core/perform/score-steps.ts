@@ -1,11 +1,11 @@
 /**
  * A one-part score taken as a sequence's steps: a bassline or a melody read onto the coarsest grid its notes start on,
- * one note a step, as many whole bars as a sequence holds. Its notes are counted from C4, the key a sequence is written
+ * a chord on one step, a note longer than its step held over the next, as many whole bars as a sequence holds. Its notes are counted from C4, the key a sequence is written
  * over, moved by octaves into what the steps draw (the transposition moves them back), so it sounds where the score has
  * it. What the steps can't hold is said. Pure.
  */
 import type { MidiFile } from '../midi/smf';
-import { CEIL, FLOOR, type Step } from './steps';
+import { CEIL, FLOOR, NOTES_MOST, REST, type Step } from './steps';
 
 const C4 = 60;
 /** General MIDI's drum channel, 0-based. */
@@ -15,7 +15,6 @@ const RATES = [1, 2, 3, 4, 6, 8] as const;
 const SIXTEENTHS = 4;
 /** How far off the grid a note may start and still be on it, in beats (a hundredth of a second at 120). */
 const NEAR = 0.02;
-const REST: Step = { note: null, velocity: 1, gate: 0.5, chance: 0, repeats: 1 };
 
 export interface ScoreSteps {
   readonly steps: readonly Step[];
@@ -31,7 +30,7 @@ export interface ScoreSteps {
 export function scoreSteps(file: MidiFile, most: number): ScoreSteps | { readonly problem: string } {
   const notes = [...file.notes].sort((a, b) => a.tick - b.tick || a.key - b.key);
   if (!notes.length) return { problem: 'it has no notes' };
-  if (notes.every((n) => n.channel === DRUMS)) return { problem: 'it is a drum score, and a sequence plays one note a step' };
+  if (notes.every((n) => n.channel === DRUMS)) return { problem: 'it is a drum score, and a sequence plays one instrument' };
   const parts = new Set(notes.map((n) => `${n.track} ${n.channel}`)).size;
   if (parts > 1) return { problem: `it has ${parts} parts, and a sequence takes one` };
 
@@ -46,27 +45,36 @@ export function scoreSteps(file: MidiFile, most: number): ScoreSteps | { readonl
 
   const steps: Step[] = Array.from({ length: long }, () => REST);
   let [moved, over] = [0, 0];
+  const longer = new Set<number>();
   const heard = notes.filter((n) => place(n) < long);
   if (!heard.length) return { problem: `its first ${long} steps are rests` };
   for (const n of heard) {
     const i = place(n);
     if (Math.abs(beat(n.tick) * rate - i) > NEAR * rate) moved++;
-    // (of notes on one step the lowest, the first in order)
-    if (steps[i]!.note !== null) over++;
-    else steps[i] = { ...REST, note: n.key - C4, velocity: hundredth((n.velocity / 127) ** 2), gate: Math.max(0.05, hundredth(beat(n.ticks) * rate)) };
+    const [s, note] = [steps[i]!, n.key - C4];
+    const [velocity, gate] = [hundredth((n.velocity / 127) ** 2), Math.max(0.05, hundredth(beat(n.ticks) * rate))];
+    // (a step's notes are as loud and as long as each other: the loudest, the longest)
+    if (!s.notes.length) steps[i] = { ...REST, notes: [note], velocity, gate };
+    else if (s.notes.includes(note)) continue;
+    else if (s.notes.length === NOTES_MOST) over++;
+    else {
+      if (Math.abs(gate - s.gate) > NEAR * rate) longer.add(i);
+      steps[i] = { ...s, notes: [...s.notes, note], velocity: Math.max(s.velocity, velocity), gate: Math.max(s.gate, gate) };
+    }
   }
-  const keys = steps.flatMap((s) => (s.note === null ? [] : [s.note]));
+  const keys = steps.flatMap((s) => s.notes);
   const [low, high] = [Math.min(...keys), Math.max(...keys)];
   // (the octave nearest to where it is written that puts it all in sight; too wide for that, its middle there)
   const octave = [0, 12, -12, 24, -24, 36, -36, 48, -48].find((o) => low - o >= FLOOR && high - o <= CEIL) ?? 12 * Math.round(((low + high) / 2 - (FLOOR + CEIL) / 2) / 12);
   const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
   return {
-    steps: steps.map((s) => (s.note === null ? s : { ...s, note: s.note - octave })),
+    steps: steps.map((s) => ({ ...s, notes: s.notes.map((n) => n - octave) })),
     rate,
     transpose: octave,
     left: [
       ...(kept && kept < bars ? [`only its first ${kept === 1 ? 'bar' : `${kept} bars`} of ${bars}`] : !kept ? [`only its first ${long} steps`] : []),
-      ...count(over, 'note above another on its step left out', 'notes above others on their step left out'),
+      ...count(over, 'note above six others on its step left out', 'notes above six others on their step left out'),
+      ...count(longer.size, 'chord held as long as its longest note', 'chords held as long as their longest notes'),
       ...count(moved, 'note moved to the nearest step', 'notes moved to the nearest step'),
     ],
   };

@@ -8,7 +8,7 @@ import { ownClock, runPlayClock } from './play-clock';
 import { SequencerRun } from './sequencer-run';
 
 const seed = SEED_CELLS_PROCESSORS.find((p) => p.slug === 'sequencer')!.text;
-const step = (note: number, gate = 0.5) => ({ note, velocity: 1, gate, chance: 0, repeats: 1 });
+const step = (note: number, gate = 0.5) => ({ notes: [note], velocity: 1, gate, chance: 0, repeats: 1 });
 const pattern = patternOf(withSequence(seed, { steps: [step(0), step(3), step(7), step(10)] }))!;
 
 describe('a sequencer run live', () => {

@@ -81,6 +81,38 @@ try {
   const face = page.locator('[data-node-face]');
   await face.locator('.sequence').waitFor({ timeout: 10000 });
   await shot(page, '1-empty');
+  step('drawn by hand: a chord, held over two steps more, a note of it taken off, cleared');
+  {
+    const lane = face.locator('.lane.notes');
+    await lane.scrollIntoViewIfNeeded();
+    const box = await lane.boundingBox();
+    const count = await lane.locator('.step').count();
+    // (the middle of a step, and of a note's height: an octave under the key to two over it)
+    const at = (i, note) => [box.x + ((i + 0.5) * box.width) / count, box.y + box.height * (1 - (note + 12.5) / 37)];
+    const said = (i) => lane.locator('.step').nth(i).getAttribute('aria-valuetext');
+    for (const n of [0, 7, 12]) await page.mouse.click(...at(1, n));
+    expect((await said(1)) === '0 +7 +12 semitones', `the chord drawn: ${await said(1)}`);
+    await page.mouse.move(...at(1, 7));
+    await page.mouse.down();
+    await page.mouse.move(...at(3, 7), { steps: 5 });
+    await page.mouse.up();
+    expect((await said(1)) === '0 +7 +12 semitones, held 3 steps', `held: ${await said(1)}`);
+    await shot(page, '1b-chord');
+    await page.mouse.click(...at(1, 12));
+    await page.mouse.click(...at(3, 0));
+    expect((await said(1)) === '0 +7 semitones, held 2 steps', `one taken off, ended a step before: ${await said(1)}`);
+    await page.mouse.move(...at(1, 7));
+    await page.mouse.down();
+    await page.mouse.move(...at(1, 9), { steps: 3 });
+    await page.mouse.up();
+    expect((await said(1)) === '0 +9 semitones, held 2 steps', `moved up: ${await said(1)}`);
+    await lane.locator('.step').nth(1).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('+');
+    expect((await said(1)) === '0 +9 +12 semitones, held 3 steps', `by the keys: ${await said(1)}`);
+    await face.getByRole('button', { name: 'Clear' }).click();
+    expect((await said(1)) === 'a rest', `cleared: ${await said(1)}`);
+  }
   const choose = (name) =>
     face
       .getByRole('button', { name, exact: true })
