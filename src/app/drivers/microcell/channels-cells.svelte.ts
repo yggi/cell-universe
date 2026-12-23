@@ -20,6 +20,7 @@ import {
   type PiecePlaying,
 } from '../../../core';
 import { sequenceOf, stepAt, stepsLong, withSequence, type Sequence } from '../../../core/cells/sequence';
+import type { ScoreSteps } from '../../../core/perform/score-steps';
 import type { Step } from '../../../core/perform/steps';
 import { changes } from '../../changes.svelte';
 import { deviceStage } from '../../device/node-set.svelte';
@@ -118,11 +119,13 @@ class ChannelCells {
           this.#processors.delete(k);
           continue;
         }
-        const there = await pieceAt(link, slot);
+        let there = await pieceAt(link, slot);
+        // (nothing sent for the channel yet: what its firmware plays there until something is, its sequencer with no steps)
+        if (!there) there = await pieceAt(link, takes.processors!.own + c!.option);
         const was = this.#processors.get(k);
         if (typeof there === 'string') continue;
         if (!there) {
-          this.#processors.set(k, { slot, hash: 0, name: '', text: '', problem: 'nothing was sent for this channel yet: choose the device’s own and change it' });
+          this.#processors.set(k, { slot, hash: 0, name: '', text: '', problem: 'nothing was sent for this channel yet' });
           continue;
         }
         if (was?.slot === slot && was.hash === there.hash) continue;
@@ -210,6 +213,14 @@ class ChannelCells {
     this.#processors.set(k, { ...p, sequence: { ...p.sequence, params, ...(steps ? { steps } : {}) } });
   }
 
+  /** A score's steps in place of a channel's own, at their rate and transposition, and sent. */
+  take(page: DevicePage, channel: number, got: Pick<ScoreSteps, 'steps' | 'rate' | 'transpose'>): Promise<void> {
+    const set: Record<string, number> = { rate: got.rate, transpose: got.transpose };
+    const params = (this.processor(page, channel)?.sequence?.params ?? []).flatMap((p) => (set[p.label] === undefined ? [] : [[p.name, set[p.label]!] as const]));
+    this.draw(page, channel, { steps: got.steps, params: Object.fromEntries(params) });
+    return this.lift(page, channel);
+  }
+
   /** What was drawn written into the piece and sent to the channel's own slot, which its control is then set to. */
   async lift(page: DevicePage, channel: number): Promise<void> {
     const k = key(page, channel);
@@ -255,7 +266,7 @@ class ChannelCells {
         verdict === 'do' ||
         (await dialogs.ask({
           title: `Change sequences on ${page.title}?`,
-          body: 'Each change is sent as you let go, heard on the beat, and kept on the device. Its own sequence stays there to go back to. Asked once while this app is open.',
+          body: 'Each change is sent as you let go, heard on the beat, and kept on the device. What a channel held before is kept in your library first. Asked once while this app is open.',
           confirm: 'Change them',
         }));
       if (!yes) throw new Error('you said no');

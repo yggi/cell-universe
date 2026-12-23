@@ -1,7 +1,4 @@
-/**
- * cells' own Sequencer as protocell's firmware holds it, for its model alone: its core, decoded from
- * yggi/microcell devices/protocell/src/instruments.h @ b1e7401 (cells v0.40.1's `processor-sequencer` vector).
- */
+/** cells' own Sequencer as its core, the pattern it is written with on its steps (cells v0.40.1's `processor-sequencer` vector). */
 export const SEQUENCER_CORE = `&keys from (&in, &inLevel, &bar)
 &bar meter("*-+-") step=&a swing=16n:free(.5, .5..1)
 &a step=2
@@ -18,3 +15,11 @@ export const SEQUENCER_CORE = `&keys from (&in, &inLevel, &bar)
 &j map=amp step=&b free(1 .5!3 1 .5!3 1 .5!3 1 .5!3)
 &k step=&b free(1!16)
 &keys map=midi [&g * &inLevel]`;
+
+/**
+ * What a channel's sequencer starts from on protocell, for its model alone: the same with nothing on its steps, as
+ * yggi/microcell devices/protocell/tools/instruments.py @ 83706e0 writes it.
+ */
+export const EMPTY_SEQUENCER_CORE = SEQUENCER_CORE.replace(/free\(0\*&k.*\)$/m, 'free(~*&k?!16)')
+  .replace(/free\(1 \.5!3.*\)$/m, 'free(1!16)')
+  .replace('free(-24, -48..24)', 'free(0, -48..24)');

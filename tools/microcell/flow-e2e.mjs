@@ -2,7 +2,7 @@
 // about 20 s. A fake protocell (its model, its clock running) is added; a node chosen opens its face under the graph, one
 // at a time: a level turned at the mixer, an instrument's own knob, a part given the Sequencer from the "+" before its
 // instrument. Its sequence is read from the device, lit as the clock goes, drawn on, asked once, sent whole to the
-// channel's own slot and the channel set to it, undone, drawn again and taken off; the same on a phone. SHOTS=<dir> keeps
+// channel's own slot, undone, drawn again, taken from a score and taken off; the same on a phone. SHOTS=<dir> keeps
 // pictures.
 //   node tools/microcell/flow-e2e.mjs      (starts Vite on a free port, and stops it)
 
@@ -49,6 +49,11 @@ try {
     .waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1000);
+  // (the seed's scores, to take steps from)
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Add the seed');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/~manage\/engines/, { timeout: 30000 });
   await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
   await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
   const flow = page.locator('[data-stage-graph]');
@@ -138,22 +143,19 @@ try {
   await page.waitForFunction(() => window.__sent.some((m) => m[0] === 0xf0 && m[1] === 0x7d && m[4] === 0x74), undefined, { timeout: 5000 });
   await page.waitForTimeout(2500);
   expect((await pieces(page)).join() === '1041', `sent once, to channel 1's own slot: ${await pieces(page)}`);
-  expect(
-    (await set(page, from)).some(([n]) => n === 144),
-    `channel 1's processor set, 144: ${JSON.stringify(await set(page, from))}`,
-  );
+  expect(!(await set(page, from)).some(([n]) => n === 144), "its processor as it was: the sequencer plays the channel's own");
   const drawn = await slider(3).getAttribute('aria-valuenow');
   expect(drawn !== was && drawn === (await slider(4).getAttribute('aria-valuenow')), `steps 3 to 5 as drawn, read back: ${was} ${drawn}`);
-  expect((await face.getByRole('button', { name: 'Edited', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on what was sent');
+  expect((await face.getByRole('button', { name: 'Sequencer', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on its sequencer');
   await shot(page, 'flow-3-sequence');
 
-  step('undone: its own sequence again');
+  step('undone: its steps empty again');
   // (kept in the history, no message a stroke: undone as the bell's list does)
   expect(await page.evaluate(async () => /sequence of channel 1/.test((await import('/src/app/changes.svelte.ts')).changes.latest?.what ?? '')), 'the change in the history');
   await page.evaluate(async () => (await import('/src/app/changes.svelte.ts')).changes.undo(undefined, 'person'));
   await page.waitForTimeout(3000);
   expect((await slider(3).getAttribute('aria-valuenow')) === was, `step 3 as it was: ${await slider(3).getAttribute('aria-valuenow')}`);
-  expect((await face.getByRole('button', { name: 'Sequencer', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on the device’s own again');
+  expect((await face.getByRole('button', { name: 'Sequencer', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on its sequencer still');
 
   step('changed again: not asked again, shorter');
   const long = face.getByRole('slider', { name: /: steps$/ });
@@ -163,14 +165,31 @@ try {
   expect((await notes.locator('.step').count()) === 15, `15 steps: ${await notes.locator('.step').count()}`);
   expect((await page.getByRole('button', { name: 'Change them' }).count()) === 0, 'asked once');
 
-  step('run by the clock, a new one at the next loop');
+  step('a bassline taken from a score as its steps, sent whole');
+  const before = (await pieces(page)).length;
+  await face.getByRole('button', { name: /steps from a score/ }).click();
+  await page
+    .locator('dialog.pick[open]')
+    .getByRole('option', { name: /^Bassline(?!,)/ })
+    .first()
+    .click();
+  await page.waitForTimeout(3000);
+  expect((await pieces(page)).slice(before).join() === '1041', `sent once more: ${await pieces(page)}`);
+  expect((await notes.locator('.step').count()) === 32, `four bars of eighths, 32 steps: ${await notes.locator('.step').count()}`);
+  const rate = face.getByRole('slider', { name: /: rate$/ });
+  expect(
+    /^2\b/.test((await rate.getAttribute('aria-valuetext')) ?? (await rate.getAttribute('aria-valuenow')) ?? ''),
+    `two steps a beat: ${await rate.getAttribute('aria-valuetext')}, ${await rate.getAttribute('aria-valuenow')}`,
+  );
+  await shot(page, 'flow-3a-score');
+
+  step('run by the transport, transposed by the chord held');
   from = await sentSoFar(page);
-  await face.getByRole('button', { name: 'Clock', exact: true }).click();
-  await face.getByRole('slider', { name: /takes new keys/ }).focus();
-  await page.keyboard.press('End');
+  await face.getByRole('button', { name: 'Transport', exact: true }).click();
+  await face.getByRole('button', { name: 'Chord', exact: true }).click();
   await page.waitForTimeout(2000);
   const by = await set(page, from);
-  expect(by.some(([n, v]) => n === 160 && v > 0) && by.some(([n, v]) => n === 176 && v > 0), `160 and 176 set: ${JSON.stringify(by)}`);
+  expect(by.some(([n]) => n === 160) && by.some(([n, v]) => n === 176 && v > 0), `160 and 176 set: ${JSON.stringify(by)}`);
   await shot(page, 'flow-3b-by-key');
 
   step('on a phone');

@@ -7,7 +7,7 @@
 import { coreHeader, decodeCore, encodeCore } from '../sdk';
 import { BY_CC, PIECE, PIECE_CHUNK, pieceHash } from './cells';
 import type { ManifestCells } from './manifest';
-import { SEQUENCER_CORE } from './sequencer';
+import { EMPTY_SEQUENCER_CORE } from './sequencer';
 import { rd14, u14 } from './protocol';
 import { frame, pack7, rd21, rd32, u21, u32, unpack7 } from './update';
 
@@ -32,7 +32,7 @@ export function cellsLibrary(
   const slots = new Map<number, { name: string; code: number[] }>();
   // its processors' slots past them, where it has some: its own Sequencer to read, one a channel to write
   const own = takes.processors;
-  if (own) slots.set(own.own + 1, { name: 'Sequencer', code: [...encodeCore(SEQUENCER_CORE)] });
+  if (own) slots.set(own.own + 1, { name: 'Sequencer', code: [...encodeCore(EMPTY_SEQUENCER_CORE)] });
   // its clock, a sixteenth on each time it is asked, once `clock` says it runs
   let ticks = 0;
   let receiving: { slot: number; size: number; hash: number; name: string; code: number[]; next: number } | null = null;
