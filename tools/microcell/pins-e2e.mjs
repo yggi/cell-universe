@@ -29,7 +29,7 @@ try {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage();
   page.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  await page.addInitScript(fakeDevices, [{ driver: 'microcell-protocell', options: { pressed: { 0: 0.25, 2: 0.7 }, patience: 12 } }]);
+  await page.addInitScript(fakeDevices, [{ driver: 'microcell-protocell', options: { pressed: { 0: 0.25, 2: 0.7 }, near: { 5: 0.4 }, patience: 12 } }]);
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/protocell/)
@@ -47,6 +47,8 @@ try {
   await row(9).getByText('touch', { exact: true }).waitFor({ timeout: 10000 });
   await row(8).getByText('not yet').waitFor();
   expect((await row(9).getByRole('meter').getAttribute('aria-valuenow')) === '70', 'pin 9 as far as it is pressed');
+  expect((await row(9).getByRole('meter').getAttribute('aria-valuetext')) === 'pressed', 'said to be pressed');
+  expect((await row(12).getByRole('meter').getAttribute('aria-valuetext')) === 'near', 'a hand near pin 12');
   const asked = (await sysex(page, 0x36)).length;
   await page.waitForTimeout(1000);
   const more = (await sysex(page, 0x36)).length - asked;
@@ -107,6 +109,16 @@ try {
   await other.getByText('Learning pin 13').waitFor({ timeout: 5000 });
   await other.getByRole('button', { name: 'Stop' }).click();
   await other.getByText('Stopped: it stays as it was.').waitFor({ timeout: 5000 });
+
+  step('all of them learned, untouched: one is held, so they stay; stopped');
+  await pins.getByRole('button', { name: 'Learn all, untouched' }).click();
+  await pins.getByText('Hands off every pin').waitFor({ timeout: 5000 });
+  await shot(page, '2-learn-all');
+  await pins.getByText(/^Something moved meanwhile/).waitFor({ timeout: 10000 });
+  await pins.getByRole('button', { name: 'Learn all, untouched' }).click();
+  await pins.getByText('Hands off every pin').waitFor({ timeout: 5000 });
+  await pins.getByRole('button', { name: 'Stop' }).click();
+  await pins.getByText('Stopped: they stay as they were.').waitFor({ timeout: 5000 });
 
   step('a pin on the drums’ channel plays the kit’s; sent to USB, notes');
   await other.getByLabel('Its channel').selectOption('10');

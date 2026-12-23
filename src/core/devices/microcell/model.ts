@@ -288,7 +288,15 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     const wire = model.state.values[id]?.value;
     return c && (wire === undefined ? c.def : fromWire(c, wire));
   };
-  const pins = parsed && pinsOf(parsed).length ? inputsUnit(parsed, options, () => valueAt('pins.learn') ?? 0) : null;
+  const pins =
+    parsed && pinsOf(parsed).length
+      ? inputsUnit(
+          parsed,
+          options,
+          () => valueAt('pins.learn') ?? 0,
+          () => delete (model.state.values as Record<string, unknown>)['pins.learn'],
+        )
+      : null;
   const programs = pins && parsed ? programControlsOf(parsed) : null;
   const knobAt = (nrpn: number): number | undefined => {
     const id = parsed?.controls.find((c) => c.nrpn === nrpn)?.id;

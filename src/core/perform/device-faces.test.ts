@@ -50,7 +50,7 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
   it('protocell: a channel’s processor drawn while it is on, its instrument by name, a level read as it is', () => {
     const [none] = [nodes(PROTOCELL, knows()).filter((n) => n.kind === 'events')];
     expect(none).toEqual([]);
-    const k = knows({ 'ch1.processor': 8192, 'ch1.level': 8192, 'cells.instrument': 9 * 129 }, { programs: { 'cells.instrument': { 9: 'My lead' } } });
+    const k = knows({ 'ch1.processor': 8192, 'ch1.level': 8192, 'cells.instrument': 13 * 129 }, { programs: { 'cells.instrument': { 13: 'My lead' } } });
     const all = nodes(PROTOCELL, k);
     expect(all.find((n) => n.kind === 'events')).toMatchObject({ id: 'events-ch1-0', title: 'Sequencer', part: 'ch1' });
     expect(all.find((n) => n.kind === 'instrument')!.title).toBe('My lead');
@@ -61,7 +61,7 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
     ]);
     const plays = face(PROTOCELL, 'voice-ch1-0', k).groups[0]!.params[0]!;
     expect(plays.value).toBe('My lead');
-    expect(deviceValue(PROTOCELL, 'cells.instrument', 'My lead', k)!.to).toBe(9 * 129);
+    expect(deviceValue(PROTOCELL, 'cells.instrument', 'My lead', k)!.to).toBe(13 * 129);
     const level = face(PROTOCELL, 'mix', k).groups[0]!.params[0]!;
     expect(level.domain).toMatchObject({ lo: 0, hi: 1 });
     expect(level.value).toBeCloseTo(0.5, 3);

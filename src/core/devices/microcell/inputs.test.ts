@@ -6,6 +6,7 @@ import {
   chipcellModel,
   inputsNow,
   knobRoute,
+  learnEvery,
   piecePlaying,
   pinsOf,
   pressureTo,
@@ -50,7 +51,7 @@ describe('a microcell device’s bare pins (decision 195)', () => {
         { value: 0, held: false, known: false, falls: false, range: 0 },
         { value: 64 / 127, held: true, known: true, falls: false, way: 2, range: 258 },
       ],
-      learning: { input: 1, phase: 'touch', result: 'none', clear: 40 / 127 },
+      learning: { input: 1, every: false, phase: 'touch', result: 'none', clear: 40 / 127 },
     });
     expect(readInputs([0xf0, 0x7d, 0x6d, 0x63, 0x37, ...body.slice(0, 12), 0xf7])).toBeNull();
     expect(readInputs([0xf0, 0x7d, 0x6d, 0x63, 0x7e, 0x36, 13, 0xf7])).toBeNull();
@@ -79,6 +80,22 @@ describe('a microcell device’s bare pins (decision 195)', () => {
     await inputsNow(link);
     set(link, 'pins.learn', 0);
     expect((await inputsNow(link))!.learning).toMatchObject({ input: null, result: 'stopped' });
+  });
+
+  it('are learned all at once, untouched; not where one is held, nor by a firmware that can’t', async () => {
+    expect(learnEvery(m)).toBe(8);
+    expect(learnEvery({ ...m, controls: m.controls.map((c) => (c.id === 'pins.learn' ? { ...c, hi: 7 } : c)) })).toBeNull();
+    for (const [options, result] of [
+      [{ near: { 1: 0.4 } }, 'found'],
+      [{ pressed: { 2: 0.6 } }, 'disturbed'],
+    ] as const) {
+      const link = unit(options);
+      set(link, 'pins.learn', learnEvery(m)!);
+      expect((await inputsNow(link))!.learning).toMatchObject({ input: null, every: true, phase: 'hands-off', result: 'none' });
+      for (let i = 0; i < 6; i++) await inputsNow(link);
+      expect((await inputsNow(link))!.learning).toMatchObject({ input: null, every: false, result });
+    }
+    expect((await inputsNow(unit({ near: { 1: 0.4 } })))!.inputs[1]).toMatchObject({ held: false, value: 51 / 127 });
   });
 
   it('have their pressure routed to a knob, and taken off it', async () => {

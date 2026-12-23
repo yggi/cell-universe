@@ -102,6 +102,7 @@ export {
   inputsNow,
   KNOB_CC,
   knobRoute,
+  learnEvery,
   pinsOf,
   pressureTo,
   programControlsOf,

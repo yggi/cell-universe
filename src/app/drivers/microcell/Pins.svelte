@@ -1,10 +1,10 @@
 <script lang="ts">
-  // A device's bare pins on one page (decision 195): a row a pin as it stands now (how far it is pressed, how it is read,
-  // what it plays and where), the one chosen set beside the table or learned there, and under them the channels, each
+  // A device's bare pins on one page (decision 195): a row a pin as it stands now (how near a hand is, or how firmly it is
+  // pressed, how it is read, what it plays and where), the one chosen set beside the table or learned there, and under them the channels, each
   // its instrument.
   import { Chip, Dot, Field, Meter, NumberField, Segmented, Table } from '@yggi/cell-ui/ui';
   import { untrack } from 'svelte';
-  import { AS_CHANNEL_1, drumLabel, GM_DRUMS, KNOB_CC, knobRoute, noteName, pinsOf, programControlsOf, type DevicePage, type InputNow, type Pin } from '../../../core';
+  import { AS_CHANNEL_1, drumLabel, GM_DRUMS, KNOB_CC, knobRoute, learnEvery, noteName, pinsOf, programControlsOf, type DevicePage, type InputNow, type Pin } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { manifestOf } from './program.svelte';
   import { pins } from './pins.svelte';
@@ -67,12 +67,19 @@
   let asked = $state<string | null>(null);
   const learning = $derived(at.now?.learning);
   const atIt = $derived(learning?.input === null || learning?.input === undefined ? undefined : all.find((p) => p.input === learning.input));
-  const over = $derived(!atIt && asked !== null && learning?.result !== 'none' ? learning?.result : undefined);
+  const over = $derived(!atIt && !learning?.every && asked !== null && learning?.result !== 'none' ? learning?.result : undefined);
   const RESULTS = {
     found: 'Found: let go of it.',
+    disturbed: 'Something moved meanwhile, so they stay as they were. Once more, hands off?',
     'nothing-felt': 'No touch was felt, so it stays as it was.',
     stopped: 'Stopped: it stays as it was.',
   } as const;
+  // (all of them at once: where they rest, the base each start begins from)
+  const every = $derived(manifest ? learnEvery(manifest) : null);
+  const ALL = 'all';
+  function learnAll() {
+    if (every !== null && pins.setNamed(page, 'pins.learn', every)) asked = ALL;
+  }
   function learn(p: Pin) {
     if (pins.setNamed(page, 'pins.learn', p.input + 1)) asked = p.source;
   }
@@ -109,15 +116,35 @@
         { value: '2', label: 'Both', disabled: !read },
       ]}
     />
-    {#if value('pins.to')}<span class="soft end">It is a controller here too: its notes and pressure arrive as a keyboard’s do.</span>{/if}
+    {#if value('pins.to')}<span class="soft">It is a controller here too: its notes and pressure arrive as a keyboard’s do.</span>{/if}
+    {#if every !== null}<button
+        class="end"
+        type="button"
+        disabled={!read || !!learning?.every || !!atIt}
+        title="Where every pin rests, nothing touched: do it once, and again when something else is wired to them"
+        onclick={learnAll}
+      >
+        Learn all, untouched
+      </button>{/if}
   </div>
+  {#if learning?.every}
+    <div class="every" role="status">
+      <strong>Hands off every pin, and off what is wired to them</strong>
+      <Meter progress value={learning.clear} label="How far it is" />
+      <button type="button" onclick={() => pins.setNamed(page, 'pins.learn', 0)}>Stop</button>
+    </div>
+  {:else if over && asked === ALL}<p role="status">
+      {over === 'found' ? 'Kept: that is where they rest, untouched.' : over === 'stopped' ? 'Stopped: they stay as they were.' : RESULTS[over]}
+    </p>{/if}
 
   <div class="two">
     <Table columns={COLUMNS} rows={all} key={(p: Pin) => p.source} label="Its pins" selected={pin?.source ?? null} onselect={(k) => (chosen = k)}>
       {#snippet cell(p: Pin, c)}
         {@const i = now(p)}
         {#if c.id === 'pin'}<span class="pin"><Dot tone={i?.held ? 'live' : 'off'} />{p.source.slice(4)}</span>
-        {:else if c.id === 'now'}<div class="now"><Meter thin value={i?.value ?? 0} label="{p.label} now" /></div>
+        {:else if c.id === 'now'}<div class="now" class:held={i?.held} title={i?.held ? 'How firmly it is pressed' : 'How near a hand is'}>
+            <Meter thin value={i?.value ?? 0} label="{p.label} now" text={i?.held ? 'pressed' : i?.value ? 'near' : undefined} />
+          </div>
         {:else if c.id === 'found'}
           {#if i?.known || pins.value(page, p.way) < 3}<Chip>{(p.way.options?.[i?.way ?? pins.value(page, p.way)] ?? '').toLowerCase()}</Chip>
           {:else}<span class="soft pin">not yet</span>{/if}
@@ -313,6 +340,15 @@
   }
   .now {
     min-width: 3.5rem;
+  }
+  .now.held {
+    --cell-ui-soft: var(--accent);
+  }
+  .every {
+    display: grid;
+    grid-template-columns: auto minmax(6rem, 1fr) auto;
+    gap: 0.6rem 1rem;
+    align-items: center;
   }
   .set {
     display: flex;
