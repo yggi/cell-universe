@@ -8,6 +8,7 @@ import {
   driverOf,
   heldPiece,
   pieceAt,
+  pieceHash,
   piecePlaying,
   processorSlot,
   readPieceBack,
@@ -44,6 +45,8 @@ export interface ChannelProcessor {
   /** The slot it was read from, and its hash there. */
   readonly slot: number;
   readonly hash: number;
+  /** The hash of what the channel's own slot held when last read or written, 0 where nothing; undefined where unknown. */
+  readonly holds?: number;
   readonly name: string;
   readonly text: string;
   readonly sequence?: Sequence;
@@ -65,7 +68,7 @@ class ChannelCells {
   #drawn = new Set<string>();
   /** Devices whose sequences the person let be written this visit; the slots kept in the library since. */
   #allowed = new Set<string>();
-  #kept = new Set<string>();
+  #kept = new Set<string>(); // by channel, and by the pattern it plays of a device's bank
   #strokes = new Map<string, { at: number; id: number }>();
 
   processor(page: { readonly name: string }, channel: number): ChannelProcessor | undefined {
@@ -123,18 +126,22 @@ class ChannelCells {
           continue;
         }
         let there = await pieceAt(link, slot);
+        const holds = typeof there === 'string' ? undefined : slot === takes.processors!.channel + channel ? (there?.hash ?? 0) : undefined;
         // (nothing sent for the channel yet: what its firmware plays there until something is, its sequencer with no steps)
         if (!there) there = await pieceAt(link, takes.processors!.own + c!.option);
         const was = this.#processors.get(k);
         if (typeof there === 'string') continue;
         if (!there) {
-          this.#processors.set(k, { slot, hash: 0, name: '', text: '', problem: 'nothing was sent for this channel yet' });
+          this.#processors.set(k, { slot, hash: 0, holds, name: '', text: '', problem: 'nothing was sent for this channel yet' });
           continue;
         }
-        if (was?.slot === slot && was.hash === there.hash) continue;
+        if (was?.slot === slot && was.hash === there.hash && was.holds === holds) continue;
         const code = await readPieceBack(link, there);
         if (this.#busy.has(k) || this.#drawn.has(k)) continue;
-        this.#processors.set(k, typeof code === 'string' ? { slot, hash: 0, name: there.name, text: '', problem: code } : this.#read(slot, there.hash, there.name, code));
+        this.#processors.set(
+          k,
+          typeof code === 'string' ? { slot, hash: 0, name: there.name, text: '', problem: code } : { ...this.#read(slot, there.hash, there.name, code), holds },
+        );
       }
       return { done: true };
     });
@@ -253,6 +260,17 @@ class ChannelCells {
     return mine;
   }
 
+  /**
+   * Whether a channel's slot holds something else than what was last read or written there: the device plays another
+   * pattern of its bank now, or keys were recorded on it. A change drawn on what was there would write over it.
+   */
+  async #elsewhere(link: Link, slot: number, holds: number | undefined): Promise<string | undefined> {
+    if (holds === undefined) return undefined;
+    const there = await pieceAt(link, slot);
+    if (typeof there === 'string') return there;
+    return (there?.hash ?? 0) === holds ? undefined : 'the device plays another sequence there by now, which stays as it is';
+  }
+
   async #send(page: DevicePage, channel: number): Promise<void> {
     const k = key(page, channel);
     const p = this.#processors.get(k);
@@ -276,27 +294,34 @@ class ChannelCells {
     if (text === p.text) return;
     const name = p.name || 'Sequencer';
     const slot = to.channel + channel;
+    const pattern = manifestOf(page)
+      ?.stage?.parts.find((x) => x.channel === channel)
+      ?.processing?.find((id) => id.endsWith('.pattern'));
+    const keeps = `${k}\n${(pattern && states.of(page).values[pattern]?.value) ?? 0}`;
+    const code = encodeCore(text);
     // (one piece at a time: the device takes no second while one is on its way)
     const got = await this.#inTurn(page, async (link) => {
+      const elsewhere = await this.#elsewhere(link, slot, p.holds);
+      if (elsewhere) return { why: elsewhere };
       // what the slot holds from before this visit kept in the library first (decision 004)
-      if (!this.#kept.has(k)) {
+      if (!this.#kept.has(keeps)) {
         const there = await pieceAt(link, slot);
         if (typeof there === 'string') return { why: there };
         if (there) {
-          const code = await readPieceBack(link, there);
-          if (typeof code === 'string') return { why: `what channel ${channel} held could not be kept (${code})` };
-          const held = heldPiece(there, code);
+          const before = await readPieceBack(link, there);
+          if (typeof before === 'string') return { why: `what channel ${channel} held could not be kept (${before})` };
+          const held = heldPiece(there, before);
           await devices.keep(page, { facts: [], held: [held], placements: [{ slot: held.slot, name: held.name }], problems: [] }, undefined, { part: true });
         }
-        this.#kept.add(k);
+        this.#kept.add(keeps);
       }
-      return { why: await sendPiece(link, slot, { name, code: encodeCore(text) }) };
+      return { why: await sendPiece(link, slot, { name, code }) };
     });
     const why = typeof got === 'string' ? got : got.why;
     if (why) throw new Error(why);
     if (c.option !== c.last) deviceStage.set(page, c.parameter, c.sent);
     const drawn = this.#processors.get(k);
-    this.#processors.set(k, { ...(drawn ?? p), slot, hash: 0, text });
+    this.#processors.set(k, { ...(drawn ?? p), slot, hash: 0, holds: pieceHash(code), text });
     this.#remember(page, channel, p.text, c.option === c.last ? undefined : states.of(page).values[c.parameter.id]?.value, name);
   }
 
@@ -310,7 +335,11 @@ class ChannelCells {
       const now = devices.pages().find((p) => p.name === page.name);
       const to = now && takesOf(now)?.processors;
       if (!now || !to) throw new Error(`${page.title} is no longer here.`);
-      const why = await this.#inTurn(now, async (link) => ({ why: await sendPiece(link, to.channel + channel, { name, code: encodeCore(was) }) }));
+      const slot = to.channel + channel;
+      const holds = this.#processors.get(k)?.holds;
+      const why = await this.#inTurn(now, async (link) => ({
+        why: (await this.#elsewhere(link, slot, holds)) ?? (await sendPiece(link, slot, { name, code: encodeCore(was) })),
+      }));
       const problem = typeof why === 'string' ? why : why.why;
       if (problem) throw new Error(`Not undone: ${problem}.`);
       const choice = this.#choice(now, channel);

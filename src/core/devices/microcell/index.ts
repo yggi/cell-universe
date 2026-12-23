@@ -81,6 +81,7 @@ export {
   heldPiece,
   pieceName,
   pieceAt,
+  pieceHash,
   piecePlaying,
   processorSlot,
   pieceProblem,
