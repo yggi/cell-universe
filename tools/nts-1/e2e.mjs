@@ -53,7 +53,8 @@ try {
   expect(/Mod FX CHORUS.*Delay Shimmer.*Reverb HALL.*Master volume/.test(chain), `its effects in turn: ${chain}`);
   const voice = await until('voice-voice-0', /SAW/);
   expect(/oscillator SAW/.test(voice), `its voice: ${voice}`);
-  expect(/Voice.*Audio In/.test(await said('mix')) && /Input route/.test(await said('mix')), `where its audio in joins: ${await said('mix')}`);
+  const route = await until('mix', /Input route.*Voice.*Audio In/);
+  expect(/Input route.*Voice.*Audio In/.test(route), `where its audio in joins: ${route}`);
   await shot(page, 'nts-1-flow');
 
   step('a type chosen on it said in the user unit’s place');

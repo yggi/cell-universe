@@ -220,22 +220,17 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
       title: e.label,
       sub: sendSays(d, e, k),
       ...(e.returns ? { back: true } : {}),
-      // (a bus with a jack of its own a card: how much of each is at its face)
-      ...(e.to
-        ? {}
-        : {
-            rows: parts.map((p) => ({
-              label: p.label,
-              colour: p.colour,
-              part: p.id,
-              plain: true,
-              ...amountOf(
-                d,
-                s.parts.find((x) => x.id === p.id)!.strips.map((t) => t.sends?.[e.id]),
-                k,
-              ),
-            })),
-          }),
+      rows: parts.map((p) => ({
+        label: p.label,
+        colour: p.colour,
+        part: p.id,
+        plain: true,
+        ...amountOf(
+          d,
+          s.parts.find((x) => x.id === p.id)!.strips.map((t) => t.sends?.[e.id]),
+          k,
+        ),
+      })),
     })),
     main: s.main.flatMap((e) => {
       const now = k.effects?.[e.id];

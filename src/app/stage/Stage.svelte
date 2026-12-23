@@ -183,7 +183,7 @@
   import type { SetupControl, SetupPage, DevicePage, ProgramSelect } from '../../core';
   import { driverOf, programsOf, programWords } from '../../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
-  import { TRANSPOSE_STAGE, choiceOf, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
+  import { TRANSPOSE_STAGE, choiceOf, shiftedBy, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
   import { playback } from '../playback.svelte';
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
@@ -1928,7 +1928,10 @@
     }));
     return {
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
-      every: [...(perf.transpose || transposeShown ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose ?? 0) }] : []), ...stagedAt('events:play')],
+      every: [
+        ...(perf.transpose || transposeShown ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose ?? 0), knobs: partShifts }] : []),
+        ...stagedAt('events:play'),
+      ],
       // (in the columns' order, a group's parts together)
       parts: [...scored, ...audio, ...live].sort((a, b) => (columnFor.get(a.id)?.at ?? 0) - (columnFor.get(b.id)?.at ?? 0)),
       groups: mixGroups.map((g) => ({
@@ -1965,6 +1968,27 @@
       ...(rendered && ownOutput ? { outputPage: ownOutput } : {}),
     };
   });
+  /** How far a part's knob on the play's Transpose reaches, semitones each way. */
+  const SHIFT = 24;
+  const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+  /** What the Transpose comes to on each part (cell-universe#442): the play's and its first voice's own; none on drums, kept on their keys. */
+  const partShifts = $derived(
+    Object.fromEntries(
+      parts.flatMap((p) => {
+        const first = voicesOf(p)[0]?.v;
+        if (p.drums || !first) return [];
+        const within = (n: number) => Math.max(-SHIFT, Math.min(SHIFT, n));
+        const value = (perf.transpose ?? 0) + (first.transpose ?? 0);
+        return [[p.id, { value: within(value), lo: -SHIFT, hi: SHIFT, rest: within(perf.transpose ?? 0), words: signed(value) }]];
+      }),
+    ),
+  );
+  /** A part's knob turned: its voices moved by as much, each kept as far from the others as it was, the play's own as it is. */
+  function turnPart(id: string, to: number) {
+    const now = partShifts[id]?.value;
+    if (now === undefined || now === to) return;
+    set({ ...perf, voicings: perf.voicings.map((v) => (v.part === id ? shiftedBy(v, to - now) : v)) });
+  }
   const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn) : undefined);
   // (what it needs of a setup, read as it stands, for a layer that arms it: decision 201)
   $effect(() => {
@@ -2731,6 +2755,7 @@
       canOpen={() => true}
       onmove={graphMove}
       canMove={graphCanMove}
+      onturn={(_, part, to) => turnPart(part, to)}
       face={graphFace}
       {seamOf}
       busy={graphBusy}

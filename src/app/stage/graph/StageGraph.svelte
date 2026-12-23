@@ -6,7 +6,7 @@
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import { dropPlace, graphStages, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
-  import { setContext, type Snippet } from 'svelte';
+  import { setContext, untrack, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
@@ -31,6 +31,7 @@
     face,
     glance,
     onmove,
+    onturn,
     canMove,
     canRemove = () => true,
     seamOf,
@@ -65,6 +66,8 @@
     /** A stage dragged to another place in its chain, or onto another part's chain of its kind (decision 189 step 4). */
     onmove?: ((n: Node_, to: ChainPlace) => void) | undefined;
     canMove?: ((n: Node_) => boolean) | undefined;
+    /** A row's knob turned: what its stage sets on one part. */
+    onturn?: ((n: Node_, part: string, to: number) => void) | undefined;
     /** Whether a stage or a voice may be taken off; any but the page's own where nothing is said. */
     canRemove?: ((n: Node_) => boolean) | undefined;
     /** Where a node meets the setup (decision 189, setups and stages step 4): a device's node its place in the setup, an
@@ -105,9 +108,25 @@
     laid++;
   }
   const mayRemove = (n: Node_) => !!onremove && !n.subject && (!!n.at || n.voice !== undefined) && canRemove(n);
+  /** What a node's size and its handles come from: its rows, its steps, and where its wires end. */
+  const shapeOf = (n: Node_) =>
+    JSON.stringify([
+      n.rows?.map((r) => [r.y, r.high]),
+      n.steps?.map((s) => s.id),
+      n.outs,
+      n.out,
+      graph.wires.flatMap((w) => (w.from === n.id ? [`${w.fromRow}/${w.fromOut}`] : w.to === n.id ? [`>${w.toRow}`] : [])),
+    ]);
+  let shapes = new Map<string, string>();
   $effect(() => {
     void laid;
+    // (a node of the shape it had keeps what it measured: one with none is hidden till it is measured again, a flicker at
+    // every hover and a press lost on what stands in it)
+    const was = untrack(() => new Map(nodes.map((n) => [n.id, n.measured])));
+    const shaped = new Map(graph.nodes.map((n) => [n.id, shapeOf(n)]));
+    const kept = (id: string) => (shapes.get(id) === shaped.get(id) ? was.get(id) : undefined);
     nodes = graph.nodes.map((n) => ({
+      ...(kept(n.id) ? { measured: kept(n.id)! } : {}),
       id: n.id,
       type: 'stage',
       position: { x: n.x, y: n.y },
@@ -117,8 +136,10 @@
         chosen,
         onselect,
         onfollow: follow,
+        onturn: (part: string, to: number) => onturn?.(n, part, to),
         faded: !!path && !path.nodes.has(n.id),
         sends: graph.wires.some((w) => w.from === n.id && w.fromRow === undefined),
+        ...(n.outs ? { leaves: new Set(graph.wires.flatMap((w) => (w.from === n.id && w.fromOut !== undefined ? [w.fromOut] : []))) } : {}),
         removable: !n.steps && mayRemove(n),
         onremove: () => onremove?.(n),
         openable: !n.steps && !!canOpen?.(n),
@@ -143,6 +164,7 @@
       draggable: !n.steps && !!onmove && !!canMove?.(n),
       selectable: false,
     }));
+    shapes = shaped;
   });
   // (the wires drawn anew only when which are lit or followed changes: a wire drawn anew starts its marks again)
   const litKey = $derived([...sounding].sort().join('\n'));
@@ -161,7 +183,7 @@
       type: 'wire',
       source: w.from,
       target: w.to,
-      sourceHandle: w.fromRow !== undefined ? `out-${w.fromRow}` : 'out',
+      sourceHandle: w.fromRow !== undefined ? `out-${w.fromRow}` : w.fromOut !== undefined ? `to-${w.fromOut}` : 'out',
       targetHandle: w.toRow !== undefined ? `in-${w.toRow}` : 'in',
       data: {
         ...w,
@@ -207,6 +229,7 @@
     minZoom={0.3}
     maxZoom={1.5}
     nodesConnectable={false}
+    zoomOnDoubleClick={false}
     onnodedragstop={({ nodes: moved }) => {
       const m = moved[0];
       // (laid again where the graph puts it: at once where it lands nowhere, else as the play changes)
