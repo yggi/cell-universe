@@ -115,7 +115,9 @@
     return () => (gone = true);
   });
 
-  /** An instrument of cells played by hand through this processor: chosen there, and gone to. */
+  /** Whether its stage stands below: then its keys play through it there, on the voice chosen in its Voices row. */
+  const staged = $derived(!!(result && over && over.for === result.for));
+  /** An instrument of cells played by hand through this processor, with no stage here: chosen there, and gone to. */
   function playOn(instrument: string) {
     if (!playable) return;
     hands.choose(instrument, page.name);
@@ -253,9 +255,10 @@
       {:else if read?.for === page.name && read.over && !playable}<p class="warn">
           Its piece has no voice to play its notes on (a line like <code>&amp;lead s=saw loop=C4</code>), nor a fragment to pass the keys through.
         </p>{/if}
-      {#if pitched.length}
+      <!-- with its stage below, played by hand there: its keys through it, on the voice its Voices row chooses -->
+      {#if !staged && pitched.length}
         <TargetPicker targets={pitched} label="Play it on" withOutput={false} onchoose={(t) => playOn(t.id)} />
-      {:else if playable}
+      {:else if !staged && playable}
         <p class="soft">No instrument of cells to play it on: add one, or add the seed (in the palette, Ctrl K).</p>
       {/if}
     {:else if engine}
@@ -301,13 +304,13 @@
       {#if p.id === firstPart}{@render overButton()}{:else}<span class="soft small">{p.notes} notes</span>{/if}
     {/snippet}
     <div class="controls">
-      {#if !(result && over && over.for === result.for)}<span class="over-label">Over {@render overButton()}</span>{/if}
+      {#if !staged}<span class="over-label">Over {@render overButton()}</span>{/if}
       <button type="button" disabled={!result || !!session.busy} onclick={save}><Icon name="plus" />Save as a score</button>
       <UseInPlay subject={{ kind: 'events', name: page.name }} />
     </div>
     {#if !inputs.length}<p class="soft">No score to run it over: import a MIDI file, or add the seed (in the palette, Ctrl K).</p>{/if}
     {#if problem}<p class="warn">{problem}</p>{/if}
-    {#if result && over && over.for === result.for}
+    {#if staged && result && over}
       {#key result.for}<ScoreView
           bytes={over.bytes}
           heard={result.bytes}
