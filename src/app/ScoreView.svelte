@@ -239,8 +239,7 @@
     held.delete(note);
   }
   onDestroy(() => held.forEach((off) => off()));
-  // (what this view started stops with it)
-  onDestroy(() => (playback.playing(key) || playback.preparing === key) && playback.stop());
+  // (what this view started plays on once it is closed, on the current setup's stage, till stopped: decision 201)
   const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
 </script>
 

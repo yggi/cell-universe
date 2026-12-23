@@ -2058,6 +2058,34 @@ try {
       .waitFor({ timeout: 30000 })
       .catch(() => fail.push('the tree’s ▶ does not play the chords as saved'));
     await page.locator('.pane.tree').getByRole('button', { name: 'Stop Chords', exact: true }).first().click();
+    // (the current setup's stage, step 4: what plays now beside its live parts, a tree of its own, its page closed)
+    await page.goto(`http://localhost:${port}/#/scores/${at}`);
+    await page.locator('section[aria-label="Perform"]').getByRole('button', { name: 'Play', exact: true }).click();
+    await page
+      .locator('header.bar [aria-label="Playing"]')
+      .waitFor({ timeout: 30000 })
+      .catch(() => fail.push('the chords not played from their stage'));
+    await page.evaluate(() => (location.hash = '#/setups/now/~routes/patch'));
+    const now = page.locator('[data-computer-stage]');
+    await now
+      .locator('[data-stage-now]')
+      .waitFor({ timeout: 10000 })
+      .catch(async () =>
+        fail.push(
+          `the current setup’s stage does not say what plays now: ${await page.evaluate(async () => {
+            const m = await import('/src/app/stage-now.svelte.ts');
+            const p = await import('/src/app/playback.svelte.ts');
+            const s = await import('/src/app/setups.svelte.ts');
+            return JSON.stringify({ now: p.playback.now?.key, said: m.stagesNow.playing?.key, loaded: s.setups.loaded });
+          })}`,
+        ),
+      );
+    if (!(await now.locator('[data-stage-graph] [data-kind="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords playing');
+    await shot(page, '16-stage-now');
+    await page
+      .locator('header.bar [aria-label="Playing"] button[aria-label="Stop"]')
+      .click({ timeout: 5000 })
+      .catch(() => {});
   }
 } finally {
   await browser.close();

@@ -136,3 +136,44 @@ export function stageLines(g: StageGraphIn): ReadyLine[] {
     ...g.main.flatMap((s) => line('The main chain', s)),
   ];
 }
+
+/** A play playing now, as its stage drew it (decision 201): its page, its title and its graph's input. */
+export interface StagePlaying {
+  readonly key: string;
+  readonly title: string;
+  readonly page?: string;
+  readonly input: StageGraphIn;
+}
+
+/**
+ * The current setup's stage (decision 201): every stage playing now, a tree each, joined at the mix: the play that
+ * plays (one at a time, the app's one playback) its score's tree, the setup's live parts theirs; the setup's main chain
+ * where it has one, else the play's. Two of them on one device's voice meet on its node, a second wire into it, and
+ * are said.
+ */
+export function stageNowOf(live: StageGraphIn, playing: StagePlaying | undefined): { readonly input: StageGraphIn; readonly lines: ReadyLine[] } {
+  if (!playing) return { input: live, lines: stageLines(live) };
+  const p = playing.input;
+  const own = p.parts.map((x) => ({ ...x, id: `play:${x.id}` }));
+  const input: StageGraphIn = {
+    ...(p.score ? { score: { ...p.score, title: playing.title, subject: false } } : {}),
+    ...(p.sources ? { sources: p.sources } : {}),
+    ...(p.split ? { split: p.split } : {}),
+    every: p.every,
+    parts: [...own, ...live.parts],
+    ...(p.groups ? { groups: p.groups.map((g) => ({ ...g, id: `play:${g.id}`, parts: g.parts.map((x) => `play:${x}`) })) } : {}),
+    mixed: p.mixed || live.mixed,
+    main: live.main.length ? live.main : p.main,
+    ...(p.sends ? { sends: p.sends } : {}),
+    ...((live.output ?? p.output) ? { output: live.output ?? p.output } : {}),
+    ...((live.outputPage ?? p.outputPage) ? { outputPage: live.outputPage ?? p.outputPage } : {}),
+  };
+  const shared: ReadyLine[] = [];
+  for (const x of own)
+    for (const v of x.voices) {
+      if (!v.device) continue;
+      const other = live.parts.find((y) => y.voices.some((w) => w.device === v.device && w.title === v.title));
+      if (other) shared.push({ verdict: 'look', says: `${playing.title}: ${x.label} and the live ${other.label} both play ${v.deviceTitle ?? v.device}’s ${v.title}` });
+    }
+  return { input, lines: [...stageLines(input), ...shared] };
+}

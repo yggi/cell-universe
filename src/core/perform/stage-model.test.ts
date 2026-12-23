@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liveStageOf, stageLines, type StageKnows } from './stage-model';
+import { liveStageOf, stageLines, stageNowOf, type StageKnows } from './stage-model';
 import { stageGraphOf } from './stage-graph';
 import type { PlayPart } from '../format/play';
 
@@ -61,5 +61,24 @@ describe('one stage from a play (decision 189, setups and stages step 2)', () =>
     const g = liveStageOf(parts, undefined, k, { routes: [{ from: 'ct', to: 'scarlett', signal: 'audio', channels: { in: [1, 2] } }] });
     expect(g.parts[1]!.voices[0]!.back).toBe('back on Scarlett 2i2 in 1–2');
     expect(stageGraphOf(g).nodes.find((n) => n.kind === 'device')!.sub).toBe('device · back on Scarlett 2i2 in 1–2');
+  });
+});
+
+describe('the current setup’s stage (decision 201)', () => {
+  const voice = (title: string, device?: string) => ({ title, heard: !device, ...(device ? { device, deviceTitle: 'Circuit Tracks' } : {}) });
+  const part = (id: string, label: string, v: ReturnType<typeof voice>) => ({ id, label, colour: 'x', from: { kind: 'score' as const }, events: [], voices: [v], audio: [] });
+  const live = { every: [], parts: [part('keys', 'Keys', voice('Synth 1', 'devices/ct'))], mixed: false, main: [{ name: 'c', title: 'Compressor' }] };
+  it('is the setup’s live stage where nothing plays', () => expect(stageNowOf(live, undefined).input).toBe(live));
+  it('joins the play’s tree to the live parts’, the setup’s main chain kept, a device voice both play said', () => {
+    const play = { every: [], parts: [part('ch1', 'Channel 1', voice('Synth 1', 'devices/ct'))], mixed: true, main: [], score: { title: 'x' } };
+    const now = stageNowOf(live, { key: 'melody', title: 'Melody', page: 'melody', input: play });
+    expect(now.input.parts.map((p) => p.id)).toEqual(['play:ch1', 'keys']);
+    expect(now.input.score?.title).toBe('Melody');
+    expect(now.input.main.map((m) => m.title)).toEqual(['Compressor']);
+    expect(now.lines.map((l) => l.says)).toContain('Melody: Channel 1 and the live Keys both play Circuit Tracks’s Synth 1');
+    const graph = stageGraphOf(now.input);
+    const device = graph.nodes.filter((n) => n.kind === 'device');
+    expect(device).toHaveLength(1);
+    expect(graph.wires.filter((w) => w.to === device[0]!.id).length).toBeGreaterThanOrEqual(2);
   });
 });
