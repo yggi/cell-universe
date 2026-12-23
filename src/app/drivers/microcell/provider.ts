@@ -2,14 +2,15 @@
 // live, read, kept as a preset page and loaded back (cell-universe#301), the driver's program-editor tool (decision 146);
 // and instruments of cells sent to a device that keeps them, from their page and from the device's (decision 192);
 // a device's bare pins on one page, as they stand (decision 195).
-import { isItem, pinsOf, type DevicePage } from '../../../core';
+import { isItem, isPerformancePage, pinsOf, type DevicePage } from '../../../core';
 import { action, block, type Provider } from '../../contrib/types';
 import { isCellsInstrument } from '../../instrument.svelte';
 import Pins from './Pins.svelte';
 import ProgramEditor from './ProgramEditor.svelte';
 import { manifestOf } from './program.svelte';
 import Slots from './Slots.svelte';
-import { sendToDevice, takers, takesOf } from './slots.svelte';
+import { sendPlayToDevice } from './plays';
+import { playTakers, sendToDevice, takers, takesOf } from './slots.svelte';
 import StageFace from './StageFace.svelte';
 import { channelCells } from './channels-cells.svelte';
 import StageGlance from './StageGlance.svelte';
@@ -69,6 +70,16 @@ export const microcell: Provider = {
       hint: 'kept in a slot of the device plugged in, played without this app; what the slot held is kept first',
       when: (s) => isItem(s.page) && isCellsInstrument(s.page) && takers().length > 0,
       run: (s) => isItem(s.page) && sendToDevice(s.page),
+    }),
+    action({
+      id: 'play-send',
+      on: 'page',
+      remote: true,
+      label: 'Send to a device',
+      icon: 'export',
+      hint: 'the play as saved, its instruments of cells with it: kept on the device plugged in, played there without this app',
+      when: (s) => isPerformancePage(s.page) && playTakers().length > 0,
+      run: (s) => sendPlayToDevice(s.page),
     }),
   ],
 };

@@ -100,11 +100,11 @@ export interface ParameterState {
 
 export const UNKNOWN_STATE: ParameterState = { values: {} };
 
-/** A value as its domain has it: clamped into a range, a switch's off as 0 and on as 127, a choice as the choice's own value. */
+/** A value as its domain has it: clamped into a range, a switch's off as 0 and on as its top (127, or 16383 of 14 bits, so it is still on when it is read again), a choice as the choice's own value. */
 export function clampTo(domain: ParameterDomain, value: number): number {
   const v = Math.round(value);
   if (domain.kind === 'range') return Math.max(domain.lo, Math.min(domain.hi, v));
-  if (domain.kind === 'switch') return v >= domain.on ? 127 : 0;
+  if (domain.kind === 'switch') return v < domain.on ? 0 : domain.on > 127 ? 16383 : 127;
   const choice = [...domain.choices].reverse().find((c) => v >= c.from) ?? domain.choices[0]!;
   return choice.from;
 }

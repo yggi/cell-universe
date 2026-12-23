@@ -2,13 +2,14 @@
   // A device's instruments of cells (decision 192): what plays now with the knobs it brought, its slots and its firmware's
   // own programs, each chosen in a tap, and an instrument of the library sent to one.
   import { untrack } from 'svelte';
-  import { isItem, type DevicePage, type ItemPage } from '../../../core';
+  import { isItem, isPerformancePage, playNumber, type DevicePage, type ItemPage } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { isCellsInstrument } from '../../instrument.svelte';
   import PickList from '../../PickList.svelte';
   import { pageChoice } from '../../pick.svelte';
   import { everyPage } from '../../remotes.svelte';
   import { manifestOf } from './program.svelte';
+  import { sendPlay } from './plays';
   import { slots, takesOf } from './slots.svelte';
 
   let { page }: { page: DevicePage } = $props();
@@ -23,6 +24,16 @@
       .filter((p): p is ItemPage => isItem(p as ItemPage) && isCellsInstrument(p as ItemPage))
       .sort((a, b) => a.title.localeCompare(b.title)),
   );
+  // its whole plays (decision 206): the one chosen, and whether its clock runs
+  const plays = $derived(now.plays ?? []);
+  const play = $derived(now.playing && takes ? playNumber(takes, now.playing.program) : undefined);
+  const running = $derived(play !== undefined && !!now.playing?.clock?.running);
+  const kept = $derived(
+    everyPage()
+      .filter((p) => isPerformancePage(p))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  );
+  let whole = $state('');
   let chosen = $state('');
   let to = $state('');
   let refused = $state(false);
@@ -113,6 +124,60 @@
       {/each}
     </ul>
     {#if now.room}<p class="soft small">{takes.last - takes.first + 1 - held.length} slots free, room for {kb(now.room.free)}.</p>{/if}
+    {#if takes.wholes}
+      <section class="slots" aria-label="Plays">
+        <h3>Whole plays</h3>
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            const p = kept.find((x) => x.name === whole);
+            if (p) void sendPlay(page, p).then((sent) => sent && (whole = ''));
+          }}
+        >
+          <span class="as-label small">
+            Send
+            <PickList
+              scope="plays-to-device"
+              label="A play to send"
+              disabled={!online || !!now.busy}
+              value={whole}
+              none="a play…"
+              choices={kept.map((p) => pageChoice(p))}
+              onchoose={(v) => (whole = v ?? '')}
+            />
+          </span>
+          <button class="primary" aria-label="Send the play" disabled={!online || !whole || !!now.busy}>{now.busy || 'Send'}</button>
+          {#if play !== undefined}
+            <button type="button" disabled={!online || !!now.busy} onclick={() => void slots.stop(page, true)} title="Its channels on their own instruments again">
+              Leave the play
+            </button>
+          {/if}
+        </form>
+        <ul>
+          {#each plays as s (s.slot)}
+            {@const n = playNumber(takes, s.slot)}
+            {@const on = play === n && running}
+            <li class:on={play === n}>
+              <button
+                type="button"
+                class="name"
+                disabled={!online || !!now.busy}
+                aria-pressed={on}
+                title={on ? 'Stop it' : 'Play it from the start'}
+                onclick={() => void (on ? slots.stop(page) : slots.choose(page, s.slot))}
+              >
+                {on ? '■' : '▶'}
+                {s.name}
+              </button>
+              <span class="soft small">play {n} · {kb(s.size)}</span>
+              <button type="button" class="small" disabled={!online || !!now.busy} aria-label="Erase {s.name}" onclick={() => void slots.erase(page, s)}>Erase</button>
+            </li>
+          {:else}
+            {#if now.plays}<li class="soft small">None yet: a play sent here is played by {page.title} alone, up to {takes.wholes.parts} instruments of cells at once.</li>{/if}
+          {/each}
+        </ul>
+      </section>
+    {/if}
     <h3>Built in</h3>
     <ul>
       {#each own as name, i (i)}
