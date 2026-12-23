@@ -216,10 +216,10 @@ export async function pieceRoom(link: Link, ms = 1000): Promise<PieceRoom | stri
   return typeof got === 'string' ? got : (readRoom(got) ?? UNREAD);
 }
 
-/** Its slots that hold something, in order. */
-export async function pieceSlots(link: Link, ms = 1000): Promise<readonly PieceSlot[] | string> {
+/** Its slots that hold something, in order: its instruments', or those from `first` on, past them. */
+export async function pieceSlots(link: Link, ms = 1000, first = 0): Promise<readonly PieceSlot[] | string> {
   const slots: PieceSlot[] = [];
-  for (let from = 0; from < 0x4000;) {
+  for (let from = first; from < 0x4000;) {
     const got = await ask(link, frame(PIECE.LIST_REQ, u14(from)), PIECE.LIST, ms);
     if (typeof got === 'string') return got;
     const part = readSlotsPart(got);
@@ -353,12 +353,12 @@ export function slotFor(name: string, slots: readonly PieceSlot[], takes: Pick<M
   return null;
 }
 
-/** What a slot held, as a snapshot keeps it before it is overwritten or erased (decision 004): its bytecode as a file. */
-export const heldPiece = (slot: PieceSlot, code: Uint8Array): Held => ({
-  slot: `program-${slot.slot}`,
+/** What a slot held, as a snapshot keeps it before it is overwritten or erased (decision 004): its bytes as a file, a whole play's by its number `play`. */
+export const heldPiece = (slot: PieceSlot, code: Uint8Array, play?: number): Held => ({
+  slot: play === undefined ? `program-${slot.slot}` : `play-${play}`,
   name: slot.name,
   kind: 'data',
-  format: 'cells-bytecode',
-  ext: 'celb',
+  format: play === undefined ? 'cells-bytecode' : 'cells-play',
+  ext: play === undefined ? 'celb' : 'cpl',
   bytes: code,
 });

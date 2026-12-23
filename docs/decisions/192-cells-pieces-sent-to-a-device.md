@@ -28,4 +28,4 @@ microcell's firmware plays instruments of cells from their bytecode. Until now e
 - The messages are held to the firmware's: `fixtures/microcell/cells-transcript.txt` is a conversation written by microcell's native test of its receiver, and the tests here speak it word for word, encoding included. A change to the protocol changes that file in both repositories.
 - When this app's cells moves to a version with another dictionary, a protocell has to be updated before it takes pieces again: move both pins together.
 - An instrument that plays a recording (`s=sound(…)`) is refused: a device has none of the library's recordings.
-- Not here yet: scores, plays and chains (steps 5 and 6 of the plan). Read and simulated, not run on a unit.
+- Whole plays are [206](206-whole-plays-sent-to-a-device.md); chains (step 6 of the plan) are not here yet. Read and simulated, not run on a unit.

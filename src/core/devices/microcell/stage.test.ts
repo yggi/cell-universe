@@ -16,6 +16,7 @@ describe('a microcell device’s stage (decision 199)', () => {
       parameter: 'ch2.processor',
       none: 0,
       controls: [
+        { parameter: 'ch2.pattern', label: 'pattern' },
         { parameter: 'ch2.run', label: 'runs by' },
         { parameter: 'ch2.transpose', label: 'transposes at' },
       ],

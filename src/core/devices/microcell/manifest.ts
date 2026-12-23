@@ -96,6 +96,8 @@ export interface ManifestCells {
    * only; `channel` + n what a host sent for channel n, the last option.
    */
   readonly processors?: { readonly own: number; readonly channel: number };
+  /** Its whole plays (decision 206), where it keeps any: `count` slots from `slot` + 1, each up to `parts` parts, one chosen by the control named. */
+  readonly wholes?: { readonly slot: number; readonly count: number; readonly parts: number; readonly control: string };
 }
 
 /** Something the whole mix passes, by the controls that set it. */

@@ -1598,6 +1598,73 @@ export async function perform(
   }
 }
 
+/** A play's parts on instruments of cells as they are heard, each with its instrument's page and its notes in seconds. */
+export interface OnCells {
+  readonly bpm: number;
+  readonly seconds: number;
+  readonly bar: number;
+  readonly loops: boolean;
+  readonly parts: readonly {
+    readonly name: string;
+    readonly drums: boolean;
+    readonly level: number;
+    readonly knobs: Readonly<Record<string, number>>;
+    readonly notes: readonly { readonly at: number; readonly length: number; readonly key: number; readonly velocity: number }[];
+    readonly instrument: { readonly name: string; readonly text: string };
+  }[];
+  /** What of it is not in them, each in a few words. */
+  readonly left: readonly string[];
+}
+
+/**
+ * What a kept play's instruments of cells are given to play (decision 206): each part's notes through its processors of
+ * events, moved, swung and timed, at its strip's level, its instrument's knobs as set; for a device that plays it alone.
+ * Its parts of other scores are in it; what only this computer does to a sound isn't, and is said.
+ */
+export async function playOnCells(page: LibraryPage): Promise<OnCells> {
+  const source = page.source && 'page' in page.source ? pageNamed(page.source.page) : undefined;
+  if (!source || !isMidiScore(source)) throw new Error('it has no MIDI score of its own');
+  const { file, performance } = await accompaniedOf(await midiOf(source), performanceOf(page.meta));
+  const p = mixed(performance, true);
+  const here = declared();
+  const at = (v: Voicing) => here.find((t) => t.id === v.to);
+  const heard = p.voicings.filter((v) => !v.muted && v.level !== 0);
+  const mine = heard.filter((v) => at(v)?.cells);
+  const { cellsVoices, problems } = await voicesOf(file, { ...p, voicings: mine });
+  const parts = scorePartsOf(file);
+  const elsewhere = [...new Set(heard.filter((v) => !at(v)?.cells).map((v) => at(v)))].map((t) =>
+    t ? `what ${t.kind === 'browser' ? 'this browser' : `${t.group} ${t.label}`} plays` : 'a voice that is gone',
+  );
+  const audio = mine.some((v) => v.audio?.length) || mixGroupsOf(p).some((g) => g.audio.length) || mixEffectsOf(p).length > 0;
+  return {
+    bpm: scoreBpm(file.tempos[0]?.micros, p.tempo),
+    seconds: lengthOf(file, p.tempo),
+    bar: barSecondsOf(file, p.tempo),
+    loops: p.loop,
+    parts: cellsVoices.voices.map((v, i) => {
+      const voicing = mine[cellsVoices.of[i]!]!;
+      return {
+        name: performance.names?.[voicing.part] ?? parts.find((x) => x.id === voicing.part)?.label ?? voicing.part,
+        drums: v.drums,
+        level: voicing.level ?? 1,
+        knobs: { ...v.knobs },
+        notes: timed({ ...file, notes: [...v.notes] }, p.tempo, p.swing),
+        instrument: cellsVoices.pages.find((x) => x.name === voicing.to)!,
+      };
+    }),
+    left: [
+      ...new Set([
+        ...elsewhere,
+        ...(audioPartsOf(p).length || p.others?.length ? ['its live parts'] : []),
+        ...(audio ? ['its effects'] : []),
+        ...(mine.some((v) => v.pan) ? ['where its parts are panned'] : []),
+        ...(mine.some((v) => v.sweeps && Object.keys(v.sweeps).length) ? ['its knobs’ moves'] : []),
+        ...problems,
+      ]),
+    ],
+  };
+}
+
 /**
  * A performance's voices of cells rendered to a recording (decision 105), headless and whole: its length at its tempo,
  * the rest rings out; a part on a device or this browser isn't in it, and the note says which. Its source is the score.
