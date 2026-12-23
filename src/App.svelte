@@ -30,6 +30,8 @@
   import './app/theme.svelte';
   import Tree from './app/Tree.svelte';
   import GoTo from './app/GoTo.svelte';
+  import OpenChangesPane from './app/OpenChangesPane.svelte';
+  import { drafts } from './app/drafts.svelte';
   import { actionsAnywhere, actionsHere, screenOf, type Subject } from './app/contrib';
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
@@ -137,6 +139,7 @@
   const report = (what: string) => (e: unknown) => alarm(what, e);
   const MAC = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '');
   let palette = $state(false);
+  let changesOpen = $state(false);
   let keysSheet = $state<HTMLDialogElement>();
   // the palette offers what the providers offer here, then every library action (decision 034), and the keys' sheet
   const actions: Command[] = $derived([
@@ -205,6 +208,16 @@
     <button class="find" onclick={() => (palette = true)} title="Go to or do (Ctrl K)">
       <span><Icon name="search" size="1em" /><span class="wide">Go to…</span></span><kbd>{MAC ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
+    {#if drafts.count}
+      <button
+        class="open-changes ghost"
+        aria-expanded={changesOpen}
+        onclick={() => (changesOpen = !changesOpen)}
+        title="Every page's changes not kept yet: keep or revert them (decision 201)"
+      >
+        <span class="dot" aria-hidden="true"></span>{drafts.count} open change{drafts.count === 1 ? '' : 's'}
+      </button>
+    {/if}
     <SideTabs />
     <!-- the bar's hairline (decision 089): the beat while the clock runs, steady while something plays, turning while
          the app works, and nothing while all rests -->
@@ -271,6 +284,7 @@
   {/snippet}
 </Dialogs>
 <GoTo {actions} bind:open={palette} />
+<OpenChangesPane bind:open={changesOpen} />
 
 <dialog bind:this={keysSheet} class="keys" aria-label="Keyboard shortcuts" onclick={outside(keysSheet)}>
   <div class="dhead"><span class="label">Keyboard</span><button class="ghost icon" aria-label="Close" onclick={() => keysSheet?.close()}><Icon name="close" /></button></div>
@@ -387,6 +401,18 @@
   }
   .status.busy {
     color: var(--text);
+  }
+  .open-changes {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .open-changes .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--look);
   }
   .find {
     display: flex;

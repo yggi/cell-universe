@@ -157,3 +157,52 @@ export function changesSaid(keys: ReadonlySet<string>, name: { readonly part: (i
   }
   return out;
 }
+
+/** What names a performance's parts and pages, for its changes said. */
+export interface ChangeNames {
+  part(id: string): string;
+  page(name: string): string;
+}
+
+const VOICE_WORDS: Readonly<Record<string, string>> = {
+  events: 'its processors',
+  eventValues: 'its processors’ controls',
+  audio: 'its processors of audio',
+  audioValues: 'their controls',
+  muted: 'muted',
+  level: 'its level',
+  pan: 'its pan',
+  transpose: 'its transposition',
+  through: 'what it goes through',
+  zone: 'its zone',
+};
+const PLAY_WORDS: Readonly<Record<string, string>> = {
+  tempo: 'Its tempo',
+  swing: 'Its swing',
+  loop: 'Its loop',
+  transpose: 'Its transposition',
+  setup: 'The setup it plays with',
+  mix: 'Its mix',
+  events: 'Every part’s processors',
+  eventValues: 'Every part’s processors’ controls',
+  outputs: 'Where it is heard',
+  voicings: 'Its voices',
+  others: 'Its other parts',
+  names: 'Its parts’ names',
+};
+
+/** A change of a performance's (decision 201) said in a line: what moved, by its part and voice where it has one. */
+export function performanceChangeLabel(path: readonly (string | number)[], now: Performance | undefined, was: Performance | undefined, names: ChangeNames): string {
+  const [head, i, ...rest] = path;
+  if (head === 'voicings' && typeof i === 'number') {
+    const v = now?.voicings[i] ?? was?.voicings[i];
+    const who = v ? `${names.part(v.part)} on ${names.page(v.to)}` : `Voice ${i + 1}`;
+    const [what, which] = rest;
+    if (what === undefined) return who;
+    if ((what === 'knobs' || what === 'chosen' || what === 'sweeps') && typeof which === 'string') return `${who}: ${which}`;
+    return `${who}: ${VOICE_WORDS[String(what)] ?? String(what)}`;
+  }
+  if (head === 'splits' && typeof i === 'string') return `${names.part(i)}: its split`;
+  if (head === 'mix' && i !== undefined) return `Its mix: ${[i, ...rest].join(' ')}`;
+  return PLAY_WORDS[String(head)] ?? path.join(' ');
+}

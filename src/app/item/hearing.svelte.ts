@@ -1,7 +1,10 @@
-// A page heard from wherever it is shown (a pill, a card, a page's head): a recording's file, a MIDI score through the
-// browser's voices, as the app's one playback (decisions 067 and 072): one at a time, the transport saying it, the same button
-// stopping it, heard through the output the person chose.
-import { isItem, type LibraryPage } from '../../core';
+// A page heard from wherever it is shown (a pill, a card, a page's head, the tree): a recording's file, a score as saved
+// (decision 201: its kept play on its own voices, its text of cells where it has one, whatever is open on its page), as
+// the app's one playback (decisions 067 and 072): one at a time, the transport saying it, the same button stopping it,
+// heard through the output the person chose.
+import { isItem, scorePartsOf, type ItemPage, type LibraryPage } from '../../core';
+import { cellsBlockOf } from '../../core/cells/block';
+import { cellsPlayerOf } from '../../core/cells/player';
 import { play as playWav } from '../audio';
 import { isMidiScore, midiOf } from '../auditions.svelte';
 import { notify } from '../notify.svelte';
@@ -14,19 +17,36 @@ export const audible = (p: LibraryPage | undefined): p is LibraryPage =>
   !!p && isItem(p) && !!p.attachment && ((p.kind === 'recording' && (p.format ?? 'wav') === 'wav') || isMidiScore(p));
 
 export const hearing = {
-  /** Whether this page is what plays now. */
-  playing: (page: LibraryPage): boolean => playback.playing(page.name),
+  /** Whether this page is what plays now, as saved or on its stage. */
+  playing: (page: LibraryPage): boolean => playback.playing(page.name) || playback.playing(savedKeyOf(page)),
 
   /** Hear a page, or stop it when it is what plays. */
   async toggle(page: LibraryPage): Promise<void> {
-    if (playback.playing(page.name)) return playback.stop();
+    if (hearing.playing(page)) return playback.stop();
     if (!audible(page)) return;
     const said = { key: page.name, title: page.title, page: page.name };
     try {
       if (page.kind === 'recording') await playWav(await fileOf(page), 0, said);
+      else if (page.kind === 'score') await playSaved(page as ItemPage);
       else playNotes(timed(await midiOf(page as Parameters<typeof midiOf>[0]), 1, 0.5), undefined, said);
     } catch (e) {
       notify(`${page.title} can't be heard: ${e instanceof Error ? e.message : String(e)}`, 'warn');
     }
   },
 };
+
+/** What a page plays as saved under: its stage's Play as saved plays there too. */
+export const savedKeyOf = (page: LibraryPage): string => `${page.name}#saved`;
+
+/** A score as saved: its play kept, on its own voices, its text of cells or its MIDI's cells player (decisions 187, 201). */
+async function playSaved(page: ItemPage): Promise<void> {
+  // (read as it plays: the performer's module loads after the app's state, as a page's stage does)
+  const { perform, pageDefault } = await import('../perform.svelte');
+  const { cells } = await import('../cells.svelte');
+  const file = await midiOf(page);
+  let text: string | undefined;
+  if (page.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
+  const player = text === undefined && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
+  const said = { key: savedKeyOf(page), title: `${page.title}, as saved`, page: page.name };
+  await perform(file, pageDefault(page.name, scorePartsOf(file)), said, false, text ?? (player && !('why' in player) ? player : undefined));
+}
