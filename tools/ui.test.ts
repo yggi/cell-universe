@@ -9,7 +9,7 @@ import { UI_TOKENS } from '@yggi/cell-ui/ui';
 const ROOT = join(import.meta.dirname, '..');
 const UI = join(ROOT, 'src/ui');
 // (and the graph kit, decision 189, kept to be lifted into cell-ui: Svelte Flow its one more import; the pick window, decision 191)
-const files = ['', 'graph/', 'pick/'].flatMap((d) =>
+const files = ['', 'graph/', 'pick/', 'changes/'].flatMap((d) =>
   readdirSync(join(UI, d))
     .filter((f) => /\.(ts|svelte|css)$/.test(f) && !f.endsWith('.test.ts'))
     .map((f) => d + f),

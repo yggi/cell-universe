@@ -3,6 +3,7 @@
   // mix heard as it stands, kept on the page as the bundle's `mix` with an Undo, and bounced into a stereo recording of
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';
+  import { ChangesBar } from '../ui/changes';
   import { Slider } from '@yggi/cell-ui/ui';
   import { dbSaid } from '@yggi/cell-ui/dsp';
   import { mixOf, type BundlePage, type Mix, type MixTrack } from '../core';
@@ -111,8 +112,13 @@
     <button onclick={stop} aria-label="Stop"><Icon name="stop" /></button>
     <span data-grow></span>
     {#if dirty}
-      <button class="ghost" onclick={() => (mix = structuredClone($state.snapshot(kept)) as Mix)}>Revert</button>
-      <button onclick={() => setMix(page, mix)} disabled={session.busy}>Keep the mix</button>
+      <ChangesBar
+        label="Its mix changed"
+        summary="Its mix changed, not kept yet."
+        changed
+        keep={{ kind: 'here', label: 'Keep the mix', onkeep: () => setMix(page, mix), disabled: session.busy }}
+        onrevert={() => (mix = structuredClone($state.snapshot(kept)) as Mix)}
+      />
     {/if}
     <input class="title" bind:value={title} aria-label="The bounce's title" placeholder="The bounce's title" />
     <button class="new" onclick={bounce} disabled={session.busy || !tracks.length || !title.trim()} title="A stereo recording of the mix, 32-bit float, beside it">Bounce</button>

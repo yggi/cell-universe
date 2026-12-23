@@ -4,6 +4,7 @@
   // repository's page shown as it is. Hearing it as kept, rendering it, its neighbours and making a remote page the
   // person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
+  import { ChangesBar } from '../ui/changes';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
   import { cells } from './cells.svelte';
@@ -95,15 +96,21 @@
   <p class="warn">cells can't read this page: {problem}</p>
 {:else}
   {#if dirty}
-    <div class="cell-ui-row" style:--lay-gap="var(--gap)">
-      <button class="primary" disabled={!text || busy} onclick={() => cells.hear(`${page.name}#draft`, role, text)}>
-        {#if cells.busy === `${page.name}#draft`}<Spinner label="Starting" />Starting{:else if cells.heard === `${page.name}#draft`}<Icon name="stop" />Stop{:else}<Icon
-            name="play"
-          />Hear as edited{/if}
-      </button>
-      <button disabled={session.busy} onclick={save} title="Ctrl S"><Icon name="check" />Save</button>
-      <button class="ghost" onclick={revert}><Icon name="undo" />Revert</button>
-    </div>
+    <ChangesBar
+      label="Its text changed"
+      summary="Its text changed, not saved yet (Ctrl S saves it)."
+      changed
+      keep={{ kind: 'here', label: 'Save', onkeep: save, disabled: session.busy }}
+      onrevert={revert}
+    >
+      {#snippet actions()}
+        <button class="small" disabled={!text || busy} onclick={() => cells.hear(`${page.name}#draft`, role, text)}>
+          {#if cells.busy === `${page.name}#draft`}<Spinner label="Starting" />Starting{:else if cells.heard === `${page.name}#draft`}<Icon name="stop" />Stop{:else}<Icon
+              name="play"
+            />Hear as edited{/if}
+        </button>
+      {/snippet}
+    </ChangesBar>
   {/if}
   {#if cells.error}<p class="warn">{cells.error}</p>{/if}
 

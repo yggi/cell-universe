@@ -2,6 +2,7 @@
   // A drum score as a step sequencer (decision 118): the kit's drums its rows, its sixteenths its steps, a tap a hit or a
   // rest; heard as it is changed while it plays, kept as the score's own MIDI file, a seed's as a pattern of the person's.
   import { drumMidi, drumSteps, SEED_KIT_MEMBERS, toggled, withBars, type DrumSteps, type ItemPage, type MidiFile } from '../core';
+  import { ChangesBar } from '../ui/changes';
   import { untrack } from 'svelte';
   import { stepEdits } from './step-edits.svelte';
   import { saveScore, savedInPlace } from './score-save';
@@ -55,8 +56,14 @@
       </select>
     </label>
     {#if changed}
-      <button type="button" onclick={save}>{mine ? 'Save steps' : 'Save as a pattern of my own'}</button>
-      <button type="button" class="ghost" onclick={revert}>Revert</button>
+      <ChangesBar
+        inline
+        label="Its steps changed"
+        summary="Its steps changed, not saved yet."
+        changed
+        keep={{ kind: 'here', label: mine ? 'Save steps' : 'Save as a pattern of my own', onkeep: save }}
+        onrevert={revert}
+      />
     {/if}
   </div>
   {#if grid.moved}<p class="soft">{grid.moved} note{grid.moved === 1 ? '' : 's'} between two steps, read on the nearer: saved there.</p>{/if}

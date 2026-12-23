@@ -42,7 +42,9 @@
 
 <ViewHead title={page.title} compact picture={pictured ? drawn : undefined}>
   <span class="line">
-    <PlayButton {page} />
+    <!-- (a score's page plays on its stage, its transport playing it as it is now and its changes bar as saved: no
+         second Play here to tell apart, the owner's ask of 2026-12-23; the tree's Play still hears it as saved) -->
+    {#if page.kind !== 'score'}<PlayButton {page} />{/if}
     <KindTag {page} />{#if facts.length}<span class="sep">·</span><Facts dots num facts={facts.map((text) => ({ text }))} />{/if}
     {#if roles.length}
       <span class="roles" aria-label="Its roles">

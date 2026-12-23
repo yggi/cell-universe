@@ -920,9 +920,21 @@ try {
     const loop = perform.getByRole('button', { name: 'Loop', exact: true });
     if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
     for (const clicked of [false, true]) {
-      if (clicked) await perform.getByRole('button', { name: 'Click', exact: true }).click();
       const before = await page.evaluate(() => window.__live);
-      if (!clicked) await perform.getByRole('button', { name: 'Play', exact: true }).click();
+      if (clicked) {
+        // (the click waits, nothing cut, until Restart plays it again from its next bar: the owner's ask of 2026-12-23)
+        await perform.getByRole('button', { name: 'Click', exact: true }).click();
+        await page.waitForTimeout(600);
+        if ((await page.evaluate(() => window.__live)) !== before) fail.push('the melody started again as its click was added, before Restart');
+        const bar = perform.getByRole('group', { name: 'Changed here' });
+        await bar
+          .getByRole('button', { name: /6 changes|changes?/ })
+          .first()
+          .click();
+        const waits = await bar.locator('li.waits').count();
+        if (!waits) fail.push('the changes bar lists no change waiting for Restart');
+        await bar.getByRole('button', { name: /Restart/ }).click();
+      } else await perform.getByRole('button', { name: 'Play', exact: true }).click();
       await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push(`the melody${clicked ? ' with a click' : ''} not played live`));
       const how = page.locator('[data-from-text]').first();
       if ((await how.getAttribute('data-from-text', { timeout: 5000 }).catch(() => null)) !== 'yes')
@@ -944,7 +956,7 @@ try {
     // (what a change disrupts as it plays said before it is touched: the click marked, the legend under the transport)
     const legend = await perform
       .getByRole('note')
-      .filter({ hasText: 'play it again from the next bar' })
+      .filter({ hasText: 'wait for Restart' })
       .innerText()
       .catch(() => '');
     console.log(`  (as it plays: ${legend.replace(/\s+/g, ' ')})`);
