@@ -14,7 +14,7 @@
   import { auditionOf, type Audition } from '../core/format/audition';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
-  import { Dot, Segmented } from '@yggi/cell-ui/ui';
+  import { Dot, FrontPanel, PanelModule, Segmented } from '@yggi/cell-ui/ui';
   import { Keys, Pads } from '@yggi/cell-ui/widgets';
   import Icon from './Icon.svelte';
   import InstrumentPanel from './InstrumentPanel.svelte';
@@ -127,6 +127,7 @@
   });
   /** Its page as an instrument of cells, whose knobs the front panel shows (its face, decision 190). */
   const cellsPage = $derived(isItem(page) && isCellsInstrument(page) ? page : undefined);
+  const panelName = $derived(playable?.voice?.label ?? page.title);
   $effect(() => {
     const s = seed;
     const p = staged;
@@ -250,6 +251,10 @@
         {/each}
       </ul>
     {/if}
+    {#snippet face()}
+      <!-- the subject's face on the stage's front panel (decision 190), between the stage and the keys; its level in the stage's mix row -->
+      {#if cellsPage}<InstrumentPanel page={cellsPage} />{/if}
+    {/snippet}
     {#snippet inputOf(p: ScorePart)}
       <!-- a ministage's input chosen in its row (decision 190 step 3): the lead's score, "with" an accompaniment, the accompaniment's -->
       {#if firstLead === p.id}
@@ -341,19 +346,13 @@
           mini
           input={inputOf}
           onpin={(_, to) => instrument.accompany(page, to)}
+          panel={cellsPage ? { name: panelName, face } : undefined}
         />
       {/key}
     {/if}
-    {#if cellsPage}
-      <!-- the front panel (decision 190): the subject's face, between the stage and the keys; its level in the stage's mix row -->
-      <section class="front-panel" aria-label="Front panel">
-        <div class="module">
-          <span class="module-name"><Icon name="instrument" size="1em" />{playable?.voice?.label ?? page.title}</span>
-          <div class="module-face">
-            {#if cellsPage}<InstrumentPanel page={cellsPage} />{/if}
-          </div>
-        </div>
-      </section>
+    {#if cellsPage && !(seed && ready)}
+      <!-- the front panel (decision 190) with no stage above it: the subject's face alone -->
+      <FrontPanel><PanelModule name={panelName} kind="this page" pinned>{@render face()}</PanelModule></FrontPanel>
     {/if}
     <!-- its keys under its stage, playing its instrument (decision 185: the surface under everything) -->
     {#if keys?.pads}
@@ -452,37 +451,6 @@
   }
   .pick :global(.pick-button) {
     max-width: 100%;
-  }
-  .front-panel {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cell-ui-space-3);
-    padding: var(--cell-ui-space-3);
-    border: 1px solid var(--line);
-    border-radius: var(--cell-ui-radius);
-    background: var(--panel);
-  }
-  .module {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cell-ui-space-2);
-    padding: var(--cell-ui-space-3) var(--cell-ui-space-4);
-    border: 1px solid var(--line);
-    border-top: 2px solid var(--accent);
-    border-radius: var(--cell-ui-radius);
-    background: var(--raise);
-  }
-  .module-name {
-    display: inline-flex;
-    gap: var(--cell-ui-space-2);
-    align-items: center;
-    font-weight: 600;
-  }
-  .module-face {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cell-ui-space-4);
-    align-items: center;
   }
   .soft {
     color: var(--soft);

@@ -246,6 +246,7 @@
     changed = false,
     onrevert,
     score,
+    panel,
     mini = false,
     input,
     onpin,
@@ -289,6 +290,8 @@
     subject?: string;
     /** The score's own row, its roll, at the top of the rack (decision 190 step 2: the score page holds the stage). */
     score?: Snippet | undefined;
+    /** The page's own face on its front panel, where the page draws it (an instrument's, decision 190): a module of its own, named by `name`. */
+    panel?: { readonly name: string; readonly face: Snippet } | undefined;
     /**
      * A ministage (decision 190 step 3): an instrument's or a processor's page auditioning its subject, only the rows that
      * apply or hold something, no graph, no parts or chains added beside it, its output alone below.
@@ -3669,11 +3672,14 @@
         {#if audioLanes}{@render outputPick()}{:else}<span class="soft small">this computer’s outputs</span>{/if}
       </span>
     </div>{/if}
-  {#if (mini && (subjectParts.length || handsVoice)) || panelStages.length}
+  {#if (mini && (subjectParts.length || handsVoice)) || panelStages.length || panel}
     <!-- the front panel (decision 190): on a ministage the page's subject's face, and the
          face of what the keys play; the stages toggled onto it; between the stage and the keys, its controls numbered as
          cell-ui's slots (its decision 021) -->
     <FrontPanel bind:this={frontPanel} onslots={(all) => (slotNames = all.map((x) => x.label))}>
+      {#if panel}
+        <PanelModule name={panel.name} kind="this page" pinned lit={playing}>{@render panel.face()}</PanelModule>
+      {/if}
       {#if mini && subject && subjectParts.length}
         <PanelModule name={titleOf(subject)} kind="this page" pinned lit={playing && subjectParts.some((p) => notesOn.has(p.id))}>
           {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
