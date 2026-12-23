@@ -18,7 +18,7 @@ const voices = (d: Driver, k: DeviceStageKnows) => Object.fromEntries(deviceStag
 
 describe('a device’s inside as a stage (decision 196)', () => {
   it('is none where its driver declares none', () => {
-    expect(deviceStageOf(driverOf('zoom-ms-70cdr')!, knows())).toBeUndefined();
+    expect(deviceStageOf(driverOf('midi-device')!, knows())).toBeUndefined();
   });
 
   it('says what a driver names that it hasn’t', () => {
@@ -150,5 +150,37 @@ describe('a device’s inside as a stage (decision 196)', () => {
     const g = stageGraphOf(one);
     expect(g.wires.filter((w) => w.to === 'arrange')).toHaveLength(2);
     expect(g.wires.some((w) => w.from === 'arrange' && w.to === 'voice-ch1-0')).toBe(true);
+  });
+
+  it('draws a pedal straight from its input through its effects to its output, no mixer between, those its patch has by name', () => {
+    const d = driverOf('zoom-ms-70cdr')!;
+    const nothing = stageGraphOf(deviceStageOf(d, knows())!);
+    expect(nothing.nodes.map((n) => [n.kind, n.title])).toEqual([
+      ['source', 'INPUT (L/MONO, R)'],
+      ...[1, 2, 3, 4, 5, 6].map((n) => ['main', `Effect ${n}`]),
+      ['output', 'OUTPUT (L/MONO, R)'],
+    ]);
+    const g = stageGraphOf(
+      deviceStageOf(
+        d,
+        knows({
+          wires: [wire({ from: 'devices/l6max', to: CT, signal: 'audio', in: 'inputs.audio.in' })],
+          effects: { effect1: { title: 'Ba PEQ' }, effect2: { title: 'Delay', sub: 'off' }, effect3: 'none', effect4: 'none', effect5: 'none', effect6: 'none' },
+        }),
+      )!,
+    );
+    expect(g.nodes.map((n) => [n.title, n.sub])).toEqual([
+      ['INPUT (L/MONO, R)', 'from L6MAX'],
+      ['Ba PEQ', 'the main chain'],
+      ['Delay', 'off'],
+      ['OUTPUT (L/MONO, R)', 'output'],
+    ]);
+    const at = (id: string) => g.nodes.findIndex((n) => n.id === id);
+    expect(g.wires.map((w) => [at(w.from), at(w.to), w.signal])).toEqual([
+      [0, 1, 'audio'],
+      [1, 2, 'audio'],
+      [2, 3, 'audio'],
+    ]);
+    expect(new Set(g.nodes.map((n) => n.y)).size).toBe(1);
   });
 });

@@ -103,6 +103,8 @@ export interface StageGraphIn {
   readonly groups?: readonly GraphGroup[];
   /** Whether it has a mix of its own (a setup's live parts haven't: their main chain is a block of its own). */
   readonly mixed: boolean;
+  /** Its one part goes straight into the main chain, no mixer between (a pedal, decision 196). */
+  readonly straight?: boolean;
   readonly main: readonly GraphStage[];
   /** Effects its strips share by sends, under the main chain (a device's reverb and delay, decision 196), each with how much every part sends it, a row a part. `back`: into what is past the mixer, beside the parts (a play's, decision 197); without it, where it comes back isn't known, nor drawn. */
   readonly sends?: readonly (GraphStage & { readonly rows?: readonly GraphRow[]; readonly back?: boolean })[];
@@ -248,13 +250,14 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       return p && inMix(p) ? [{ part: p }] : [];
     });
   const mixRows = tree.group.join ? rowsIn(tree.group.parts.map((p) => p.id)) : [];
-  const xMix = col(mixRows.length ? 1 : 0);
+  const straight = !!g.straight && mixRows.length === 1;
+  const xMix = col(mixRows.length && !straight ? 1 : 0);
   const sends = mixRows.length ? (g.sends ?? []) : [];
   // (effects that come back stand before what they come back into, a column of their own)
   const back = sends.some((s) => s.back);
   const xSend = back ? col(1) : x;
   const xMain = col(mixRows.length ? Math.max(tree.after.length, sends.length && !back ? 1 : 0) : 0);
-  const outed = tree.after.length > 0 || back;
+  const outed = tree.after.length > 0 || back || straight;
   // (with no main chain and no effect that comes back, the output is a line on the mix's node, not a column of its own)
   const xOut = col(mixRows.length && outed ? 1 : 0);
 
@@ -524,24 +527,25 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     });
     outs.set(bus.id, [end]);
   }
-  wireRows(mixRows, mixId);
+  if (!straight) wireRows(mixRows, mixId);
   if (mixRows.length) {
-    const high = rowsHigh(mixRows.length);
+    const high = straight ? GRAPH_NODE_HIGH : rowsHigh(mixRows.length);
     const my = centred(
       g.parts.map((p) => p.id),
       high,
     );
-    nodes.push({
-      id: mixId,
-      kind: 'mix',
-      x: xMix,
-      y: my,
-      title: 'Mixer',
-      ...(outed ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
-      rows: mixRows.map(stripRow),
-    });
+    if (!straight)
+      nodes.push({
+        id: mixId,
+        kind: 'mix',
+        x: xMix,
+        y: my,
+        title: 'Mixer',
+        ...(outed ? {} : { sub: `out · ${g.output ?? 'the app’s output'}` }),
+        rows: mixRows.map(stripRow),
+      });
     const mid = my + high / 2 - GRAPH_NODE_HIGH / 2;
-    let from: { id: string } = { id: mixId };
+    let from: { id: string } = straight ? outs.get(idOf(mixRows[0]!))![0]! : { id: mixId };
     stagesIn(tree.after, 'audio').forEach(({ stage: s, at }, k) => {
       const id = `main-${k}`;
       nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain', at });

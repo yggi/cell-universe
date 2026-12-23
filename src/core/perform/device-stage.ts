@@ -23,6 +23,8 @@ export interface DeviceStageKnows {
   readonly wires: readonly Wire[];
   /** What a part's processor is, where its own piece says more than the choice of it, by part. */
   readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
+  /** What stands in a place of its main chain now, where that changes (a pedal's patch), by the effect's id; `none` where nothing does. */
+  readonly effects?: Readonly<Record<string, { readonly title: string; readonly sub?: string } | 'none'>>;
   /** What the device keeps in program slots of its own, by the parameter that chooses them: names no driver knows. */
   readonly programs?: Readonly<Record<string, Readonly<Record<number, string>>>>;
   /** The controllers the setup's live parts play into it (decision 202), each on its channel; none named, on any. */
@@ -108,13 +110,38 @@ function outsideVoice(d: Driver, v: { readonly out: string; readonly back: strin
   return { title: 'Nothing patched', sub: `${out}, back on ${back}`, heard: true };
 }
 
+/** What comes into a jack: the jack, and what the setup has plugged in there. */
+function inputOf(d: Driver, stream: string, k: DeviceStageKnows): Extract<GraphPart['from'], { readonly kind: 'live' | 'audio' }> {
+  const title = anchorsOf(d.jacks ?? []).find((a) => a.key === stream)?.jack.label ?? stream;
+  const from = [...new Set(k.wires.filter((w) => w.to === k.id && w.signal === 'audio' && w.in === stream).map((w) => w.from))];
+  return {
+    kind: 'audio',
+    title,
+    sub: from.length ? `from ${from.map(k.title).join(', ')}` : 'nothing patched',
+    ...(from.length === 1 && !isHost(from[0]!) ? { page: from[0]! } : {}),
+  };
+}
+
 /** A device's stage now, as the graph takes it; undefined where its driver declares none. */
 export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | undefined {
   const s = d.stage;
   if (!s) return undefined;
   const channels = channelsFor(d, k.channels);
   const parts = s.parts.flatMap((p, i): GraphPart[] => {
-    const channel = typeof p.channel === 'number' ? p.channel : channels[p.channel.part];
+    if (p.plays.kind === 'input')
+      return [
+        {
+          id: p.id,
+          label: p.label,
+          colour: groupHex(i),
+          from: inputOf(d, p.plays.stream, k),
+          events: [],
+          voices: [],
+          audio: [],
+          ...(p.strips.length ? { strip: stripOf(d, p.strips, k) } : {}),
+        },
+      ];
+    const channel = typeof p.channel === 'object' ? channels[p.channel.part] : p.channel;
     let voice: GraphVoice;
     if (p.plays.kind === 'outside') voice = outsideVoice(d, p.plays, k);
     else {
@@ -161,6 +188,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
     every: [],
     parts,
     mixed: true,
+    ...(s.parts.length === 1 && !s.parts[0]!.strips.length ? { straight: true } : {}),
     sends: (s.sends ?? []).map((e) => ({
       name: e.id,
       title: e.label,
@@ -177,7 +205,10 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
         ),
       })),
     })),
-    main: s.main.map((e) => ({ name: e.id, title: e.label, ...(e.sub ? { sub: e.sub } : {}) })),
+    main: s.main.flatMap((e) => {
+      const now = k.effects?.[e.id];
+      return now === 'none' ? [] : [now ? { name: e.id, ...now } : { name: e.id, title: e.label, ...(e.sub ? { sub: e.sub } : {}) }];
+    }),
     output: capital(to.join(', ')),
   };
 }

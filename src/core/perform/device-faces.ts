@@ -109,7 +109,7 @@ function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceG
   const program = p.plays.program;
   const first = program ? paramOf(d, program.parameter, 'plays', k, program) : [];
   const groups: DeviceFaceGroup[] = first.length ? [{ params: first }] : [];
-  if (typeof p.channel === 'number') return groups;
+  if (typeof p.channel !== 'object') return groups;
   const strips = new Set(p.strips.flatMap((s) => [s.level, s.pan, ...Object.values(s.sends ?? {})]));
   const own = deviceKnobs(d.parameters ?? [], p.channel.part, p.label).filter((x) => !strips.has(x.parameter.id) && x.parameter.id !== program?.parameter);
   const played = own.some((x) => x.parameter.played);
@@ -131,7 +131,7 @@ function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceG
 const short = (d: Driver, id: string) => (d.parameters?.find((p) => p.id === id)?.name ?? id).replace(/^.*· /, '');
 
 /** What a node of a device's stage sets, and what it is where that is nothing. */
-export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part'>, k: DeviceStageKnows, shown: readonly string[]): DeviceNodeFace {
+export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part' | 'page'>, k: DeviceStageKnows, shown: readonly string[]): DeviceNodeFace {
   const s = d.stage;
   const says = (words: string): DeviceNodeFace => ({ groups: [], says: words });
   if (!s) return says('');
@@ -145,6 +145,7 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
   const orSay = (groups: readonly DeviceFaceGroup[], words: string): DeviceNodeFace => (groups.length ? { groups } : says(words));
   switch (n.kind) {
     case 'source':
+      if (part?.plays.kind === 'input') return says('Where sound comes in. What is plugged in there is drawn on Setup.');
       return says('Where notes come in. What plays them is chosen by their channel.');
     case 'arrange':
       return says('Each note goes to the part on its channel.');
@@ -169,7 +170,11 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
         'Its levels are set on the device: its driver tells no control of them.',
       );
     case 'main': {
-      if (n.id.startsWith('main-')) return orSay(effect(s.main[place]?.parameters), 'Its driver tells no control of it.');
+      if (n.id.startsWith('main-')) {
+        // (by its name: a place of the chain with nothing in it isn't drawn)
+        const at = s.main.find((e) => e.id === n.page) ?? s.main[place];
+        return orSay(effect(at?.parameters), at?.says ?? 'Its driver tells no control of it.');
+      }
       const e = s.sends?.[place];
       const sends = there.flatMap((p) => p.strips.flatMap((t) => (e && t.sends?.[e.id] ? paramOf(d, t.sends[e.id]!, t.label, k) : [])));
       return orSay([...effect(e?.parameters), ...(sends.length ? [{ label: 'how much of each', params: sends }] : [])], 'Its driver tells no control of it.');
