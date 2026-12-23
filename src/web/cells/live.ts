@@ -6,7 +6,7 @@ import { voiceTap } from '@yggi/cells';
 import { createLivePlayer, type LivePlayer, type ShellHeardOnset, type ShellTapFrame } from '@yggi/cells/web';
 import type { ToLiveWorker } from './live-messages';
 
-/** A move as the shell made it: whether it took, the player's frame it is heard from, and how long after it was asked. */
+/** A move as the shell made it: whether it took (not where its piece was closed before it was heard), the player's frame it is heard from, and how long after it was asked. */
 export interface LiveMoved {
   readonly ok: boolean;
   readonly frame: number;
@@ -118,7 +118,6 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     );
   }
   // (the worklet says which player frame it played at which of the context's: the piece's first frame is then known)
-  const rate = shell.sampleRate;
   let startFrame: number | null = null;
   // (its worklet's first report, given 5 s: a worklet starts slowly on a loaded machine, cell-universe#257)
   const until = performance.now() + 5000;
@@ -131,9 +130,28 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     close();
     throw new Error('The live player didn’t start: its worklet never reported.');
   }
-  const first = startFrame;
-  const playing = () => Math.round(ask.context.currentTime * rate) - first;
-  const moved = (asked: number, ok: boolean, frame: number): LiveMoved => ({ ok, frame, wait: Math.max(0, frame - asked) / rate });
+  return pieceOn(shell, startFrame, ask.context, tell);
+}
+
+/** The piece a shell plays, its first frame at the context's frame `first`. */
+export function pieceOn(shell: LivePlayer, first: number, context: Pick<AudioContext, 'currentTime'>, tell: (m: ToLiveWorker) => void): LivePiece {
+  const rate = shell.sampleRate;
+  const playing = () => Math.round(context.currentTime * rate) - first;
+  let closed = false;
+  /** A move asked of the shell: one still under way as the piece is closed isn't heard, and is no failure (#455); any other refusal is thrown. */
+  const move = async <T extends { readonly ok: boolean }>(ask: () => Promise<T>, frameOf: (got: T, asked: number) => number): Promise<LiveMoved> => {
+    const asked = playing();
+    const unheard = { ok: false, frame: asked, wait: 0 };
+    if (closed) return unheard;
+    try {
+      const got = await ask();
+      const frame = frameOf(got, asked);
+      return { ok: got.ok, frame, wait: Math.max(0, frame - asked) / rate };
+    } catch (e) {
+      if (closed) return unheard;
+      throw e;
+    }
+  };
   let tapped = new Set<string>();
   const tapSources = async (sources: readonly string[]) => {
     const want = new Set(sources);
@@ -148,35 +166,35 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     rate,
     latency: shell.latency,
     fallback: shell.fallback,
-    async knob(cell, value) {
-      const asked = playing();
-      const m = await shell.knob(cell, value);
-      return moved(asked, m.ok, m.frame);
-    },
-    async load(text) {
-      const asked = playing();
-      const l = await shell.load(text);
-      return moved(asked, l.ok, l.at === null ? asked : Math.round(l.at * rate));
-    },
-    async set(free, value) {
-      const asked = playing();
-      const m = await shell.set(free, value);
-      return moved(asked, m.ok, m.frame);
-    },
+    knob: (cell, value) =>
+      move(
+        () => shell.knob(cell, value),
+        (m) => m.frame,
+      ),
+    load: (text) =>
+      move(
+        () => shell.load(text),
+        (l, asked) => (l.at === null ? asked : Math.round(l.at * rate)),
+      ),
+    set: (free, value) =>
+      move(
+        () => shell.set(free, value),
+        (m) => m.frame,
+      ),
     give(pages, sounds) {
       tell({ type: 'universe:pages', pages });
       tell({ type: 'universe:sounds', sounds });
     },
-    async press(voice, key, velocity, at) {
-      const asked = playing();
-      const m = await shell.press(voice, key, velocity, at === undefined ? undefined : at - first / rate);
-      return moved(asked, m.ok, m.frame ?? asked);
-    },
-    async release(voice, key, at) {
-      const asked = playing();
-      const m = await shell.release(voice, key, at === undefined ? undefined : at - first / rate);
-      return moved(asked, m.ok, m.frame);
-    },
+    press: (voice, key, velocity, at) =>
+      move(
+        () => shell.press(voice, key, velocity, at === undefined ? undefined : at - first / rate),
+        (m, asked) => m.frame ?? asked,
+      ),
+    release: (voice, key, at) =>
+      move(
+        () => shell.release(voice, key, at === undefined ? undefined : at - first / rate),
+        (m) => m.frame,
+      ),
     late: async () => (await shell.stats()).late,
     playing,
     tap: (voices) => tapSources(voices.map(voiceTap)),
@@ -185,6 +203,9 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
     inputLate: async () => (await shell.stats()).inputLate,
     heard: () => shell.heard(),
     onsets: () => shell.onsets(),
-    close,
+    close() {
+      closed = true;
+      void shell.close().catch(() => {});
+    },
   };
 }
