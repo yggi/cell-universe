@@ -1,10 +1,11 @@
 /**
- * A one-part score taken as a sequence's steps: a bassline or a melody read onto the coarsest grid its notes start on,
+ * A part of a score taken as a sequence's steps, whole or a few bars of it (decision 205): a bassline or a melody read onto the coarsest grid its notes start on,
  * a chord on one step, a note longer than its step held over the next, as many whole bars as a sequence holds. Its notes are counted from C4, the key a sequence is written
  * over, moved by octaves into what the steps draw (the transposition moves them back), so it sounds where the score has
  * it. What the steps can't hold is said. Pure.
  */
-import type { MidiFile } from '../midi/smf';
+import { scorePartsOf, type ScorePart } from '../midi/parts';
+import type { MidiFile, MidiNote } from '../midi/smf';
 import { CEIL, FLOOR, NOTES_MOST, REST, type Step } from './steps';
 
 const C4 = 60;
@@ -26,12 +27,55 @@ export interface ScoreSteps {
   readonly left: readonly string[];
 }
 
-/** A score as steps, at most `most` of them, or why it is none. */
-export function scoreSteps(file: MidiFile, most: number): ScoreSteps | { readonly problem: string } {
+/** What of a score is taken: one of its parts, and `bars` whole bars from bar `from` (0 its first). */
+export interface Snip {
+  /** A part's id (`scorePartsOf`). */
+  readonly part?: string;
+  readonly from?: number;
+  readonly bars?: number;
+}
+
+const partOf = (n: MidiNote) => `${n.track}:${n.channel}`;
+
+/** The parts a snip may take: all but the drums, which are no one instrument's. */
+export const snipParts = (file: MidiFile): ScorePart[] => scorePartsOf(file).filter((p) => !p.drums);
+
+/** A bar of a score in ticks, by its first meter. */
+const barTicks = (file: MidiFile) => {
+  const m = file.meters[0] ?? { numerator: 4, denominator: 4 };
+  return Math.max(1, (m.numerator * 4 * file.ppq) / m.denominator);
+};
+/** How many bars a score has, the last one that is begun counted. */
+export const scoreBars = (file: MidiFile): number =>
+  Math.max(1, Math.ceil(file.end / barTicks(file) - NEAR), ...file.notes.map((n) => Math.floor(n.tick / barTicks(file) + NEAR / 4) + 1));
+
+/** A score with but the notes that start in the bars taken, counted from there; how many held on from before are left out. */
+function snipped(file: MidiFile, { part, from = 0, bars }: Snip): { readonly file: MidiFile; readonly before: number } {
+  const of = part === undefined ? file.notes : file.notes.filter((n) => partOf(n) === part);
+  if (!from && bars === undefined) return { file: { ...file, notes: of }, before: 0 };
+  const near = NEAR * file.ppq;
+  const start = from * barTicks(file);
+  const end = bars === undefined ? file.end : Math.min((from + bars) * barTicks(file), Math.max(file.end, start + 1));
+  const stop = bars === undefined ? file.end : (from + bars) * barTicks(file);
+  return {
+    file: {
+      ...file,
+      end: end - start,
+      notes: of
+        .filter((n) => n.tick >= start - near && n.tick < stop - near)
+        .map((n) => ({ ...n, tick: Math.max(0, n.tick - start), ticks: Math.min(n.ticks, Math.max(1, stop - n.tick)) })),
+    },
+    before: of.filter((n) => n.tick < start - near && n.tick + n.ticks > start + near).length,
+  };
+}
+
+/** A score, or what is snipped from it, as steps, at most `most` of them, or why it is none. */
+export function scoreSteps(whole: MidiFile, most: number, snip: Snip = {}): ScoreSteps | { readonly problem: string } {
+  const { file, before } = snipped(whole, snip);
   const notes = [...file.notes].sort((a, b) => a.tick - b.tick || a.key - b.key);
-  if (!notes.length) return { problem: 'it has no notes' };
+  if (!notes.length) return { problem: whole.notes.length ? 'nothing starts in the bars taken' : 'it has no notes' };
   if (notes.every((n) => n.channel === DRUMS)) return { problem: 'it is a drum score, and a sequence plays one instrument' };
-  const parts = new Set(notes.map((n) => `${n.track} ${n.channel}`)).size;
+  const parts = new Set(notes.map(partOf)).size;
   if (parts > 1) return { problem: `it has ${parts} parts, and a sequence takes one` };
 
   const beat = (tick: number) => tick / file.ppq;
@@ -73,6 +117,7 @@ export function scoreSteps(file: MidiFile, most: number): ScoreSteps | { readonl
     transpose: octave,
     left: [
       ...(kept && kept < bars ? [`only its first ${kept === 1 ? 'bar' : `${kept} bars`} of ${bars}`] : !kept ? [`only its first ${long} steps`] : []),
+      ...count(before, 'note held on from the bar before left out', 'notes held on from the bar before left out'),
       ...count(over, 'note above six others on its step left out', 'notes above six others on their step left out'),
       ...count(longer.size, 'chord held as long as its longest note', 'chords held as long as their longest notes'),
       ...count(moved, 'note moved to the nearest step', 'notes moved to the nearest step'),

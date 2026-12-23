@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
-import { offeredBy, pickIn, pickMatching } from '../pick.mjs';
+import { offeredBy, pickIn, pickKey, pickMatching, rowsOf } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -112,6 +112,39 @@ try {
     expect((await said(1)) === '0 +9 +12 semitones, held 3 steps', `by the keys: ${await said(1)}`);
     await face.getByRole('button', { name: 'Clear' }).click();
     expect((await said(1)) === 'a rest', `cleared: ${await said(1)}`);
+  }
+  step('a part of the band snipped, its bars seen before they are taken, kept as a pattern and taken again');
+  {
+    const drawnOn = (where) => where.locator('.lane.notes .step').evaluateAll((all) => all.map((x) => x.getAttribute('aria-valuetext')));
+    const steps = face.getByLabel(/steps from a score$/);
+    await pickKey(steps, 'score:scores/seed/band-a-minor');
+    const snip = face.locator('section.snip');
+    await snip.waitFor({ timeout: 10000 });
+    await shot(page, '1c-snip');
+    const shown = await drawnOn(snip);
+    expect(
+      shown.some((x) => x !== 'a rest'),
+      'the snip shows no steps',
+    );
+    await snip.getByRole('button', { name: 'Take these steps' }).click();
+    await snip.waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForTimeout(500);
+    const taken = await drawnOn(face);
+    expect(taken.join() === shown.join(), `taken ${taken} for ${shown}`);
+    await face.getByRole('button', { name: 'Keep', exact: true }).click();
+    await page.waitForTimeout(1500);
+    await face.getByRole('button', { name: 'Clear', exact: true }).click();
+    expect(
+      (await drawnOn(face)).every((x) => x === 'a rest'),
+      'not cleared',
+    );
+    const kept = (await rowsOf(steps)).find((r) => /bars 1 to 2$/.test(r.title));
+    expect(kept, 'no pattern offered after it was kept');
+    await pickKey(steps, kept.key);
+    await page.waitForTimeout(700);
+    expect((await drawnOn(face)).join() === taken.join(), 'the pattern taken again is another');
+    await shot(page, '1d-kept');
+    await face.getByRole('button', { name: 'Clear', exact: true }).click();
   }
   const choose = (name) =>
     face
