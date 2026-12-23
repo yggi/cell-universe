@@ -16,6 +16,7 @@
     lead,
     actions,
     changed,
+    inline = false,
     label = 'Changes',
   }: {
     /** What changed, in a sentence: "Changed from its defaults, not kept yet." */
@@ -34,6 +35,8 @@
     actions?: Snippet | undefined;
     /** Whether there is anything to keep or revert: its changes, or what the page changed beyond them. */
     changed?: boolean | undefined;
+    /** Drawn in a toolbar's row, its height the row's: no edge, no band (a roll's tools, a grid's). */
+    inline?: boolean;
     label?: string;
   } = $props();
 
@@ -44,7 +47,7 @@
   const keeps = $derived(changed ?? count > 0);
 </script>
 
-<div class="changes" class:waiting role="group" aria-label={label} data-changed={keeps || undefined}>
+<div class="changes" class:inline class:waiting role="group" aria-label={label} data-changed={keeps || undefined}>
   <div class="row">
     {@render lead?.()}
     {#if keeps}<span class="dot" aria-hidden="true"></span>{/if}
@@ -92,6 +95,12 @@
     background: color-mix(in srgb, var(--cell-ui-look) 8%, transparent);
     padding: 0.25rem 0.5rem;
     font-size: 0.82rem;
+  }
+  .changes.inline {
+    display: inline-block;
+    border-left: 0;
+    background: none;
+    padding: 0;
   }
   .changes.waiting {
     border-left-color: var(--cell-ui-danger);

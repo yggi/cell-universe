@@ -57,6 +57,7 @@
     </label>
     {#if changed}
       <ChangesBar
+        inline
         label="Its steps changed"
         summary="Its steps changed, not saved yet."
         changed

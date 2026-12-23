@@ -243,6 +243,7 @@
     {/if}
     {#if changed && page}
       <ChangesBar
+        inline
         label="Its notes changed"
         summary="Its notes changed, not saved yet."
         changed
