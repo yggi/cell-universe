@@ -46,6 +46,12 @@ describe('one stage from a play (decision 189, setups and stages step 2)', () =>
     expect(drawn.nodes.find((n) => n.id === 'main-0')).toMatchObject({ verdict: 'warn', title: 'processors/gone' });
   });
 
+  it('draws a live part’s further input as another source of the one part (decision 202)', () => {
+    const more = { ...parts[0]!, from: 'computer', name: 'Launchkey + 2' };
+    const g = liveStageOf([{ ...parts[0]!, name: 'Launchkey' }, more], undefined, knows(['launchkey', 'ct']));
+    expect(g.parts.map((p) => [p.label, p.inputs?.map((x) => x.title)])).toEqual([['Launchkey', ['This computer’s keys']]]);
+  });
+
   it('names an audio part’s source', () => {
     const g = liveStageOf([{ audio: { input: [1, 2] }, name: 'Guitar', chain: { events: [], audio: ['processors/seed/tape-echo'] } }], undefined, knows([]));
     expect(g.parts[0]!.from).toEqual({ kind: 'audio', title: 'Inputs 1 and 2', sub: 'this computer’s input' });

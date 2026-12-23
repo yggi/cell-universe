@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_DRIVER, driverOf, type Driver } from '../devices';
-import { deviceFaceOf, deviceValue, type DeviceNodeFace } from './device-faces';
+import { deviceClockFace, deviceFaceOf, deviceValue, type DeviceNodeFace } from './device-faces';
 import { deviceStageOf, type DeviceStageKnows } from './device-stage';
 import { stageGraphOf } from './stage-graph';
 
@@ -35,6 +35,14 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
       }
     }
   });
+  it('a device’s own clock: what runs it and sets it, and whether it follows another', () => {
+    const own = deviceClockFace(PROTOCELL, knows({ 'clock.play': 16383, 'clock.source': 0 }))!;
+    expect(own).toMatchObject({ playing: true, follows: false });
+    expect(own.params.map((p) => p.label)).toEqual(['tempo', 'clock from', 'click']);
+    expect(own.params[0]!.value).toBeCloseTo(120, 1);
+    expect(deviceClockFace(PROTOCELL, knows({ 'clock.source': 16383 }))).toMatchObject({ playing: false, follows: true });
+    expect(deviceClockFace(CIRCUIT_TRACKS_DRIVER, knows())).toBeUndefined();
+  });
   it('the Circuit Tracks: a synth’s patch and macros, each strip’s level and pan, a shared effect and how much of each', () => {
     const k = knows();
     const synth = labels(face(CIRCUIT_TRACKS_DRIVER, 'voice-synth1-0', k));
@@ -54,9 +62,9 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
     const all = nodes(PROTOCELL, k);
     expect(all.find((n) => n.kind === 'events')).toMatchObject({ id: 'events-ch1-0', title: 'Sequencer', part: 'ch1' });
     expect(all.find((n) => n.kind === 'instrument')!.title).toBe('My lead');
-    expect(face(PROTOCELL, 'events-ch1-0', k).groups[0]!.params[0]).toMatchObject({ value: 'Sequencer', domain: { choices: ['Off', 'Sequencer', 'Sent'] } });
+    expect(face(PROTOCELL, 'events-ch1-0', k).groups[0]!.params[0]).toMatchObject({ value: 'Sequencer', domain: { choices: ['Off', 'Sequencer', 'Edited'] } });
     expect(face(PROTOCELL, 'events-ch1-0', k).groups[0]!.params.slice(1)).toMatchObject([
-      { label: 'runs by', value: 'All keys', domain: { choices: ['All keys', 'Latest key'] } },
+      { label: 'runs by', value: 'Chord', domain: { choices: ['Chord', 'Latest', 'Clock'] } },
       { label: 'takes new keys', value: 'Next note', domain: { choices: ['Next note', 'Next bar', 'Next loop'] } },
     ]);
     const plays = face(PROTOCELL, 'voice-ch1-0', k).groups[0]!.params[0]!;
@@ -66,6 +74,6 @@ describe('what each node of a device’s stage sets (decision 200)', () => {
     expect(level.domain).toMatchObject({ lo: 0, hi: 1 });
     expect(level.value).toBeCloseTo(0.5, 3);
     expect(deviceValue(PROTOCELL, 'ch1.level', 1, k)!.to).toBe(16383);
-    expect(deviceValue(PROTOCELL, 'ch1.processor', 'Sent', k)!.to).toBeGreaterThan(8192);
+    expect(deviceValue(PROTOCELL, 'ch1.processor', 'Edited', k)!.to).toBeGreaterThan(8192);
   });
 });

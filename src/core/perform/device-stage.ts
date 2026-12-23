@@ -25,6 +25,8 @@ export interface DeviceStageKnows {
   readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
   /** What the device keeps in program slots of its own, by the parameter that chooses them: names no driver knows. */
   readonly programs?: Readonly<Record<string, Readonly<Record<number, string>>>>;
+  /** The controllers the setup's live parts play into it (decision 202), each on its channel; none named, on any. */
+  readonly controllers?: readonly { readonly from: string; readonly channel?: number | readonly number[] }[];
   /** What the device at a wire's end is called. */
   readonly title: (end: string) => string;
 }
@@ -134,6 +136,15 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
         label: p.label,
         colour: groupHex(i),
         from: { kind: 'score', ...(p.note ? { note: p.note } : p.label === `Channel ${channel}` ? {} : { note: `ch ${channel}` }) },
+        inputs: (k.controllers ?? [])
+          .filter((c) => !c.channel || (typeof c.channel === 'number' ? c.channel === channel : channel !== undefined && c.channel.includes(channel)))
+          .filter((c, i, all) => all.findIndex((x) => x.from === c.from) === i)
+          .map((c) => ({
+            id: c.from,
+            title: isHost(c.from) ? 'This computer’s keys' : k.title(c.from),
+            sub: 'through this computer',
+            ...(isHost(c.from) ? {} : { page: c.from }),
+          })),
         events: processorOf(d, p, k),
         voices: [voice],
         audio: [],
