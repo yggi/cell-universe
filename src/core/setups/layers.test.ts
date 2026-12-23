@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SetupPage } from '../format/library';
+import { FORMAT, migrateLibrary, readLibrary, type SetupPage } from '../format/library';
 import { foldSetup, inheritedFrom } from './layers';
+import { setupFrontmatter } from './setup';
 
 const setup = (name: string, more: Partial<SetupPage> = {}): SetupPage => ({ kind: 'setup', name, title: name, tags: [], meta: {}, body: '', devices: [], routes: [], ...more });
 
@@ -56,5 +57,39 @@ describe('a setup in layers (decision 168)', () => {
     expect(foldSetup(a, (n) => loop.get(n)).problems[0]).toMatch(/go round/);
     const deep = new Map(Array.from({ length: 12 }, (_, i) => [`s/${i}`, setup(`s/${i}`, i < 11 ? { base: `s/${i + 1}` } : {})]));
     expect(foldSetup(deep.get('s/0')!, (n) => deep.get(n)).problems[0]).toMatch(/more than 8/);
+  });
+});
+
+describe('a layer’s changes to other pages (decision 201, format 14)', () => {
+  const lib = (texts: Record<string, string>) => readLibrary(texts);
+  it('reads, folds and writes its changes and its stage, the layer above winning a path', () => {
+    const r = lib({
+      'universe.md': '---\nformat: cell-universe/14\n---\n',
+      'setups/studio.md':
+        '---\nkind: setup\ntitle: Studio\ndevices: []\nroutes: []\nchanges:\n  - page: "[[scores/melody]]"\n    of: its stage\n    path: tempo\n    value: 1.2\n    was: 1\nstage:\n  - "[[scores/melody]]"\n---\n',
+      'setups/live.md':
+        '---\nkind: setup\ntitle: Live\nbase: "[[setups/studio]]"\ndevices: []\nroutes: []\nchanges:\n  - page: "[[scores/melody]]"\n    of: its stage\n    path: tempo\n    value: 1.5\n  - page: "[[scores/melody]]"\n    of: its stage\n    path: swing\n    value: 0.6\n  - bad: entry\n---\n',
+      'scores/melody.md': '---\nkind: score\ntitle: Melody\n---\n',
+    });
+    const pages = r.pages;
+    expect(r.problems).toEqual([]);
+    const live = pages.get('setups/live') as SetupPage;
+    expect(live.changes).toEqual([
+      { page: 'scores/melody', of: 'its stage', path: 'tempo', value: 1.5 },
+      { page: 'scores/melody', of: 'its stage', path: 'swing', value: 0.6 },
+    ]);
+    const folded = foldSetup(live, (n) => pages.get(n) as SetupPage | undefined).setup;
+    expect(folded.changes?.map((c) => `${c.path}=${String(c.value)}`).sort()).toEqual(['swing=0.6', 'tempo=1.5']);
+    expect(folded.stage).toEqual(['scores/melody']);
+    const fm = setupFrontmatter('Live', '2026-12-23', folded);
+    expect(fm.changes).toEqual([
+      { page: '[[scores/melody]]', of: 'its stage', path: 'tempo', value: 1.5 },
+      { page: '[[scores/melody]]', of: 'its stage', path: 'swing', value: 0.6 },
+    ]);
+    expect(fm.stage).toEqual(['[[scores/melody]]']);
+  });
+  it('is version 14’s: a library of version 13 changes its own page alone', () => {
+    expect(FORMAT).toBe('cell-universe/14');
+    expect(migrateLibrary({ 'universe.md': '---\nformat: cell-universe/13\n---\n' })).toEqual([{ path: 'universe.md', data: '---\nformat: cell-universe/14\n---\n' }]);
   });
 });

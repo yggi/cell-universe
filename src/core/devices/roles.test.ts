@@ -125,8 +125,13 @@ describe('what a stage says of its device (decision 198)', () => {
     ]);
     expect(tracks.through?.every((t) => t.seen.endsWith('Inputs 1 and 2 "can be mixed with the internally-generated sounds"'))).toBe(true);
   });
-  it('names no mix where no control of its own sets a strip, and leaves what passes unknown where no part is played outside', () => {
-    for (const d of DRIVERS.filter((x) => x.stage && x.id !== 'circuit-tracks')) expect([d.id, d.mix, d.through]).toEqual([d.id, undefined, undefined]);
+  it('names no mix where no control of its own sets a strip, and leaves what passes unknown where no part is played outside nor is an input', () => {
+    for (const d of DRIVERS.filter((x) => x.stage?.parts.every((p) => p.plays.kind === 'own'))) expect([d.id, d.mix, d.through]).toEqual([d.id, undefined, undefined]);
+  });
+  it('passes what comes into an input of its own to its outputs, a pedal’s all it says', () => {
+    const pedal = driverOf('zoom-ms-70cdr')!;
+    expect(pedal.mix).toBeUndefined();
+    expect(pedal.through?.map((t) => [t.from, t.to])).toEqual([['inputs.audio.in', 'outputs.audio.out']]);
   });
   it('is refused where the driver declares it as well', () => {
     const hardware = { id: 'twice', name: 'Twice', jacks: tracks.jacks, remoteControl: tracks.remoteControl } as unknown as Hardware;

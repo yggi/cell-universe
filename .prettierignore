@@ -3,3 +3,4 @@ dist
 package-lock.json
 fixtures
 .claude
+src/core/devices/zoom-ms/effects.json

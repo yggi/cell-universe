@@ -62,21 +62,55 @@ try {
   for (let i = 0; i < 40 && !/\nfirmware: zoom-ms-70cdr@2\.10\n/.test(text); i++) text = await page.waitForTimeout(250).then(() => pageText(name));
   expect(/\nfirmware: zoom-ms-70cdr@2\.10\n/.test(text), `its release read: ${(/firmware: .*/.exec(text) ?? ['none'])[0]}`);
   const sent = await page.evaluate(() => window.__sent.map((m) => m.join(',')));
-  const allowed = new Set(['240,126,127,6,1,247', '240,126,0,6,1,247', '240,82,0,97,51,247']);
+  // the inquiry, the current program's request, and the edit buffer's in editor mode (50, 29, 51)
+  const allowed = new Set(['240,126,127,6,1,247', '240,126,0,6,1,247', ...[0x33, 0x50, 0x29, 0x51].map((c) => `240,82,0,97,${c},247`)]);
   expect(
     sent.every((m) => allowed.has(m)),
-    `only the inquiry and the current program's request sent, got ${JSON.stringify(sent)}`,
+    `only the inquiry and the community's reads sent, got ${JSON.stringify(sent)}`,
   );
   expect(sent.includes('240,82,0,97,51,247'), 'its current program asked');
   await page.getByText('Patch', { exact: true }).first().waitFor({ timeout: 5000 });
   expect((await page.getByText(/no program change in answer/).count()) === 0, 'its current program heard');
   await shot(page, '3-read');
 
+  step('its inside (cell-universe#442): its input through the effects of the patch it plays, to its output, no mixer');
+  {
+    const graph = page.getByRole('region', { name: 'Its graph' });
+    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+    const flow = graph.locator('[data-stage-graph]');
+    const titles = async () => (await flow.locator('[data-node]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const until = async (re) => {
+      for (let i = 0; i < 40; i++) {
+        const t = (await titles()).join(' | ');
+        if (re.test(t)) return t;
+        await page.waitForTimeout(250);
+      }
+      return (await titles()).join(' | ');
+    };
+    const first = await until(/Ba PEQ/);
+    expect(/INPUT.*Ba PEQ.*Delay.*WarpPhase.*OUTPUT/.test(first) && !/Mixer|Effect \d/.test(first), `its three effects in order: ${first}`);
+    await shot(page, '4-flow');
+    await flow.locator('[data-node="main-1"]').getByText('Delay', { exact: true }).click();
+    const values = page.getByLabel('Delay’s values');
+    await values.waitFor({ timeout: 5000 });
+    expect(/Time\s*31 ms/.test(await values.innerText()), `its values read: ${await values.innerText()}`);
+    await shot(page, '5-effect');
+    await page.evaluate(() => window.__fakes.emit('zoom-ms-70cdr', [0xc0, 3]));
+    await page.waitForTimeout(800);
+    const after = await page.evaluate(() => window.__sent.map((m) => m.join(',')));
+    expect(after.filter((m) => m === '240,82,0,97,41,247').length >= 3, 'read again as another patch is recalled on it');
+    expect(after.filter((m) => m === '240,82,0,97,80,247').length === after.filter((m) => m === '240,82,0,97,81,247').length, 'editor mode left each time');
+    expect(
+      after.every((m) => allowed.has(m)),
+      `nothing else sent: ${JSON.stringify(after.filter((m) => !allowed.has(m)))}`,
+    );
+  }
+
   step('the devices view shows it by its own driver');
   await page.goto(`http://localhost:${port}/#/devices`);
   await card('Zoom MS-70CDR').first().waitFor({ timeout: 30000 });
   expect((await card('a MIDI device no driver knows yet').count()) === 0, 'no stranger left');
-  await shot(page, '4-devices');
+  await shot(page, '6-devices');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

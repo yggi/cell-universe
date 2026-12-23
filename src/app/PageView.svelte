@@ -16,6 +16,7 @@
   import SideNav from './device/SideNav.svelte';
   import SetupBlock from './blocks/SetupBlock.svelte';
   import SetupBase from './setups/SetupBase.svelte';
+  import SetupLayer from './setups/SetupLayer.svelte';
   import SetupNav from './setups/SetupNav.svelte';
   import SetupTable from './setups/SetupTable.svelte';
   import SetupTier from './setups/SetupTier.svelte';
@@ -74,6 +75,7 @@
       <!-- its Overview: its Flow (the graph) or its Table (a device a row), the summary line over either -->
       {@const table = overview.as(setup.name) === 'table'}
       <SetupBase page={setup} />
+      <SetupLayer page={setup} />
       <SetupBlock {setup} page={setup} part={table ? 'summary' : 'overview'} />
       {#if table}<SetupTable page={setup} />{/if}
       <Blocks subject={{ type: 'page', page }} side={null} skip={['setup']} />

@@ -225,7 +225,7 @@ export interface StageNodes {
   readonly when: (page: DevicePage) => boolean;
   /** Followed while the stage is shown, `parts` those there now; stopped by what it returns. */
   readonly watch?: (page: DevicePage, parts: () => readonly string[]) => () => void;
-  readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors'>;
+  readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors' | 'effects'>;
   /** Whether anything of it runs by a clock now, whoever started it. */
   readonly running?: (page: DevicePage) => boolean;
   readonly glance?: Component<{ page: DevicePage; node: GraphNode }>;
