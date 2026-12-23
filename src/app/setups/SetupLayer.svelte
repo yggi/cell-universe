@@ -1,7 +1,7 @@
 <script lang="ts">
   // A setup's changes to other pages and the plays it arms (decision 201), on its Overview: each change by its page and
   // where, what it was under it when kept and what the page says now; each play with Play under it and what its stage
-  // needs of a setup (a device plugged in, its sound back), read from its stage, never written.
+  // needs of a setup (a device plugged in, its sound back), read from its pages under the layer, never written.
   import { isItem, type ItemPage, type SetupChange, type SetupPage } from '../../core';
   import { valueWords } from '../../core/changes';
   import { Dot } from '@yggi/cell-ui/ui';
@@ -10,7 +10,10 @@
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
-  import { stagesNow } from '../stage-now.svelte';
+  import { devices } from '../devices.svelte';
+  import { savedNeedsOf } from '../stage/saved-stage';
+  import { overlaid } from '../../core/changes';
+  import type { StageNeed } from '../../core/perform/stage-model';
 
   let { page }: { page: SetupPage } = $props();
   const folded = $derived((void session.library, setups.folded(page).setup));
@@ -20,6 +23,18 @@
   const pageOf = (n: string) => session.library?.pages.get(n);
   const titleOf = (n: string) => pageOf(n)?.title ?? n;
   const OF: Readonly<Record<string, string>> = { 'its stage': 'its stage', 'its mix': 'its mix' };
+  /** What each play it arms needs, read from its pages with the layer's values over them (#466 item 3). */
+  let needs = $state.raw<Readonly<Record<string, readonly StageNeed[]>>>({});
+  $effect(() => {
+    const all = changes;
+    const armed = stage.map(pageOf).filter((p): p is ItemPage => !!p && isItem(p) && p.kind === 'score');
+    void devices.found;
+    let gone = false;
+    void Promise.all(armed.map(async (p) => [p.name, await savedNeedsOf(p, (x) => overlaid(x, all, p.name, 'its stage')).catch(() => undefined)] as const)).then((read) => {
+      if (!gone) needs = Object.fromEntries(read.filter((x): x is readonly [string, StageNeed[]] => !!x[1]));
+    });
+    return () => (gone = true);
+  });
   const byPage = $derived([...new Set(changes.map((c) => c.page))].map((p) => ({ page: p, changes: changes.filter((c) => c.page === p) as SetupChange[] })));
 </script>
 
@@ -54,15 +69,15 @@
             {/each}
           </ul>
           {#if stage.includes(g.page)}
-            {@const needs = stagesNow.needs[g.page]}
-            {#if needs?.length}
+            {@const its = needs[g.page]}
+            {#if its?.length}
               <ul class="needs" aria-label="What {titleOf(g.page)} needs">
-                {#each needs as n (n.says)}<li data-need><Dot tone={n.met ? 'on' : 'warn'} />{n.says}</li>{/each}
+                {#each its as n (n.says)}<li data-need><Dot tone={n.met ? 'on' : 'warn'} />{n.says}</li>{/each}
               </ul>
-            {:else if needs}
+            {:else if its}
               <p class="soft small">It needs nothing of a setup: it plays here.</p>
             {:else}
-              <p class="soft small">What it needs is read from its stage: open it once.</p>
+              <p class="soft small">Reading what it needs…</p>
             {/if}
           {/if}
         </li>

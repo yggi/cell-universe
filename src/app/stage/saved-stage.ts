@@ -2,9 +2,9 @@
 // saved play, said on the setup's stage while it plays, though no stage is open; and a voice as the graph draws it,
 // which a stage that is open draws the same way.
 import { groupHex } from '@yggi/cell-ui/dsp';
-import { engineOfStage, intervalName, type Route, type ScorePart } from '../../core';
+import { engineOfStage, intervalName, scorePartsOf, type ItemPage, type Route, type ScorePart } from '../../core';
 import { TRANSPOSE_STAGE, type Performance } from '../../core/perform/performance';
-import { backOf, pageVerdict, type StageKnows } from '../../core/perform/stage-model';
+import { backOf, needsOf, pageVerdict, type StageKnows, type StageNeed } from '../../core/perform/stage-model';
 import type { GraphPart, GraphStage, GraphVoice, StageGraphIn } from '../../core/perform/stage-graph';
 import type { AuditionTarget } from '../targets.svelte';
 
@@ -82,4 +82,20 @@ export function savedStageOf(score: { readonly title: string; readonly page?: st
     main: (p.mix?.main ?? []).map((m) => stageOf(m, r)),
     output: 'outputs',
   };
+}
+
+/**
+ * What a score's play as saved needs of a setup (decision 201), read from its pages alone, no stage of it opened: each
+ * device a voice plays on plugged in, a device's sound back where its part's audio goes through this computer. `over`
+ * lays a layer's values over its play first.
+ */
+export async function savedNeedsOf(page: ItemPage, over: (p: Performance) => Performance = (p) => p): Promise<StageNeed[]> {
+  // (read as it is asked: the performer's and the setups' modules load after the app's state)
+  const { midiOf } = await import('../auditions.svelte');
+  const { pageDefault } = await import('../perform.svelte');
+  const { setups } = await import('../setups.svelte');
+  const { targets } = await import('../targets.svelte');
+  const parts = scorePartsOf(await midiOf(page));
+  const reading = { targets: targets(), knows: setups.knows(), routes: setups.loadedPage()?.routes ?? [] };
+  return needsOf(savedStageOf({ title: page.title, page: page.name }, parts, over(pageDefault(page.name, parts)), reading).parts);
 }

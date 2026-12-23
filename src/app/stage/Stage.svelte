@@ -210,7 +210,6 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
-  import { needsOf } from '../../core/perform/stage-model';
   import { judgedBy, kindWords, voiceOfTarget } from './saved-stage';
   import { busyOf, seamOf } from './graph/seams.svelte';
   import { traffic } from '../traffic.svelte';
@@ -2116,12 +2115,6 @@
     return { kind: x.kind, keys: holding[id] ?? [] };
   };
   const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn, showsInside) : undefined);
-  // (what it needs of a setup, read as it stands, for a layer that arms it: decision 201)
-  $effect(() => {
-    const name = subject ?? page?.name;
-    if (!name || seed || mini) return;
-    stagesNow.sayNeeds(name, needsOf(parts.map((p) => ({ voices: voicesOf(p).map(({ v }) => voiceOf(v.to)), audio: soundAt(`part:${p.id}`) }))));
-  });
   // (playing, its tree on the current setup's stage, till another plays or it stops: decision 201)
   $effect(() => {
     // (said as it starts too: the page may be left before its first note, and it plays on)

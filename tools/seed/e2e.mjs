@@ -2182,8 +2182,17 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the layer’s page does not list its change'));
     if (!(await block.getByRole('button', { name: /^Play .* under Swung$/ }).count())) fail.push('the layer’s page offers no Play of the chords under it');
-    const needs = await block.locator('[data-need]').allInnerTexts();
-    if (!needs.some((t) => /Circuit Tracks plugged in/.test(t))) fail.push(`what the chords under the layer need: ${needs.join(' | ') || 'nothing said'}`);
+    // (read from its pages, no stage of it opened: after a reload too, #466 item 3)
+    for (const after of ['', ' after a reload']) {
+      if (after) await page.reload();
+      await block
+        .locator('[data-need]')
+        .first()
+        .waitFor({ timeout: 10000 })
+        .catch(() => {});
+      const needs = await block.locator('[data-need]').allInnerTexts();
+      if (!needs.some((t) => /Circuit Tracks plugged in/.test(t))) fail.push(`what the chords under the layer need${after}: ${needs.join(' | ') || 'nothing said'}`);
+    }
     await shot(page, '17-layer');
   }
 } finally {
