@@ -92,7 +92,7 @@ import { isEventProcessor, isMidiScore, midiOf, movedBy, throughStages } from '.
 import { partInputs } from './part-inputs.svelte';
 import { HOST_PAGE } from './host-page';
 import { devices } from './devices.svelte';
-import { along } from './chains.svelte';
+import { along, type Chains } from './chains.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
 import { now, session } from './session.svelte';
@@ -1037,7 +1037,7 @@ async function accompaniedOf(file: MidiFile, p: Performance): Promise<{ readonly
  * A play's live parts run while it plays (decision 184): each part's notes from its source through its chain's
  * processors into its instrument, as a setup's chains are; a device's voice on its channel. A function that stops them.
  */
-function runAlong(p: Performance): () => void {
+export function runAlong(p: Performance, by: Chains = along): () => void {
   const list = declared();
   const live = (p.others ?? []).flatMap((x) => {
     const i = x.from !== undefined ? x.chain?.instrument : undefined;
@@ -1072,7 +1072,7 @@ function runAlong(p: Performance): () => void {
   });
   // (each chain set as its part's is: a part's further inputs its own, so a sequencer is one for them all)
   const columns = liveColumnsOf(liveEntriesOf(p));
-  const stop = along.run(crossingsOf(live), (c) => {
+  const stop = by.run(crossingsOf(live), (c) => {
     const x = columns.find(({ part, more }) => {
       const pages = part.chain?.events.filter((e) => engineOfStage(e) === undefined) ?? [];
       return [part, ...more].some((y) => y.from === c.from) && part.chain?.instrument?.to === c.to && JSON.stringify(pages) === JSON.stringify(c.through ?? []);

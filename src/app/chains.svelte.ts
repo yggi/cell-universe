@@ -32,6 +32,7 @@ import { Hands, hands } from './hands.svelte';
 import { HOST_PAGE } from './host-page';
 import { instrument } from './instrument.svelte';
 import { session } from './session.svelte';
+import { liveSteps, stepRecording } from './step-recording.svelte';
 
 const pageOf = (name: string) => session.library?.pages.get(name);
 
@@ -103,14 +104,20 @@ interface Sequenced extends KeysOut {
   set(values: StageValues | undefined, pattern: Pattern): void;
   place(): number | undefined;
 }
-function sequencedOut(pattern: Pattern, values: StageValues | undefined, send: (data: readonly number[], at: number) => void, on?: number): Sequenced {
+function sequencedOut(part: string, pattern: Pattern, values: StageValues | undefined, send: (data: readonly number[], at: number) => void, on?: number): Sequenced {
   // (on its part's own channel, else its last key's; each note let go where it was struck)
   let channel = on === undefined ? 0 : on - 1;
   const struckOn = new Map<number, number>();
-  const run = new SequencerRun({ pattern, by: playedByOf(values) }, (key, velocity, ms) => {
-    if (velocity) struckOn.set(key, channel);
-    send([(velocity ? 0x90 : 0x80) | (struckOn.get(key) ?? channel), key, velocity], ms);
-  });
+  const run = new SequencerRun(
+    { pattern, by: playedByOf(values) },
+    (key, velocity, ms) => {
+      if (velocity) struckOn.set(key, channel);
+      send([(velocity ? 0x90 : 0x80) | (struckOn.get(key) ?? channel), key, velocity], ms);
+    },
+    undefined,
+    undefined,
+    { by: () => stepRecording.at(liveSteps(part)) },
+  );
   return {
     take(data) {
       const [status = 0, key = 0, velocity = 0] = Array.from(data);
@@ -158,9 +165,10 @@ export class Chains {
       if (!pattern || stopped) return !!pattern;
       let run = sequencers.get(name);
       if (!run) {
-        if (p.kind === 'device') run = sequencedOut(pattern, setting?.values, (d, at) => void devices.play(p as DevicePage, d, at, 'person', false, 'played'), setting?.channel);
+        if (p.kind === 'device')
+          run = sequencedOut(name, pattern, setting?.values, (d, at) => void devices.play(p as DevicePage, d, at, 'person', false, 'played'), setting?.channel);
         else {
-          const shell = new Hands(true);
+          const shell = new Hands(true, liveSteps(name));
           const target = cellsTarget(p as ItemPage);
           shell.choose(c.to, last, setting?.values);
           shell.open(c.to, target, instrument.knobs[c.to]);
@@ -249,6 +257,13 @@ export class Chains {
     return this.#sequencers.get(part)?.place();
   }
 
+  /** A key struck into a part's sequencer, or let go (velocity 0), beside what its inputs play; whether it has one yet. */
+  strike(part: string, key: number, velocity: number): boolean {
+    const run = this.#sequencers.get(part);
+    run?.take([velocity ? 0x90 : 0x80, key, velocity]);
+    return !!run;
+  }
+
   /** The chain a note is being played into now, by its words. */
   testing = $state<string | null>(null);
   /** What each chain's note did, by its words: heard how long after it was struck, or why not. */
@@ -286,3 +301,6 @@ export const chains = new Chains();
 
 /** The chains of a play's live parts, run while it plays (decision 184): apart from the setup's, so neither stops the other. */
 export const along = new Chains();
+
+/** The chain of the live part whose steps are written while its play stands (decision 204): its keys heard and taken. */
+export const rehearsed = new Chains();

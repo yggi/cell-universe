@@ -72,6 +72,8 @@
     audioPartsOf,
     withAudioParts,
     livePartsOf,
+    liveColumnsOf,
+    liveEntriesOf,
     liveInputsOf,
     withLiveInputs,
     partInputsOf,
@@ -125,7 +127,8 @@
   import { panelOfPage } from '../../web/cells/client';
   import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
-  import { along } from '../chains.svelte';
+  import { along, rehearsed } from '../chains.svelte';
+  import { liveSteps, partSteps, stepRecording } from '../step-recording.svelte';
   import { hands } from '../hands.svelte';
   import { playClock } from '../play-clock';
   import { withStageValues } from '../../core/cells/events';
@@ -157,6 +160,7 @@
     voicesLive,
     mixLive,
     updatePerformance,
+    runAlong,
     suggestionsFor,
     transposeLive,
     disruptionWhile,
@@ -763,6 +767,51 @@
     if (playedByOf(chainAt(where).values[n]).run === 'transport') return tick;
     return scorePlaces.length ? scorePlaces[Math.floor(tick) % scorePlaces.length]?.place : undefined;
   };
+  /** The same for keys written into it (decision 204): with the transport where it is silent, its gate shut. */
+  const recordedPlace = (where: string, n: number): number | undefined => {
+    const tick = playing ? playClock()?.tickAt(globalThis.performance.now()) : undefined;
+    return tick === undefined ? undefined : (sequencerPlace(where, n) ?? Math.max(0, tick));
+  };
+  /** How keys are written into a part's sequencer: what plays the part, its keys here, and those its own face shows. */
+  function recordAt(where: string, n: number) {
+    const place = () => recordedPlace(where, n);
+    if (where.startsWith(LIVE_EVENTS)) {
+      const name = where.slice(LIVE_EVENTS.length);
+      const id = liveSteps(name);
+      const onkey = (key: number, velocity: number) => {
+        if ((playing ? along : rehearsed).strike(name, key, velocity)) return;
+        const writes = stepRecording.at(id);
+        if (velocity) writes?.strike(key, velocity);
+        else writes?.letGo(key);
+      };
+      return { id, place, onkey };
+    }
+    const part = parts.find((p) => where === `events:${p.id}`);
+    if (!part || !handsVoiceOf(perf, part, targetOf)) return undefined;
+    // (the keys play the part chosen: this one, while its steps are written)
+    const onstart = () => void (selected = part.id);
+    return { id: partSteps(key, part.id), place, onstart, onkey: (k: number, velocity: number) => void (velocity ? strikeKey(k, velocity) : unstrikeKey(k)) };
+  }
+  // (another part chosen, the keys play that one)
+  $effect(() => {
+    const id = stepRecording.id;
+    if (id?.startsWith(`${key}#`) && id !== handsId) stepRecording.stop(id);
+  });
+  /** The live part whose steps are written while the play stands: its own chain run alone, so its keys are heard and taken. */
+  const rehearsedPart = $derived.by(() => {
+    if (playing) return undefined;
+    const { part, more } = liveColumnsOf(liveEntriesOf(perf)).find((x) => stepRecording.id === liveSteps(x.part.name ?? '')) ?? {};
+    // (what a hand sets there, its steps among it, runs on in it)
+    return part && JSON.stringify([part, ...more!].map((x) => (x.chain ? { ...x, chain: { ...x.chain, eventValues: undefined } } : x)));
+  });
+  $effect(() => {
+    if (!rehearsedPart) return;
+    void devices.found;
+    return untrack(() => {
+      const names = new Set((JSON.parse(rehearsedPart) as { name?: string }[]).map((x) => x.name));
+      return runAlong({ ...($state.snapshot(perf) as Performance), others: (perf.others ?? []).filter((x) => names.has(x.name)) }, rehearsed);
+    });
+  });
   /** Where the sequencer whose face is open is as its part's notes play it, tick by tick of the score. */
   const scorePlaces = $derived.by(() => {
     const text = opened && !opened.where.startsWith(LIVE_EVENTS) ? sequencers[opened.name] : undefined;
@@ -884,7 +933,7 @@
       const { eventValues: _, ...rest } = x.chain;
       changeLive(liveParts.indexOf(x), { ...x, chain: { ...rest, ...(kept ? { eventValues: next } : {}) } });
       // (a sequencer that plays goes on as it is set now)
-      if (playing) void along.resequence(x.name!, stages[n]!, $state.snapshot(next[n]) as StageValues | undefined);
+      void (playing ? along : rehearsed).resequence(x.name!, stages[n]!, $state.snapshot(next[n]) as StageValues | undefined);
     } else if (where.startsWith('events:'))
       set({
         ...perf,
@@ -2394,6 +2443,7 @@
           values={chainAt(where).values[n]}
           {label}
           place={() => sequencerPlace(where, n)}
+          record={recordAt(where, n)}
           onset={(values) => setValuesAt(where, n, () => values)}
         />
       </div>

@@ -5,7 +5,7 @@ import { patternOf } from '../core/cells/sequencer';
 import type { PlayedBy } from '../core/perform/play-rules';
 import { SEED_CELLS_PROCESSORS } from '../core/seed';
 import { ownClock, runPlayClock } from './play-clock';
-import { SequencerRun } from './sequencer-run';
+import { SequencerRun, type TakesKeys } from './sequencer-run';
 
 const seed = SEED_CELLS_PROCESSORS.find((p) => p.slug === 'sequencer')!.text;
 const step = (note: number, gate = 0.5) => ({ notes: [note], velocity: 1, gate, chance: 0, repeats: 1 });
@@ -90,5 +90,44 @@ describe('a sequencer run live', () => {
     r.stop();
     const left = sent.reduce((n, x) => n + (x[2] ? 1 : -1), 0);
     expect(left).toBe(0);
+  });
+
+  it('while its keys are written, hears them as they are struck and lets them neither move nor start the pattern', () => {
+    let takes: TakesKeys | undefined = { strike: () => 9, letGo: () => {} };
+    run = new SequencerRun(
+      { pattern, by: { run: 'trigger', transpose: 'beat' } },
+      (key, v, ms) => sent.push([Math.round(ms), key, v > 0]),
+      () => 120,
+      () => now,
+      { by: () => takes },
+    );
+    // (while it stands: heard, and nothing starts)
+    run.strike(72, 90);
+    pass(300);
+    run.letGo(72);
+    expect(sent).toEqual([
+      [0, 72, true],
+      [300, 72, false],
+    ]);
+    // (with the transport it plays over C4, a key left to the hand for as long as is said: 9 ticks, 187 ms at 120)
+    const stop = runPlayClock(ownClock(120, 400));
+    pass(200);
+    sent = [];
+    run.strike(67, 90);
+    run.letGo(67);
+    pass(600);
+    expect(struck()).toEqual([
+      [500, 67],
+      [775, 70],
+      [900, 60],
+      [1025, 63],
+    ]);
+    // (switched off, it is silent till a key starts it again)
+    takes = undefined;
+    pass(100);
+    sent = [];
+    pass(600);
+    expect(struck()).toEqual([]);
+    stop();
   });
 });

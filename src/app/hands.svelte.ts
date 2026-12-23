@@ -21,6 +21,7 @@ import { eventEngineOf, isItem, parametersOf, type StageValues } from '../core';
 import { latchedText } from '../core/cells/events';
 import { processorText } from './auditions.svelte';
 import { pageNamed } from './remotes.svelte';
+import { stepRecording } from './step-recording.svelte';
 
 interface Open {
   readonly page: string;
@@ -65,8 +66,11 @@ export class Hands {
    * keys are played by hand beside a part that plays already: there it is heard while one is.
    */
   readonly #whole: boolean;
-  constructor(whole = false) {
+  /** What its keys are written into steps by (decision 204), where it isn't the page's id. */
+  readonly #steps: string | undefined;
+  constructor(whole = false, steps?: string) {
     this.#whole = whole;
+    this.#steps = steps;
   }
   /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
@@ -99,6 +103,11 @@ export class Hands {
   #playedBy(values: StageValues | undefined) {
     const by = playedByOf(values);
     return !this.#whole && by.run === 'transport' ? { ...by, run: 'gate' as const } : by;
+  }
+
+  /** Whether a page's keys are written into its steps now. */
+  #recorded(page: string): boolean {
+    return !!stepRecording.at(this.#steps ?? page);
   }
 
   /** How many ticks into its pattern the sequencer of a page's keys is heard now; undefined where none is. */
@@ -140,7 +149,8 @@ export class Hands {
       if (open.sequencer) {
         // (heard at its next step: no wait to say; let go meanwhile, it was no key held)
         if (this.held.has(note)) open.sequencer.strike(note, velocity);
-        if (!playClock() && playedByOf(this.values[page]).run !== 'trigger') this.problem = 'This sequencer runs with the transport: play the score to hear it.';
+        if (!playClock() && !this.#recorded(page) && playedByOf(this.values[page]).run !== 'trigger')
+          this.problem = 'This sequencer runs with the transport: play the score to hear it.';
         else this.problem = '';
         return;
       }
@@ -314,7 +324,11 @@ export class Hands {
             const p = handsPress(open.hands, note, velocity);
             if (p) void (velocity ? live.press(p.voice, p.key, p.velocity, at(ms)) : live.release(p.voice, p.key, at(ms))).catch(() => {});
           };
-          open.sequencer = new SequencerRun({ pattern, by: this.#playedBy(this.values[page]) }, press, () => this.bpm);
+          open.sequencer = new SequencerRun({ pattern, by: this.#playedBy(this.values[page]) }, press, () => this.bpm, undefined, {
+            // (a part of a score: its keys are written where they are struck, whatever they go through, `Struck`)
+            by: () => (this.#recorded(page) ? (this.#whole ? stepRecording.at(this.#steps ?? page) : HEARD) : undefined),
+            beside: !this.#whole,
+          });
         }
         return live;
       }),
@@ -324,5 +338,8 @@ export class Hands {
     return open;
   }
 }
+
+/** Keys heard and no more: written elsewhere. */
+const HEARD = { strike: () => 0, letGo: () => {} };
 
 export const hands = new Hands();

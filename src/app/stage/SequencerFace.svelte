@@ -6,6 +6,7 @@
   import type { StageValues } from '../../core';
   import type { FaceParam } from '../../core/perform/face';
   import { PLAYED_BY, RUNS, TRANSPOSES, playedByOf } from '../../core/perform/play-rules';
+  import type { ComponentProps } from 'svelte';
   import SequenceFace from './SequenceFace.svelte';
 
   let {
@@ -13,6 +14,7 @@
     values,
     label,
     place,
+    record,
     onset,
   }: {
     /** Its page's piece. */
@@ -21,6 +23,8 @@
     label: string;
     /** How many ticks into its pattern it is heard now. */
     place: () => number | undefined;
+    /** How keys are written into its steps where it is used (decision 204), where they may be. */
+    record?: ComponentProps<typeof SequenceFace>['record'];
     onset: (values: StageValues) => void;
   } = $props();
 
@@ -79,6 +83,7 @@
     at={stepAt(sequence, ticks)}
     {label}
     {switches}
+    {record}
     ondraw={draw}
     onlift={keep}
     ontake={(got) => (draw(takenBy(sequence, got)), keep())}
