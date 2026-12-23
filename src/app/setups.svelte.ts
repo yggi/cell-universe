@@ -4,6 +4,7 @@
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
   type Actor,
+  type StageValues,
   clockPaths,
   isHost,
   endTitle,
@@ -279,9 +280,12 @@ class Setups {
   }
 
   /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */
-  mainChanged(page: SetupPage, main: readonly string[]) {
+  mainChanged(page: SetupPage, main: readonly string[], values?: readonly (StageValues | undefined)[]) {
     const strips = page.mix?.strips ?? [];
-    const mix = strips.length || main.length ? mixYaml({ strips, main }) : undefined;
+    // (the rest of its mix kept as it is; its main stages' values kept with them where given)
+    const { mainValues: _, ...rest } = page.mix ?? { strips };
+    const mainValues = values?.some((v) => v && Object.keys(v).length) ? values : undefined;
+    const mix = strips.length || main.length ? mixYaml({ ...rest, strips, main, ...(mainValues ? { mainValues } : {}) }) : undefined;
     const titles = main.map((n) => session.library?.pages.get(n)?.title ?? n);
     return editPage(
       'Changing the main chain…',

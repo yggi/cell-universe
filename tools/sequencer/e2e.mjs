@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
-import { offeredBy, pickIn } from '../pick.mjs';
+import { offeredBy, pickIn, pickMatching } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -164,12 +164,7 @@ try {
   step('its keys by hand on an instrument of cells: started by the first, each step pressed at its time, stopped with the last');
   await choose('Trigger');
   await perform.getByRole('button', { name: 'Table', exact: true }).click();
-  await column(lead).locator('.ons .chooser-trigger').first().click();
-  await page
-    .locator('.chooser-list')
-    .getByRole('option', { name: /^FM piano/ })
-    .first()
-    .click();
+  await pickMatching(column(lead).locator('.ons .voice-pick').first(), /^FM piano/);
   await column(lead)
     .getByRole('button', { name: `Choose ${names[lead]}` })
     .click();
@@ -231,12 +226,7 @@ try {
   await pickIn(perform.getByLabel('Add a part'), 'protocell');
   const live = perform.locator('[data-live-part="Live 1"]');
   await live.waitFor({ timeout: 5000 });
-  await live.locator('.ons .chooser-trigger').first().click();
-  await page
-    .locator('.chooser-list')
-    .getByRole('option', { name: /Melody/ })
-    .first()
-    .click();
+  await pickMatching(live.locator('.ons .voice-pick').first(), /Melody/);
   await pickIn(live.getByRole('button', { name: 'Live 1: through a processor' }), 'Sequencer');
   await perform.getByRole('button', { name: 'Graph', exact: true }).click();
   await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();

@@ -100,10 +100,10 @@ try {
   step('a setup’s main chain (decision 184): the tape echo on everything this computer plays, written on the page, run with the app');
   await keepNow(page, port, 'Echoed');
   await page.evaluate(() => (location.hash = '#/setups/setups/echoed/~routes/patch'));
-  const main = page.getByRole('list', { name: 'The main chain' });
+  const main = page.getByRole('group', { name: 'Master' });
   await main.waitFor({ timeout: 10000 });
-  await pickIn(page.getByLabel('Add a processor of audio to the main chain'), 'Tape echo');
-  await main.getByRole('listitem').filter({ hasText: 'Tape echo' }).waitFor({ timeout: 10000 });
+  await pickIn(main.getByLabel('The main chain: through a processor'), 'Tape echo');
+  await main.locator('[data-main]').filter({ hasText: 'Tape echo' }).waitFor({ timeout: 10000 });
   // the computer's stage ends in it (decisions 184 and 189): with no live part, its main chain in words
   await page
     .locator('[data-computer-main]')
@@ -113,12 +113,12 @@ try {
   const before = await page.evaluate(() => window.__live);
   await page.getByRole('button', { name: 'Run the app on it' }).last().click();
   await page
-    .getByText('Everything this computer plays goes through it')
+    .getByText('Everything this computer plays goes through its main chain')
     .waitFor({ timeout: 20000 })
     .catch(async () => fail.push(`the main chain did not start: ${await page.locator('.warn').allTextContents()}`));
   if (!((await page.evaluate(() => window.__live)) > before)) fail.push('the main chain started no piece on cells’ shell');
   await shot(page, 'main-chain');
-  await main.getByRole('button', { name: 'Take Tape echo out of the main chain' }).click();
+  await main.getByRole('button', { name: 'Take Tape echo off the main chain' }).click();
   await page
     .getByText('goes straight to its outputs')
     .waitFor({ timeout: 10000 })

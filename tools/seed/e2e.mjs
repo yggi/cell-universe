@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
-import { offeredBy, pickIn, pickKey, pickWindow, rowsOf } from '../pick.mjs';
+import { offeredBy, pickIn, pickKey, pickStarting, pickWindow, rowsOf } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -36,18 +36,11 @@ const unfold = async (perform) => {
     await new Promise((r) => setTimeout(r, 150));
   }
 };
-// a voice chosen in the shared chooser (decision 154): its button opened, the option taken by its name
-const chooseIn = async (scope, trigger, name) => {
-  await trigger.click();
-  const menu = scope.page().locator('.chooser-list');
-  await menu
-    .getByRole('option', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) })
-    .first()
-    .click();
-};
+// a voice chosen in the pick window (decision 191, once decision 154's chooser): its button opened, the row taken by its name
+const chooseIn = async (_scope, trigger, name) => pickStarting(trigger, name);
 // what each part's voices are on: its pickers' names, in order
-const chosenOn = (perform) => perform.locator('.ons .chooser-trigger .name').allTextContents();
-const voiceOf = (perform, n) => perform.locator('.ons .chooser-trigger').nth(n);
+const chosenOn = async (perform) => (await perform.locator('.ons .voice-pick').allTextContents()).map((t) => t.trim());
+const voiceOf = (perform, n) => perform.locator('.ons .voice-pick').nth(n);
 // a stage's knob (a cell-ui knob, role slider) turned by its keys to a share, a hundredth a press: 0 to 1 as 0 to 100
 /** The transport's Loop set on or off, whatever it was: a score loops by default, as cells loops a piece (decision 190). */
 async function loopSet(scope, on) {
@@ -150,9 +143,7 @@ try {
     await perform.waitFor({ timeout: 10000 }).catch(() => fail.push('the bassline’s page has no Perform'));
     await unfold(perform);
     if (await page.locator('section.audition').count()) fail.push('the bassline’s page still has an Audition beside Perform');
-    await voiceOf(perform, 0).click();
-    const through = await page.locator('.chooser-list [role="option"] .name').allTextContents();
-    await page.keyboard.press('Escape');
+    const through = await offeredBy(voiceOf(perform, 0));
     if (!through.includes('Saw bass') || through.some((t) => /Synth \d/.test(t))) fail.push(`the bassline is offered through ${JSON.stringify(through)}`);
     const first = (await chosenOn(perform))[0];
     if (first !== 'Saw bass') fail.push(`the bassline is first on ${first}, not the seed’s saw bass`);

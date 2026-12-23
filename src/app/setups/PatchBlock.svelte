@@ -15,7 +15,6 @@
   import { keepMidi, patchbay, patchEnds, patchOffered } from '../patch.svelte';
   import { session } from '../session.svelte';
   import { setups, type SetupShape } from '../setups.svelte';
-  import MainChainBlock from './MainChainBlock.svelte';
   import ComputerStage from './ComputerStage.svelte';
   import SetupStage from './SetupStage.svelte';
 
@@ -121,7 +120,6 @@
 {/if}
 <ComputerStage {page} />
 {#if page}<SetupStage {page} />{/if}
-{#if page}<MainChainBlock {page} />{/if}
 
 <style>
   .patch {
