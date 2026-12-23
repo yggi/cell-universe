@@ -210,7 +210,8 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
-  import { backOf, needsOf, pageVerdict } from '../../core/perform/stage-model';
+  import { needsOf } from '../../core/perform/stage-model';
+  import { judgedBy, kindWords, voiceOfTarget } from './saved-stage';
   import { busyOf, seamOf } from './graph/seams.svelte';
   import { traffic } from '../traffic.svelte';
   import { audioColumn, stageColumns, liveColumn } from '../../core/perform/groups';
@@ -1198,7 +1199,6 @@
       .slice(0, SUMMARY_MOST)
       .map((x) => `${x.label} ${readoutOf(x)}`)
       .join(' · ');
-  const kindWords = (t: AuditionTarget): string => (t.kind === 'cells' ? 'cells' : t.kind === 'browser' ? 'this browser' : `device · ${t.group}`);
   const voiceFace = (v: Voicing): FaceOf => ({
     params: shownKnobs(v).map((k): FaceParam => {
       const dk = deviceKnob(v.to, k.name);
@@ -1906,16 +1906,7 @@
   // what readiness says of each stage and voice, as the setup's computer judges it (decision 189): a page the library
   // lacks, a device not plugged in; an engine's stage is always here
   const knows = $derived(setups.knows());
-  const judged = (name: string) => {
-    if (engineOfStage(name) !== undefined) return {};
-    const { verdict, says } = pageVerdict(name, knows);
-    return verdict ? { verdict, ...(says ? { says } : {}) } : {};
-  };
-  // where a device's sound comes back, from the loaded setup's routes (decision 189, setups and stages step 4)
-  const withBack = (device: string) => {
-    const back = backOf(device, setups.loadedPage()?.routes ?? [], knows);
-    return back ? { back } : {};
-  };
+  const judged = (name: string) => judgedBy(name, knows);
   // a device as a stage of audio: where its send goes out and its return comes back, or why it can't (decision 185)
   const hardwareSub = (name: string) => {
     if (!isDeviceStage(name)) return {};
@@ -1923,19 +1914,8 @@
     return 'why' in r ? { sub: 'no send and return', verdict: 'warn' as const, says: r.why } : { sub: `via ${titleOf(r.via)} · out ${r.out.join('–')} · back ${r.in.join('–')}` };
   };
   const stageOf = (name: string) => ({ name, title: titleOf(name), ...(name === subject ? { subject: true } : {}), ...judged(name), ...hardwareSub(name) });
-  const voiceOf = (to: string, pin = false): GraphVoice => {
-    const t = targetOf(to);
-    if (!t) return { title: to, sub: 'not here', heard: false, verdict: 'warn', says: `${titleOf(to)} is not here` };
-    return {
-      title: t.label,
-      sub: kindWords(t),
-      heard: t.kind !== 'midi',
-      ...(t.kind === 'midi' && t.device ? { device: t.device, deviceTitle: t.group, ...withBack(t.device) } : {}),
-      ...(engineOfStage(to) === undefined && pageNamed(to) ? { page: to } : {}),
-      ...(pin ? { subject: true } : {}),
-      ...(t.kind === 'midi' && t.device ? judged(t.device) : pageNamed(to) ? judged(to) : {}),
-    };
-  };
+  const reading = $derived({ targets, knows, routes: setups.loadedPage()?.routes ?? [] });
+  const voiceOf = (to: string, pin = false): GraphVoice => voiceOfTarget(to, reading, pin);
   const BY_WORDS = { range: 'by key', drum: 'by drum', velocity: 'by velocity', copy: 'a copy each' } as const;
   /** A chain of events' stages for the graph, a group's saying how it splits. */
   const stagedAt = (where: string) => {
