@@ -255,4 +255,57 @@ describe('a device’s inside as a stage (decision 196)', () => {
     expect(voice.filter((n) => /^(mod|delay|reverb|master)/.test(n))).toEqual([]);
     expect(d.through?.map((t) => [t.from, t.to])).toEqual([['audio-in.audio.in', 'audio-out.audio.out']]);
   });
+
+  it('draws the L6max’s channels into its mixer, its AUX and SUB MIX leaving by their jacks, its EFX back into the master', () => {
+    const d = driverOf('zoom-livetrak-l6max')!;
+    const held: Record<string, number> = { 'level-1': 127, 'mute-2': 127, 'efx-1': 127, 'efx-type': 85, 'usb-1-2': 127 };
+    const k = knows({
+      value: (id) => held[id],
+      wires: [wire({ from: 'devices/nts', to: CT, signal: 'audio', in: 'input-1.audio.in' }), wire({ from: 'devices/pc', to: CT, signal: 'audio', in: 'usb.audio.in' })],
+    });
+    const s = deviceStageOf(d, k)!;
+    expect(s.parts.map((p) => (p.from.kind === 'audio' ? [p.from.title, p.from.sub] : [])).filter((_, i) => i === 0 || i > 5)).toEqual([
+      ['INPUT 1', 'from NTS'],
+      ['USB 1/2', 'from PC'],
+      ['INPUT 8 (L/R)', 'nothing patched'],
+    ]);
+    expect(s.parts.slice(0, 3).map((p) => p.strip)).toEqual([
+      { plain: true, level: 1 },
+      { plain: true, note: 'muted' },
+      { plain: true, note: 'level not read' },
+    ]);
+    const g = stageGraphOf(s);
+    const sends = g.nodes.filter((n) => n.id.startsWith('send-'));
+    expect(sends.map((n) => [n.title, n.sub, n.rows?.length])).toEqual([
+      ['AUX 1', 'out · AUX SEND 1', undefined],
+      ['AUX 2', 'out · AUX SEND 2', undefined],
+      ['SUB MIX', 'out · SUB OUT', undefined],
+      ['EFX', 'Delay', 8],
+    ]);
+    // (only its EFX comes back, before its compressor)
+    expect(g.wires.filter((w) => w.from.startsWith('send-')).map((w) => [w.from, w.to])).toEqual([['send-3', 'main-0']]);
+    expect(g.nodes.at(-1)!.title).toBe('MASTER L/R, MONITOR');
+    const names = (id: string) =>
+      deviceFaceOf(
+        d,
+        g.nodes.find((n) => n.id === id)!,
+        k,
+        s.parts.map((p) => p.id),
+      ).groups.flatMap((x) => x.params.map((p) => p.name));
+    expect(names('from-ch-7')).toEqual(['eq-hi-7', 'eq-mid-freq-7', 'eq-mid-7', 'eq-lo-7', 'usb-1-2']);
+    expect(names('from-ch-5')).toContain('mono-5');
+    expect(names('mix').slice(0, 3)).toEqual(['level-1', 'pan-1', 'mute-1']);
+    expect(names('send-0')).toEqual(Array.from({ length: 8 }, (_, i) => `aux-1-${i + 1}`));
+    expect(names('main-0')).toEqual(['compressor']);
+  });
+
+  it('draws the L6’s six channels, telling no value and not where its effect comes back', () => {
+    const d = driverOf('zoom-livetrak-l6')!;
+    const g = stageGraphOf(deviceStageOf(d, knows())!);
+    expect(g.nodes.find((n) => n.kind === 'mix')!.rows!.map((r) => [r.label, r.note])).toEqual(Array.from({ length: 6 }, (_, i) => [`CH ${i + 1}`, 'by its LEVEL']));
+    expect(g.wires.filter((w) => w.from.startsWith('send-'))).toEqual([]);
+    expect([d.mix, d.effects]).toEqual([undefined, undefined]);
+    // every channel to every bus, by its stage alone
+    expect(d.through?.filter((t) => t.from.startsWith('input-') && t.to !== 'usb.audio.out')).toHaveLength(6 * 4);
+  });
 });

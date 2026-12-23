@@ -112,7 +112,7 @@ function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceG
   if (typeof p.channel !== 'object') return groups;
   // (what sets its strips, a shared effect or the whole mix is set at their own nodes)
   const elsewhere = new Set([
-    ...p.strips.flatMap((s) => [s.level, s.pan, ...Object.values(s.sends ?? {})]),
+    ...p.strips.flatMap((s) => [s.level, s.pan, s.mute, ...Object.values(s.sends ?? {})]),
     ...[...(d.stage?.sends ?? []), ...(d.stage?.main ?? [])].flatMap((e) => e.parameters ?? []),
   ]);
   const own = deviceKnobs(d.parameters ?? [], p.channel.part, p.label).filter((x) => !elsewhere.has(x.parameter.id) && x.parameter.id !== program?.parameter);
@@ -149,7 +149,10 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
   const orSay = (groups: readonly DeviceFaceGroup[], words: string): DeviceNodeFace => (groups.length ? { groups } : says(words));
   switch (n.kind) {
     case 'source':
-      if (part?.plays.kind === 'input') return says('Where sound comes in. What is plugged in there is drawn on Setup.');
+      if (part?.plays.kind === 'input') {
+        const params = (part.plays.controls ?? []).flatMap((c) => paramOf(d, c.parameter, c.label, k));
+        return orSay(params.length ? [{ params }] : [], 'Where sound comes in. What is plugged in there is drawn on Setup.');
+      }
       return says(`Where notes come in. ${s.split ? s.split.says : 'What plays them is chosen by their channel.'}`);
     case 'arrange':
       return says(s.split?.says ?? 'Each note goes to the part on its channel.');
@@ -167,7 +170,7 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
       return orSay(
         there.flatMap((p) =>
           p.strips.flatMap((t) => {
-            const params = [...(t.level ? paramOf(d, t.level, 'level', k) : []), ...(t.pan ? paramOf(d, t.pan, 'pan', k) : [])];
+            const params = [...(t.level ? paramOf(d, t.level, 'level', k) : []), ...(t.pan ? paramOf(d, t.pan, 'pan', k) : []), ...(t.mute ? paramOf(d, t.mute, 'mute', k) : [])];
             return params.length ? [{ label: t.label, part: p.id, params }] : [];
           }),
         ),

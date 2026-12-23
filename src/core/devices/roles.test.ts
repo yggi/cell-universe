@@ -103,7 +103,8 @@ describe("a driver's flows (decision 142)", () => {
     }
     // the Circuit Tracks' synths and drums by their level and pan; its inputs' left out of its remote control
     expect(flowControls(driverOf('circuit-tracks')!)).toHaveLength(12);
-    expect(flowControls(driverOf('zoom-livetrak-l6max')!)).toHaveLength(8);
+    // and the L6max's eight channels by their level and pan, and by their send to its EFX
+    expect(flowControls(driverOf('zoom-livetrak-l6max')!)).toHaveLength(24);
   });
 });
 

@@ -1,10 +1,11 @@
 // The LiveTrak L6max's mixer as heard end to end (decision 055), run by hand, not by verify: it needs Chromium and takes
-// about 15 s. Web MIDI is stubbed with the driver's model of an L6max, its three ports as Zoom's manual names them on macOS; the device is
+// about 60 s. Web MIDI is stubbed with the driver's model of an L6max, its three ports as Zoom's manual names them on macOS; the device is
 // added as a page by its Mixer Control Port alone; the mixer sends control changes by the default CC map as its faders
 // and mutes move and a program change as a scene is switched, and the page follows them, sending nothing; then a heard
 // control set at once, an unheard one asked first, what is heard kept as a preset page and sent from it, and scene B
 // recalled after asking (decision 056); then Show's limits held: a fader pushed past its range, and a feedback loop's
-// send derived from its routes (decision 169).
+// send derived from its routes (decision 169); and its Flow, its channels, sends, effect and mix as heard, a send turned at
+// its node (decision 200).
 // SHOTS=<dir> keeps pictures.
 //   node tools/livetrak/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -323,6 +324,40 @@ try {
   // CH 3's send to AUX 1 is CC 51; CH 2's level, left past 80 while off, is brought back with it as the mixer is heard again
   expect(out.some((m) => m[2] === 51 && m[3] === 0) && send === 0, `the loop's send held at 0: ${JSON.stringify(out)}, ${send}`);
   await shot(page, '11-feedback-held');
+
+  step('its Flow: its channels as heard, its AUX and SUB MIX out by their jacks, its EFX by its type back into the master (cell-universe#442)');
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+  const graph = page.getByRole('region', { name: 'Its graph' });
+  await graph.waitFor({ timeout: 15000 });
+  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  const flow = graph.locator('[data-stage-graph]');
+  const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
+  await flow.locator('[data-node="mix"]').waitFor({ timeout: 10000 });
+  await page.evaluate(
+    (ops) => ops.forEach((op) => window.__fakes.operate('zoom-livetrak-l6max', op)),
+    [set('level-1', 100), set('mute-4', 127), set('efx-1', 90), set('efx-type', 90), set('usb-1-2', 127)],
+  );
+  await page.waitForTimeout(600);
+  expect(/CH 4 muted.*CH 5 level not read/.test(await said('mix')), `its strips: ${await said('mix')}`);
+  expect(
+    /AUX 1 out · AUX SEND 1/.test(await said('send-0')) && /SUB MIX out · SUB OUT/.test(await said('send-2')),
+    `its sends out: ${await said('send-0')}, ${await said('send-2')}`,
+  );
+  expect(/EFX Delay/.test(await said('send-3')), `its EFX by its type: ${await said('send-3')}`);
+  expect(/USB 1\/2/.test(await said('from-ch-7')), `the computer in INPUT 7's place: ${await said('from-ch-7')}`);
+  await shot(page, '12-flow');
+
+  step('a send turned under AUX 2, sent as its CC and nothing else');
+  await flow.locator('[data-node="send-1"] .title').click();
+  const knob = page.locator('[data-node-face="send-1"]').getByRole('slider', { name: 'CH 2' });
+  await knob.waitFor({ timeout: 5000 });
+  const beforeSend = (await sentSince(0)).length;
+  await knob.focus();
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(400);
+  out = await sentSince(beforeSend);
+  expect(out.length === 1 && out[0][1] === 0xb2 && out[0][2] === 58, `CH 2's send to AUX 2 is CC 58 on channel 3: ${JSON.stringify(out)}`);
+  await shot(page, '13-aux-2');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

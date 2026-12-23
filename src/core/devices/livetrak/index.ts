@@ -3,6 +3,7 @@ export * from './driver';
 export * from './mixer';
 export * from './parameters';
 export * from './model';
+export * from './stage';
 import { driverPackage } from '../sdk';
 import { LIVETRAK_FAMILY, LIVETRAK_L6MAX_DRIVER, LIVETRAK_L6_DRIVER } from './driver';
 

@@ -46,15 +46,28 @@ export type StageVoice =
       /** Its channel on the jack back, from 1. */ readonly channel: number;
       /** Where it was read that what comes back reaches its outputs. */ readonly seen: string;
     }
-  /** What comes into a jack, by its stream's key. `seen`: where it was read that it reaches its outputs; `by`: the shared effect it does by, where no more than that is documented. */
-  | { readonly kind: 'input'; readonly stream: string; readonly seen: string; readonly by?: string };
+  /**
+   * What comes into a jack, by its stream's key. `seen`: where it was read that it reaches its outputs; `by`: the shared
+   * effect it does by, where no more than that is documented; `instead`: another stream in its place while a switch is on.
+   */
+  | {
+      readonly kind: 'input';
+      readonly stream: string;
+      readonly seen: string;
+      readonly by?: string;
+      readonly instead?: { readonly parameter: string; readonly stream: string; readonly label: string };
+      /** What it is set by before its strip (its EQ), each by a word. */
+      readonly controls?: readonly { readonly parameter: string; readonly label: string }[];
+    };
 
 /** A strip of its mixer: the parameters that set its level, its pan and how much of it each shared effect gets. */
 export interface StageStrip {
   readonly label: string;
   readonly level?: string;
   readonly pan?: string;
-  /** By the effect's id. */
+  /** A switch: on, it is silent. */
+  readonly mute?: string;
+  /** By the effect's id; none given where no parameter sets them, though it sends to all of them. */
   readonly sends?: Readonly<Record<string, string>>;
   /** Its level where no parameter tells it, in a word or two (`by CC 7`). */
   readonly said?: string;
@@ -96,6 +109,16 @@ export interface StageEffect {
   readonly says?: string;
 }
 
+/** What its strips send to: an effect, or a bus with an output of its own. Neither `to` nor `returns`: where it comes out isn't documented. */
+export interface StageSend extends StageEffect {
+  /** The jacks it leaves by, by stream key, never coming back into the mix (an AUX send). */
+  readonly to?: readonly string[];
+  /** The outputs it comes back into the mix of. */
+  readonly returns?: readonly string[];
+  /** Where that was read. */
+  readonly seen?: string;
+}
+
 /** A clock of the device's own its parts play by: the parameters that run it. */
 export interface StageClock {
   /** A switch: on, it runs. */
@@ -132,8 +155,8 @@ export interface DeviceStage {
   readonly split?: StageSplit;
   /** A mixer, where it doesn't say. */
   readonly join?: StageJoin;
-  /** The effects its strips send to, each shared by all of them. */
-  readonly sends?: readonly StageEffect[];
+  /** The effects and buses its strips send to, each shared by all of them. */
+  readonly sends?: readonly StageSend[];
   /** What the whole mix passes, in turn; where its one part has no strip there is no mixer, and it passes these alone. */
   readonly main: readonly StageEffect[];
   /** Where it is heard, by stream key. */
@@ -157,6 +180,7 @@ export function stageProblems(d: Driver): string[] {
   const effects = new Set((s.sends ?? []).map((x) => x.id));
   for (const x of s.sources) for (const k of x.streams ?? []) need(streams, k, 'stream');
   for (const k of s.to) need(streams, k, 'stream');
+  for (const e of s.sends ?? []) for (const k of [...(e.to ?? []), ...(e.returns ?? [])]) need(streams, k, 'stream');
   for (const e of [...(s.sends ?? []), ...s.main]) for (const p of [...(e.parameters ?? []), e.type]) need(parameters, p, 'parameter');
   if (s.clock) for (const id of [s.clock.play, s.clock.silence, s.clock.source, ...s.clock.controls.map((c) => c.parameter)]) need(parameters, id, 'parameter');
   for (const p of s.parts) {
@@ -167,12 +191,14 @@ export function stageProblems(d: Driver): string[] {
     if (p.plays.kind === 'input') {
       need(streams, p.plays.stream, 'stream');
       need(effects, p.plays.by, 'effect');
+      need(streams, p.plays.instead?.stream, 'stream');
+      for (const id of [p.plays.instead?.parameter, ...(p.plays.controls ?? []).map((c) => c.parameter)]) need(parameters, id, 'parameter');
     } else if (p.plays.kind === 'outside') for (const k of [p.plays.out, p.plays.back]) need(streams, k, 'stream');
     else need(parameters, p.plays.program?.parameter, 'parameter');
     need(parameters, p.processor?.parameter, 'parameter');
     for (const c of p.processor?.controls ?? []) need(parameters, c.parameter, 'parameter');
     for (const t of p.strips) {
-      for (const id of [t.level, t.pan, ...Object.values(t.sends ?? {})]) need(parameters, id, 'parameter');
+      for (const id of [t.level, t.pan, t.mute, ...Object.values(t.sends ?? {})]) need(parameters, id, 'parameter');
       for (const id of Object.keys(t.sends ?? {})) need(effects, id, 'effect');
     }
   }
@@ -193,8 +219,9 @@ function controlOfParameter(d: Driver, id: string | undefined): ControlRef | und
 /**
  * What a driver's stage says of it (decision 198), as the facts the rest reads: its mix (decision 142), a track a strip,
  * where a control of its own sets any strip; and what passes through it, what comes back to a part played outside it
- * and what comes into an input of its own to each of its outputs, or the effect it reaches them by where that is all that
- * is documented. None where the stage doesn't show it, which leaves what passes through unknown.
+ * and what comes into an input of its own to each of its outputs and of the buses its strip sends to, or the effect it
+ * reaches them by where that is all that is documented; and an effect that returns to its mix, by each input's own send.
+ * None where the stage doesn't show it, which leaves what passes through unknown.
  */
 export function stageReadings(d: Driver): { readonly mix?: DeviceMix; readonly through?: readonly Through[]; readonly effects?: readonly EffectPassage[] } {
   const s = d.stage;
@@ -221,7 +248,10 @@ export function stageReadings(d: Driver): { readonly mix?: DeviceMix; readonly t
   );
   const passes = new Map<string, Through>();
   const effects: EffectPassage[] = [];
-  for (const { plays } of s.parts) {
+  const pass = (from: string, to: string, seen: string) => {
+    if (!passes.has(`${from} ${to}`)) passes.set(`${from} ${to}`, { from, to, seen });
+  };
+  for (const { plays, strips } of s.parts) {
     if (plays.kind === 'own') continue;
     const by = plays.kind === 'input' ? s.sends?.find((e) => e.id === plays.by) : undefined;
     if (by && plays.kind === 'input') {
@@ -229,7 +259,16 @@ export function stageReadings(d: Driver): { readonly mix?: DeviceMix; readonly t
       continue;
     }
     const from = plays.kind === 'outside' ? plays.back : plays.stream;
-    for (const to of s.to) if (!passes.has(`${from} ${to}`)) passes.set(`${from} ${to}`, { from, to, seen: plays.seen });
+    for (const to of s.to) pass(from, to, plays.seen);
+    for (const e of s.sends ?? []) if (e.to && strips.some((t) => !t.sends || t.sends[e.id])) for (const to of e.to) pass(from, to, e.seen ?? plays.seen);
+  }
+  for (const e of s.sends ?? []) {
+    if (!e.returns) continue;
+    const sent = s.parts.flatMap(({ plays, strips }) => {
+      const send = strips.map((t) => controlOfParameter(d, t.sends?.[e.id])).find((c) => c);
+      return plays.kind === 'input' && send ? [[plays.stream, send] as const] : [];
+    });
+    if (sent.length) effects.push({ id: e.id, label: e.label, from: sent.map(([k]) => k), to: e.returns, sends: Object.fromEntries(sent), seen: e.seen ?? s.seen });
   }
   return {
     ...(tracks.some((t) => 'level' in t || 'pan' in t) ? { mix: { tracks, to: s.to, seen: s.mixer ?? s.seen } } : {}),
