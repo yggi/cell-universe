@@ -174,6 +174,16 @@ export function freeValuesOf<C extends FreeLike>(
   });
 }
 
+/** A processor's controls written as text (a braid's steps) set where it is used, by place: each as it is written there. */
+export const freeTextsOf = <C extends FreeLike>(
+  controls: readonly C[],
+  values: Readonly<Record<string, unknown>> | undefined,
+): { readonly index: number; readonly value: string }[] =>
+  controls.flatMap((c) => {
+    const v = c.scale === 'text' ? values?.[freeKeyOf(c, controls)] : undefined;
+    return typeof v === 'string' ? [{ index: c.index, value: v }] : [];
+  });
+
 /**
  * What a control is called on a face, in a performer's words: cells names a control by what it sets (`by`, `laps`,
  * `even`) and a keypad only `choice`, so a keypad is named by its choices and a few of cells' words by what they do.

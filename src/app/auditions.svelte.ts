@@ -28,6 +28,7 @@ import {
   type StageValues,
 } from '../core';
 import { withStageValues } from '../core/cells/events';
+import { patternOf, sequencedScore } from '../core/cells/sequencer';
 import { instrumentText } from '../core/cells/through';
 import { eventsOf } from '../web/cells/client';
 import { sha256 } from '../web/codec';
@@ -155,6 +156,11 @@ export async function processed(processor: ItemPage, input: MidiFile, here?: Sta
   if (engine?.id === 'merge') return { ...input, notes: mergeNotes([input.notes], mergeRulesOf(parametersOf(engine, processor.meta, here))) };
   const live = engine?.live;
   if (live && !engine.piece) return { ...input, notes: overNotes(() => live(parametersOf(engine, processor.meta, here)), input.notes) };
+  // (a sequencer: the score's notes the keys it is played by, its switches among its values, decision 203)
+  if (isCellsProcessor(processor)) {
+    const pattern = patternOf(await processorText(processor, here));
+    if (pattern) return sequencedScore(pattern, input, here);
+  }
   const bytes = writeMidi({ ppq: input.ppq, name: processor.title, micros: input.tempos[0]?.micros, meter: input.meters[0], notes: input.notes, end: input.end });
   return eventsOf(bytes, await processorText(processor, here), processor.title);
 }

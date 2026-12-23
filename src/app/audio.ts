@@ -275,6 +275,12 @@ export function heardAt(seconds: number): number {
   return heardClock.heardOffset() !== null ? heardClock.toDeviceMs(seconds) : performance.now() + (seconds - c.currentTime) * 1000;
 }
 
+/** The context's second at which what it plays is heard at a time of the page's: `heardAt` the other way. */
+export function contextAt(ms: number): number {
+  const now = output().context.currentTime;
+  return now + (ms - heardAt(now)) / 1000;
+}
+
 /** A tap on what plays, for a live view; made with the audio context, so none until something has played. */
 export function playbackTap(): Tap | undefined {
   return out?.tap;

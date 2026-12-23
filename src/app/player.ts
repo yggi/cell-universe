@@ -3,6 +3,7 @@
 // as the app's one playback, looping while it says so (decision 067).
 import { chaseMessages } from '../core/perform/from';
 import { NO_SHIFT, secondsAt, shiftAt, shifted, swing, type MidiFile, type Shift, type TransposeMode } from '../core';
+import { runPlayClock } from './play-clock';
 import { heardAt, output as audioOutput, type Said } from './audio';
 import { clocks } from './clock.svelte';
 import { playback } from './playback.svelte';
@@ -221,6 +222,13 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
   };
   // the clock the app leads its followers with (decision 080), while what plays is in musical time: tick 0 at time 0
   const clock = bpm ? clocks.start(bpm, (s) => tp0 + wallOf(s) * 1000) : undefined;
+  // (what is played live beside it keeps time by the same: decision 203)
+  const freeClock = bpm
+    ? runPlayClock({
+        tickAt: (ms) => (scoreAt((ms - tp0) / 1000) * bpm * 24) / 60,
+        msAt: (tick) => tp0 + wallOf((tick * 60) / (bpm * 24)) * 1000,
+      })
+    : () => {};
   // (from a point: its first tick not tick 0, so webmidi's ClockOut sends Song Position and Continue before it)
   let clocked = start;
   // what is due within the lookahead, lap after lap while it loops
@@ -269,6 +277,7 @@ export function playParts(parts: readonly Part[], said: Said = {}, lap?: number,
     if (done) return;
     done = true;
     clock?.stop(scoreAt(now()));
+    freeClock();
     clearInterval(timer);
     live?.close();
     end();

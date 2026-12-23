@@ -163,7 +163,7 @@ describe('the seed', () => {
     expect(add.some((f) => kept.has(f.path))).toBe(false);
   });
 
-  it('its processors run over its chords: the arpeggiator in sixteenths, the sequence two octaves under', async () => {
+  it('its arpeggiator runs over its chords in sixteenths; its sequencer starts with nothing on its steps', async () => {
     const { files, library } = await seedLibrary();
     const bytes = files.find((f) => f.path === 'scores/seed/chords-am-f-c-g.mid')!.data as Uint8Array;
     const chords = readMidi(bytes);
@@ -175,9 +175,8 @@ describe('the seed', () => {
       if ('problems' in piece) throw new Error(piece.problems.join('; '));
       const out = runCellsProcessor(bytes, piece.text, chords);
       if ('problem' in out) throw new Error(out.problem);
-      expect(out.notes.length, name).toBeGreaterThan(30);
       if (name.endsWith('arpeggiator')) expect(out.notes.slice(0, 6).map((n) => n.key)).toEqual([57, 60, 64, 69, 72, 76]);
-      else expect(out.notes[0]!.key).toBe(57 - 24);
+      else expect(out.notes).toEqual([]);
     }
   });
 });

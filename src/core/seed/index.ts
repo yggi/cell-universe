@@ -24,7 +24,7 @@ export { SEED_SCORES, SEED_PPQ } from './scores';
 export { SEED_RATE } from './sound';
 
 /** The seed's version: a page of it says `source: cell-universe seed 1`; a change to any of its files is a new one. */
-export const SEED_VERSION = 24;
+export const SEED_VERSION = 25;
 export const SEED_SOURCE = `cell-universe seed ${SEED_VERSION}`;
 /** Whether a page came from a seed, any version. */
 export const isSeed = (p: { readonly meta: Readonly<Record<string, YamlValue>> }): boolean => typeof p.meta.source === 'string' && p.meta.source.startsWith('cell-universe seed ');
@@ -97,7 +97,7 @@ export const SEED_RECORDINGS: readonly SeedRecording[] = [
 
 /**
  * A seed processor written in cells (decision 059): a piece that plays on its own over a stand-in `&in`, the seed's
- * chords, and in place of it over the score it is run over, or over the keys held; the Arpeggiator and the Sequencer are auditions.
+ * chords, and in place of it over the score it is run over, or over the keys held; the Arpeggiator is an audition.
  */
 export interface SeedCellsProcessor {
   readonly slug: string;
@@ -121,18 +121,22 @@ export const SEED_CELLS_PROCESSORS: readonly SeedCellsProcessor[] = [
   {
     slug: 'sequencer',
     title: 'Sequencer',
-    tags: ['step-sequencer', 'cells', 'audition'],
+    tags: ['step-sequencer', 'cells'],
     text: [
       STAND_IN.replace('step=120bpm', 'step=120bpm swing=16n:free(.5, .5..1)'),
       '&clock step=4n*free(4, 1..8) 0',
       '&root over=&in gaps hold step=&in 0',
-      '&cutoff step=&clock free(.5!16)',
-      '&bass s=saw loop=C4 lpf=200..6000 * &cutoff',
-      '&track from lane(clock=&clock, root=&root, voice=&bass, shift=free(-24, -48..24), notes=free(0 0 12 0 3 ~ 7 0 0 12 ~ 10 0 7 12 3), velocity=free(1 .5 .5 .5 1 .5 .5 .5 1 .5 .5 .5 1 .5 .5 .5))',
-      '&out map=sample [&track * &inLevel]',
+      '&shift free(0, -48..24)',
+      '&gate step=&clock free(.5!16)',
+      '&chance step=&clock free(0!16)',
+      '&ratchet step=&clock free(1!16)',
+      '&velocity map=amp step=&clock free(1!16)',
+      '&notes step=&clock legato=&gate chance=&chance free(~*&ratchet?!16)',
+      '&lead s=saw loop=C4',
+      '&out map=sample [(&root + &notes + &shift) * &velocity * &inLevel * &lead]',
     ].join('\n'),
     about:
-      'A lane over the root of the chord in force, resting where nothing is held: its rate in steps a beat (1 to 8) and swing, each step’s note, velocity, gate, chance and ratchet a braid left free (a note semitones over the root, `~` a rest), a cutoff lock a step, and how far down it plays (-48 to 24 semitones, two octaves down as it starts). cells’ Sequencer, a copy of its seed’s `lane`.',
+      'Steps set where it is used, on a stage or on a device: each its note (semitones from C4, `~` a rest), velocity, gate, chance and strikes, a braid left free each, with nothing on them as it starts; its rate in steps a beat (1 to 8), its swing, and how far up or down it plays (-48 to 24 semitones). It is run by the transport, by the transport while a key is held, or by the keys, and moved by the key struck last (decision 203). cells’ Sequencer, as microcell’s devices play it.',
   },
   {
     slug: 'euclid',

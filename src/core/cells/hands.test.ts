@@ -104,10 +104,10 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
       const none = compileSource(heldPiece(piece, []), undefined, { resolve });
       expect(pieceMidi(none, codeShifts(none), none.off, 'x', { seconds: 2 }).smf.tracks.flatMap((t) => t.notes)).toHaveLength(0);
     }
-    // (A minor held: up two octaves, the sequence's root two octaves under, the key's seventh on A: cells#1234)
+    // (A minor held: up two octaves, nothing on the sequencer's steps, the key's seventh on A: cells#1234)
     expect(played).toEqual({
       arpeggiator: [57, 60, 64, 69],
-      sequencer: [33, 33, 45, 33],
+      sequencer: [],
       euclid: [57, 57, 57, 57],
       chords: [57, 60, 64, 67],
     });

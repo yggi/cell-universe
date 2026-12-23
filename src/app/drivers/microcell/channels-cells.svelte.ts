@@ -19,9 +19,8 @@ import {
   type PieceKnob,
   type PiecePlaying,
 } from '../../../core';
-import { sequenceOf, stepAt, stepsLong, withSequence, type Sequence } from '../../../core/cells/sequence';
+import { drawnOn, sequenceOf, stepAt, takenBy, withSequence, type Drawn, type Sequence } from '../../../core/cells/sequence';
 import type { ScoreSteps } from '../../../core/perform/score-steps';
-import type { Step } from '../../../core/perform/steps';
 import { changes } from '../../changes.svelte';
 import { deviceStage } from '../../device/node-set.svelte';
 import { devices } from '../../devices.svelte';
@@ -202,22 +201,19 @@ class ChannelCells {
   }
 
   /** A sequence changed under a hand: shown at once, sent once it lets go (`lift`). */
-  draw(page: DevicePage, channel: number, set: { readonly steps?: readonly Step[]; readonly params?: Readonly<Record<string, number>>; readonly long?: number }): void {
+  draw(page: DevicePage, channel: number, drawn: Drawn): void {
     const k = key(page, channel);
     const p = this.#processors.get(k);
     if (!p?.sequence) return;
     this.#drawn.add(k);
-    const steps = set.long === undefined ? set.steps : stepsLong(p.sequence.steps, set.long);
     // (its text is written once the hand lets go: shown meanwhile as it will read)
-    const params = p.sequence.params.map((x) => (set.params?.[x.name] === undefined ? x : { ...x, value: set.params[x.name]! }));
-    this.#processors.set(k, { ...p, sequence: { ...p.sequence, params, ...(steps ? { steps } : {}) } });
+    this.#processors.set(k, { ...p, sequence: drawnOn(p.sequence, drawn) });
   }
 
   /** A score's steps in place of a channel's own, at their rate and transposition, and sent. */
   take(page: DevicePage, channel: number, got: Pick<ScoreSteps, 'steps' | 'rate' | 'transpose'>): Promise<void> {
-    const set: Record<string, number> = { rate: got.rate, transpose: got.transpose };
-    const params = (this.processor(page, channel)?.sequence?.params ?? []).flatMap((p) => (set[p.label] === undefined ? [] : [[p.name, set[p.label]!] as const]));
-    this.draw(page, channel, { steps: got.steps, params: Object.fromEntries(params) });
+    const sequence = this.processor(page, channel)?.sequence;
+    if (sequence) this.draw(page, channel, takenBy(sequence, got));
     return this.lift(page, channel);
   }
 

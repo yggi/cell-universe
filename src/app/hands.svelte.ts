@@ -4,12 +4,17 @@
 // page's while it shows, turns with its knobs, and closes when the page goes. Its keys may go through an arpeggiator
 // instead (#158, cells' decision 128): the keys held written as `&held` and loaded at each key struck or let go; an
 // arpeggiator latched (decision 185 step 6) keeps the last chord held once its keys are let go, till a new one is struck.
+// Or through a sequencer (decision 203), run here by its keys and the transport, its steps pressed at their times.
 import { headFor, type Knob } from '../core/cells/perform';
 import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
 import { instrumentOf, instrumentText } from '../core/cells/through';
 import { panelOfPage } from '../web/cells/client';
 import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
-import { output as audioOutput } from './audio';
+import { patternOf } from '../core/cells/sequencer';
+import { playedByOf } from '../core/perform/play-rules';
+import { contextAt, output as audioOutput } from './audio';
+import { playClock } from './play-clock';
+import { SequencerRun } from './sequencer-run';
 import { soundsFor } from './cells-sounds';
 import type { AuditionTarget } from './targets.svelte';
 import { eventEngineOf, isItem, parametersOf, type StageValues } from '../core';
@@ -36,6 +41,8 @@ interface Open {
   order: number[];
   /** Whether what its keys go through is latched: its last chord kept once its keys are let go. */
   latch?: boolean;
+  /** A sequencer its keys go through, once its text is read: what presses its steps. */
+  sequencer?: SequencerRun;
   /** The velocity each key held was struck at: an arpeggiator's `&heldLevel`. */
   velocities: Map<number, number>;
 }
@@ -51,6 +58,16 @@ export class Hands {
   /** The notes a latched arpeggiator holds now, in the order struck: what plays on with no key down. */
   latched = $state.raw<readonly number[]>([]);
   #open: Open | null = null;
+  /** The tempo a sequencer its keys start runs at while no play runs. */
+  bpm = 120;
+  /**
+   * Whether it plays a part by itself (a live part), so a sequencer run by the transport plays with no key held; not where
+   * keys are played by hand beside a part that plays already: there it is heard while one is.
+   */
+  readonly #whole: boolean;
+  constructor(whole = false) {
+    this.#whole = whole;
+  }
   /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
   /** Where a stage's card sets what its keys go through (decision 186's values): those values, by page, over the processor's own. */
@@ -61,11 +78,37 @@ export class Hands {
    * is used: the shell opened anew at the next key.
    */
   choose(page: string, through: string | undefined, values?: StageValues): void {
+    const on = through !== undefined && through === this.through[page] ? this.#open : null;
     const { [page]: _, ...rest } = this.through;
     this.through = through ? { ...rest, [page]: through } : rest;
     const { [page]: __, ...kept } = this.values;
     this.values = through && values ? { ...kept, [page]: values } : kept;
+    // (a sequencer that plays goes on as it is set now, its keys held)
+    if (on?.page === page && on.sequencer && through) return void this.#resequence(on, through, values);
     this.close(page);
+  }
+
+  async #resequence(open: Open, through: string, values: StageValues | undefined): Promise<void> {
+    const page = pageNamed(through);
+    const pattern = page && isItem(page) ? patternOf(await processorText(page, values).catch(() => '')) : null;
+    if (this.#open !== open) return;
+    if (pattern) open.sequencer?.set({ pattern, by: this.#playedBy(values) });
+    else this.close(open.page);
+  }
+
+  #playedBy(values: StageValues | undefined) {
+    const by = playedByOf(values);
+    return !this.#whole && by.run === 'transport' ? { ...by, run: 'gate' as const } : by;
+  }
+
+  /** How many ticks into its pattern the sequencer of a page's keys is heard now; undefined where none is. */
+  place(page: string): number | undefined {
+    return this.#open?.page === page ? this.#open.sequencer?.place() : undefined;
+  }
+
+  /** The shell opened with no key struck: a sequencer run by the transport plays without one. */
+  open(page: string, target: AuditionTarget, knobs?: Readonly<Record<string, number>>, head?: string): void {
+    this.#openFor(page, target, knobs, head);
   }
 
   /** Whether a page's keys are played by hand now: its shell open. */
@@ -94,6 +137,13 @@ export class Hands {
     open.velocities.set(note, velocity);
     try {
       const piece = await open.piece;
+      if (open.sequencer) {
+        // (heard at its next step: no wait to say; let go meanwhile, it was no key held)
+        if (this.held.has(note)) open.sequencer.strike(note, velocity);
+        if (!playClock() && playedByOf(this.values[page]).run !== 'trigger') this.problem = 'This sequencer runs with the transport: play the score to hear it.';
+        else this.problem = '';
+        return;
+      }
       if (open.hands.held) {
         const m = await piece.load(
           heldPiece(
@@ -128,6 +178,7 @@ export class Hands {
     if (open.latch || this.#open !== open) return;
     open.order = open.order.filter((n) => n !== note);
     open.velocities.delete(note);
+    if (open.sequencer) return open.sequencer.letGo(note);
     try {
       const piece = await open.piece;
       if (open.hands.held)
@@ -182,6 +233,7 @@ export class Hands {
     this.waited = null;
     this.held = new Set();
     this.latched = [];
+    open.sequencer?.stop();
     void open.piece.then((p) => p.close()).catch(() => {});
   }
 
@@ -205,7 +257,8 @@ export class Hands {
       // (an engine's page the piece its parameters write, as a stage plays it, decision 066)
       const md = processor && isItem(processor) ? await processorText(processor, here).catch(() => undefined) : undefined;
       const piece = md ? instrumentText(md) : undefined;
-      const fragment = processor ? (md ? instrumentOf(md) : undefined) : through;
+      const pattern = md ? patternOf(md) : null;
+      const fragment = pattern ? undefined : processor ? (md ? instrumentOf(md) : undefined) : through;
       const hands = handsPiece({
         instrument,
         drums,
@@ -213,12 +266,12 @@ export class Hands {
         ...(head ? { head } : {}),
         ...(knobs ? { knobs } : {}),
         ...(fragment ? { through: fragment } : {}),
-        ...(piece ? { piece } : {}),
+        ...(piece && !pattern ? { piece } : {}),
       });
-      if (processor && !hands.held) this.problem = `${processor.title} has no voice to play its notes on, nor a fragment its keys go through: they play note for note.`;
+      if (processor && !hands.held && !pattern) this.problem = `${processor.title} has no voice to play its notes on, nor a fragment its keys go through: they play note for note.`;
       const { sounds } = await soundsFor(text);
       // (cells' latch chosen on its card: the last chord kept once its keys are let go, as the engine's was)
-      return { text, instrument, head, hands, sounds, piece, fragment, latch: !!piece && latchedText(piece) };
+      return { text, instrument, head, hands, sounds, piece, fragment, pattern, latch: !!piece && !pattern && latchedText(piece) };
     })();
     const { context, node } = audioOutput();
     void context.resume();
@@ -236,17 +289,34 @@ export class Hands {
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },
-      piece: ready.then(({ text, instrument, head, hands, sounds, piece, fragment, latch }) => {
+      piece: ready.then(async ({ text, instrument, head, hands, sounds, piece, fragment, pattern, latch }) => {
         open.instrument = instrument;
         if (latch) {
           open.latch = true;
           this.latched = [...open.order];
         }
-        if (piece) open.own = piece;
+        if (piece && !pattern) open.own = piece;
         if (fragment) open.fragment = fragment;
         if (head) open.head = head;
         open.hands = hands;
-        return playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });
+        const live = await playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });
+        if (pattern && this.#open === open) {
+          // (beside a play, heard with it; alone, by one reading of the two clocks: how late the output is heard is only
+          // known after a while, and would move the steps against each other as it is)
+          let offset: number | undefined;
+          const at = (ms: number): number => {
+            if (playClock()) return contextAt(ms);
+            const now = context.currentTime - performance.now() / 1000;
+            if (offset === undefined || Math.abs(now - offset) > 0.05) offset = now;
+            return ms / 1000 + offset;
+          };
+          const press = (note: number, velocity: number, ms: number) => {
+            const p = handsPress(open.hands, note, velocity);
+            if (p) void (velocity ? live.press(p.voice, p.key, p.velocity, at(ms)) : live.release(p.voice, p.key, at(ms))).catch(() => {});
+          };
+          open.sequencer = new SequencerRun({ pattern, by: this.#playedBy(this.values[page]) }, press, () => this.bpm);
+        }
+        return live;
       }),
     };
     this.#open = open;

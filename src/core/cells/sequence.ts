@@ -7,7 +7,7 @@
  */
 import { compileSource } from '@yggi/cells';
 import { controlsOf, withHeld, type Control } from '@yggi/cells/edit';
-import type { FaceParam } from '../perform/face';
+import { freeKeyOf, type FaceParam } from '../perform/face';
 import type { Step } from '../perform/steps';
 
 /** The most steps a sequence is given here, as many as fifth's. */
@@ -119,10 +119,14 @@ export function sequenceOf(text: string): Sequence | { readonly problem: string 
 
 const number = (x: number): string => String(Number(x.toFixed(3))).replace(/^(-?)0\./, '$1.');
 
-/** A piece with its steps, and any of its controls, set: the rest as it is written. */
-export function withSequence(text: string, set: { readonly steps?: readonly Step[]; readonly params?: Readonly<Record<string, number>> }): string {
-  const r = read(text);
-  if ('problem' in r) return text;
+/** What a sequence's piece is set to: its steps, and its controls by their place among the piece's. */
+export interface SequenceSet {
+  readonly steps?: readonly Step[];
+  readonly params?: Readonly<Record<string, number>>;
+}
+
+/** Its controls as they are set, by place. */
+function heldBy(r: Read, set: SequenceSet): Map<number, number | string> {
   const held = new Map<number, number | string>();
   const { steps } = set;
   if (steps?.length) {
@@ -136,7 +140,21 @@ export function withSequence(text: string, set: { readonly steps?: readonly Step
     lane(r.velocity, (s) => s.velocity);
   }
   for (const [index, value] of Object.entries(set.params ?? {})) held.set(Number(index), value);
-  return withHeld(text, r.compiled, held);
+  return held;
+}
+
+/** A piece with its steps, and any of its controls, set: the rest as it is written. */
+export function withSequence(text: string, set: SequenceSet): string {
+  const r = read(text);
+  return 'problem' in r ? text : withHeld(text, r.compiled, heldBy(r, set));
+}
+
+/** The same as the values of a stage where the piece is used (decision 186), each by its control's name. */
+export function sequenceValues(text: string, set: SequenceSet): Readonly<Record<string, number | string>> {
+  const r = read(text);
+  if ('problem' in r) return {};
+  const held = heldBy(r, set);
+  return Object.fromEntries(r.controls.flatMap((c) => (held.has(c.index) ? [[freeKeyOf(c, r.controls), held.get(c.index)!]] : [])));
 }
 
 /** As many steps as asked: fewer cut from the end, more the sequence come round again, as it is heard. */
@@ -146,3 +164,23 @@ export const stepsLong = (steps: readonly Step[], n: number): Step[] =>
 /** The step heard where the clock stands, in ticks since its start, 24 a beat; undefined while it stands. */
 export const stepAt = (s: Pick<Sequence, 'steps' | 'rate'>, ticks: number | undefined): number | undefined =>
   ticks === undefined || !s.steps.length ? undefined : Math.floor((ticks / 24) * s.rate + 1e-6) % s.steps.length;
+
+/** What a hand draws on a sequence: its steps, its controls by place, or how many steps it has. */
+export interface Drawn extends SequenceSet {
+  readonly long?: number;
+}
+
+/** A sequence as it is once drawn on: shown so until its piece is written. */
+export function drawnOn(s: Sequence, drawn: Drawn): Sequence {
+  const steps = drawn.long === undefined ? drawn.steps : stepsLong(s.steps, drawn.long);
+  return { ...s, params: s.params.map((x) => (drawn.params?.[x.name] === undefined ? x : { ...x, value: drawn.params[x.name]! })), ...(steps ? { steps } : {}) };
+}
+
+/** A pattern taken from a score, as drawn on a sequence: its steps, at their rate and transposition. */
+export function takenBy(s: Sequence, got: { readonly steps: readonly Step[]; readonly rate: number; readonly transpose: number }): Drawn {
+  const set: Record<string, number> = { rate: got.rate, transpose: got.transpose };
+  return { steps: got.steps, params: Object.fromEntries(s.params.flatMap((p) => (set[p.label] === undefined ? [] : [[p.name, set[p.label]!]]))) };
+}
+
+/** A sequence whole, as its piece is set to it. */
+export const setTo = (s: Sequence): SequenceSet => ({ steps: s.steps, params: Object.fromEntries(s.params.map((p) => [p.name, Number(p.value)])) });

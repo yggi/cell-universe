@@ -32,10 +32,10 @@ export interface LivePiece {
   set(free: number, value: number): Promise<LiveMoved>;
   /** The pages its `from` lines may name and the recordings its voices play, given anew before a load that takes another instrument. */
   give(pages: readonly { readonly name: string; readonly text: string }[], sounds: Readonly<Record<string, Uint8Array>>): void;
-  /** A key pressed into a voice of the piece (cells' decision 129), from now: its key from C4, its velocity 0 to 1. */
-  press(voice: string, key: number | undefined, velocity: number): Promise<LiveMoved>;
-  /** A key let go, from now. */
-  release(voice: string, key: number | undefined): Promise<LiveMoved>;
+  /** A key pressed into a voice of the piece (cells' decision 129), from now, or from the context's second `at`: its key from C4, its velocity 0 to 1. */
+  press(voice: string, key: number | undefined, velocity: number, at?: number): Promise<LiveMoved>;
+  /** A key let go, from now, or from `at`. */
+  release(voice: string, key: number | undefined, at?: number): Promise<LiveMoved>;
   /** Late quanta so far: render quanta the worklet had to play as silence. */
   late(): Promise<number>;
   /** The piece's frame playing out of the worklet now, by the context's clock. */
@@ -167,14 +167,14 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
       tell({ type: 'universe:pages', pages });
       tell({ type: 'universe:sounds', sounds });
     },
-    async press(voice, key, velocity) {
+    async press(voice, key, velocity, at) {
       const asked = playing();
-      const m = await shell.press(voice, key, velocity);
+      const m = await shell.press(voice, key, velocity, at === undefined ? undefined : at - first / rate);
       return moved(asked, m.ok, m.frame ?? asked);
     },
-    async release(voice, key) {
+    async release(voice, key, at) {
       const asked = playing();
-      const m = await shell.release(voice, key);
+      const m = await shell.release(voice, key, at === undefined ? undefined : at - first / rate);
       return moved(asked, m.ok, m.frame);
     },
     late: async () => (await shell.stats()).late,

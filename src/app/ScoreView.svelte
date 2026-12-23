@@ -7,7 +7,9 @@
   import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Expand } from '@yggi/cell-ui/ui';
-  import { onDestroy, type Snippet } from 'svelte';
+  import { onDestroy, untrack, type Snippet } from 'svelte';
+  import type { StageValues } from '../core/format/play';
+  import { eventsOfVoicing } from '../core/perform/rig';
   import type { RollPick } from '@yggi/cell-ui/widgets';
   import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance, type ScorePart } from '../core';
   import { saveScore, savedInPlace } from './score-save';
@@ -37,6 +39,7 @@
     subject,
     mini = false,
     input,
+    onset,
   }: {
     bytes: Uint8Array;
     title?: string;
@@ -53,6 +56,8 @@
     mini?: boolean;
     /** What its parts' input cells hold, where the page chooses it (the score run through a processor). */
     input?: Snippet<[ScorePart]> | undefined;
+    /** Told the values its `subject` is set to on the stage, on the first part it is on, as they change. */
+    onset?: (values: StageValues | undefined) => void;
   } = $props();
 
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
@@ -70,6 +75,15 @@
   const tempo = $derived(perf?.tempo ?? 1);
   const swingAmount = $derived(perf?.swing ?? 0.5);
   const by = $derived(perf?.transpose ?? 0);
+  // (by what they say: a performance is written anew at each change of anything)
+  const setTo = $derived.by(() => {
+    const v = subject === undefined ? undefined : perf?.voicings.find((x) => eventsOfVoicing(x).includes(subject));
+    return JSON.stringify(v?.eventValues?.[eventsOfVoicing(v).indexOf(subject!)]);
+  });
+  $effect(() => {
+    const values = setTo === undefined ? undefined : (JSON.parse(setTo) as StageValues);
+    untrack(() => onset?.(values));
+  });
 
   // its notes coloured by part where it has several (cell-ui's decision 008, #235): a part's group its place among the
   // parts, as the performer lists them and draws their swatches; by pitch, or in the beam, as the pictures say otherwise

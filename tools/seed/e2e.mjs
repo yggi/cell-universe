@@ -224,8 +224,13 @@ try {
   await page.waitForURL(/#\/scores\/scores\/arpeggiator-over-chords/, { timeout: 10000 }).catch(() => fail.push(`the result not opened as a score: ${page.url()}`));
   await shot(page, '5-saved');
 
-  step('cells’ sequencer over the chords, run in cells’ worker, played on the FM piano');
+  step('cells’ sequencer over the chords, its steps from the bassline, played on the FM piano');
   await page.goto(`http://localhost:${port}/#/processors/processors/seed/sequencer`);
+  // (it brings no pattern of its own, decision 203: its steps from the seed's bassline)
+  await unfold(page.locator('section[aria-label="Perform"]'));
+  const steps = page.locator('.sequence').filter({ visible: true }).first();
+  await steps.waitFor({ timeout: 15000 }).catch(() => fail.push('the sequencer’s page draws no steps'));
+  await pickIn(steps.getByLabel(/steps from a score$/), 'Bassline');
   await page
     .locator('section.processor .roll')
     .first()
@@ -236,18 +241,20 @@ try {
     .textContent({ timeout: 500 })
     .catch(() => '');
   if (warned) fail.push(`the sequencer said: ${warned}`);
-  const inCells = await page
+  const count = page
     .locator('section.processor')
     .getByText(/\d+ notes/)
-    .first()
-    .textContent()
-    .catch(() => '');
-  if (!/\b(1[0-9]{2}|[4-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the sequencer gave few notes: ${inCells}`);
+    .first();
+  await count
+    .filter({ hasText: /\b(1[0-9]{2}|[2-9][0-9]) notes/ })
+    .waitFor({ timeout: 10000 })
+    .catch(() => {});
+  const inCells = await count.textContent().catch(() => '');
+  if (!/\b(1[0-9]{2}|[2-9][0-9]) notes/.test(inCells ?? '')) fail.push(`the sequencer gave few notes: ${inCells}`);
   await shot(page, '5b-sequencer');
   // a sequencer on a piano (#158): cells' sequencer over the chords, played live on the seed's FM piano
   {
     const perform = page.locator('section[aria-label="Perform"]');
-    await unfold(perform);
     await chooseIn(perform, voiceOf(perform, 0), 'FM piano');
     const before = await page.evaluate(() => window.__live);
     await perform.getByRole('button', { name: 'Play', exact: true }).click();
@@ -332,18 +339,6 @@ try {
       await page.keyboard.up(' ');
       if (loaded === null) fail.push(`${name}: a key held was not taken by the arpeggiator: ${await panel.locator('.warn').allTextContents()}`);
       else console.log(`  (${name} through the arpeggiator: the keys held heard ${Math.round(Number(loaded) * 1000)} ms after a key is struck)`);
-      // (through cells' Sequencer, its own piece, the keys held its &in: #272)
-      await keysPlay(panel, 'through Sequencer');
-      await key.focus();
-      await page.keyboard.down(' ');
-      const sequenced = await panel
-        .locator('[data-waited]')
-        .getAttribute('data-waited', { timeout: 20000 })
-        .catch(() => null);
-      await page.waitForTimeout(600);
-      await page.keyboard.up(' ');
-      if (sequenced === null) fail.push(`${name}: a key held was not taken by the sequence in cells: ${await panel.locator('.warn').allTextContents()}`);
-      else console.log(`  (${name} through cells’ Sequencer: the keys held heard ${Math.round(Number(sequenced) * 1000)} ms after a key is struck)`);
       await keysPlay(panel, 'note for note');
     }
   }
