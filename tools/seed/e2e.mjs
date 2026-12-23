@@ -2087,6 +2087,55 @@ try {
       .click({ timeout: 5000 })
       .catch(() => {});
   }
+
+  step('open changes kept as a layer (decision 201 step 5): a setup of them, loaded, the stage heard under it, its page left as saved');
+  {
+    const at = 'scores/seed/chords-am-f-c-g';
+    await page.goto(`http://localhost:${port}/#/scores/${at}`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const swing = perform
+      .getByRole('slider', { name: 'Swing' })
+      .or(perform.locator('label.slide', { hasText: 'Swing' }).getByRole('slider'))
+      .first();
+    await swing.fill('0.6');
+    const chip = page.locator('header.bar button.open-changes');
+    await chip.click();
+    const pane = page.getByRole('complementary', { name: 'Open changes pane' });
+    await pane
+      .locator(`[data-group="${at}#its stage"]`)
+      .waitFor({ timeout: 5000 })
+      .catch(() => fail.push('the chords’ swing is not open'));
+    await pane.getByRole('textbox', { name: 'The layer’s title' }).fill('Swung');
+    await pane.getByRole('button', { name: /as a layer$/ }).click();
+    await perform
+      .locator('[data-layered]')
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the chords’ stage does not say it is heard under the layer'));
+    if ((await swing.inputValue()) !== '0.6') fail.push(`under the layer the swing reads ${await swing.inputValue()}`);
+    if (await pane.locator(`[data-group="${at}#its stage"]`).count()) fail.push('the swing kept as a layer is still open');
+    await pane
+      .getByRole('button', { name: 'Close the open changes' })
+      .click()
+      .catch(() => {});
+    const kept = await page.evaluate(async (at) => {
+      const s = await import('/src/app/setups.svelte.ts');
+      const l = await import('/src/app/session.svelte.ts');
+      const p = l.session.library?.pages.get(at);
+      return { loaded: s.setups.loaded, changes: s.setups.layered(), swing: p?.meta?.swing };
+    }, at);
+    if (kept.loaded !== 'setups/swung' || !kept.changes.some((c) => c.page === at && c.path === 'swing' && c.value === 0.6))
+      fail.push(`the layer as loaded: ${JSON.stringify(kept)}`);
+    await page.evaluate(() => (location.hash = '#/setups/setups/swung'));
+    const block = page.locator('section[aria-label="What it changes"]');
+    await block
+      .locator('[data-layer-change]', { hasText: 'swing' })
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the layer’s page does not list its change'));
+    if (!(await block.getByRole('button', { name: /^Play .* under Swung$/ }).count())) fail.push('the layer’s page offers no Play of the chords under it');
+    const needs = await block.locator('[data-need]').allInnerTexts();
+    if (!needs.some((t) => /Circuit Tracks plugged in/.test(t))) fail.push(`what the chords under the layer need: ${needs.join(' | ') || 'nothing said'}`);
+    await shot(page, '17-layer');
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

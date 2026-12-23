@@ -84,3 +84,29 @@ export function valueWords(x: unknown): string {
   const named = plain(x) ? ITEM_NAMES.map((k) => x[k]).find((v) => typeof v === 'string') : undefined;
   return named ? valueWords(named) : '…';
 }
+
+/** A path as a layer writes it (decision 201): its keys and indices joined by `.`. */
+export const pathText = (path: ChangePath): string => path.join('.');
+
+/** A path as a layer wrote it, its indices numbers again. */
+export const pathOfText = (text: string): ChangePath => (text ? text.split('.').map((k) => (/^\d+$/.test(k) ? Number(k) : k)) : []);
+
+/** What a layer says of a page's part (its stage, its mix): its values at their paths over `data`, the rest as `data` has them. */
+export const overlaid = <T>(
+  data: T,
+  changes: readonly { readonly page: string; readonly of: string; readonly path: string; readonly value?: unknown }[],
+  page: string,
+  of: string,
+): T => {
+  const mine = changes.filter((c) => c.page === page && c.of === of);
+  return mine.length
+    ? apply(
+        data,
+        mine.map((c) => ({ page, path: pathOfText(c.path), was: undefined, now: c.value })),
+      )
+    : data;
+};
+
+/** What `data` holds at a path; absent where any step of it is. */
+export const valueAt = (data: unknown, path: ChangePath): unknown =>
+  path.reduce<unknown>((d, k) => (d !== null && typeof d === 'object' ? (d as Record<string | number, unknown>)[k] : undefined), data);

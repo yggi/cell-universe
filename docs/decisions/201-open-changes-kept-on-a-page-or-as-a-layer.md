@@ -1,6 +1,6 @@
 # 201 · Open changes, kept on a page or as a layer
 
-**Date:** 2026-12-23 · **Status:** accepted, steps 1 to 4 built (the owner, 2026-12-23: one element for changes, "a flexible, reusable 'page-changed' mechanism with UI components", "one global 'ephemeral changes' list", kept "as a (setup) layer" like "cherry-picking changes for a git commit"; the proposal's questions answered, "format change accepted, go ahead") · Builds on [168](168-setups-in-layers-with-absences-and-ranges.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
+**Date:** 2026-12-23 · **Status:** accepted, steps 1 to 5 built (the owner, 2026-12-23: one element for changes, "a flexible, reusable 'page-changed' mechanism with UI components", "one global 'ephemeral changes' list", kept "as a (setup) layer" like "cherry-picking changes for a git commit"; the proposal's questions answered, "format change accepted, go ahead") · Builds on [168](168-setups-in-layers-with-absences-and-ranges.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
 
 ## Context
 
@@ -31,4 +31,7 @@ The shape: [engine.png](201/engine.png).
 
 - `unsaved.svelte.ts` is gone: the tree reads the drafts.
 - A draft holds plain data: a page's changes are what its frontmatter would say.
-- Built: step 1 (drafts, `core/changes`, every page's bar fed from them); step 2 (`OpenChanges` in `src/ui/changes/`, opened from the bar's count, `OpenChangesPane.svelte`; drafts, a step edit, a cells text and a mix kept in this browser till kept or reverted, a closed page's listed to be opened); step 3 (the tree's ▶ on a score plays it as saved, under its stage's Play as saved key, `hearing.svelte.ts`); step 4 (the current setup's stage, `ComputerStage.svelte`, joins what plays now, `stage-now.svelte.ts` and core `stageNowOf`; a score plays on once its page is closed; two trees on one device meet on its node). Steps 5 and 6 follow.
+- Built: step 1 (drafts, `core/changes`, every page's bar fed from them); step 2 (`OpenChanges` in `src/ui/changes/`, opened from the bar's count, `OpenChangesPane.svelte`; drafts, a step edit, a cells text and a mix kept in this browser till kept or reverted, a closed page's listed to be opened); step 3 (the tree's ▶ on a score plays it as saved, under its stage's Play as saved key, `hearing.svelte.ts`); step 4 (the current setup's stage, `ComputerStage.svelte`, joins what plays now, `stage-now.svelte.ts` and core `stageNowOf`; a score plays on once its page is closed; two trees on one device meet on its node); step 5 (format 14's `changes:` and `stage:`, read, folded by key and written by `src/core/setups/`; `overlaid` in `src/core/changes/` reads a layer's values over a page's stage or mix while its setup is loaded; Keep as a layer in the open changes saves a setup on the one loaded and loads it, `setups.keepLayer`; a stage under it says so, each conflict with Take the page's, `setups.takePage`; a setup's Overview lists what it changes, each armed play with Play under it and its needs, core `needsOf`, `SetupLayer.svelte`).
+- A layer keeps a play's stage and a mix alone: notes, steps and a cells text are kept on their pages.
+- What a play needs is read from its stage as it was last opened in this browser: a play never opened here says to open it once.
+- Step 6 follows yggi/cells#1286.

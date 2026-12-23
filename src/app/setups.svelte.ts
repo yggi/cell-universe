@@ -59,6 +59,7 @@ import {
   type SetupPage,
   type SetupAbsence,
   type SetupRange,
+  type SetupChange,
   type Wire,
   type WireCheck,
 } from '../core';
@@ -86,7 +87,8 @@ export interface PatchChange {
   readonly clock?: SetupClock;
 }
 
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'> &
+  Partial<Pick<SetupPage, 'base' | 'changes' | 'stage'>>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -332,6 +334,45 @@ class Setups {
   setAbsent(page: SetupPage, absent: readonly SetupAbsence[], say: string) {
     const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, absent }).absent;
     return editPage('Changing what must be absent…', page, (t) => withKey(t, 'absent', yaml), say);
+  }
+
+  /** The loaded setup's changes to other pages, its layers folded (decision 201): read over those pages while it is loaded. */
+  layered(): readonly SetupChange[] {
+    const p = this.loadedPage();
+    return p ? (this.folded(p).setup.changes ?? []) : [];
+  }
+
+  /** The plays the loaded setup arms, its layers folded (decision 201). */
+  armed(): readonly string[] {
+    const p = this.loadedPage();
+    return p ? (this.folded(p).setup.stage ?? []) : [];
+  }
+
+  /**
+   * Open changes kept as a layer (decision 201): a setup of their changes and the plays they stand on, on the setup
+   * loaded now where there is one, saved and loaded; the pages they change stay as saved.
+   */
+  async keepLayer(title: string, changes: readonly SetupChange[], stage: readonly string[]): Promise<string | undefined> {
+    const base = this.loadedPage()?.name;
+    const name = await this.save(title, { devices: [], routes: [], ...(base ? { base } : {}), changes, stage });
+    if (name) this.setLoaded(name);
+    return name;
+  }
+
+  /** A setup's changes to other pages set, with an Undo (decision 201). */
+  setChanges(page: SetupPage, changes: readonly SetupChange[], say: string) {
+    const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, changes }).changes;
+    return editPage('Changing what it changes…', page, (t) => withKey(t, 'changes', yaml), say);
+  }
+
+  /** A layer's change let go of where the page says otherwise now ("Take the page's", decision 201): taken out of the layer that says it. */
+  takePage(change: SetupChange) {
+    const top = this.loadedPage();
+    if (!top) return;
+    const key = SETUP_KEYS.changes(change);
+    const at = this.#setupOf(this.from(top, 'changes', key) ?? top.name) ?? top;
+    const left = (at.changes ?? []).filter((c) => SETUP_KEYS.changes(c) !== key);
+    return this.setChanges(at, left, `${at.title} leaves ${change.path} as its page says.`);
   }
 
   /** A setup's ranges set, with an Undo (decision 168, #234). */

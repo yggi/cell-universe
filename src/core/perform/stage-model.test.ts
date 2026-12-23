@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liveStageOf, stageLines, stageNowOf, type StageKnows } from './stage-model';
+import { liveStageOf, needsOf, stageLines, stageNowOf, type StageKnows } from './stage-model';
 import { stageGraphOf } from './stage-graph';
 import type { PlayPart } from '../format/play';
 
@@ -80,5 +80,20 @@ describe('the current setup’s stage (decision 201)', () => {
     const device = graph.nodes.filter((n) => n.kind === 'device');
     expect(device).toHaveLength(1);
     expect(graph.wires.filter((w) => w.to === device[0]!.id).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('what a kept stage needs (decision 201)', () => {
+  it('reads each device plugged in, and its sound back where its part has audio processors here', () => {
+    const ct = { title: 'Circuit Tracks Synth 1', device: 'devices/ct', deviceTitle: 'Circuit Tracks', heard: false };
+    const needs = needsOf([
+      { voices: [{ ...ct, verdict: 'warn' as const }], audio: [{ name: 'p/echo', title: 'Tape echo' }] },
+      { voices: [{ ...ct, back: 'back on the Scarlett' }], audio: [] },
+      { voices: [{ title: 'Pad', heard: true, page: 'instruments/pad' }], audio: [] },
+    ]);
+    expect(needs).toEqual([
+      { device: 'devices/ct', title: 'Circuit Tracks', says: 'Circuit Tracks plugged in', met: false },
+      { device: 'devices/ct', title: 'Circuit Tracks', says: 'the sound of Circuit Tracks back into this computer, for its part’s processors of audio', met: false },
+    ]);
   });
 });

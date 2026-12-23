@@ -4,7 +4,11 @@
 // unsaved.svelte.ts was (decision 185 step 8).
 
 import { untrack } from 'svelte';
-import { apply, changeId, diff, unapply, valueWords, type Change } from '../core/changes';
+import { apply, changeId, diff, pathText, unapply, valueWords, type Change } from '../core/changes';
+import type { SetupChange } from '../core';
+
+/** What of a page a layer keeps (decision 201): a play's stage, a mix. */
+export const LAYERED: ReadonlySet<string> = new Set(['its stage', 'its mix']);
 
 /** A page's draft: what it saved, what it holds now, and how to change either. */
 export interface Draft {
@@ -161,6 +165,34 @@ class Drafts {
       n += picked.length;
     }
     return n;
+  }
+
+  /**
+   * The picked changes as a layer would keep them (decision 201): a play's stage and a mix alone, each by its page, what
+   * of it and its path, with what it was under it; and the plays they stand on.
+   */
+  layerOf(ids: ReadonlySet<string>): { readonly changes: SetupChange[]; readonly stage: string[] } {
+    const changes: SetupChange[] = [];
+    const stage = new Set<string>();
+    for (const x of this.all) {
+      if (!LAYERED.has(x.kind)) continue;
+      for (const c of x.changes.filter((c) => ids.has(c.id))) {
+        changes.push({ page: x.page, of: x.kind, path: pathText(c.path), ...(c.now !== undefined ? { value: c.now } : {}), ...(c.was !== undefined ? { was: c.was } : {}) });
+        if (x.kind === 'its stage') stage.add(x.page);
+      }
+    }
+    return { changes, stage: [...stage] };
+  }
+
+  /** The picked changes let go of where their page is closed (kept as a layer: an open page's are heard under it at once). */
+  forget(ids: ReadonlySet<string>): void {
+    const next: Record<string, ClosedDraft> = {};
+    for (const [key, d] of Object.entries(this.closed)) {
+      const left = d.changes.filter((c) => !ids.has(c.id));
+      if (left.length) next[key] = { ...d, changes: left };
+    }
+    this.closed = next;
+    this.#keep();
   }
 
   /** A page's own state for a draft, held in this browser beside what it was made of (`of`), to be taken up as it opens again. */

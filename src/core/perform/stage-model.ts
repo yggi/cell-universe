@@ -177,3 +177,30 @@ export function stageNowOf(live: StageGraphIn, playing: StagePlaying | undefined
     }
   return { input, lines: [...stageLines(input), ...shared] };
 }
+
+/** What a kept stage needs of a setup (decision 201): a device plugged in, a device's sound back into this computer; read from its stage, never written. */
+export interface StageNeed {
+  readonly device: string;
+  readonly title: string;
+  /** What it needs, in words. */
+  readonly says: string;
+  readonly met: boolean;
+}
+
+/**
+ * A stage's needs, from its parts as its graph takes them: each device a voice plays on, plugged in; each device whose
+ * part's audio goes through this computer's processors, its sound back here by a route of the setup.
+ */
+export function needsOf(parts: readonly Pick<GraphPart, 'voices' | 'audio'>[]): StageNeed[] {
+  const out = new Map<string, StageNeed>();
+  for (const p of parts)
+    for (const v of p.voices) {
+      if (!v.device) continue;
+      const title = v.deviceTitle ?? v.device;
+      const plugged = `${v.device}#here`;
+      if (!out.has(plugged)) out.set(plugged, { device: v.device, title, says: `${title} plugged in`, met: v.verdict !== 'warn' });
+      if (p.audio.length && !v.heard && !out.has(`${v.device}#back`))
+        out.set(`${v.device}#back`, { device: v.device, title, says: `the sound of ${title} back into this computer, for its part’s processors of audio`, met: !!v.back });
+    }
+  return [...out.values()];
+}
