@@ -73,7 +73,7 @@
     if (!online || !name || !watch) return;
     return untrack(() => watch(page, () => parts));
   });
-  const graph = $derived(stage && stageGraphOf(stage));
+  const graph = $derived(stage && stageGraphOf(stage, (at) => at.chain === 'events' && at.part !== undefined && !!knows.processors?.[at.part]?.inside));
   let open = $state<string>();
 
   const set = (id: string, value: number | string | boolean) => {
