@@ -1,5 +1,5 @@
 // What a play's processors of events hold, on their nodes of its graph (cell-universe#442), run by hand, not by verify:
-// it needs Chromium and takes about 80 s. The seed's band as it plays: an arpeggiator on its chords says the notes held,
+// it needs Chromium and takes about 110 s. The seed's band as it plays: an arpeggiator on its chords says the notes held,
 // a processor of chords on its lead the chord it gives, a sequencer on its bass its steps and the one heard; an
 // arpeggiator on every part says each part's on its row; the keys by hand are said over the score's.
 // SHOTS=<dir> keeps pictures.
@@ -111,8 +111,6 @@ try {
   await pickIn(perform.getByLabel('Channel 3: through a processor'), 'Arpeggiator');
   await perform.getByRole('button', { name: 'Graph', exact: true }).click();
   await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
-  // (what it plays is loaded anew by the change: stopped once that is done)
-  await page.waitForTimeout(3000);
   await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   const key = perform.getByRole('group', { name: 'Channel 3’s keys' }).getByRole('button', { name: 'C4', exact: true });
   await key.scrollIntoViewIfNeeded();
@@ -124,6 +122,25 @@ try {
     .catch(async () => fail.push(`C4 held by hand: ${await node('Arpeggiator').innerText()}`));
   await shot(page, 'inside-hand');
   await page.mouse.up();
+
+  step('stopped while a change is still being loaded: nothing said to fail (#455)');
+  for (const after of [220, 300, 450, 700]) {
+    await play();
+    await node('Arpeggiator')
+      .locator('[data-holds]')
+      .getByText(/[A-G]\S*\d/)
+      .first()
+      .waitFor({ timeout: 45000 });
+    await node('Arpeggiator').getByRole('button', { name: 'Take Arpeggiator off' }).click();
+    await page.waitForTimeout(after);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.waitForTimeout(500);
+    if (await page.getByText('the shell was closed').count()) fail.push(`stopped ${after} ms after a change: the shell was closed`);
+    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+    await pickIn(perform.getByLabel('Channel 3: through a processor'), 'Arpeggiator');
+    await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+    await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
+  }
 } catch (e) {
   fail.push(e.stack ?? String(e));
 } finally {

@@ -162,6 +162,7 @@ export class Hands {
             open.order.map((n) => open.velocities.get(n) ?? 100),
           ),
         );
+        if (this.#open !== open) return;
         if (!m.ok) this.problem = 'The arpeggiator didn’t take the keys held: cells refused them.';
         else this.waited = m.wait;
         return;
@@ -169,6 +170,7 @@ export class Hands {
       const press = handsPress(open.hands, note, velocity);
       if (!press) return;
       const m = await piece.press(press.voice, press.key, press.velocity);
+      if (this.#open !== open) return;
       if (!m.ok) this.problem = `${note} wasn’t pressed: cells refused it.`;
       else this.waited = m.wait;
     } catch (e) {
