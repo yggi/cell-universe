@@ -15,6 +15,7 @@ import {
   sendPiece,
   valuesMessages,
   type DevicePage,
+  type Link,
   type PieceKnob,
   type PiecePlaying,
 } from '../../../core';
@@ -142,7 +143,8 @@ class ChannelCells {
       return { slot, hash, name, text: '', problem: e instanceof Error ? e.message : String(e) };
     }
   }
-  #runs(page: { readonly name: string }): boolean {
+  /** Whether anything of it plays by a clock now. */
+  runs(page: { readonly name: string }): boolean {
     return [...this.#clocks.keys()].some((k) => k.startsWith(`${page.name}\n`));
   }
   #still(page: { readonly name: string }): void {
@@ -159,7 +161,7 @@ class ChannelCells {
   watch(page: DevicePage, channels: () => readonly number[]): () => void {
     let live = true;
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const frames = setInterval(() => this.#runs(page) && !document.hidden && (this.#now = performance.now()), FRAME_MS);
+    const frames = setInterval(() => this.runs(page) && !document.hidden && (this.#now = performance.now()), FRAME_MS);
     void slots.read(page);
     void (async () => {
       let looked = -Infinity;
@@ -182,7 +184,7 @@ class ChannelCells {
             const plays = !all.length ? 'none' : await devices.withLink(now, (link) => piecePlaying(link, 1000, next));
             if (typeof plays !== 'string') this.#clock(now, next, plays);
           }
-          await pause(this.#runs(page) ? CLOCK_MS : LOOK_MS / 3);
+          await pause(this.runs(page) ? CLOCK_MS : LOOK_MS / 3);
         } catch {
           // (busy with something else, or gone: looked at again)
           await pause(1000);
@@ -230,6 +232,16 @@ class ChannelCells {
     }
   }
 
+  #turns = new Map<string, Promise<unknown>>();
+  #inTurn<T>(page: DevicePage, run: (link: Link) => Promise<T>): Promise<T | string> {
+    const mine = (this.#turns.get(page.name) ?? Promise.resolve()).then(() => devices.withLink(page, run));
+    this.#turns.set(
+      page.name,
+      mine.catch(() => {}),
+    );
+    return mine;
+  }
+
   async #send(page: DevicePage, channel: number): Promise<void> {
     const k = key(page, channel);
     const p = this.#processors.get(k);
@@ -253,7 +265,8 @@ class ChannelCells {
     if (text === p.text) return;
     const name = p.name || 'Sequencer';
     const slot = to.channel + channel;
-    const got = await devices.withLink(page, async (link) => {
+    // (one piece at a time: the device takes no second while one is on its way)
+    const got = await this.#inTurn(page, async (link) => {
       // what the slot holds from before this visit kept in the library first (decision 004)
       if (!this.#kept.has(k)) {
         const there = await pieceAt(link, slot);
@@ -286,7 +299,7 @@ class ChannelCells {
       const now = devices.pages().find((p) => p.name === page.name);
       const to = now && takesOf(now)?.processors;
       if (!now || !to) throw new Error(`${page.title} is no longer here.`);
-      const why = await devices.withLink(now, async (link) => ({ why: await sendPiece(link, to.channel + channel, { name, code: encodeCore(was) }) }));
+      const why = await this.#inTurn(now, async (link) => ({ why: await sendPiece(link, to.channel + channel, { name, code: encodeCore(was) }) }));
       const problem = typeof why === 'string' ? why : why.why;
       if (problem) throw new Error(`Not undone: ${problem}.`);
       const choice = this.#choice(now, channel);

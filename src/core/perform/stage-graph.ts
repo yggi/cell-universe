@@ -42,6 +42,14 @@ export interface GraphVoice extends Ready {
   readonly back?: string;
 }
 
+/** What plays a part beside where its notes come from (decision 202): a controller, by its page, or this computer's keys. One that plays several parts is one node. */
+export interface GraphInput extends Ready {
+  readonly id: string;
+  readonly title: string;
+  readonly sub?: string;
+  readonly page?: string;
+}
+
 /** A part as the graph takes it: a score's, a live one or an audio one. */
 export interface GraphPart {
   readonly id: string;
@@ -50,6 +58,8 @@ export interface GraphPart {
   /** Where its notes or its sound come from: a part of the score (a row on the score's node, through the play's own events), a live source, a recording or an input. */
   readonly from:
     { readonly kind: 'score'; readonly note?: string } | ({ readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string } & Ready);
+  /** The controllers played into it beside that, each into its own events, past the score's split and the play's events. */
+  readonly inputs?: readonly GraphInput[];
   readonly events: readonly GraphStage[];
   readonly voices: readonly GraphVoice[];
   /** Whether its notes are split over its voices, each a part of them (decision 193 step 5), not copied to each. */
@@ -351,13 +361,45 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     last.set(p.id, { id });
   }
 
+  // the controllers: a node each, however many parts it plays, by the first of them where the column has room
+  const played = new Map<string, { input: GraphInput; parts: GraphPart[] }>();
+  for (const { p, voices } of chains)
+    for (const input of voices.length ? (p.inputs ?? []) : []) {
+      const had = played.get(input.id);
+      if (had) had.parts.push(p);
+      else played.set(input.id, { input, parts: [p] });
+    }
+  for (const { input, parts } of played.values()) {
+    const { id, title, sub, page } = input;
+    const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
+    let at = one(parts[0]!.id);
+    for (const n of nodes.filter((n) => n.x === xSource).sort((a, b) => a.y - b.y))
+      if (at < n.y + nodeHigh(n) + gap && n.y < at + GRAPH_NODE_HIGH + gap) at = n.y + nodeHigh(n) + gap;
+    nodes.push({
+      id: `input-${id}`,
+      kind: 'source',
+      x: xSource,
+      y: at,
+      title,
+      sub: sub ?? 'played live',
+      ...(parts.length === 1 ? { colour: parts[0]!.colour, part: parts[0]!.id } : {}),
+      ...(page ? { page } : {}),
+      ...readyOf(input),
+    });
+  }
+
   // each part's events, in turn
+  /** A part's controllers wired into where its own notes first go: its first processor, or each of its instruments. */
+  const wireInputs = (p: GraphPart, to: { id: string; row?: number }) => {
+    for (const x of p.inputs ?? []) wire({ id: `input-${x.id}` }, to, p, 'events');
+  };
   for (const { p, events, voices } of chains) {
     if (!voices.length && p.from.kind !== 'audio') continue;
     events.forEach(({ stage: s, at }, k) => {
       const id = `events-${p.id}-${k}`;
       nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
       wire(last.get(p.id)!, { id }, p, 'events', at);
+      if (!k && voices.length) wireInputs(p, { id });
       last.set(p.id, { id });
     });
   }
@@ -406,6 +448,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
         });
       }
       wire(last.get(p.id)!, to, p, 'events', { chain: 'events', part: p.id, index: events.length });
+      if (!events.length) wireInputs(p, to);
       // (a device's node sends nothing on: what it plays is heard from it)
       if (v.heard && !v.device) ends.push(to);
     });

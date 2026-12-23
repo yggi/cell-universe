@@ -10,7 +10,8 @@ import { isHost } from '../format/library';
 import type { Route } from '../format/library';
 import type { PlayChain, PlayMix, PlayPart } from '../format/play';
 import type { ReadyLine } from './readiness';
-import type { GraphPart, GraphStage, GraphVoice, Ready, StageGraphIn } from './stage-graph';
+import { liveColumnsOf } from './live-parts';
+import type { GraphInput, GraphPart, GraphStage, GraphVoice, Ready, StageGraphIn } from './stage-graph';
 
 /** What the stage is told of the world: each page's title and kind where the library has it, and which devices are here. */
 export interface StageKnows {
@@ -79,6 +80,12 @@ function audioFrom(a: NonNullable<PlayPart['audio']>, k: StageKnows): { title: s
   return { title: a.after, sub: 'after its chain' };
 }
 
+/** A controller as an input on the graph, judged: this computer's keys, or a device by its page. */
+export function inputOfPage(from: string, k: StageKnows): GraphInput {
+  const v = pageVerdict(from, k);
+  return { id: from, title: isHost(from) ? 'This computer’s keys' : v.words, ...(isHost(from) ? {} : { page: from }), ...ready(v) };
+}
+
 /** A part's name in the mix: its own, else its source's title, else its `track:channel`. */
 export const liveNameOf = (p: PlayPart, k: StageKnows): string => p.name ?? (p.from ? (isHost(p.from) ? 'computer' : (k.title(p.from) ?? p.from)) : (p.part ?? 'a part'));
 
@@ -94,8 +101,11 @@ export function liveStageOf(
   opts: { readonly first?: number; readonly mixed?: boolean; readonly output?: string; readonly routes?: readonly Route[] } = {},
 ): StageGraphIn {
   const out: GraphPart[] = [];
+  const columns = liveColumnsOf(parts);
+  const further = new Set(columns.flatMap((c) => c.more));
   for (const p of parts) {
-    if (!p.chain) continue;
+    if (!p.chain || further.has(p)) continue;
+    const more = columns.find((c) => c.part === p)?.more ?? [];
     const name = liveNameOf(p, k);
     const s = mix?.strips.find((x) => x.part === name);
     const from = p.from !== undefined ? pageVerdict(p.from, k) : undefined;
@@ -113,6 +123,7 @@ export function liveStageOf(
             ...(from ? ready(from) : {}),
             ...(p.from && !isHost(p.from) ? { page: p.from } : {}),
           },
+      ...(more.length ? { inputs: more.map((x) => inputOfPage(x.from!, k)) } : {}),
       events: p.chain.events.map((e) => stageOfPage(e, k)),
       voices: voicesOfChain(p.chain, k, opts.routes ?? []),
       audio: p.chain.audio.map((a) => stageOfPage(a, k)),
@@ -129,6 +140,7 @@ export function stageLines(g: StageGraphIn): ReadyLine[] {
     ...g.every.flatMap((s) => line('Every part', s)),
     ...g.parts.flatMap((p) => [
       ...(p.from.kind === 'score' ? [] : line(p.label, p.from)),
+      ...(p.inputs ?? []).flatMap((x) => line(p.label, x)),
       ...p.events.flatMap((s) => line(p.label, s)),
       ...p.voices.flatMap((v) => line(p.label, v)),
       ...p.audio.flatMap((s) => line(p.label, s)),

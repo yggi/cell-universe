@@ -5,7 +5,7 @@
 // - `window.__sent`: every message the app sent, its bytes; `window.__fakes.log`: each with the port's name and the time it
 //   was to go out, `{ to, bytes, at }`.
 // - `window.__fakes.operate(driver, op)`: a hand on the device (a control moved, a track chosen), sent as it sends it.
-// - `window.__fakes.emit(driver, bytes)`: what the device sends that its model doesn't (its sequencer's notes, its clock).
+// - `window.__fakes.emit(driver, bytes)`: what the device sends that its model doesn't (its sequencer's notes, its clock), on the port it is spoken to by, or `port`.
 // - `window.__fakes.state(driver)`, `window.__fakes.sounding(driver)`: what it holds, and its outputs sounding;
 //   `window.__fakes.voices(driver)`: its voices, each part's keys, engine and patch (its bytes an array), decision 155.
 // An interface (`{ driver: 'soundcard', options: { label }, hears: [{ from, jacks? }], tone? }`) is listed by its model's
@@ -77,9 +77,9 @@ export function fakeDevices(devices) {
       deliver(driver, of(driver).operate(op, now()));
       listen();
     },
-    emit: (driver, bytes) => {
+    emit: (driver, bytes, port) => {
       const m = of(driver);
-      deliver(driver, [{ port: m.ports.find((p) => p.spoken).id, bytes }]);
+      deliver(driver, [{ port: port ?? m.ports.find((p) => p.spoken).id, bytes }]);
     },
     state: (driver) => of(driver).state,
     sounding: (driver) => of(driver).sounding(),

@@ -10,7 +10,7 @@ import { audioPartsOf } from '../perform/audio-parts';
 import { mixEffectsOf } from '../perform/mix-effects';
 import { mixGroupsOf } from '../perform/mix-groups';
 import { EFFECTS_MOST, STAGE_MOST } from '../format/play';
-import { livePartsOf } from '../perform/live-parts';
+import { liveInputsOf, livePartsOf, partInputsOf } from '../perform/live-parts';
 import { eventsOfPart } from '../perform/rig';
 import { CANDIDATE_KINDS, type Candidate, type CandidateKind } from './candidates';
 
@@ -65,17 +65,22 @@ export function partWords(part: ScorePart): string[] {
   return [...new Set([...role, ...own])];
 }
 
+/** A part of the score as an input of a live part (decision 202): its candidate's id. */
+export const scoreInputId = (part: string): string => `part:${part}`;
+export const partOfInput = (id: string): string | undefined => (id.startsWith('part:') ? id.slice(5) : undefined);
+
 /** A play's processors on one chain at most this many (as `slotsFor`). */
 const CHAIN_MOST = 8;
 
 /**
  * Every slot of a play, in the play's order: each part's voice, every part's events, each part's events (a drum part's
- * only what splits and joins notes) and its sound, a live part's events, an audio part's sound, the master, a score laid over, an event part, an audio part, its output. `tags` gives a part's own tags where its score says them.
+ * only what splits and joins notes) and its sound, a live part's events, an audio part's sound, the master, a score laid over, each part's inputs (decision 202), an event part, an audio part, its output. `tags` gives a part's own tags where its score says them.
  */
 export function playScope(p: Performance, parts: readonly ScorePart[], tags: Readonly<Record<string, readonly string[]>> = {}): Scope {
   const voiced = parts.filter((x) => p.voicings.some((v) => v.part === x.id));
   const about = (x: ScorePart) => ({ words: partWords(x), drums: x.drums, ...(tags[x.id]?.length ? { tags: tags[x.id]! } : {}) });
   const full = (on: readonly string[]) => on.length >= CHAIN_MOST;
+  const scored = parts.map((x) => scoreInputId(x.id));
   const slots: ScopeSlot[] = [
     ...voiced.map((x) => ({
       id: `voice:${x.id}`,
@@ -113,7 +118,19 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
     ...(mixEffectsOf(p).length < EFFECTS_MOST ? [{ id: 'effect', label: 'A shared effect', kinds: ['audio'] as const, words: ['echo', 'reverb', 'delay'] }] : []),
     ...(full(p.mix?.main ?? []) ? [] : [{ id: 'audio:main', label: 'Master › Audio', kinds: ['audio'] as const, has: p.mix?.main ?? [] }]),
     { id: 'over', label: 'A score laid over', kinds: ['score'] },
-    { id: 'event-part', label: 'An event part', kinds: ['input'] },
+    ...voiced.map((x) => ({
+      id: `input:${x.id}`,
+      label: `${x.label} › Input`,
+      kinds: ['input'] as const,
+      has: [...scored, ...partInputsOf(p, x.id).map((i) => i.from)],
+    })),
+    ...livePartsOf(p).map((x) => ({
+      id: `input-of:${x.name}`,
+      label: `${x.name} › Input`,
+      kinds: ['input'] as const,
+      has: liveInputsOf(p, x.name!).map((i) => i.from),
+    })),
+    { id: 'event-part', label: 'An event part', kinds: ['input'], has: scored },
     { id: 'audio-part', label: 'An audio part', kinds: ['recording'] },
     { id: 'output', label: 'Its output', kinds: ['output'], has: p.outputs ?? [] },
   ];

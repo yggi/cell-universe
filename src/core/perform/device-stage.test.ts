@@ -103,6 +103,24 @@ describe('a device’s inside as a stage (decision 196)', () => {
     expect(voices(CIRCUIT_TRACKS_DRIVER, knows())['MIDI 1']).toMatchObject({ title: 'Nothing patched' });
   });
 
+  it('draws the controllers a setup plays into it, each on its channel’s part (decision 202)', () => {
+    const s = deviceStageOf(
+      CIRCUIT_TRACKS_DRIVER,
+      knows({
+        controllers: [
+          { from: 'devices/protocell', channel: 2 },
+          { from: 'computer', channel: 10 },
+        ],
+      }),
+    )!;
+    expect(s.parts.map((p) => p.inputs!.map((x) => x.title))).toEqual([[], ['PROTOCELL'], [], [], ['This computer’s keys']]);
+    expect(
+      stageGraphOf(s)
+        .wires.filter((w) => w.from === 'input-devices/protocell')
+        .map((w) => w.part),
+    ).toEqual([s.parts[1]!.id]);
+  });
+
   it('draws protocell’s channels that have an instrument of their own, as it ships and as read', () => {
     const shipped = deviceStageOf(PROTOCELL, knows())!;
     expect(shipped.parts.map((p) => [p.label, p.voices[0]!.title, p.voices[0]!.sub])).toEqual([

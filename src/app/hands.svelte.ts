@@ -40,7 +40,7 @@ interface Open {
   velocities: Map<number, number>;
 }
 
-class Hands {
+export class Hands {
   problem = $state('');
   /** The keys held now on the page whose shell is open, as MIDI notes. */
   held = $state.raw<ReadonlySet<number>>(new Set());
