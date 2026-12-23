@@ -27,5 +27,7 @@ export interface ChangesGroup {
   readonly open: boolean;
   /** Its page keeps its changes in place; else only as a page of its own, on its page. */
   readonly keeps: boolean;
+  /** Listed alone: kept and reverted on its page, never from the list (what a device holds, edited live). */
+  readonly listed?: boolean | undefined;
   readonly changes: readonly OpenChange[];
 }

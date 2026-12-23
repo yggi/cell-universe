@@ -11,7 +11,9 @@
   let { open = $bindable(false) }: { open?: boolean } = $props();
   let picked = $state(new Set<string>());
 
-  const groups = $derived(drafts.all.map((x) => ({ key: x.key, title: x.title, kind: x.kind, open: !!x.draft, keeps: !!x.draft?.write, changes: x.changes })));
+  const groups = $derived(
+    drafts.all.map((x) => ({ key: x.key, title: x.title, kind: x.kind, open: !!x.draft, keeps: !!x.draft?.write, listed: !!x.draft && !x.draft.set, changes: x.changes })),
+  );
   // (what was open as it opened is picked: the list is for keeping)
   let seen = false;
   $effect(() => {

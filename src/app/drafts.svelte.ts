@@ -26,8 +26,8 @@ export interface Draft {
   readonly detail?: (c: Change) => string;
   /** Whether a change waits for its transport to start again. */
   readonly waits?: (c: Change) => boolean;
-  /** What it holds now set to this (some changes reverted). */
-  readonly set: (now: unknown) => void;
+  /** What it holds now set to this (some changes reverted); absent where it is listed alone, kept and reverted on its page (what a device holds, edited live). */
+  readonly set?: (now: unknown) => void;
   /** Plays it again, from its next bar, where a change waits for its transport. */
   readonly restart?: () => void;
   /** This written as what it saved (some changes kept on its page); absent where it keeps only as a page of its own. */
@@ -159,6 +159,7 @@ class Drafts {
   revert(ids: ReadonlySet<string>): number {
     let n = 0;
     for (const [key, d] of Object.entries(this.of)) {
+      if (!d.set) continue;
       const picked = this.changesOf(key).filter((c) => ids.has(c.id));
       if (!picked.length) continue;
       d.set(unapply(d.now, picked));

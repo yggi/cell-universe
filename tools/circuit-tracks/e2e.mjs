@@ -201,6 +201,17 @@ try {
     .first()
     .waitFor({ timeout: 2000 })
     .catch(() => fail.push('the synth not marked edited'));
+  // (listed with every page's open changes, kept and reverted here alone: the list sends nothing to the device, #466)
+  const listed = await page.evaluate(async () => {
+    const { drafts } = await import('/src/app/drafts.svelte.ts');
+    const x = drafts.all.find((d) => d.key.endsWith('#synth 2'));
+    if (!x) return 'not listed';
+    const sent = window.__sent.length;
+    drafts.revert(new Set(x.changes.map((c) => c.id)));
+    await new Promise((r) => setTimeout(r, 300));
+    return x.draft?.set ? 'revertable from the list' : window.__sent.length !== sent ? 'the list sent to the device' : `${x.changes.length} listed`;
+  });
+  if (!/^\d+ listed$/.test(listed) || listed.startsWith('0')) fail.push(`Synth 2's edit in the open changes: ${listed}`);
   await page.setViewportSize({ width: 1440, height: 3000 });
   await page.waitForTimeout(300);
   await shot(page, '7-edited');

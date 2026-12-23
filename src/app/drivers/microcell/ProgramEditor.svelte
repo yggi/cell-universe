@@ -7,7 +7,8 @@
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { PanelView } from '@yggi/webmidi/ui/panels';
   import { untrack } from 'svelte';
-  import { programControls, programPanel, type DevicePage } from '../../../core';
+  import { presetOfState, programControls, programPanel, type DevicePage } from '../../../core';
+  import { drafts } from '../../drafts.svelte';
   import { devices } from '../../devices.svelte';
   import { notify } from '../../notify.svelte';
   import PickList from '../../PickList.svelte';
@@ -33,6 +34,34 @@
     void states.of(page);
     return engine ? knownOn(page, [engine.id]) : 0;
   });
+  /** An engine's values as known now: what it was read holding, and every change sent since. */
+  const valuesNow = (id: string) => presetOfState(states.of(page), parametersOf(page), [id]);
+  /** What it held as it was last read, loaded or kept, by engine: what its edits are listed against. */
+  let base = $state.raw<Readonly<Record<string, Record<string, number>>>>({});
+  const settle = () => {
+    if (engine) base = { ...base, [engine.id]: valuesNow(engine.id) };
+  };
+  // its edits since, listed with every page's open changes (decision 201): kept as a preset or reverted here alone, since
+  // the list sends nothing to a device (the owner's choice, #466)
+  $effect(() => {
+    void states.of(page);
+    const p = page;
+    const e = engine;
+    if (!e) return;
+    const at = `${p.name}#${e.id} program`;
+    const saved = base[e.id];
+    const now = valuesNow(e.id);
+    if (!saved || JSON.stringify(saved) === JSON.stringify(now)) return void drafts.say(at, undefined);
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: `${e.label}’s program, on the unit`,
+      saved,
+      now,
+      label: (c) => `${e.label}: ${parametersOf(p).find((x) => x.id === String(c.path[0]))?.name ?? String(c.path[0])}`,
+    });
+    return () => drafts.close(at);
+  });
   let busy = $state('');
   let said = $state('');
   let title = $state('');
@@ -52,6 +81,7 @@
       return;
     }
     for (const m of got) runtime?.receive(m);
+    settle();
     said = `read from the device at ${new Date().toLocaleTimeString()}`;
   }
   // read on opening and on an engine chosen, as its panel is new
@@ -85,6 +115,7 @@
     if (!engine) return;
     void keepPreset(page, [engine.id], title || `${page.title} ${engine.label}`).then((at) => {
       if (!at) return;
+      settle();
       title = '';
       route.go('processors', at);
     });

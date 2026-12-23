@@ -269,6 +269,18 @@ try {
       (await log(n)).some(([, b]) => b[0] === 0xf0 && b[4] === 0x22) && set.length >= 4 && set.length % 4 === 0 && set.every(([, b]) => b[0] === 0xb1),
       `a factory preset read (SysEx 22) and set by NRPN on channel 2: ${set.length} messages`,
     );
+    // a control moved on its panel: listed with every page's open changes, kept and reverted here alone (#466)
+    const turned = editor.getByRole('slider').first();
+    await turned.focus();
+    await turned.press('ArrowUp');
+    await turned.press('ArrowUp');
+    await field.waitForTimeout(400);
+    const listed = await field.evaluate(async () => {
+      const { drafts } = await import('/src/app/drafts.svelte.ts');
+      const x = drafts.all.find((d) => d.key.endsWith(' program'));
+      return x ? { n: x.changes.length, revertable: !!x.draft?.set, label: x.changes[0]?.label } : null;
+    });
+    expect(!!listed && listed.n > 0 && !listed.revertable, `a control moved on its panel listed among the open changes, kept and reverted on its page: ${JSON.stringify(listed)}`);
     await editor.getByLabel("The preset's name").fill('Glow test');
     await editor.getByRole('button', { name: 'Keep as preset' }).click();
     await field.waitForURL(/processors/, { timeout: 5000 }).catch(() => fail.push('the preset not kept as a page'));

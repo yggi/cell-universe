@@ -13,6 +13,8 @@
   import { fileOf } from '../../page-file';
   import { readPatchSysex } from '../../../core';
   import { channelsFor, memory, type Synth } from './memory.svelte';
+  import { PATCH_EDITOR, fieldValue } from '../../../core';
+  import { drafts } from '../../drafts.svelte';
 
   let { page }: { page: DevicePage } = $props();
 
@@ -23,6 +25,37 @@
   const channels = $derived(channelsFor(page));
   const live = $derived(devices.live[page.name]);
 
+  // each synth's edits since it was read, loaded or kept, listed with every page's open changes (decision 201): kept or
+  // reverted here alone, since the list sends nothing to a device (the owner's choice, #466)
+  const FIELDS = PATCH_EDITOR.flatMap((p) => p.groups.flatMap((g) => g.fields));
+  const valuesOf = (body: Uint8Array) => Object.fromEntries(FIELDS.map((f) => [f.id, fieldValue(body, f)]));
+  const labelOf = (id: string) => FIELDS.find((f) => f.id === id)?.label ?? id;
+  $effect(() => {
+    const p = page;
+    for (const n of [0, 1] as const) {
+      const s = mem.synths[n];
+      const at = `${p.name}#synth ${n + 1}`;
+      if (!s.edited || !s.body || !s.base) {
+        drafts.say(at, undefined);
+        continue;
+      }
+      drafts.say(at, {
+        page: p.name,
+        title: p.title,
+        kind: `Synth ${n + 1}, in its working memory`,
+        saved: valuesOf(s.base),
+        now: valuesOf(s.body),
+        label: (c) => `Synth ${n + 1}: ${labelOf(String(c.path[0]))}`,
+      });
+    }
+  });
+  $effect(() => {
+    const name = page.name;
+    return () => {
+      drafts.close(`${name}#synth 1`);
+      drafts.close(`${name}#synth 2`);
+    };
+  });
   // what this session's Read found is what the synths play
   $effect(() => {
     if (live) memory.take(page, live.state.held, live.at);
