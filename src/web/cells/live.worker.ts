@@ -2,21 +2,19 @@
 // `from` lines resolved through the instruments and fragments this app hands it, kept current in messages of its own
 // beside the shell's (which `serve` passes by), and the library's recordings its `s=sound(…)` voices play.
 import { readWav } from '@yggi/cells';
-import { resolverOf } from '@yggi/cells/library';
 import { serve, type ServeOptions, type WorkerScope } from '@yggi/cells/web/worker';
-import { withPages, type LearnedLayer } from '../../core/cells/cells';
+import { pagesResolver } from '../../core/cells/cells';
 import type { ToLiveWorker } from './live-messages';
 
-let layer: LearnedLayer | undefined;
-let resolve = resolverOf(withPages(undefined, []));
+let resolve = pagesResolver(undefined, []);
 const sounds = new Map<string, { readonly rate: number; readonly channels: readonly Float32Array[] }>();
 
 self.addEventListener('message', (e: MessageEvent) => {
   const m = e.data as ToLiveWorker | { readonly type?: unknown };
   if (m.type === 'universe:pages') {
     const pages = (m as Extract<ToLiveWorker, { type: 'universe:pages' }>).pages;
-    layer = withPages(undefined, pages);
-    resolve = resolverOf(layer);
+    // (the processors its voices go through among them, decision 201 step 6)
+    resolve = pagesResolver(undefined, pages);
   } else if (m.type === 'universe:sounds') {
     for (const [ref, bytes] of Object.entries((m as Extract<ToLiveWorker, { type: 'universe:sounds' }>).sounds))
       try {

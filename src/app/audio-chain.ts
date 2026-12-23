@@ -4,7 +4,7 @@
 // is behind its instrument, played on a shell of its own (`laneOf`), its start laid on the play's: what it plays is held
 // back on a delay until it is heard with the rest, so the play keeps one clock.
 import { SvelteMap } from 'svelte/reactivity';
-import { compileSource } from '@yggi/cells';
+import { CARD_SCALE, compileSource } from '@yggi/cells';
 import { controlsOf, type Control } from '@yggi/cells/edit';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
 import { CROSSOVER_STAGE, bandGains, isItem, isSoundEngine, sameSplit, soundGroupOf, soundGroupOfPage, type ItemPage, type SoundGroup, type StageValues } from '../core';
@@ -137,11 +137,8 @@ export async function chainTexts(
   return { texts, stages };
 }
 
-/**
- * What cells' sound card multiplies all it plays by (`CARD_SCALE` in its `engine/render.ts` @ v0.40.1, which it doesn't
- * export): divided out of a processor, so one that does nothing is as loud as what goes in (#418).
- */
-const CELLS_CARD_SCALE = 2.5;
+/** What cells' sound card multiplies all it plays by (cells' `CARD_SCALE`): divided out of a processor, so one that does nothing is as loud as what goes in (#418). */
+const CELLS_CARD_SCALE = CARD_SCALE;
 /**
  * A processor's input is always stereo: cells takes an input's channels from its first frames, so one whose sound starts
  * later would be heard as mono, its right side dropped, and played 3 dB quieter than a stereo one.

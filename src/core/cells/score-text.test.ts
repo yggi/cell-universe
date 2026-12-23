@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLES, readPiece, references } from '@yggi/cells';
+import { compileSource, EXAMPLES, readPiece, references } from '@yggi/cells';
+import { SEED_CELLS_PROCESSORS } from '../seed';
+import { pagesResolver, throughPage } from './cells';
 import { endlessText, linesOf, partNames, textPiece, type TextVoice } from './score-text';
 
 const zell = (() => {
@@ -75,5 +77,17 @@ describe('a score of cells performed from its text (decision 154)', () => {
     expect(endlessText('&bar meter=4/4 laps=4 cps=0.5 # laps=2\n&a laps=3')).toBe('&bar meter=4/4 cps=0.5 # laps=2\n&a laps=3');
     expect(endlessText('&bar laps=free(30, 1..60)\n&a')).toBe('&bar\n&a');
     expect(endlessText('&a laps=3')).toBe('&a laps=3');
+  });
+
+  it('puts a voice through processors of events on its own line, resolved from the texts handed to cells (decision 201 step 6)', () => {
+    const arp = SEED_CELLS_PROCESSORS.find((x) => x.slug === 'arpeggiator')!.text;
+    const lead: TextVoice = { instrument: 'zell_lead', heads: ['lead'], params: ['time'], through: [{ id: 'cu_0_0_x', args: null }] };
+    const r = textPiece(zell, [{ names: ['lead'], on: lead }]);
+    if ('problem' in r) throw new Error(r.problem);
+    expect(line(r.text, '&lead')[0]).toMatch(/ from zell_lead.* through cu_0_0_x$/);
+    const resolve = pagesResolver(undefined, [throughPage('cu_0_0_x', arp)]);
+    const errors = compileSource(r.text, undefined, { resolve }).diagnostics.filter((d) => d.severity === 'error');
+    expect(errors.map((d) => d.message)).toEqual([]);
+    expect(textPiece(zell, [{ names: ['lead'], on: { ...lead, through: [] } }])).toEqual({ text: zell });
   });
 });

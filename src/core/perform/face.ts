@@ -151,9 +151,16 @@ export interface FreeLike {
   readonly choices?: readonly string[];
 }
 
+/**
+ * The word a control was kept under before cells v0.41.0 named what it sets (cells#1282: `gaps`, `figure` where it said
+ * `choice`; `invert`, `drop`, `spread` where it said `voicing`): plays keep values under those names, so they still do.
+ */
+const VOICED = new Set(['invert', 'drop', 'spread']);
+const keptWord = (c: FreeLike): string | undefined => (c.scale === 'choice' ? 'choice' : c.key && VOICED.has(c.key) ? 'voicing' : c.key);
+
 /** A processor of audio's control's name where it is used (decision 186's values): its cell, with what it sets where its cell has more. */
 export const freeKeyOf = <C extends FreeLike>(c: C, controls: readonly C[]): string => {
-  const base = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? `${x.cell} ${x.key}` : x.cell);
+  const base = (x: C) => (controls.filter((y) => y.cell === x.cell).length > 1 && x.key ? `${x.cell} ${keptWord(x)}` : x.cell);
   // (two of a cell setting the same, as an arpeggiator's two choices: the later ones counted, `arp choice 2`)
   const same = controls.filter((x) => base(x) === base(c));
   const at = same.indexOf(c);

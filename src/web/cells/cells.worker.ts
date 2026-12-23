@@ -15,6 +15,7 @@ import {
   pointOf,
   renderCells,
   stylesNear,
+  pagesResolver,
   withPages,
   type CatalogueEntry,
   type LearnedLayer,
@@ -92,7 +93,7 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
         } catch {
           // (a recording cells can't read stays silent, live and here alike)
         }
-      const r = replayTake(m.take, m.frames, { compile: { resolve: resolverOf(withPages(layer, m.pages)) }, ...(sounds.size ? { sounds } : {}) });
+      const r = replayTake(m.take, m.frames, { compile: { resolve: pagesResolver(layer, m.pages) }, ...(sounds.size ? { sounds } : {}) });
       if (!r.channels[0].length) return post({ type: 'problem', id: m.id, problem: r.problems.join('; ') || 'the take’s piece did not compile' });
       let peak = 0;
       for (const ch of r.channels) for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]!));
