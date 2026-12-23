@@ -4,6 +4,11 @@
   import { STEPS_MOST } from '../../../core/cells/sequence';
   import type { DevicePage, GraphNode } from '../../../core';
   import type { FaceParam } from '../../../core/perform/face';
+  import { scoreSteps } from '../../../core/perform/score-steps';
+  import { midiOf, scores } from '../../auditions.svelte';
+  import { notify } from '../../notify.svelte';
+  import { pageChoice } from '../../pick.svelte';
+  import PickList from '../../PickList.svelte';
   import Face from '../../stage/Face.svelte';
   import StepLanes from '../../stage/StepLanes.svelte';
   import { channelCells } from './channels-cells.svelte';
@@ -39,6 +44,21 @@
     long = undefined;
     void channelCells.lift(page, channel);
   }
+  // A pattern taken from a score of one part: every score offered but those tagged as what a line of steps can't be
+  const NOT_A_LINE = ['drums', 'chords', 'band'];
+  const lines = $derived(node.kind === 'events' ? scores().filter((p) => !p.tags.some((t) => NOT_A_LINE.includes(t))) : []);
+  async function takeScore(name: string) {
+    const score = lines.find((p) => p.name === name);
+    if (channel === undefined || !score) return;
+    try {
+      const got = scoreSteps(await midiOf(score), STEPS_MOST);
+      if ('problem' in got) return void notify(`${score.title} can’t be its steps: ${got.problem}.`, 'warn');
+      await channelCells.take(page, channel, got);
+      if (got.left.length) notify(`${score.title}: ${got.left.join(', ')}.`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), 'error');
+    }
+  }
   const share = (k: { readonly name: string; readonly value: number }): FaceParam => ({
     name: k.name,
     label: k.name,
@@ -51,7 +71,20 @@
   {#if sequence}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="sequence" onpointerdowncapture={() => (held = true)} onpointerupcapture={() => (held = false)} onpointercancelcapture={() => (held = false)}>
-      <Face face={{ params: knobs }} label="Channel {channel}’s sequence" onchange={turn} onlift={lift} />
+      <div class="settings">
+        <Face face={{ params: knobs }} label="Channel {channel}’s sequence" onchange={turn} onlift={lift} />
+        <PickList
+          scope="pattern"
+          label="Channel {channel}’s steps from a score"
+          none="Steps from a score…"
+          value={undefined}
+          class="small"
+          choices={lines.map((p) => pageChoice(p, 'score'))}
+          disabled={!lines.length}
+          title={lines.length ? 'A bassline or a melody as its steps, in place of these' : 'No score of one part in the library'}
+          onchoose={(name) => void takeScore(name)}
+        />
+      </div>
       <StepLanes
         steps={sequence.steps}
         at={channelCells.step(page, channel)}
@@ -80,6 +113,11 @@
     grid-template-columns: 9.5rem minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
+  }
+  .settings {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
   }
   .sequence > :global(.lanes) {
     overflow-x: auto;
