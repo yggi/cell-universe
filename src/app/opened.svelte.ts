@@ -15,7 +15,10 @@ class Opened {
 
   /** Read a page's file, as it opens; a read for a page no longer open is let go. */
   follow(p: LibraryPage): void {
+    const was = this.page;
     this.page = p;
+    // (the library read again after a change elsewhere: another object, the same page and file, and what shows it stays)
+    if (this.file && was && isItem(was) && isItem(p) && p.name === was.name && p.attachment === was.attachment && p.hash && p.hash === was.hash) return;
     this.file = null;
     this.peaks = undefined;
     this.note = '';

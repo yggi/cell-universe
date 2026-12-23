@@ -4,7 +4,7 @@ import { sequenceOf, STEPS_MOST, withSequence } from '../cells/sequence';
 import { EMPTY_SEQUENCER_CORE } from '../devices/microcell';
 import { readMidi, writeMidi, type MidiFile } from '../midi/smf';
 import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
-import { scoreSteps, type ScoreSteps } from './score-steps';
+import { scoreBars, snipParts, scoreSteps, type ScoreSteps } from './score-steps';
 import { CEIL, FLOOR } from './steps';
 
 type Written = Parameters<typeof writeMidi>[0]['notes'][number];
@@ -84,6 +84,43 @@ describe('a score of one part as a sequence’s steps', () => {
         .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!);
     expect(got.steps.some((x) => x.notes.length > 2 && x.gate > 1)).toBe(true);
     expect(say(played(got))).toEqual(say(score));
+  });
+  it('a part of the seed’s band, two bars from the third: played by cells’ sequencer, it is those bars', () => {
+    const s = seed('band-a-minor');
+    const score = file(s.notes, s.end);
+    const parts = snipParts(score);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(new Set(parts.map((p) => p.label)).size).toBe(parts.length);
+    expect(score.notes.some((n) => n.channel === 9) && parts.every((p) => !p.id.endsWith(':9'))).toBe(true);
+    expect(scoreBars(score)).toBeGreaterThanOrEqual(4);
+    for (const part of parts) {
+      const got = scoreSteps(score, STEPS_MOST, { part: part.id, from: 2, bars: 2 });
+      if ('problem' in got) throw new Error(`${part.label}: ${got.problem}`);
+      expect(got.steps.length / got.rate).toBe(8);
+      const round = (x: number) => Math.round(x * 100) / 100;
+      const want = score.notes.filter((n) => `${n.track}:${n.channel}` === part.id && n.tick >= 8 * B && n.tick < 16 * B).map((n) => [round(n.tick / B - 8), n.key]);
+      const by = (a: number[], b: number[]) => a[0]! - b[0]! || a[1]! - b[1]!;
+      expect(
+        played(got)
+          .notes.map((n) => [round(n.tick / B), n.key])
+          .filter(([at]) => at! < 8)
+          .sort(by),
+      ).toEqual(want.sort(by));
+    }
+  });
+  it('a snip starts at its bar: what holds on from before is said, what runs past its end stops there', () => {
+    const f = file([note(0, 1, 60), note(3, 2, 62), note(6, 4, 64), note(12, 1, 65)]);
+    expect(scoreBars(f)).toBe(4);
+    const got = scoreSteps(f, 32, { from: 1, bars: 1 });
+    expect(got).toMatchObject({ rate: 1, left: ['1 note held on from the bar before left out'] });
+    if ('problem' in got) return;
+    expect(got.steps.map((x) => [x.notes[0] ?? null, x.gate])).toEqual([
+      [null, 0.5],
+      [null, 0.5],
+      [4, 2],
+      [null, 0.5],
+    ]);
+    expect(scoreSteps(f, 32, { from: 2, bars: 1 })).toEqual({ problem: 'nothing starts in the bars taken' });
   });
   it('says what it leaves out, and what can’t be steps at all', () => {
     expect(steps(file([note(0, 1, 60), note(0, 1, 64), note(1, 1, 62), note(2.2, 1, 65)])).left).toEqual(['1 note moved to the nearest step']);

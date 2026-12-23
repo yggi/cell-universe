@@ -1,19 +1,27 @@
 <script lang="ts">
   // A sequence set at its face, a device's or a stage's of a play alike (decisions 200 and 203): its controls, how many
-  // steps it has, its steps drawn on, and a pattern taken from a score of one part. It says what is drawn as it is drawn
+  // steps it has, its steps drawn on, and a pattern taken from a score, or from one kept, and kept itself (decision 205). It says what is drawn as it is drawn
   // (`ondraw`) and when the hand lets go, whole (`onlift`), and keeps nothing itself but the hand.
   // Where it may be recorded into (`record`, decision 204), keys are written into its steps while the switch is on.
-  import { STEPS_MOST, type Drawn, type Sequence } from '../../core/cells/sequence';
+  import { isItem, type MidiFile } from '../../core';
+  import { PATTERN_TAG, patternPage } from '../../core/cells/pattern';
+  import { sequenceOf, STEPS_MOST, type Drawn, type Sequence } from '../../core/cells/sequence';
+  import { instrumentText } from '../../core/cells/through';
   import type { FaceParam } from '../../core/perform/face';
   import { cleared, REST } from '../../core/perform/steps';
   import { Keys } from '@yggi/cell-ui/widgets';
-  import { scoreSteps, type ScoreSteps } from '../../core/perform/score-steps';
-  import { midiOf, scores } from '../auditions.svelte';
+  import { snipParts, scoreSteps, type ScoreSteps } from '../../core/perform/score-steps';
+  import { isEventProcessor, midiOf, scores } from '../auditions.svelte';
+  import { cells } from '../cells.svelte';
+  import { keep } from '../changes.svelte';
   import { notify } from '../notify.svelte';
   import { pageChoice } from '../pick.svelte';
+  import { everyPage } from '../remotes.svelte';
+  import { now, session } from '../session.svelte';
   import { stepRecording } from '../step-recording.svelte';
   import PickList from '../PickList.svelte';
   import Face from './Face.svelte';
+  import SnipPattern from './SnipPattern.svelte';
   import StepLanes from './StepLanes.svelte';
 
   let {
@@ -115,21 +123,50 @@
   });
   const chosen = $derived(recording && stands ? Math.min(stepRecording.chosen, sequence.steps.length - 1) : undefined);
 
-  // A pattern taken from a score of one part: every score offered but those tagged as what one instrument's steps can't be
-  const NOT_A_LINE = ['drums', 'band'];
-  const lines = $derived(scores().filter((p) => !p.tags.some((t) => NOT_A_LINE.includes(t))));
-  async function takeScore(name: string) {
-    const score = lines.find((p) => p.name === name);
-    if (!score) return;
+  // A pattern taken: one kept in the library, or a score's, whole where that is one part that fits, else snipped
+  const patterns = $derived(
+    everyPage()
+      .filter(isItem)
+      .filter((p) => p.tags.includes(PATTERN_TAG) && isEventProcessor(p)),
+  );
+  const lines = $derived(scores().filter((p) => !p.tags.includes('drums')));
+  const choices = $derived([...patterns.map((p) => ({ ...pageChoice(p, 'events'), group: 'Patterns' })), ...lines.map((p) => ({ ...pageChoice(p, 'score'), group: 'Scores' }))]);
+  let snip = $state.raw<{ readonly file: MidiFile; readonly page: string; readonly title: string } | null>(null);
+  /** Where its steps came from, for the name they are kept under. */
+  let from = $state.raw<{ readonly title: string; readonly page: string } | null>(null);
+  async function take(got: ScoreSteps, title: string, page: string) {
+    snip = null;
+    await ontake(got);
+    from = { title, page };
+    if (got.left.length) notify(`${title}: ${got.left.join(', ')}.`);
+  }
+  async function choose(name: string) {
+    snip = null;
     try {
-      const got = scoreSteps(await midiOf(score), STEPS_MOST);
-      if ('problem' in got) return void notify(`${score.title} can’t be its steps: ${got.problem}.`, 'warn');
-      await ontake(got);
-      if (got.left.length) notify(`${score.title}: ${got.left.join(', ')}.`);
+      const pattern = patterns.find((p) => p.name === name);
+      if (pattern) {
+        const s = sequenceOf(instrumentText(await cells.textOf(pattern)) ?? '');
+        if ('problem' in s) return void notify(`${pattern.title} can’t be its steps: ${s.problem}.`, 'warn');
+        const moved = Number(s.params.find((p) => p.label === 'transpose')?.value ?? 0);
+        return await take({ steps: s.steps, rate: s.rate, transpose: moved, left: [] }, pattern.title, pattern.name);
+      }
+      const score = lines.find((p) => p.name === name);
+      if (!score) return;
+      const file = await midiOf(score);
+      const got = scoreSteps(file, STEPS_MOST);
+      if ('steps' in got && !got.left.some((x) => x.startsWith('only'))) return await take(got, score.title, score.name);
+      if (!snipParts(file).length) return void notify(`${score.title} can’t be its steps: ${'problem' in got ? got.problem : 'it has no notes'}.`, 'warn');
+      snip = { file, page: score.name, title: score.title };
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), 'error');
     }
   }
+  /** Its steps as a page of the library, named after what they came from. */
+  const keepPattern = () =>
+    session.task('Keeping the pattern…', async () => {
+      const made = patternPage(from?.title ?? 'Pattern', sequence, { taken: session.taken, added: now(), source: from?.page });
+      await keep({ say: `Kept as ${made.name}, among the patterns to take steps from.`, write: [made.file] });
+    });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -146,14 +183,23 @@
       <PickList
         scope="pattern"
         label="{label}’s steps from a score"
-        none="Steps from a score…"
+        none="Steps from…"
         value={undefined}
         class="small"
-        choices={lines.map((p) => pageChoice(p, 'score'))}
-        disabled={!lines.length}
-        title={lines.length ? 'A bassline, a melody or chords as its steps, in place of these' : 'No score of one part in the library'}
-        onchoose={(name) => void takeScore(name)}
+        {choices}
+        disabled={!choices.length}
+        title={choices.length ? 'A pattern kept in the library, or a part of a score, as its steps in place of these' : 'No pattern and no score with notes in the library'}
+        onchoose={(name) => void choose(name)}
       />
+      <button
+        type="button"
+        class="ghost small"
+        disabled={!sequence.steps.some((s) => s.notes.length)}
+        title="These steps, their rate and transposition kept in the library, for any sequencer to take"
+        onclick={() => void keepPattern()}
+      >
+        Keep
+      </button>
       <button
         type="button"
         class="ghost small"
@@ -198,6 +244,10 @@
     </div>
   </div>
   <div class="drawn">
+    {#if snip}
+      {@const s = snip}
+      <SnipPattern file={s.file} title={s.title} ontake={(got, bars) => void take(got, `${s.title}, ${bars}`, s.page)} onclose={() => (snip = null)} />
+    {/if}
     <StepLanes
       steps={sequence.steps}
       {at}
