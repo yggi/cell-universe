@@ -591,6 +591,22 @@ try {
     const faded = await graph.locator('.node.faded').evaluateAll((all) => all.map((n) => n.getAttribute('data-part')));
     if (!faded.length || faded.includes(ids[1])) fail.push(`Channel 2 followed fades ${JSON.stringify(faded)}`);
     await shot(page, '6g-graph');
+    // (cell-universe#442) Channel 2's two instruments on one node, a wire in and a wire out; its wires level from row to
+    // row; the Transpose a knob a part but the drums, turned for one part alone
+    if ((await graph.locator('.node.beside [data-kind="instrument"]').count()) !== 2) fail.push('Channel 2’s instruments do not share a node');
+    if ((await graph.locator(`[data-wire][data-part="${ids[1]}"]`).count()) !== 3) fail.push('Channel 2’s way is not one wire a step');
+    const turns = graph.locator('[data-kind="every"]').getByRole('slider');
+    if ((await turns.count()) !== 2) fail.push(`the Transpose has ${await turns.count()} knobs, not one each for the two parts that play notes`);
+    const turn = turns.nth(1);
+    const wasAt = await turn.getAttribute('aria-valuetext');
+    await turn.focus();
+    for (let i = 0; i < 3; i++) await turn.press('ArrowUp');
+    const nowAt = await turn.getAttribute('aria-valuetext');
+    if (wasAt !== '+5' || nowAt !== '+8' || (await turns.first().getAttribute('aria-valuetext')) !== '+5') fail.push(`Channel 2's own shift: ${wasAt} to ${nowAt}`);
+    await shot(page, '6g-turned');
+    await turn.dblclick();
+    await page.waitForTimeout(200);
+    if ((await turn.getAttribute('aria-valuetext')) !== '+5') fail.push(`Channel 2's shift is not back at the play's: ${await turn.getAttribute('aria-valuetext')}`);
     // the Mixer's face on the graph (decision 193): its strips, the table's own
     await graph.getByRole('button', { name: 'Mixer’s controls' }).click();
     const faceOf = (id) => perform.locator(`[data-node-face="${id}"]`);

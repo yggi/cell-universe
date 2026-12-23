@@ -125,7 +125,7 @@
 {#if graph}<StageGraph
     {graph}
     {hrefOf}
-    least={0.5}
+    least={0.46}
     chosen={graphStages(graph).find((n) => n.id === open)?.part}
     onselect={() => {}}
     canOpen={() => true}

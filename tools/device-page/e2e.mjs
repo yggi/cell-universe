@@ -97,8 +97,8 @@ try {
     expect(true, 'Synth 1’s level shown once the device sends it');
     // (its reverb send for Synth 1: CC 88 on the project's channel, in the Programmer's Reference Guide)
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xbf, 88, 96]));
-    await flow.locator('[data-node="send-0"] [data-row="synth1"] .fader').waitFor({ timeout: 5000 });
-    expect(/not read/.test(await said('send-1')), 'its reverb send shown, its delay’s still not read');
+    await flow.locator('[data-node="mix"] [data-row="synth1"] [data-send="Reverb"] .fader').waitFor({ timeout: 5000 });
+    expect(!(await flow.locator('[data-node="mix"] [data-send="Delay"] .fader').count()), 'its reverb send shown, its delay’s still not read');
     const seen = await flow.evaluate((g) => {
       const box = g.getBoundingClientRect();
       const out = g.querySelector('[data-node="out"]').getBoundingClientRect();

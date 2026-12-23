@@ -51,9 +51,11 @@ describe('a play’s stage as a graph', () => {
   it('fans a part out over its layers and gathers them again in its one strip', () => {
     const g = stageGraphOf(band);
     const into = (id: string) => g.wires.filter((w) => w.to === id).map((w) => w.from);
-    expect(into('voice-2-0')).toEqual(['events-2-0']);
-    expect(into('voice-2-1')).toEqual(['events-2-0']);
-    expect(g.wires.filter((w) => w.to === 'mix' && w.toRow === 1).map((w) => w.from)).toEqual(['voice-2-0', 'voice-2-1']);
+    // (its instruments together on one node, one wire in and one out)
+    const both = g.nodes.find((n) => n.id === 'voices-2')!;
+    expect([both.beside, both.steps!.map((s) => s.id)]).toEqual([true, ['voice-2-0', 'voice-2-1']]);
+    expect(into('voices-2')).toEqual(['events-2-0']);
+    expect(g.wires.filter((w) => w.to === 'mix' && w.toRow === 1).map((w) => w.from)).toEqual(['voices-2']);
     expect(g.nodes.find((n) => n.id === 'mix')!.rows![1]).toMatchObject({ level: 0.7, mute: true });
   });
 
@@ -111,7 +113,7 @@ describe('a play’s stage as a graph', () => {
   it('follows one part from score to strip', () => {
     const g = stageGraphOf(band);
     const p = pathOf(g, '2');
-    expect([...p.nodes].sort()).toEqual(['arrange', 'events-2-0', 'every-0', 'mix', 'score', 'voice-2-0', 'voice-2-1']);
+    expect([...p.nodes].sort()).toEqual(['arrange', 'events-2-0', 'every-0', 'mix', 'score', 'voices-2']);
     expect(p.wires.has(g.wires.find((w) => w.to === 'arrange')!.id)).toBe(true);
   });
 
@@ -127,7 +129,7 @@ describe('a play’s stage as a graph', () => {
     expect(at('score', 'arrange')).toBeUndefined();
     expect(at('arrange', 'every-0')).toEqual({ chain: 'every', index: 0 });
     expect(at('every-0', 'events-2-0')).toEqual({ chain: 'events', part: '2', index: 0 });
-    expect(at('events-2-0', 'voice-2-1')).toEqual({ chain: 'events', part: '2', index: 1 });
+    expect(at('events-2-0', 'voices-2')).toEqual({ chain: 'events', part: '2', index: 1 });
     expect(at('every-0', 'voice-1-0')).toEqual({ chain: 'events', part: '1', index: 0 });
     expect(at('voice-1-0', 'audio-1-0')).toEqual({ chain: 'audio', part: '1', index: 0 });
     expect(at('audio-1-0', 'mix')).toEqual({ chain: 'audio', part: '1', index: 1 });
@@ -170,6 +172,7 @@ describe('a play’s stage as a graph', () => {
     expect(g.nodes.filter((n) => n.steps).map((n) => [n.id, n.steps!.map((s) => s.id)])).toEqual([
       ['chain-every', ['every-0', 'every-1']],
       ['chain-events-2', ['events-2-0', 'events-2-1']],
+      ['voices-2', ['voice-2-0', 'voice-2-1']],
       ['chain-audio-1', ['audio-1-0', 'audio-1-1', 'audio-1-2']],
       ['chain-main', ['main-0', 'main-1']],
     ]);
@@ -188,6 +191,33 @@ describe('a play’s stage as a graph', () => {
     expect(g.wires.find((w) => w.to === audio.id)!.at).toEqual({ chain: 'audio', part: '1', index: 0 });
     expect(g.wires.find((w) => w.from === audio.id)!.at).toEqual({ chain: 'audio', part: '1', index: 3 });
     expect(pathOf(g, '1').nodes.has(audio.id)).toBe(true);
+  });
+
+  it('lays every row of every node at its part’s band, so what a part plays runs level from row to row', () => {
+    const g = stageGraphOf({ ...band, parts: band.parts.map((p) => ({ ...p, audio: [] })) });
+    const { ends } = stageEnds(g);
+    const level = ends.filter((e) => e.from !== 'mix' && e.from !== 'score');
+    expect(level.length).toBeGreaterThan(8);
+    for (const e of level) expect([e.id, e.ty]).toEqual([e.id, e.sy]);
+    // and the score into the split's one way in, the mix out into its chain
+    for (const e of ends) expect([e.from, e.ty]).toEqual([e.from, e.sy]);
+  });
+
+  it('gives a stage of the play’s own a knob a row, where it sets each part', () => {
+    const five = { value: 5, lo: -24, hi: 24, rest: 0, words: '+5' };
+    const g = stageGraphOf({ ...band, every: [{ name: 'engine:transpose', title: 'Transpose', knobs: { '1': five } }] });
+    expect(g.nodes.find((n) => n.id === 'every-0')!.rows!.map((r) => r.knob)).toEqual([{ ...five, of: 'Transpose' }, undefined, undefined]);
+  });
+
+  it('gives a device a node of its own again where another instrument stands between its voices', () => {
+    const ct = (title: string) => ({ voices: [{ title, device: 'devices/ct', deviceTitle: 'Circuit Tracks', heard: false }] });
+    const g = stageGraphOf({ ...band, parts: [part('1', ct('Synth 1')), part('2', ct('Synth 2')), part('3'), part('4', ct('Drums'))] });
+    expect(g.nodes.filter((n) => n.kind === 'device').map((n) => [n.id, n.rows!.map((r) => r.label)])).toEqual([
+      ['device-devices/ct', ['Synth 1', 'Synth 2']],
+      ['device-devices/ct~1', ['Drums']],
+    ]);
+    // no node stands on another
+    for (const a of g.nodes) for (const b of g.nodes) if (a !== b && a.x === b.x && a.y <= b.y) expect(a.y + nodeHigh(a), `${a.id} on ${b.id}`).toBeLessThanOrEqual(b.y);
   });
 
   it.each([band, chained])('routes each wire in right angles from its source’s right to its target’s left, never through a node', (given) => {
@@ -264,6 +294,14 @@ describe('effects the parts share on the graph (decision 197)', () => {
     const at = (id: string) => chained.nodes.find((n) => n.id === id)!;
     expect(at('mix').x < at('send-0').x && at('send-0').x < at('main-0').x).toBe(true);
     expect(chained.wires.filter((w) => w.from === 'send-0').map((w) => w.to)).toEqual(['main-0']);
+    // each a way out of the mixer and a column of its rows, at the height of what it goes into
+    expect(at('mix').outs!.map((o) => o.title)).toEqual(['The mix', 'Echo']);
+    expect(at('mix').rows!.map((r) => r.sends)).toEqual([[0.4], ['']]);
+    expect(chained.wires.filter((w) => w.from === 'mix').map((w) => [w.to, w.fromOut])).toEqual([
+      ['main-0', 0],
+      ['send-0', 1],
+    ]);
+    for (const e of stageEnds(chained).ends.filter((e) => e.from === 'mix')) expect(e.ty).toBe(e.sy);
     const bare = g([]);
     expect(bare.wires.filter((w) => w.from === 'send-0').map((w) => w.to)).toEqual(['out']);
     expect(bare.wires.some((w) => w.from === 'mix' && w.to === 'out')).toBe(true);

@@ -80,6 +80,37 @@ function corridor(want: number, blocked: readonly [number, number][], runs: read
   return want;
 }
 
+/** A wire's upright run in a gap: the height it comes in at from the left, the one it leaves at to the right, and its span. */
+interface Upright {
+  readonly y1: number;
+  readonly y2: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** How often two runs' wires cross with `a` left of `b`: `a` leaving over `b`'s upright, `b` coming in over `a`'s. */
+const crossings = (a: Upright, b: Upright) => (a.y2 > b.top && a.y2 < b.bottom ? 1 : 0) + (b.y1 > a.top && b.y1 < a.bottom ? 1 : 0);
+
+/** The runs of a gap from left to right with their crossings fewest: each put where it adds the fewest, over again while any moves. */
+function untangled<V extends Upright>(given: readonly V[]): V[] {
+  let out = [...given].sort((p, q) => p.top - q.top || p.bottom - q.bottom);
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const v of [...out]) {
+      const others = out.filter((o) => o !== v);
+      const costs = Array.from({ length: others.length + 1 }, (_, i) => others.reduce((sum, o, k) => sum + (k < i ? crossings(o, v) : crossings(v, o)), 0));
+      const at = out.indexOf(v);
+      const best = Math.min(...costs);
+      if (costs[at]! <= best) continue;
+      others.splice(costs.indexOf(best), 0, v);
+      out = others;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
 /**
  * Each wire's path, its first point its output and its last its input. Columns are found from the boxes; a gap's lanes
  * are shared out in the order wires reach them, a lane reused once the wire before it has ended.
@@ -115,7 +146,7 @@ export function routeWires(boxes: readonly Box[], wires: readonly WireEnds[]): R
     shapes.push({ w, first, last, cross: y });
   }
   // then each gap's lanes: a vertical run each, the one reaching furthest down outermost, a lane reused when free
-  type Vertical = { shape: Shape; end: 'first' | 'last'; top: number; bottom: number; x?: number };
+  type Vertical = Upright & { shape: Shape; end: 'first' | 'last'; x?: number };
   const verticals = new Map<number, Vertical[]>();
   for (const shape of shapes) {
     const legs: [number, 'first' | 'last', number, number][] =
@@ -127,22 +158,20 @@ export function routeWires(boxes: readonly Box[], wires: readonly WireEnds[]): R
           ];
     for (const [g, end, y1, y2] of legs) {
       const list = verticals.get(g) ?? verticals.set(g, []).get(g)!;
-      list.push({ shape, end, top: Math.min(y1, y2), bottom: Math.max(y1, y2) });
+      // (one that runs level takes no lane)
+      if (y1 !== y2) list.push({ shape, end, y1, y2, top: Math.min(y1, y2), bottom: Math.max(y1, y2) });
     }
   }
   for (const [g, list] of verticals) {
     const [left, right] = gapX(g);
-    // lanes by first fit, top to bottom; a wire running down to the right keeps nearer its source than one running up
-    list.sort((p, q) => p.top - q.top || p.bottom - q.bottom);
-    const lanes: number[] = [];
+    // left to right so that as few wires as can be cross; two that never run beside each other may share a lane
+    const ordered = untangled(list);
     const laneOf = new Map<Vertical, number>();
-    for (const v of list) {
-      let i = lanes.findIndex((bottom) => bottom + LANE <= v.top);
-      if (i < 0) i = lanes.push(-Infinity) - 1;
-      lanes[i] = v.bottom;
-      laneOf.set(v, i);
-    }
-    const used = lanes.length;
+    ordered.forEach((v, i) => {
+      const beside = ordered.slice(0, i).filter((o) => o.top < v.bottom + LANE && v.top < o.bottom + LANE);
+      laneOf.set(v, Math.max(-1, ...beside.map((o) => laneOf.get(o)!)) + 1);
+    });
+    const used = Math.max(0, ...laneOf.values()) + 1;
     const mid = (left + right) / 2;
     const step = Math.min(LANE * 1.5, used > 1 ? (right - left) / (used - 1) : 0);
     for (const v of list) v.x = Math.round(mid + (laneOf.get(v)! - (used - 1) / 2) * step);

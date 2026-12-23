@@ -183,7 +183,7 @@ describe('a device’s inside as a stage (decision 196)', () => {
     ]);
     // (in turn, on one node about the height of its input and output)
     expect(g.nodes[1]!.steps!.map((n) => n.title)).toEqual(['Ba PEQ', 'Delay']);
-    expect(new Set(g.nodes.map((n) => n.y + nodeHigh(n) / 2)).size).toBe(1);
+    expect(g.nodes[0]!.y + nodeHigh(g.nodes[0]!) / 2).toBe(g.nodes[1]!.y + nodeHigh(g.nodes[1]!) / 2);
   });
 
   it('draws the EP-133’s groups told apart by note, its input beside them, one effect they share and its compressor', () => {
@@ -276,12 +276,13 @@ describe('a device’s inside as a stage (decision 196)', () => {
     ]);
     const g = stageGraphOf(s);
     const sends = g.nodes.filter((n) => n.id.startsWith('send-'));
-    expect(sends.map((n) => [n.title, n.sub, n.rows?.length])).toEqual([
-      ['AUX 1', 'out · AUX SEND 1', undefined],
-      ['AUX 2', 'out · AUX SEND 2', undefined],
-      ['SUB MIX', 'out · SUB OUT', undefined],
-      ['EFX', 'Delay', 8],
+    expect(sends.map((n) => [n.title, n.sub])).toEqual([
+      ['AUX 1', 'out · AUX SEND 1'],
+      ['AUX 2', 'out · AUX SEND 2'],
+      ['SUB MIX', 'out · SUB OUT'],
+      ['EFX', 'Delay'],
     ]);
+    expect(g.nodes.find((n) => n.id === 'mix')!.rows![0]!.sends).toEqual(['not read', 'not read', 'not read', 1]);
     // (only its EFX comes back, before its compressor)
     expect(g.wires.filter((w) => w.from.startsWith('send-')).map((w) => [w.from, w.to])).toEqual([['send-3', 'main-0']]);
     expect(g.nodes.at(-1)!.title).toBe('MASTER L/R, MONITOR');

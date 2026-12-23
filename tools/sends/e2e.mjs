@@ -129,7 +129,8 @@ try {
   await perform.getByRole('button', { name: 'Graph', exact: true }).click();
   const node = perform.locator('[data-node="send-0"]');
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no effect on the graph'));
-  if (!/Space/.test(await node.innerText()) || !(await node.locator('[data-row] .fader').count())) fail.push('the graph’s effect has not its name and its parts');
+  if (!/Space/.test(await node.innerText()) || !(await perform.locator('[data-node="mix"] [data-send="Space"] .fader').count()))
+    fail.push('the graph’s effect has not its name, or the mixer no column of what is sent to it');
   await shot(page, 'sends-graph');
   await perform.getByRole('button', { name: 'Table', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });

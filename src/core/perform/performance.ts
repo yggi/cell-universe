@@ -144,6 +144,13 @@ function ownStages(st: Stages, legacy: number): { transpose: number; events?: re
   return { transpose, ...(rest.stages.length ? { events: rest.stages } : {}), ...(rest.values ? { eventValues: rest.values } : {}) };
 }
 
+/** A voicing moved by so many semitones more, within the range. */
+export function shiftedBy(v: Voicing, by: number): Voicing {
+  const { transpose: was = 0, ...rest } = v;
+  const transpose = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, was + by));
+  return transpose ? { ...rest, transpose } : rest;
+}
+
 /** A performance's own stages as a play writes them: its transposition first, then its events. */
 export function playStages(p: Performance): { stages: string[]; values?: (StageValues | undefined)[] } {
   const own = p.events ?? [];

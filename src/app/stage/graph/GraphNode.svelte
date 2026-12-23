@@ -2,9 +2,12 @@
   // A node of the stage's graph (decision 189): a stage as the table's card names it (what it is, its title, a line on
   // it), linked to its page; the score's parts, the play's own events, a device's voices and the mix's strips a row
   // each, with a handle each, a row a part's; a chain of processors one node, its steps top to bottom, in at its first and
-  // out at its last (cell-universe#442); the page the stage stands on lit and locked, as on the table.
+  // out at its last (cell-universe#442), the instruments a part plays together one beside the other, in and out as one;
+  // each row at its part's band, as core lays it, so a wire runs straight from row to row; the mixer a column a send, a
+  // way out each on its right; the page the stage stands on lit and locked, as on the table.
   import { Handle, Position, useSvelteFlow, type Node, type NodeProps } from '@xyflow/svelte';
-  import type { GraphNode } from '../../../core';
+  import { Knob } from '@yggi/cell-ui/ui';
+  import { nodeWide, type GraphNode } from '../../../core';
   import { getContext, type Snippet } from 'svelte';
   import Icon from '../../Icon.svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
@@ -31,6 +34,10 @@
     onselect?: ((part: string) => void) | undefined;
     /** Whether a wire leaves it from its side (not a row's): its handle drawn. */
     sends?: boolean;
+    /** A row's knob turned, in its stage's numbers. */
+    onturn?: ((part: string, to: number) => void) | undefined;
+    /** Which of the mixer's ways out a wire leaves by. */
+    leaves?: ReadonlySet<number>;
     /** A part pointed at, to be followed; null, none. */
     onfollow?: ((part: string | null) => void) | undefined;
     /** Faded while another part is followed. */
@@ -65,9 +72,14 @@
   };
   const ins = $derived(['arrange', 'events', 'instrument', 'audio', 'main', 'output'].includes(data.kind));
   const outs = $derived(!!data.sends);
+  const leaves = $derived(data.leaves);
   const rowIn = $derived(['every', 'bus', 'mix', 'device'].includes(data.kind));
   const rowOut = $derived(['score', 'arrange', 'every'].includes(data.kind));
   const live = getContext<GraphLive | undefined>(GRAPH_LIVE);
+  /** Where each row starts under the one before it: core's places, less the node's border. */
+  const rowTop = (i: number) => data.rows![i]!.y - (i ? data.rows![i - 1]!.y + data.rows![i - 1]!.high : 0);
+  const sends = $derived(data.outs?.slice(1) ?? []);
+  const amount = (x: number | string) => (typeof x === 'number' ? pct(x) : x || 'nothing told');
   const pct = (x: number) => `${Math.round(x * 100)} %`;
   const flow = useSvelteFlow();
   /** The step dragged, by id, and how far, in pixels of the screen; a press that moves less opens its face. */
@@ -111,18 +123,21 @@
   onpointerleave={() => data.part && data.onfollow?.(null)}
   class:rows={!!data.rows || !!data.chain}
   class:chain={!!data.chain}
+  class:beside={data.beside}
   class:warn={data.verdict === 'warn'}
   class:look={data.verdict === 'look'}
   data-verdict={data.verdict}
   style:--c={data.colour ?? 'var(--line-strong)'}
+  style:width={data.rows ? `${nodeWide(data)}px` : undefined}
+  style:height={data.rows ? `${data.rows.at(-1)!.y + data.rows.at(-1)!.high}px` : undefined}
   data-node={data.id}
   data-kind={data.chain ? 'chain' : data.kind}
   data-part={data.part}
 >
-  {#if ins && !data.chain}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
+  {#if ins && (!data.chain || data.beside)}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
   <div class="head">
     <span class="kind">
-      {KIND[data.kind]}{#if data.chain}&nbsp;· {data.chain.length} in turn{/if}
+      {KIND[data.kind]}{#if data.chain}&nbsp;· {data.chain.length} {data.beside ? 'together' : 'in turn'}{/if}
     </span>
     {#if data.verdict && !data.chain}<span class="said" title={data.says}>{data.verdict === 'warn' ? '⚠' : '?'} {data.says}</span>{/if}
     {#if data.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
@@ -165,8 +180,8 @@
           onpointercancel={() => (dragged = undefined)}
           onclick={(e) => click(e, s)}
         >
-          {#if ins && k === 0}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
-          {#if k}<i class="then" aria-hidden="true"></i>{/if}
+          {#if ins && !data.beside && k === 0}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
+          {#if k && !data.beside}<i class="then" aria-hidden="true"></i>{/if}
           {#if k && s.onadd}<button type="button" class="ghost between" aria-label="Put a processor before {n.title}" title="Put a processor here" onclick={() => s.onadd?.()}>
               +
             </button>{/if}
@@ -191,7 +206,7 @@
           {#if s.removable}<button type="button" class="ghost icon" aria-label="Take {n.title} off" title="Take it off" onclick={s.onremove}>
               <Icon name="close" size="0.95em" />
             </button>{/if}
-          {#if outs && k === data.chain.length - 1}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
+          {#if outs && !data.beside && k === data.chain.length - 1}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
         </li>
       {/each}
     </ol>
@@ -203,6 +218,9 @@
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
   {#if data.seam}<a class="seam nodrag" href={data.seam.href} data-seam>{data.seam.words} ↗</a>{/if}
   {#if data.glance && !data.chain}{@render data.glance(data)}{/if}
+  {#if sends.length}<div class="heads" aria-hidden="true">
+      {#each sends as s, k (k)}<span title="How much of each part goes to {s.title}">{s.title}</span>{/each}
+    </div>{/if}
   {#if data.rows}
     <ul>
       {#each data.rows as r, i (i)}
@@ -210,6 +228,8 @@
           class:dim={r.dim}
           class:chosen={data.chosen === r.part}
           style:--rc={r.colour}
+          style:height="{r.high}px"
+          style:margin-top="{rowTop(i)}px"
           data-row={r.part}
           onpointerenter={() => data.onfollow?.(r.part)}
           onpointerleave={() => data.onfollow?.(null)}
@@ -229,20 +249,48 @@
             {:else if r.note}
               <span class="note">{r.note}</span>
             {/if}
+            {#each r.sends ?? [] as x, k (k)}<span class="send" data-send={sends[k]?.title} title="To {sends[k]?.title}: {amount(x)}">
+                {#if typeof x === 'number'}<span class="fader"><i style:width={width(x)}></i></span>{:else}–{/if}
+              </span>{/each}
           </button>
+          {#if r.knob && !r.dim}
+            {@const k = r.knob}
+            <!-- (a drag on it turns it, never the graph) -->
+            <span class="turn nodrag nopan">
+              <span class="note">{k.words}</span>
+              <Knob
+                value={(k.value - k.lo) / (k.hi - k.lo)}
+                centre={0.5}
+                stops={k.hi - k.lo + 1}
+                rest={(k.rest - k.lo) / (k.hi - k.lo)}
+                label="{k.of} on {r.label}"
+                readout={k.words}
+                tint={r.colour}
+                onmove={(x) => data.onturn?.(r.part, Math.round(k.lo + x * (k.hi - k.lo)))}
+              />
+            </span>
+          {/if}
           {#if rowOut}<Handle type="source" position={Position.Right} id="out-{i}" isConnectable={false} />{/if}
         </li>
       {/each}
     </ul>
   {/if}
-  {#if outs && !data.chain}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
+  {#if data.outs}
+    {#each data.outs as o, k (k)}{#if leaves?.has(k)}<Handle type="source" position={Position.Right} id="to-{k}" isConnectable={false} style="top: {o.y}px" />{/if}{/each}
+  {:else if outs && (!data.chain || data.beside)}<Handle
+      type="source"
+      position={Position.Right}
+      id="out"
+      isConnectable={false}
+      style={data.out === undefined ? '' : `top: ${data.out}px`}
+    />{/if}
 </div>
 
 <style>
   .node {
     width: 184px;
     box-sizing: border-box;
-    min-height: 58px;
+    min-height: 62px;
     background: var(--panel);
     border: 1px solid var(--line-strong);
     border-left: 3px solid var(--c);
@@ -256,9 +304,32 @@
     width: 200px;
     padding-bottom: 0;
   }
-  .node.bus,
-  .node.mix {
-    width: 220px;
+  .heads {
+    position: absolute;
+    top: 42px;
+    right: 6px;
+    display: flex;
+    font: 9px var(--mono);
+    color: var(--soft);
+  }
+  .heads span,
+  .send {
+    flex: none;
+    box-sizing: border-box;
+    width: 40px;
+    padding: 0 3px;
+    overflow: hidden;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .send {
+    display: flex;
+    justify-content: center;
+    margin-right: -6px;
+    color: var(--faint);
+  }
+  .send .fader {
+    width: 28px;
   }
   .node.score,
   .node.arrange,
@@ -279,8 +350,9 @@
   .chain > .head {
     height: 14px;
   }
-  .chain ul {
-    margin-top: 0;
+  /* side by side: a line down their left joins them, one way in and one out */
+  .beside li.step + li.step {
+    border-top-style: dashed;
   }
   ol {
     list-style: none;
@@ -455,12 +527,17 @@
   }
   ul {
     list-style: none;
-    margin: 6px -10px 0;
+    /* (each row where core lays it, from the node's top) */
+    position: absolute;
+    inset: -1px 0 auto;
+    margin: 0;
     padding: 0;
+    pointer-events: none;
   }
   li {
     position: relative;
-    height: 30px;
+    box-sizing: border-box;
+    pointer-events: auto;
     border-top: 1px solid var(--line);
   }
   li.chosen {
@@ -501,6 +578,20 @@
   .note {
     font: 10px var(--mono);
     color: var(--faint);
+  }
+  .turn {
+    --cell-ui-unit: 30px;
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  /* (a place a number: too many to tick) */
+  .turn :global(.tick:not(.centre)) {
+    display: none;
   }
   .fader {
     width: 36px;
