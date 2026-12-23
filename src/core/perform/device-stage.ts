@@ -6,7 +6,7 @@
 import { groupHex } from '@yggi/cell-ui/dsp';
 import { channelsFor, type Driver } from '../devices/driver';
 import { anchorsOf } from '../devices/jacks';
-import type { StagePart, StageProgram, StageStrip } from '../devices/stage';
+import type { StageEffect, StagePart, StageProgram, StageStrip } from '../devices/stage';
 import { valueWords } from '../devices/state';
 import { isHost } from '../format/library';
 import type { Wire } from '../setups/setup';
@@ -124,6 +124,13 @@ function inputOf(d: Driver, stream: string, k: DeviceStageKnows): Extract<GraphP
   };
 }
 
+/** What a stage of its sound is now, by the parameter that chooses it; what its driver says of it where that isn't known. */
+function typeOf(d: Driver, e: StageEffect, k: DeviceStageKnows): { readonly sub?: string } {
+  const parameter = d.parameters?.find((p) => p.id === e.type);
+  const value = parameter && k.value(parameter.id);
+  return value !== undefined ? { sub: valueWords(parameter!, value) } : e.sub ? { sub: e.sub } : parameter ? { sub: 'not read' } : {};
+}
+
 /** A device's stage now, as the graph takes it; undefined where its driver declares none. */
 export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | undefined {
   const s = d.stage;
@@ -187,15 +194,16 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
   const to = s.to.map((key) => jacks.find((j) => key.startsWith(`${j.id}.`))?.label ?? key);
   return {
     sources: s.sources.filter((x) => reached.has(x.id)).map((x) => ({ title: x.label, ...(x.sub ? { sub: x.sub } : {}) })),
-    split: { title: s.split?.title ?? 'Channels', sub: `${s.split?.by ?? 'by channel'} · into ${parts.length}` },
+    split: { title: s.split?.title ?? 'Channels', sub: `${s.split?.by ?? 'by channel'} · into ${parts.filter((p) => p.from.kind === 'score').length}` },
     every: [],
     parts,
     mixed: true,
+    ...(s.join ? { join: s.join.title } : {}),
     ...(s.parts.length === 1 && !s.parts[0]!.strips.length ? { straight: true } : {}),
     sends: (s.sends ?? []).map((e) => ({
       name: e.id,
       title: e.label,
-      sub: e.sub ?? 'shared · how much of each',
+      sub: typeOf(d, e, k).sub ?? 'shared · how much of each',
       rows: parts.map((p) => ({
         label: p.label,
         colour: p.colour,
@@ -210,7 +218,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
     })),
     main: s.main.flatMap((e) => {
       const now = k.effects?.[e.id];
-      return now === 'none' ? [] : [now ? { name: e.id, ...now } : { name: e.id, title: e.label, ...(e.sub ? { sub: e.sub } : {}) }];
+      return now === 'none' ? [] : [now ? { name: e.id, ...now } : { name: e.id, title: e.label, ...typeOf(d, e, k) }];
     }),
     output: capital(to.join(', ')),
   };

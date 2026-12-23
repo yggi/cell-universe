@@ -6,7 +6,7 @@
  * owner's unit (cell-universe#60). Read, not run.
  */
 import { parameterModel, type DeviceModel, type Driver } from '../sdk';
-import { NTS_1_MIDI, NTS_1_PART } from './parameters';
+import { NTS_1_MIDI, NTS_1_PART, NTS_1_TYPES } from './parameters';
 import { CHOICE_AT, encode7, KNOB_AT, PROGRAM_BYTES, UNIT_AT } from './program';
 
 /** The choice a value falls in: the last whose span starts at or below it. */
@@ -14,7 +14,8 @@ const spanOf = (from: readonly number[], v: number) => from.reduce((at, f, i) =>
 
 const ascii = (b: Uint8Array, at: number, n: number, text: string) => [...text.slice(0, n)].forEach((c, i) => (b[at + i] = c.charCodeAt(0)));
 
-/** Its model: its `channel` (1 unless given), its `version` as `[major, minor]` (1.3 unless given), its program's `name`. */
+/** Its model: its `channel` (1 unless given), its `version` as `[major, minor]` (1.3 unless given), its program's `name`,
+ * and the user `units` it plays by engine (`{ delay: 'Mine' }`), until a type is sent for one. */
 export function nts1Model(driver: Driver, options: Readonly<Record<string, unknown>> = {}): DeviceModel {
   const channel = typeof options.channel === 'number' ? options.channel : NTS_1_PART.channel;
   const [major, minor] = Array.isArray(options.version) ? (options.version as number[]) : [1, 3];
@@ -25,6 +26,9 @@ export function nts1Model(driver: Driver, options: Readonly<Record<string, unkno
     ...UNIT_AT.map((u) => [u.cc, u.types.from[1]!] as const),
     ...CHOICE_AT.map((c) => [c.cc, 0] as const),
   ]);
+  const units = new Map<number | undefined, string>(
+    Object.entries((options.units as Record<string, string> | undefined) ?? {}).map(([engine, unit]) => [UNIT_AT.find((u) => u.types === NTS_1_TYPES[engine as 'osc'])?.cc, unit]),
+  );
   const program = (): Uint8Array => {
     const b = new Uint8Array(PROGRAM_BYTES);
     ascii(b, 0, 4, 'PROG');
@@ -37,7 +41,7 @@ export function nts1Model(driver: Driver, options: Readonly<Record<string, unkno
     for (const u of UNIT_AT) {
       const v = cc.get(u.cc)!;
       const i = spanOf(u.types.from, v);
-      ascii(b, u.at, 20, u.types.names[i]!);
+      ascii(b, u.at, 20, units.get(u.cc) ?? u.types.names[i]!);
     }
     for (const c of CHOICE_AT) b[c.at] = spanOf(c.types.from, cc.get(c.cc)!);
     ascii(b, 501, 4, 'PRED');
@@ -67,7 +71,10 @@ export function nts1Model(driver: Driver, options: Readonly<Record<string, unkno
         return [[0xf0, 0x7e, g, 0x06, 0x02, 0x42, 0x73, 0x01, 0x01, 0x00, minor! & 0x7f, minor! >> 7, major! & 0x7f, major! >> 7, 0xf7]];
       if (b[0] === 0xf0 && b[1] === 0x42 && b[2] === (0x30 | g) && b[3] === 0x00 && b[4] === 0x01 && b[5] === 0x73 && b[6] === 0x10)
         return [[0xf0, 0x42, 0x30 | g, 0x00, 0x01, 0x73, 0x40, ...encode7(program()), 0xf7]];
-      if (b[0] === (0xb0 | g) && cc.has(b[1]!)) cc.set(b[1]!, b[2]!);
+      if (b[0] === (0xb0 | g) && cc.has(b[1]!)) {
+        cc.set(b[1]!, b[2]!);
+        units.delete(b[1]!);
+      }
       return null;
     },
   });

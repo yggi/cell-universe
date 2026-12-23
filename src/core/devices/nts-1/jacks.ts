@@ -3,7 +3,7 @@
 // yet seen on hardware (Korg's specifications page, korg.com/us/products/synthesizers/nts_1_mk2/specifications.php,
 // read 2026-12-09, says the same). Its USB carries MIDI only: the manual names no USB audio (read 2026-12-09), so none
 // is declared.
-import { inp, jack, outp, streamKey, type Jack, type Through } from '../sdk';
+import { inp, jack, outp, type Jack } from '../sdk';
 
 const MANUAL = "Korg's NTS-1 digital kit mkII Owner's Manual E2";
 
@@ -46,17 +46,4 @@ export const NTS_1_JACKS: readonly Jack[] = [
     [outp('clock')],
     `${MANUAL}, p. 13: "A 15 ms pulse at 3.3 V is output at the beginning of each step"; its specifications say an output level of 5 V, the two not reconciled; its polarity is a global parameter`,
   ),
-];
-
-/**
- * What its audio in reaches: its audio out, through its effects, at the point its "Input route" global parameter names
- * (before the modulation effect, by default, to after the master; p. 27): so always, the route only choosing how much of
- * the chain it passes. Read in the manual's text; its block diagram (p. 14) is a picture, not read.
- */
-export const NTS_1_THROUGH: readonly Through[] = [
-  {
-    from: streamKey('audio-in', inp('audio')),
-    to: streamKey('audio-out', outp('audio')),
-    seen: `${MANUAL}, global parameters: "Input route" sets the routing for AUDIO IN, 0 OSC mod to 7 after master (3, before mod, by default); not heard on hardware`,
-  },
 ];

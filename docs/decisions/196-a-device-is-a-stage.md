@@ -42,3 +42,4 @@ The conformance suite holds that every stream, source, effect, part and paramete
   The Zoom MS-70CDR is the first: its input, the effects of the patch it plays, its output.
   What stands in a place of the main chain may come from what was read of the device (`DeviceStageKnows.effects`), a place with nothing in it left out.
 - What tells a stage's parts apart may be something other than their channel (`DeviceStage.split`, added 2026-12-23, cell-universe#442): the EP-133's four groups share one channel and are told apart by note.
+- Where its parts meet may be no mixer (`DeviceStage.join`), and an effect may be of a type it is set to (`StageEffect.type`), said on its node where it is known (both added 2026-12-23, cell-universe#442): the NTS-1's audio in joins its one voice at its Input route, before its Mod, Delay and Reverb, each of a type.

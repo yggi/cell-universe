@@ -8,12 +8,13 @@
  */
 import { foldFirmware, INQUIRY, isIdentityReply, MIDI_1_0, PROBED_ON_DEMAND, namedIdentity, readIdentity, type DeviceState, type Firmware, type Hardware, type Link } from '../sdk';
 import { NTS_1_CLOCK, NTS_1_CLOCK_PARAMETERS } from './clock';
-import { NTS_1_JACKS, NTS_1_THROUGH } from './jacks';
+import { NTS_1_JACKS } from './jacks';
 import { NTS_1_MIDI, NTS_1_PARAMETERS } from './parameters';
 import { NTS_1_CONTROL } from './remote';
-import { decode7, isProgramDump, programRequest, readProgram } from './program';
+import { readNtsProgram } from './program';
 import { NTS_1_PART } from './parameters';
 import { nts1Model } from './model';
+import { NTS_1_STAGE } from './stage';
 
 export const NTS_1_LINE = 'korg-nts-1-mk2';
 
@@ -36,18 +37,17 @@ async function readNts(link: Link, channel: number = NTS_1_PART.channel): Promis
   if (!id) return { facts: [{ label: 'Identity', value: 'no reply to the Universal Device Inquiry in a second' }], held: [], placements: [], problems: [] };
   const firmware = ntsRelease(id.version);
   // and the program it plays, by its name and units (1-4 (1)): a read, its dump never sent back
-  const dump = await link.request(programRequest(channel), isProgramDump, 1000);
-  const program = dump ? readProgram(decode7(dump.slice(7, -1))) : undefined;
+  const program = await readNtsProgram(link, channel);
   const facts = [
     ...namedIdentity(id),
-    ...(program && !('problem' in program)
+    ...(!('problem' in program)
       ? [
           { label: 'Program', value: program.name || 'unnamed' },
           { label: 'Units', value: `${program.units.osc} · ${program.units.mod} · ${program.units.delay} · ${program.units.reverb}` },
         ]
       : []),
   ];
-  const problems = !dump ? ['no program dump in answer to its request in a second'] : program && 'problem' in program ? [program.problem] : [];
+  const problems = 'problem' in program ? [program.problem] : [];
   return { facts, held: [], placements: [], problems, ...(firmware ? { firmware } : {}) };
 }
 
@@ -96,7 +96,6 @@ export const NTS_1_MK2_HARDWARE: Hardware = {
   ],
   recovery: 'to be found before any write',
   jacks: NTS_1_JACKS,
-  through: NTS_1_THROUGH,
   ports: [
     // two ports of its name on Android: its own keys' notes arrive on the second (the owner's unit, 2026-12-07), so it speaks by that one
     {
@@ -162,6 +161,8 @@ export const NTS_1_MK2_STOCK: Firmware = {
     },
   ],
   adds: [
+    // its inside (decision 196), its audio in's way to its audio out among it (decision 198): nothing sent
+    { id: 'stage', gives: { stage: NTS_1_STAGE } },
     { id: 'clock', gives: { clock: NTS_1_CLOCK, parameters: NTS_1_CLOCK_PARAMETERS } },
     {
       id: 'control-surface',

@@ -90,6 +90,8 @@ export interface StageEffect {
   readonly label: string;
   readonly sub?: string;
   readonly parameters?: readonly string[];
+  /** The one of them that chooses what it is (a delay's type): said on its node, where it is known. */
+  readonly type?: string;
   /** What its face says where no parameter sets it. */
   readonly says?: string;
 }
@@ -115,12 +117,21 @@ export interface StageSplit {
   readonly says: string;
 }
 
+/** Where its parts meet, where that is no mixer. */
+export interface StageJoin {
+  readonly title: string;
+  /** What its face says. */
+  readonly says: string;
+}
+
 export interface DeviceStage {
   readonly clock?: StageClock;
   readonly sources: readonly StageSource[];
   readonly parts: readonly StagePart[];
   /** Its channels, where it doesn't say. */
   readonly split?: StageSplit;
+  /** A mixer, where it doesn't say. */
+  readonly join?: StageJoin;
   /** The effects its strips send to, each shared by all of them. */
   readonly sends?: readonly StageEffect[];
   /** What the whole mix passes, in turn; where its one part has no strip there is no mixer, and it passes these alone. */
@@ -146,7 +157,7 @@ export function stageProblems(d: Driver): string[] {
   const effects = new Set((s.sends ?? []).map((x) => x.id));
   for (const x of s.sources) for (const k of x.streams ?? []) need(streams, k, 'stream');
   for (const k of s.to) need(streams, k, 'stream');
-  for (const e of [...(s.sends ?? []), ...s.main]) for (const p of e.parameters ?? []) need(parameters, p, 'parameter');
+  for (const e of [...(s.sends ?? []), ...s.main]) for (const p of [...(e.parameters ?? []), e.type]) need(parameters, p, 'parameter');
   if (s.clock) for (const id of [s.clock.play, s.clock.silence, s.clock.source, ...s.clock.controls.map((c) => c.parameter)]) need(parameters, id, 'parameter');
   for (const p of s.parts) {
     for (const f of p.from) need(sources, f, 'source');
