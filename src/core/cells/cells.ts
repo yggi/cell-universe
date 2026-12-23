@@ -5,7 +5,7 @@
  * resolve to them; a piece, or a fragment heard alone through cells' `audition`, compiled and rendered to audio by
  * cells' renderer. cells computes; this keeps.
  */
-import { codeShifts, compileSource, pieceAudio, readPiece, writePiece, type PieceFile, type Sound } from '@yggi/cells';
+import { codeShifts, compileSource, pieceAudio, readPiece, writePiece, type PieceFile, type Resolve, type Sound } from '@yggi/cells';
 import { EXAMPLES, isLibraryFragment, LIBRARY, nearestStyle, resolverOf, SEED_FILES } from '@yggi/cells/library';
 import { isItem, readEntry, type LibraryPage } from '../format/library';
 import { cellsPages, type BankPart, type CellsFile } from '../repositories/cells';
@@ -118,6 +118,25 @@ export function withPages(layer: LearnedLayer | undefined, pages: readonly { rea
   const has = new Set(base.filed.map((f) => f.fragment.id));
   const more = layerOf(pages).layer.filed.filter((f) => !has.has(f.fragment.id));
   return more.length ? { ...base, filed: [...base.filed, ...more] } : base;
+}
+
+/**
+ * Where a processor of events a voice goes through is handed to cells (decision 201 step 6, cells decision 148): a page
+ * of no fragment's, named under this, its text the processor's as it is used; cells' `through` names it by the id after.
+ */
+export const THROUGH_PAGE = '#through/';
+export const throughPage = (id: string, text: string): { readonly name: string; readonly text: string } => ({ name: `${THROUGH_PAGE}${id}`, text });
+
+/** What a piece's `from` and `through` lines take: the processors' texts handed as through pages first, then the fragments. */
+export function pagesResolver(layer: LearnedLayer | undefined, pages: readonly { readonly name: string; readonly text: string }[]): Resolve {
+  const fragments = resolverOf(
+    withPages(
+      layer,
+      pages.filter((p) => !p.name.startsWith(THROUGH_PAGE)),
+    ),
+  );
+  const through = new Map(pages.filter((p) => p.name.startsWith(THROUGH_PAGE)).map((p) => [p.name.slice(THROUGH_PAGE.length), p.text]));
+  return through.size ? (id, hash) => through.get(id) ?? fragments(id, hash) : fragments;
 }
 
 /** Every fragment cells knows: the seed's, a document's parts, then the person's, as cells lists them. */

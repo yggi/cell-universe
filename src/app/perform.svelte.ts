@@ -67,13 +67,15 @@ import { endlessText, paramsOf, partNames, textKnobCell, textPiece, type TextPar
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
 import { startAt } from '../core/perform/from';
 import { eventsOfVoicing, rigOf, type RigKnows } from '../core/perform/rig';
-import { withPages } from '../core/cells/cells';
-import { resolverOf } from '@yggi/cells/library';
+import { pagesResolver, throughPage } from '../core/cells/cells';
 import { knobMessages } from '../core/perform/device-knobs';
 import { changesPatch, partControls, type PartControl } from '../core/perform/score-controls';
 import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '../core/cells/take';
-import { readWav, voiceTap, writeWav } from '@yggi/cells';
-import { instrumentOf } from '../core/cells/through';
+import { readWav, voiceTap, writeWav, type ThroughForm } from '@yggi/cells';
+import { instrumentOf, instrumentText } from '../core/cells/through';
+import { patternOf } from '../core/cells/sequencer';
+import { ARRANGE_STAGE } from '../core/events/arrange';
+import { TRANSPOSE_PAGE } from '../core/format/play';
 import { panelOfPage, performOf, replayOf, type Sounds } from '../web/cells/client';
 import { playLive, type LivePiece } from '../web/cells/live';
 import { sha256 } from '../web/codec';
@@ -88,7 +90,7 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, isMidiScore, midiOf, movedBy, throughStages } from './auditions.svelte';
+import { isEventProcessor, isMidiScore, midiOf, movedBy, processorText, throughStages } from './auditions.svelte';
 import { partInputs } from './part-inputs.svelte';
 import { HOST_PAGE } from './host-page';
 import { devices } from './devices.svelte';
@@ -399,9 +401,78 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
 function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: string) {
   const performance = livePerformance(file, p, c, title);
   // (a sweep written by cells on the piece, its instruments resolved from the pages the live player is given; with none, nothing compiles here)
-  const r = sweptPiece(performance, { resolve: resolverOf(withPages(undefined, c.pages)) });
+  const r = sweptPiece(performance, { resolve: pagesResolver(undefined, c.pages) });
   if (!('problem' in r) && r.problems.length) notify(`Not every sweep plays: ${r.problems.join('; ')}.`, 'warn');
   return r;
+}
+
+/** Each voicing's processors of events as its text's `through`s (decision 201 step 6), by its place; and their texts, handed to cells as pages. */
+interface Throughs {
+  readonly of: ReadonlyMap<number, readonly ThroughForm[]>;
+  readonly pages: readonly { readonly name: string; readonly text: string }[];
+  /** What it was made of: a rebuild with other stages or values can't take it. */
+  readonly made: string;
+}
+
+/** A short name for a text, the same for the same text. */
+const textHash = (text: string): string => {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+};
+
+/** What a voicing's processors of events are made of, to know a rebuild by. */
+const throughMade = (p: Performance): string =>
+  JSON.stringify([p.transpose ?? 0, p.events ?? [], p.eventValues ?? [], p.voicings.map((v) => [eventsOfVoicing(v), v.eventValues ?? [], v.transpose ?? 0])]);
+
+/**
+ * A performance's processors of events written as cells' `through` on its voices' lines (decision 201 step 6, cells
+ * decision 148): the play's transposition, the play's own stages, the part's, then the voice's transposition, each
+ * processor's text as it is used, handed to cells under an id of its own (`cu_0_1_…`, the voicing's place, its own, its text's).
+ * Else why not: a part of drums, a part split over its voices, a group, a processor not written as cells.
+ */
+async function throughsOf(file: MidiFile, p: Performance, onCells: readonly number[]): Promise<Throughs | { readonly why: string }> {
+  const rig = rigOf(p, rigKnows);
+  const parts = scorePartsOf(file);
+  const of = new Map<number, ThroughForm[]>();
+  const pages: { name: string; text: string }[] = [];
+  const shiftOf = async (n: number) => {
+    const page = pageNamed(TRANSPOSE_PAGE);
+    return page && isItem(page) ? instrumentText(await processorText(page, { shift: n })) : undefined;
+  };
+  for (const [vi, v] of p.voicings.entries()) {
+    const lane = rig.lanes[vi];
+    // (a part on a device or this browser plays its notes through them beside the text, as before)
+    if (!lane || !onCells.includes(vi)) continue;
+    const stages: (string | undefined)[] = [];
+    if (p.transpose) stages.push(await shiftOf(p.transpose));
+    if (lane.events.length && (lane.splitAfter !== undefined || p.splits?.[v.part])) return { why: 'a part is split over its voices' };
+    for (const [n, e] of lane.events.entries()) {
+      if (e === ARRANGE_STAGE) return { why: 'a part goes through a group' };
+      const engine = engineOfStage(e);
+      if (engine !== undefined) return { why: 'a part goes through a processor run here' };
+      const page = pageNamed(e);
+      if (!page || !isItem(page)) return { why: 'a part’s processor is not in the library' };
+      const md = await processorText(page, lane.values[n]);
+      const text = instrumentText(md);
+      if (text && patternOf(md)) return { why: 'a part goes through a sequencer of steps' };
+      stages.push(text);
+    }
+    if (v.transpose) stages.push(await shiftOf(v.transpose));
+    if (!stages.length) continue;
+    if (parts.find((x) => x.id === v.part)?.drums) return { why: 'a part of drums goes through a processor' };
+    if (stages.some((x) => x === undefined)) return { why: 'a part’s processor has no text of cells' };
+    of.set(
+      vi,
+      stages.map((text, n) => {
+        // (named by what it is, so a text written again over other values hands cells another)
+        const id = `cu_${vi}_${n}_${textHash(text!)}`;
+        pages.push(throughPage(id, text!));
+        return { id, args: null };
+      }),
+    );
+  }
+  return { of, pages, made: throughMade(p) };
 }
 
 /**
@@ -416,11 +487,13 @@ function scoreText(
   file: MidiFile,
   p: Performance,
   c: CellsVoicing,
+  through: Throughs | { readonly why: string },
 ): { readonly text: string; readonly names: ReadonlyMap<number, readonly string[]> } | { readonly why: string } {
   if (c.problems.length) return { why: c.problems[0]! };
-  if (p.transpose || p.voicings.some((v) => v.transpose)) return { why: 'it is transposed' };
   if (p.voicings.some((v) => v.sweeps && Object.keys(v.sweeps).length)) return { why: 'a knob plays a sweep' };
-  if (p.events?.length || p.voicings.some((v) => eventsOfVoicing(v).length)) return { why: 'a part goes through a processor' };
+  // (its processors of events on its voices' lines, decision 201 step 6: as they were made, or why not)
+  if ('why' in through) return through;
+  if (through.made !== throughMade(p)) return { why: 'its processors of events changed' };
   if (p.mix?.strips.length) return { why: 'its mix moves a part' };
   if (mixGroupsOf(p).length) return { why: 'its parts are mixed in groups' };
   if (p.voicings.some((v) => audioStagesOf(v).length)) return { why: 'a part goes through processors of audio' };
@@ -461,6 +534,7 @@ function scoreText(
         members: voice.members ?? null,
         params: paramsOf(page.text),
         ...(knobs ? { knobs: { ...knobs } } : {}),
+        ...(through.of.get(i)?.length ? { through: through.of.get(i)! } : {}),
       },
     });
   }
@@ -777,7 +851,7 @@ export async function reloadLive(key: string, file: MidiFile, p: Performance): P
 export async function tempoLive(key: string, file: MidiFile, p: Performance): Promise<boolean> {
   const now = live;
   if (!now || now.key !== key || !now.alone || besides(key) || clocks.leading()) return false;
-  if (now.control === undefined) now.control = tempoOf(now.take.take.text, { resolve: resolverOf(withPages(undefined, now.pages)) });
+  if (now.control === undefined) now.control = tempoOf(now.take.take.text, { resolve: pagesResolver(undefined, now.pages) });
   const c = now.control;
   const to = scoreBpm(file.tempos[0]?.micros, p.tempo);
   if (!c || !(to >= c.lo && to <= c.hi)) return false;
@@ -982,7 +1056,7 @@ export async function sweepsOfTake(k: KeptTake): Promise<{ readonly sweeps: Read
       return { ...v, knobs: { ...(v.knobs ?? {}), ...rest }, sweeps };
     }),
   );
-  const r = sweepsOf({ ...performance, voices }, taken, k.frames / k.take.rate, { resolve: resolverOf(withPages(undefined, pages)) });
+  const r = sweepsOf({ ...performance, voices }, taken, k.frames / k.take.rate, { resolve: pagesResolver(undefined, pages) });
   return { sweeps: new Map([...r.sweeps].map(([voice, w]) => [of[voice]!, w])), problems: r.problems };
 }
 
@@ -1114,11 +1188,13 @@ export async function perform(
   const { out, outOf, used, cellsVoices, controls, problems } = await voicesOf(file, p);
   if (problems.length) notify(`${problems.join('; ')}.`, 'warn');
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
-  let own = text ? scoreText(text, file, p, cellsVoices) : null;
+  const through = text ? await throughsOf(file, p, cellsVoices.of) : { why: 'it has no text of cells' };
+  if (!('why' in through)) cellsVoices.pages.push(...through.pages);
+  let own = text ? scoreText(text, file, p, cellsVoices, through) : null;
   const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
   let ownTempo: { readonly free: number; readonly lo: number; readonly hi: number } | null = null;
   if (own && !('why' in own) && p.tempo !== 1) {
-    ownTempo = tempoOf(own.text, { resolve: resolverOf(withPages(undefined, cellsVoices.pages)) });
+    ownTempo = tempoOf(own.text, { resolve: pagesResolver(undefined, cellsVoices.pages) });
     if (!ownTempo || ownBpm < ownTempo.lo || ownBpm > ownTempo.hi) own = { why: 'its tempo is moved past what its text allows' };
   }
   fromItsText.say(said.key, !text ? 'it has no text of cells' : own && 'why' in own ? own.why : '');
@@ -1335,7 +1411,9 @@ export async function perform(
         if (rest(q) !== rest(p)) return false;
         const v = await voicesOf(file, q);
         if (v.cellsVoices.problems.length) return false;
-        const r = scoreText(score, file, q, v.cellsVoices);
+        const th = await throughsOf(file, q, v.cellsVoices.of);
+        if (!('why' in th)) v.cellsVoices.pages.push(...th.pages);
+        const r = scoreText(score, file, q, v.cellsVoices, th);
         const now = live;
         if ('why' in r || !now || now.piece !== it || !reroute) return false;
         const parts = v.out.map((part, k) => {
@@ -1367,7 +1445,7 @@ export async function perform(
           cell: (vi, k) => textKnobCell(r.names.get(vi) ?? [], k),
           stems: textStems(r.names, q.voicings.length),
           rebuild: (nx) => {
-            const b = scoreText(score, file, { ...q, voicings: nx.voicings, loop: endless }, v.cellsVoices);
+            const b = scoreText(score, file, { ...q, voicings: nx.voicings, loop: endless }, v.cellsVoices, th);
             return 'why' in b ? null : { text: b.text, lap: written.lap };
           },
         };
@@ -1382,7 +1460,7 @@ export async function perform(
         stems: fromText ? textStems(fromText.names, p.voicings.length) : lineStems(liveVoices, p.voicings.length),
         rebuild: (next) => {
           if (text && fromText) {
-            const r = scoreText(text, file, { ...p, voicings: next.voicings, loop: endless }, liveVoices);
+            const r = scoreText(text, file, { ...p, voicings: next.voicings, loop: endless }, liveVoices, through);
             return 'why' in r ? null : { text: r.text, lap: written.lap };
           }
           const r = livePiece(file, { ...p, voicings: next.voicings }, liveVoices, said.title);

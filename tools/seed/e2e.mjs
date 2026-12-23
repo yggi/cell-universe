@@ -990,6 +990,39 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   }
 
+  step('a part through the Arpeggiator and the play transposed, still played from its player’s text: the processors on its voice’s line (decision 201 step 6, cells#1286)');
+  {
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/melody-a-minor`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    await perform.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 15000 });
+    await pickIn(perform.getByLabel('Channel 1: through a processor'), 'Arpeggiator');
+    await pickIn(perform.getByLabel('Every part: through a processor'), 'Transpose');
+    const before = await page.evaluate(() => window.__live);
+    await perform.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push('the melody through the Arpeggiator not played live'));
+    const how = page.locator('[data-from-text]').first();
+    if ((await how.getAttribute('data-from-text', { timeout: 5000 }).catch(() => null)) !== 'yes')
+      fail.push(
+        `the melody through the Arpeggiator plays from its notes: ${await page.evaluate(async () => {
+          const m = await import('/src/app/perform.svelte.ts');
+          return JSON.stringify(m.fromItsText.by);
+        })}`,
+      );
+    await page.waitForTimeout(1500);
+    const toast = await page
+      .locator('[role="status"], .toast')
+      .allTextContents()
+      .catch(() => []);
+    if (toast.some((t) => /can.t|not heard|error|No fragment/i.test(t))) fail.push(`the melody through the Arpeggiator: ${toast.join(' / ')}`);
+    await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+    await shot(page, '6e-through-text');
+    await perform
+      .getByRole('button', { name: /^Revert/ })
+      .first()
+      .click()
+      .catch(() => fail.push('no Revert after the processors were added'));
+  }
+
   step('a part’s sound through the tape echo, on a shell of its own laid on the play’s start, then the play’s own main chain through it (decision 185 step 7)');
   {
     await page.goto(`http://localhost:${port}/#/scores/scores/seed/melody-a-minor`);

@@ -6,7 +6,7 @@
  * first and no MIDI between. Lines are found and written as cells reads and writes them (`references`, `fromLine`);
  * nothing of the language is parsed here. Pure.
  */
-import { fromLine, references, signatureOf, type Reference } from '@yggi/cells';
+import { fromLine, references, signatureOf, type Reference, type ThroughForm } from '@yggi/cells';
 import { gmDrumNote } from '@yggi/cells/midi';
 import { kitVoiceOf, SEED_FILES } from '@yggi/cells/library';
 import { CELLS_KIT } from './through';
@@ -24,6 +24,8 @@ export interface TextVoice {
   readonly params: readonly string[];
   /** Its knobs as the performer set them, each a share 0 to 1, written over the score's own. */
   readonly knobs?: Readonly<Record<string, number>>;
+  /** The processors of events its notes go through, in order, by the ids the host resolves (cells decision 148, decision 201 step 6). */
+  readonly through?: readonly ThroughForm[];
 }
 
 /** A part of a score of cells: the voices of the piece it is, and the voice it plays on (none: off). */
@@ -100,7 +102,7 @@ export function textPiece(text: string, parts: readonly TextPart[]): { readonly 
     const names = r.names!;
     const takes = r.takes ?? names;
     // (each voice of the line: where it goes, written as a line of its own kind; voices alike share one)
-    const groups = new Map<string, { id: string; names: string[]; takes: string[]; each: string[][]; args: Reference['args'] }>();
+    const groups = new Map<string, { id: string; names: string[]; takes: string[]; each: string[][]; args: Reference['args']; through?: readonly ThroughForm[] }>();
     for (const [i, name] of names.entries()) {
       const part = at.get(bare(name));
       const v = part?.on;
@@ -130,8 +132,9 @@ export function textPiece(text: string, parts: readonly TextPart[]): { readonly 
         args = [...kept, ...(id === CELLS_KIT ? [] : knobs)];
         if (!args.length) args = null;
       }
-      const key = JSON.stringify([id, args, own.includes('off')]);
-      const g = groups.get(key) ?? { id, names: [], takes: [], each: [], args };
+      const through = v?.through?.length ? v.through : undefined;
+      const key = JSON.stringify([id, args, own.includes('off'), through ?? null]);
+      const g = groups.get(key) ?? { id, names: [], takes: [], each: [], args, ...(through ? { through } : {}) };
       g.names.push(name);
       g.takes.push(`&${take}`);
       g.each.push(own.filter((x, j, a) => a.indexOf(x) === j));
@@ -151,6 +154,7 @@ export function textPiece(text: string, parts: readonly TextPart[]): { readonly 
           ...(same ? { head: g.each[0]! } : { head: [], each: g.each }),
           args: g.args,
           main: r.main,
+          ...(g.through ? { through: g.through } : {}),
         })
       );
     });
