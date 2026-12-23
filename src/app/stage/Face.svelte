@@ -31,7 +31,7 @@
 
   /** Choices drawn side by side: a few, short enough together to fit a card in its column (an arpeggiator's order is not). */
   const SIDE_BY_SIDE = 5;
-  const sideBySide = (choices: readonly string[]) => choices.length <= SIDE_BY_SIDE && choices.join('').length <= 18;
+  const sideBySide = (choices: readonly string[]) => choices.length <= SIDE_BY_SIDE && choices.join('').length <= 20;
   /** Choices turned on a knob, a stop each (cell-ui's decision 023): up to this many, so a stop is a hand's turn; more, a list. */
   const TURNED = 12;
   const turned = (choices: readonly string[]) => !sideBySide(choices) && choices.length <= TURNED;

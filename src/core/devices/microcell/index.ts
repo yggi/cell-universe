@@ -114,7 +114,7 @@ export {
   type Pin,
 } from './inputs';
 export { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
-export { SEQUENCER_CORE } from './sequencer';
+export { EMPTY_SEQUENCER_CORE, SEQUENCER_CORE } from './sequencer';
 export { readDump, readDumpPart, readValues, readValuesPart, valuesMessages } from './values';
 export { FRAME_DOC, readFrame, readFramePart, type LightFrame } from './frame';
 export { decodeRoute, encodeRoute, NOTE_FROM_SIGNAL, readRoutes, readRoutesPart, routeLine, ROUTE_TARGETS } from './routes';

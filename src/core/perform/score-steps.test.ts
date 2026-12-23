@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { runCellsProcessor } from '../cells/events';
+import { sequenceOf, STEPS_MOST, withSequence } from '../cells/sequence';
+import { EMPTY_SEQUENCER_CORE } from '../devices/microcell';
+import { readMidi, writeMidi, type MidiFile } from '../midi/smf';
+import { SEED_PPQ, SEED_SCORES } from '../seed/scores';
+import { scoreSteps, type ScoreSteps } from './score-steps';
+import { CEIL, FLOOR } from './steps';
+
+type Written = Parameters<typeof writeMidi>[0]['notes'][number];
+const file = (notes: readonly Written[], end?: number): MidiFile => {
+  const f = readMidi(writeMidi({ ppq: SEED_PPQ, notes, ...(end ? { end } : {}) }));
+  if ('problem' in f) throw new Error(f.problem);
+  return f;
+};
+const seed = (slug: string) => SEED_SCORES.find((s) => s.slug === slug)!;
+const steps = (f: MidiFile): ScoreSteps => {
+  const got = scoreSteps(f, STEPS_MOST);
+  if ('problem' in got) throw new Error(got.problem);
+  return got;
+};
+const B = SEED_PPQ;
+const note = (beat: number, beats: number, key: number, velocity = 100, channel = 0): Written => ({ tick: beat * B, ticks: beats * B, key, velocity, channel });
+
+/** What the sequencer of cells plays with these steps, C4 held for as long as they last. */
+function played(got: ScoreSteps): MidiFile {
+  const empty = sequenceOf(EMPTY_SEQUENCER_CORE);
+  if ('problem' in empty) throw new Error(empty.problem);
+  const of = (label: string) => empty.params.find((p) => p.label === label)!.name;
+  const text = withSequence(EMPTY_SEQUENCER_CORE, { steps: got.steps, params: { [of('rate')]: got.rate, [of('transpose')]: got.transpose } });
+  const held = [note(0, got.steps.length / got.rate, 60, 127)];
+  const input = file(held);
+  const out = runCellsProcessor(writeMidi({ ppq: B, notes: held }), text.replace('&keys map', '&out map').replace(/^&keys from.*\n/, ''), input);
+  if ('problem' in out) throw new Error(out.problem);
+  return out;
+}
+
+describe('a score of one part as a sequence’s steps', () => {
+  for (const slug of ['bassline-root-fifth', 'bassline-octaves', 'melody-a-minor', 'melody-pentatonic-riff'])
+    it(`${slug}: played by cells’ sequencer over C4, it is the score`, () => {
+      const s = seed(slug);
+      const score = file(s.notes, s.end);
+      const got = steps(score);
+      expect(got.steps.length).toBeLessThanOrEqual(STEPS_MOST);
+      for (const x of got.steps) if (x.note !== null) expect(x.note >= FLOOR && x.note <= CEIL).toBe(true);
+      const beats = got.steps.length / got.rate;
+      const out = played(got);
+      const say = (f: MidiFile) => f.notes.map((n) => [Math.round((n.tick / f.ppq) * 100) / 100, n.key] as const).filter(([at]) => at < beats);
+      expect(say(out)).toEqual(say(score));
+      const level = (f: MidiFile) => f.notes.filter((n) => n.tick / f.ppq < beats).map((n) => n.velocity);
+      level(out).forEach((v, i) => expect(Math.abs(v - level(score)[i]!)).toBeLessThanOrEqual(1));
+    });
+  it('takes the coarsest grid its notes start on, and as many whole bars as fit', () => {
+    expect(steps(file(seed('bassline-root-fifth').notes, seed('bassline-root-fifth').end))).toMatchObject({ rate: 2, transpose: -24, left: [] });
+    const octaves = steps(file(seed('bassline-octaves').notes, seed('bassline-octaves').end));
+    expect([octaves.rate, octaves.steps.length, octaves.left]).toEqual([4, 32, ['only its first 2 bars of 4']]);
+    expect(steps(file([0, 1 / 3, 2 / 3, 1].map((at) => note(at, 0.3, 60)))).rate).toBe(3);
+    expect(steps(file([note(0, 2, 60), note(2, 2, 67)])).steps.map((s) => [s.note, s.gate])).toEqual([
+      [0, 2],
+      [null, 0.5],
+      [7, 2],
+      [null, 0.5],
+    ]);
+  });
+  it('says what it leaves out, and what can’t be steps at all', () => {
+    expect(steps(file([note(0, 1, 60), note(0, 1, 64), note(1, 1, 62), note(2.2, 1, 65)])).left).toEqual([
+      '1 note above another on its step left out',
+      '1 note moved to the nearest step',
+    ]);
+    expect(scoreSteps(file([]), 32)).toEqual({ problem: 'it has no notes' });
+    expect(scoreSteps(file([note(0, 1, 36, 100, 9)]), 32)).toEqual({ problem: expect.stringContaining('drum') });
+    expect(scoreSteps(file([note(0, 1, 60), note(1, 1, 60, 100, 2)]), 32)).toEqual({ problem: expect.stringContaining('2 parts') });
+    expect(scoreSteps(file([note(40, 1, 60)]), 32)).toEqual({ problem: expect.stringContaining('rests') });
+  });
+});

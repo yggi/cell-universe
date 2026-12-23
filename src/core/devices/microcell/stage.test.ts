@@ -17,7 +17,7 @@ describe('a microcell device’s stage (decision 199)', () => {
       none: 0,
       controls: [
         { parameter: 'ch2.run', label: 'runs by' },
-        { parameter: 'ch2.change', label: 'takes new keys' },
+        { parameter: 'ch2.transpose', label: 'transposes at' },
       ],
     });
     expect(stageProblems(PROTOCELL_DRIVER)).toEqual([]);
