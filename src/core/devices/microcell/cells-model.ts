@@ -7,6 +7,7 @@
 import { coreHeader, decodeCore, encodeCore } from '../sdk';
 import { BY_CC, PIECE, PIECE_CHUNK, pieceHash } from './cells';
 import type { ManifestCells } from './manifest';
+import { playNumber, readPlay } from './plays';
 import { EMPTY_SEQUENCER_CORE } from './sequencer';
 import { rd14, u14 } from './protocol';
 import { frame, pack7, rd21, rd32, u21, u32, unpack7 } from './update';
@@ -24,7 +25,16 @@ export interface CellsLibrary {
 export function cellsLibrary(
   takes: ManifestCells,
   factory: readonly string[],
-  knobs: { readonly nrpn: number; readonly valueOf: (nrpn: number) => number | undefined; readonly programOf?: (channel: number) => number | undefined },
+  knobs: {
+    readonly nrpn: number;
+    readonly valueOf: (nrpn: number) => number | undefined;
+    readonly programOf?: (channel: number) => number | undefined;
+    /** The whole play chosen, 0 for none; ended by a program chosen. */
+    readonly play?: () => number;
+    readonly endPlay?: () => void;
+    /** Whether its clock was started. */
+    readonly runs?: () => boolean;
+  },
   options: Readonly<Record<string, unknown>>,
 ): CellsLibrary {
   const free = typeof options.free === 'number' ? options.free : 800000;
@@ -62,6 +72,17 @@ export function cellsLibrary(
       return `bytecode: ${e instanceof Error ? e.message : String(e)}`;
     }
   };
+  /** Why it would not play a whole play, or null: every instrument in it looked at. */
+  const unplayablePlay = (code: readonly number[]): string | null => {
+    const play = readPlay(Uint8Array.from(code));
+    if ('problem' in play) return play.problem;
+    if (play.parts.length > takes.wholes!.parts) return `it has ${play.parts.length} parts, and ${takes.wholes!.parts} play at once`;
+    for (const p of play.parts) {
+      const why = unplayable([...p.code]);
+      if (why) return `${p.name}: ${why}`;
+    }
+    return null;
+  };
   /** The knobs of a piece, as its text writes them. */
   const knobsOf = (code: readonly number[]): { name: string; value: number }[] => {
     const lines = decodeCore(Uint8Array.from(code)).split('\n');
@@ -76,13 +97,15 @@ export function cellsLibrary(
     if ((b[0]! & 0xf0) === 0xb0 && b[1] === 0) bank = b[2]!;
     if ((b[0]! & 0xf0) === 0xc0 && bank === takes.bank && (slots.has(b[1]!) || b[1]! < factory.length)) {
       program = b[1]!;
+      knobs.endPlay?.();
       building = typeof options.building === 'number' ? options.building : 0;
     }
     if (b[0] !== 0xf0 || b[1] !== 0x7d || b[2] !== 0x6d || b[3] !== 0x63 || b[4]! < PIECE.ABOUT_REQ || b[4]! > PIECE.PLAYING) return null;
     const cmd = b[4]!;
     const p = Array.from(b).slice(5, b.length - 1);
     const isSent = (slot: number) => !!own && slot > own.channel && slot <= own.channel + 16;
-    const outside = (slot: number) => (isSent(slot) ? 0 : slot < takes.first || (own && slot > own.own && slot < own.channel) ? 3 : slot > takes.last ? 2 : 0);
+    const outside = (slot: number) =>
+      isSent(slot) || playNumber(takes, slot) !== undefined ? 0 : slot < takes.first || (own && slot > own.own && slot < own.channel) ? 3 : slot > takes.last ? 2 : 0;
     switch (cmd) {
       case PIECE.ABOUT_REQ:
         return say(
@@ -129,7 +152,7 @@ export function cellsLibrary(
         receiving = null;
         if (got.code.length !== got.size) return nak(cmd, 6);
         if (pieceHash(got.code) !== got.hash) return nak(cmd, 11);
-        const why = unplayable(got.code);
+        const why = playNumber(takes, got.slot) === undefined ? unplayable(got.code) : unplayablePlay(got.code);
         if (why) return nak(cmd, 15, ...text(why));
         slots.set(got.slot, { name: got.name, code: got.code });
         return ack(cmd);
@@ -156,6 +179,20 @@ export function cellsLibrary(
         if (building > 0) {
           building--;
           return say(PIECE.PLAYING, 1, ...u14(program), 0, 0, 0, 0, 0);
+        }
+        // (a whole play chosen: its part on that channel, the first where none is)
+        const whole = takes.wholes && knobs.play?.();
+        const chosen = whole ? slots.get(takes.wholes!.slot + whole) : undefined;
+        const play = chosen && readPlay(Uint8Array.from(chosen.code));
+        if (whole && play && !('problem' in play)) {
+          const part = play.parts.find((x) => x.channel === p[0]) ?? play.parts[0]!;
+          const turned = knobsOf([...part.code]);
+          return say(
+            PIECE.PLAYING,
+            ...[2, ...u14(takes.wholes!.slot + whole), part.channel === 10 ? 1 : 0, ...text(part.name), 0, turned.length],
+            ...turned.flatMap((k, i) => [...u14(knobs.nrpn + i), ...u14(k.name in part.knobs ? Math.round(part.knobs[k.name]! * 16383) : k.value), ...text(k.name.slice(0, 12))]),
+            ...[0, knobs.runs?.() ? 1 : 0, ...u21(knobs.runs?.() ? (ticks += 6) - 6 : 0)],
+          );
         }
         // (another channel's own instrument, where it was given one: its knobs turned by their CCs)
         const other = p.length && p[0]! > 1 ? knobs.programOf?.(p[0]!) : undefined;

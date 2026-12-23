@@ -278,7 +278,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
     ? cellsLibrary(
         takes,
         parsed.engines.find((e) => e.bank === takes.bank)?.factory ?? [],
-        { nrpn: parsed.controls.find((c) => /knob1$/.test(c.id))?.nrpn ?? 0, valueOf: (nrpn) => knobAt(nrpn), programOf: (channel) => valueAt(programs?.get(channel)?.id ?? '') },
+        {
+          nrpn: parsed.controls.find((c) => /knob1$/.test(c.id))?.nrpn ?? 0,
+          valueOf: (nrpn) => knobAt(nrpn),
+          programOf: (channel) => valueAt(programs?.get(channel)?.id ?? ''),
+          play: () => valueAt(takes.wholes?.control ?? '') ?? 0,
+          runs: () => (model.state.values['clock.play']?.value ?? 0) > 0,
+          endPlay: () => delete (model.state.values as Record<string, unknown>)[takes.wholes?.control ?? ''],
+        },
         options,
       )
     : null;

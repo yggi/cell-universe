@@ -2,19 +2,27 @@
 // encoded and sent to one, chosen as its program, erased, and what plays now with the knobs it brought. A piece its
 // firmware doesn't read is refused before anything is sent; what a slot held is read back and kept in the library before
 // it is overwritten or erased (decision 004), and each change has its Undo. Asked first, as its impact says (decision 073).
+// Its whole plays are kept, sent and erased the same way, in slots of their own (decision 206).
 import {
   chooseProgram,
   erasePiece,
+  encodePlay,
   heldPiece,
+  messagesFor,
   pieceName,
   piecePlaying,
   pieceProblem,
   pieceReady,
   pieceRoom,
   pieceSlots,
+  driverOf,
+  playNumber,
+  playSlots,
   readPieceBack,
   sendPiece,
   slotFor,
+  slotWords,
+  toWire,
   type DevicePage,
   type Impact,
   type ItemPage,
@@ -23,6 +31,7 @@ import {
   type PiecePlaying,
   type PieceRoom,
   type PieceSlot,
+  type WholePlay,
 } from '../../../core';
 import type { Link } from '../../../core/devices/sdk';
 import { encodeOf } from '../../../web/cells/client';
@@ -43,8 +52,16 @@ export const takesOf = (page: { readonly kind: string; readonly driver?: string 
 /** The devices plugged in that take an instrument of cells. */
 export const takers = (): DevicePage[] => devices.pages().filter((p) => takesOf(p)?.plays.includes('instrument') && devices.foundFor(p));
 
+/** The devices plugged in that keep whole plays (decision 206). */
+export const playTakers = (): DevicePage[] => devices.pages().filter((p) => takesOf(p)?.wholes && devices.foundFor(p));
+
+/** The control that starts and stops a device's clock, which a whole play goes by. */
+const PLAYS = 'clock.play';
+
 export interface SlotsState {
   readonly slots?: readonly PieceSlot[];
+  /** Its whole plays, where it keeps any (decision 206). */
+  readonly plays?: readonly PieceSlot[];
   readonly room?: PieceRoom;
   readonly playing?: PiecePlaying;
   readonly busy?: string;
@@ -63,15 +80,17 @@ class Slots {
   }
 
   /** Over an open link: its slots, its room and what plays, kept as read. */
-  async #look(name: string, link: Link): Promise<readonly PieceSlot[]> {
+  async #look(page: DevicePage, link: Link): Promise<void> {
+    const { name } = page;
     const said = <T>(x: T | string): T => {
       if (typeof x === 'string') throw new Error(x);
       return x;
     };
     const room = said(await pieceRoom(link));
     const slots = said(await pieceSlots(link));
-    this.#set(name, { room, slots, playing: said(await piecePlaying(link)), problem: '' });
-    return slots;
+    const kept = playSlots(takesOf(page)!);
+    const plays = kept && said(await pieceSlots(link, 1000, kept.first)).filter((s) => s.slot <= kept.last);
+    this.#set(name, { room, slots, ...(plays ? { plays } : {}), playing: said(await piecePlaying(link)), problem: '' });
   }
 
   /** What it holds and plays, read. */
@@ -79,7 +98,7 @@ class Slots {
     if (this.of(page).busy) return;
     this.#set(page.name, { busy: 'Reading…' });
     try {
-      const got = await devices.withLink(page, (link) => this.#look(page.name, link));
+      const got = await devices.withLink(page, async (link) => ({ done: await this.#look(page, link) }));
       if (typeof got === 'string') throw new Error(got);
     } catch (e) {
       this.#set(page.name, { problem: e instanceof Error ? e.message : String(e) });
@@ -122,8 +141,8 @@ class Slots {
   /** What a slot holds read back and kept in the library; its bytecode, for an Undo. */
   async #keep(page: DevicePage, link: Link, slot: PieceSlot): Promise<Uint8Array> {
     const code = await readPieceBack(link, slot);
-    if (typeof code === 'string') throw new Error(`Nothing was changed: what program ${slot.slot} holds, “${slot.name}”, could not be kept (${code}).`);
-    const held = heldPiece(slot, code);
+    if (typeof code === 'string') throw new Error(`Nothing was changed: what ${slotWords(takesOf(page)!, slot.slot)} holds, “${slot.name}”, could not be kept (${code}).`);
+    const held = heldPiece(slot, code, playNumber(takesOf(page)!, slot.slot));
     await devices.keep(page, { facts: [], held: [held], placements: [{ slot: held.slot, name: held.name }], problems: [] }, undefined, { part: true });
     return code;
   }
@@ -160,43 +179,103 @@ class Slots {
       notify(`${item.title} can’t be sent to ${page.title}: ${problem}.`, 'error');
       return false;
     }
+    return this.#put(page, item.title, piece.code, takes, to);
+  }
+
+  /** A whole play sent to one of a device's slots for them (decision 206) and played; `left` says what of it is not in it. */
+  async sendPlay(page: DevicePage, title: string, play: WholePlay, left: readonly string[] = []): Promise<boolean> {
+    const kept = playSlots(takesOf(page) ?? {});
+    return kept ? this.#put(page, title, encodePlay(play), kept, undefined, left) : false;
+  }
+
+  /** Bytes put in a slot of `range` (`to`, else the one that holds the title, else the first empty one), asked first, what it held kept, then played. */
+  async #put(
+    page: DevicePage,
+    title: string,
+    code: Uint8Array,
+    range: { readonly first: number; readonly last: number },
+    to?: number,
+    left: readonly string[] = [],
+  ): Promise<boolean> {
+    const takes = takesOf(page)!;
     await this.read(page);
-    const { slots, problem: unread } = this.of(page);
-    if (!slots || unread) {
+    const { room, problem: unread, ...now } = this.of(page);
+    const slots = playNumber(takes, range.first) === undefined ? now.slots : now.plays;
+    if (!slots || !room || unread) {
       notify(`Not sent: ${unread || 'its slots could not be read'}.`, 'error');
       return false;
     }
-    const slot = to ?? slotFor(item.title, slots, takes);
+    if (code.length > room.largest) {
+      notify(`${title} can’t be sent to ${page.title}: it is ${(code.length / 1024).toFixed(1)} KB, and a slot holds ${Math.round(room.largest / 1024)}.`, 'error');
+      return false;
+    }
+    const slot = to ?? slotFor(title, slots, range);
     if (slot === null) {
       notify(`Not sent: every slot of ${page.title} is taken. Erase one, or choose one to replace, on its Instruments page.`, 'warn');
       return false;
     }
     const there = slots.find((s) => s.slot === slot);
+    const place = slotWords(takes, slot);
     const yes = await this.#allowed(there ? 'destructive' : 'persistent', {
-      title: `Send “${item.title}” to ${page.title}?`,
-      body: `It is kept there as program ${slot}${there ? `, in place of “${there.name}”, which is read back and kept in the library first` : ', an empty slot'}, and plays without this app from then on.`,
+      title: `Send “${title}” to ${page.title}?`,
+      body: `It is kept there as ${place}${there ? `, in place of “${there.name}”, which is read back and kept in the library first` : ', an empty slot'}, and plays without this app from then on.${left.length ? ` Not in it: ${left.join(', ')}.` : ''}`,
       confirm: there ? 'Replace' : 'Send',
     });
     if (!yes) return false;
-    const name = pieceName(item.title);
-    return this.#task(page, `Sending ${item.title}…`, async (link) => {
+    const name = pieceName(title);
+    return this.#task(page, `Sending ${title}…`, async (link) => {
       const was = there ? { name: there.name, code: await this.#keep(page, link, there) } : null;
-      const why = await sendPiece(link, slot, { name, code: piece.code }, (sent, total) => this.#set(page.name, { busy: `Sending ${Math.round((sent / total) * 100)} %` }));
-      if (why) throw new Error(`${page.title} didn’t take ${item.title}: ${why}. Its slot is as it was.`);
-      this.#undoable(page, `${item.title} sent to ${page.title}, program ${slot}`, slot, was);
-      return this.#play(page, link, slot, `${item.title} is program ${slot} of ${page.title}`);
+      const why = await sendPiece(link, slot, { name, code }, (sent, total) => this.#set(page.name, { busy: `Sending ${Math.round((sent / total) * 100)} %` }));
+      if (why) throw new Error(`${page.title} didn’t take ${title}: ${why}. Its slot is as it was.`);
+      this.#undoable(page, `${title} sent to ${page.title}, ${place}`, slot, was);
+      return this.#play(page, link, slot, `${title} is ${place} of ${page.title}`);
     });
   }
 
   /** A program chosen over an open link, and waited for; what happened, in words, `kept` first where it was just sent. */
   async #play(page: DevicePage, link: Link, program: number, kept = ''): Promise<string> {
-    for (const m of chooseProgram(takesOf(page)!.bank, program)) link.send(Uint8Array.from(m));
+    const takes = takesOf(page)!;
+    const play = playNumber(takes, program);
+    if (play === undefined) for (const m of chooseProgram(takes.bank, program)) link.send(Uint8Array.from(m));
+    else this.#control(page, link, takes.wholes!.control, play);
     this.#set(page.name, { busy: 'It is building the sound…' });
     const now = await pieceReady(link, program);
-    await this.#look(page.name, link);
+    if (play !== undefined && typeof now !== 'string' && now.state === 'ready') this.#control(page, link, PLAYS, 1);
+    await this.#look(page, link);
     if (typeof now === 'string') return kept ? `${kept}; ${now}.` : `Not playing yet: ${now}.`;
     if (now.state === 'refused') return `${kept ? `${kept}, but it` : `${page.title}`} can’t play it: ${now.why}.`;
-    return `${kept ? `${kept}, and` : now.name} plays now.`;
+    return `${kept ? `${kept}, and` : play === undefined ? now.name : (this.of(page).plays?.find((s) => s.slot === program)?.name ?? 'It')} plays now.`;
+  }
+
+  /** One of its controls set over an open link. */
+  #control(page: DevicePage, link: Link, id: string, value: number): void {
+    const parameter = driverOf(page.driver)?.parameters?.find((x) => x.id === id);
+    const control = manifestOf(page)?.controls.find((x) => x.id === id);
+    if (!parameter || !control) throw new Error(`${page.title} has no control ${id}`);
+    const to = toWire(control, value);
+    for (const m of messagesFor([{ parameter, to }], channelsSet(page))) link.send(Uint8Array.from(m));
+  }
+
+  /** The number of the whole play chosen on it, 0 for none; undefined where it is not known. */
+  chosenPlay(page: DevicePage): number | undefined {
+    const { playing } = this.of(page);
+    return playing && (playNumber(takesOf(page)!, playing.program) ?? 0);
+  }
+  /** Its whole play stopped; `leave`, none chosen any more, its channels on their own instruments again. */
+  stop(page: DevicePage, leave = false): Promise<boolean> {
+    if (verdictFor('person', 'parameter') === 'never') {
+      notify('Not stopped: setting a parameter is past what Settings → Acting on devices allows you here.', 'warn');
+      return Promise.resolve(false);
+    }
+    return this.#task(page, 'Stopping…', async (link) => {
+      this.#control(page, link, PLAYS, 0);
+      if (leave) {
+        this.#control(page, link, takesOf(page)!.wholes!.control, 0);
+        await link.pause(300);
+      }
+      await this.#look(page, link);
+      return leave ? `${page.title}’s channels have their own instruments again.` : `${page.title} is stopped.`;
+    });
   }
 
   /** A program of its instruments chosen: a slot's, or one of its firmware's own. */
@@ -212,7 +291,7 @@ class Slots {
   async erase(page: DevicePage, slot: PieceSlot): Promise<boolean> {
     const yes = await this.#allowed('destructive', {
       title: `Erase “${slot.name}” from ${page.title}?`,
-      body: `Program ${slot.slot} is emptied; what it holds is read back and kept in the library first.`,
+      body: `What ${slotWords(takesOf(page)!, slot.slot)} holds is erased; it is read back and kept in the library first.`,
       confirm: 'Erase',
     });
     if (!yes) return false;
@@ -221,7 +300,7 @@ class Slots {
       const why = await erasePiece(link, slot.slot);
       if (why) throw new Error(`Not erased: ${why}.`);
       this.#undoable(page, `${slot.name} erased from ${page.title}`, slot.slot, { name: slot.name, code });
-      await this.#look(page.name, link);
+      await this.#look(page, link);
       return `${slot.name} is erased from ${page.title}.`;
     });
   }
@@ -247,13 +326,17 @@ class Slots {
 
 export const slots = new Slots();
 
-/** An instrument's page sent to the device that takes it; which, asked where several do. */
-export async function sendToDevice(item: ItemPage): Promise<boolean> {
-  const there = takers();
+/** Of the devices that take it, the one to send a page to: asked where there are several. */
+export async function whichDevice(item: { readonly title: string }, there: readonly DevicePage[]): Promise<DevicePage | undefined> {
   const name =
     there.length > 1
       ? await dialogs.choose({ title: `Send ${item.title} to which device?`, choices: there.map((p) => ({ id: p.name, label: p.title })), confirm: 'Next' })
       : there[0]?.name;
-  const page = there.find((p) => p.name === name);
+  return there.find((p) => p.name === name);
+}
+
+/** An instrument's page sent to the device that takes it. */
+export async function sendToDevice(item: ItemPage): Promise<boolean> {
+  const page = await whichDevice(item, takers());
   return page ? slots.send(page, item) : false;
 }

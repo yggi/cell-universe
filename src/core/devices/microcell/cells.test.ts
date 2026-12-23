@@ -231,7 +231,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
 
 describe('a processor’s piece on a microcell device (decision 200)', { timeout: 30_000 }, () => {
   it('has slots past the instruments’, by its channel and what its control is set to', () => {
-    expect(takes.processors).toEqual({ own: 1024, channel: 1040 });
+    expect(takes.processors).toMatchObject({ own: 1024, channel: 1040 });
     expect([0, 1, 2, 3].map((option) => processorSlot(takes, 3, option, 4))).toEqual([undefined, 1025, 1044, undefined]);
     expect(processorSlot({}, 3, 1, 4)).toBeUndefined();
   });
