@@ -11,6 +11,7 @@
   let {
     key,
     busy = false,
+    changed = false,
     loop,
     bpm,
     tempo,
@@ -32,6 +33,8 @@
     /** Who plays under the one playback: its readhead read while it plays. */
     key: string;
     busy?: boolean | undefined;
+    /** Its tempo, swing or loop changed from what the page starts it as, not kept yet: a dot in its corner, as the stage's. */
+    changed?: boolean | undefined;
     loop: boolean;
     /** Its tempo as written, in BPM; `tempo` the share it plays at (0.5 to 2). */
     bpm: number;
@@ -75,7 +78,7 @@
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
 </script>
 
-<div class="transport" role="group" aria-label="Transport">
+<div class="transport" class:changed role="group" aria-label="Transport" data-changed={changed || undefined}>
   <div class="buttons">
     <PlayButton playing={playing || busy} {busy} primary stopLabel={busy ? 'Starting…' : 'Stop'} {onplay} {onstop} />
     <button type="button" class="icon" aria-label="Pause" title="Pause: Play goes on from here" disabled={!playing} onclick={() => onpause(playback.at() ?? from)}>
@@ -112,6 +115,20 @@
 </div>
 
 <style>
+  .transport.changed {
+    position: relative;
+  }
+  .transport.changed::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--look, var(--accent));
+    pointer-events: none;
+  }
   .transport {
     display: flex;
     flex-wrap: wrap;

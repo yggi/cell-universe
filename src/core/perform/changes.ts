@@ -116,3 +116,44 @@ export function disruptionOf(kind: ChangeKind, f: LiveFacts): Disruption {
       return 'bar';
   }
 }
+
+/** A stage's change said for a reader: what it is and where (the owner's ask of 2026-12-23, its changes listed). */
+export interface ChangeSaid {
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+  /** Its kind, as `disruptionOf` reads it: whether it can be heard in place as it plays. */
+  readonly kind: ChangeKind;
+}
+
+/** Each of `stageChanges`' places said: a part by its label, a page by its title, as the stage names them. */
+export function changesSaid(keys: ReadonlySet<string>, name: { readonly part: (id: string) => string; readonly page: (name: string) => string }): ChangeSaid[] {
+  const out: ChangeSaid[] = [];
+  for (const id of keys) {
+    const [what, ...rest] = id.split(':');
+    const tail = rest.join(':');
+    const partAnd = (p: string, after: string) => `${p === 'play' ? 'Every part' : name.part(p)}${after}`;
+    if (what === 'transport') out.push({ id, label: 'Its tempo, swing or loop', kind: 'tempo' });
+    else if (what === 'part') out.push({ id, label: `${name.part(tail)}: played or not, or its voices`, kind: 'voices' });
+    else if (what === 'voice') {
+      const [p, q, ...to] = rest;
+      out.push({ id, label: `${name.part(`${p}:${q}`)}: ${name.page(to.join(':'))}`, detail: 'its sound or knobs', kind: 'knob' });
+    } else if (what === 'events' || what === 'audio') {
+      const at = rest[0] === 'play' || rest[0] === 'group' || rest[0] === 'effect' ? 1 : 2;
+      const where = rest.slice(0, at).join(':');
+      const stage = rest.slice(at).join(':');
+      out.push({ id, label: partAnd(where, `: ${name.page(stage)}`), detail: what === 'events' ? 'a processor of events' : 'a processor of audio', kind: what });
+    } else if (what === 'main') out.push({ id, label: `The main chain: ${name.page(tail)}`, kind: 'audio' });
+    else if (what === 'chain')
+      out.push({
+        id,
+        label: `${tail.replace(/^(events|audio):/, '')}: its chain`,
+        detail: 'a processor added, moved or taken off',
+        kind: tail.startsWith('audio') ? 'audio' : 'events',
+      });
+    else if (what === 'mix' || what === 'split') out.push({ id, label: `${name.part(tail)}: its ${what === 'mix' ? 'mix' : 'split over its voices'}`, kind: 'mix' });
+    else if (what === 'group' || what === 'effect') out.push({ id, label: `${what === 'group' ? 'Group' : 'Effect'} ${tail}`, kind: 'mix' });
+    else out.push({ id, label: id, kind: 'mix' });
+  }
+  return out;
+}

@@ -4,6 +4,7 @@
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, a tap there moving where it
   // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
+  import { ChangesBar } from '../ui/changes';
   import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy, type Snippet } from 'svelte';
   import type { RollPick } from '@yggi/cell-ui/widgets';
@@ -241,8 +242,13 @@
       </label>
     {/if}
     {#if changed && page}
-      <button type="button" class="small" onclick={saveNotes}>{savedInPlace(page) ? 'Save notes' : 'Save as a score of my own'}</button>
-      <button type="button" class="ghost small" onclick={revertNotes}>Revert</button>
+      <ChangesBar
+        label="Its notes changed"
+        summary="Its notes changed, not saved yet."
+        changed
+        keep={{ kind: 'here', label: savedInPlace(page) ? 'Save notes' : 'Save as a score of my own', onkeep: saveNotes }}
+        onrevert={revertNotes}
+      />
     {/if}
   </span>
 {/snippet}

@@ -26,6 +26,7 @@
     nextBarAt,
     type ChangeKind,
     activityOf,
+    changesSaid,
     groupOf,
     groupOfPage,
     groupValues,
@@ -99,6 +100,7 @@
   } from '../../core';
   import { addInSlot } from '../../core/perform/use-in-play';
   import { PickButton, type PickPlace, type PickRow } from '../../ui/pick';
+  import { ChangesBar, type KeepWay } from '../../ui/changes';
   import { listPick, pageChoice, picked, pickHere, searchOf, voiceCandidate, type ListChoice } from '../pick.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { FrontPanel, PanelModule, Transpose, Dot, Meter, Segmented, TabList } from '@yggi/cell-ui/ui';
@@ -331,6 +333,15 @@
   /** Each place that changed from what the page starts it as, marked where it stands (the owner's ask, 2026-12-22). */
   const changes = $derived(changedHere ? stageChanges(perf, defaults) : new Set<string>());
   const moved = (k: string) => changes.has(k);
+  /** Its open changes, said in its changes bar, those its transport must start again for marked as waiting. */
+  const openChanges = $derived(
+    changesSaid(changes, { part: (id) => parts.find((x) => x.id === id)?.label ?? id, page: (n) => titleOf(n) }).map((c) => ({
+      id: c.id,
+      label: c.label,
+      detail: c.detail,
+      waits: waiting && (waitingFor.has(c.kind) || again(c.kind)),
+    })),
+  );
   const marked = $derived(subject ?? page?.name ?? preset?.name);
   $effect(() => {
     if (marked && hasTransport) unsaved.say(marked, changedHere);
@@ -338,6 +349,26 @@
   // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its mark)
   $effect(() => () => {
     if (seed && marked) unsaved.say(marked, false);
+  });
+  /** How the changes bar keeps them: as the page keeps them, as its preset, or as a performance of its own. */
+  const keep = $derived.by((): KeepWay | undefined => {
+    if (onsave) return { kind: 'here', label: saveLabel, onkeep: onsave };
+    if (preset)
+      return {
+        kind: 'here',
+        label: 'Keep as it plays now',
+        onkeep: () => preset && void updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, perf),
+      };
+    if (page)
+      return {
+        kind: 'as',
+        label: 'Keep this performance',
+        placeholder: `${page.title}, performed`,
+        field: 'The performance’s title',
+        disabled: !perf.voicings.length,
+        onkeep: (name) => void keepAs(name),
+      };
+    return undefined;
   });
   const revert = () => {
     set(defaults);
@@ -735,7 +766,7 @@
     if (!chainPlays(where) || !sameSplit(was, g)) return;
     liveTurn = JSON.stringify(perf);
     const { stages, values } = chainAt(where);
-    void revalueStage(where, playedAt(stages, n), $state.snapshot(values[n]) as StageValues).then((ok) => ok || playAgain());
+    void revalueStage(where, playedAt(stages, n), $state.snapshot(values[n]) as StageValues).then((ok) => ok || waitRestart());
   }
 
   // the front panel (decision 190 step 6): the stages toggled onto it, kept on the play (`panel: true`, format 11), their
@@ -1015,7 +1046,7 @@
     if (!playsLive(key)) return Promise.resolve();
     liveTurn = JSON.stringify(perf);
     const now = $state.snapshot(perf) as Performance;
-    const go = () => turnLive(key, now, i, k.name, x, k.live && !swept).then((ok) => ok || playAgain());
+    const go = () => turnLive(key, now, i, k.name, x, k.live && !swept).then((ok) => ok || waitRestart());
     clearTimeout(loadLater);
     if (k.live && !swept) return go();
     loadLater = setTimeout(go, 200);
@@ -1316,6 +1347,22 @@
     if (p && n >= 0 && engineOfStage(subject) === undefined) untrack(() => openStage(`events:${p.id}`, n, subject));
   });
 
+  /**
+   * Played as saved, to compare with Play on its transport, which plays it as it is now (the owner's ask of 2026-12-23):
+   * what the page starts it as, under a key of its own, so the stage's own changes stay as they are.
+   */
+  const savedKey = $derived(`${key}#saved`);
+  const savedOn = $derived(playback.playing(savedKey) || playback.preparing === savedKey);
+  async function playSaved() {
+    if (savedOn) return playback.stop();
+    problem = '';
+    try {
+      await perform(file, $state.snapshot(defaults) as Performance, { key: savedKey, title: `${title}, as saved`, from }, false, text);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   /** Played from where Play starts it, or stopped where it plays: what an instrument's Hear does. */
   export function hear(): Promise<void> {
     if (playing || busy) return Promise.resolve(playback.stop());
@@ -1327,6 +1374,21 @@
    * next bar, what plays now going on until then; from where Play starts it when it isn't playing. Never from the top.
    */
   let againLater: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * A change it can't hear in place, waiting while it plays (the owner's ask of 2026-12-23): the changes bar offers
+   * Restart, which plays it again from its next bar, every change heard; nothing cuts what plays until then.
+   */
+  let waiting = $state(false);
+  /** What waits beyond the play's own changes (the click, a tempo past its text's range). */
+  let waitingFor = $state.raw<ReadonlySet<ChangeKind>>(new Set());
+  function waitRestart(kind?: ChangeKind) {
+    if (!playback.playing(key) || recording) return;
+    waiting = true;
+    if (kind) waitingFor = new Set([...waitingFor, kind]);
+  }
+  $effect(() => {
+    if (!playing) ((waiting = false), (waitingFor = new Set()));
+  });
   function playAgain() {
     clearTimeout(againLater);
     const at = playback.playing(key) && !recording ? playback.at() : undefined;
@@ -1346,6 +1408,8 @@
 
   async function play(record = false, start = from) {
     clearTimeout(againLater);
+    waiting = false;
+    waitingFor = new Set();
     problem = '';
     if (setupLine && setupLine.verdict !== 'clear') {
       problem = setupLine.says;
@@ -1407,10 +1471,15 @@
   const tempoTo = latest(async (now: Performance) => {
     clearTimeout(tempoLater);
     // (where it can't move in place, played again as changed once the slider settles)
-    if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(playAgain, 200);
+    if (!(await tempoLive(key, file, now))) tempoLater = setTimeout(() => waitRestart('tempo'), 200);
   });
   // a click on its beats (decision 187), off unless asked for: a line of cells' kit mixed into the text it plays from
   let click = $state(false);
+  /** What its changes bar lists: its changes, and what else waits for Restart (the click). */
+  const listed = $derived([
+    ...(changedHere ? openChanges : []),
+    ...(waitingFor.has('click') ? [{ id: 'click', label: click ? 'The click added' : 'The click taken off', waits: true }] : []),
+  ]);
   const played = $derived.by((): ScoreText | undefined => {
     if (!text || !click) return text;
     const m = file.meters[0];
@@ -1444,7 +1513,7 @@
       if (playback.playing(key))
         void live(key, snap())
           .then((ok) => ok || (playback.stops === stops && reloadLive(key, file, snap())))
-          .then((ok) => ok || playback.stops !== stops || playAgain());
+          .then((ok) => ok || playback.stops !== stops || waitRestart());
     };
     // (only its mix changed: its strips swapped in on its beat where it plays alone on cells' shell, decision 184)
     const unmixed = (x: string) => JSON.stringify({ ...JSON.parse(x), mix: undefined });
@@ -1476,14 +1545,14 @@
     if (!untrack(() => playback.playing(key))) return;
     const t = setTimeout(() => {
       const { stops } = playback;
-      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playback.stops !== stops || playAgain());
+      void reloadLive(key, f, $state.snapshot(untrack(() => perf)) as Performance).then((ok) => ok || playback.stops !== stops || waitRestart());
     }, 120);
     return () => clearTimeout(t);
   });
 
-  async function keepAs() {
+  async function keepAs(name = naming) {
     if (!page) return;
-    const at = await savePerformance(page, perf, naming);
+    const at = await savePerformance(page, perf, name);
     naming = '';
     if (at) openPerformance(at);
   }
@@ -2132,6 +2201,7 @@
   {#if hasTransport}<Transport
       {key}
       {busy}
+      changed={moved('transport')}
       loop={perf.loop}
       bpm={bpm(file.tempos[0]!)}
       tempo={perf.tempo}
@@ -2182,7 +2252,7 @@
             title={click ? 'A click on every beat, its downbeat louder: tap to stop it' : 'Add a click on every beat of its meter, its downbeat louder'}
             onclick={() => {
               click = !click;
-              if (playback.playing(key)) playAgain();
+              if (playback.playing(key)) waitRestart('click');
             }}
           >
             <Icon name="clock" />
@@ -2191,18 +2261,6 @@
       {/snippet}
       {#if !narrow.current && !mini}{@render lensSwitch()}{/if}
     </Transport>{/if}
-  {#if againAt.length && !mini}
-    <p class="again-legend small" role="note">
-      <span aria-hidden="true">↻</span>
-      Changed as it plays, {againAt.map((k) => AGAIN_WORDS[k]).join(', ')} play it again from the next bar: what sounds is cut there. The rest is heard in place.
-    </p>
-  {/if}
-  {#if text && fromItsText.by[key] !== undefined && !mini}
-    <p class="how small" class:own={fromItsText.by[key] === ''} data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}>
-      {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from {typeof text === 'string' ? 'its own text' : 'its player'} of cells, each part on the instrument chosen
-        below{:else}Live from its notes, as {fromItsText.by[key]}; played as written, its parts of cells play {typeof text === 'string' ? 'its own text' : 'its player'}{/if}
-    </p>
-  {/if}
   {#if leader}
     <p class="clock">
       <Icon name="clock" />
@@ -2213,26 +2271,66 @@
     <p class="clock"><Icon name="clock" /> Sends a clock and Start to {sendsTo} as it plays</p>
   {/if}
 
-  <!-- (a stage with no transport keeps each change at once, as a setup's live parts: nothing to save or revert) -->
-  {#if changedHere && hasTransport}
-    <p class="changed row" role="group" aria-label="Changed here" data-changed>
-      <Dot tone="look" title="changed" />
-      <span class="small">Changed from {seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet.</span>
-      <!-- Keep beside Revert (the owner's ask, 2026-12-22): kept as the page keeps it, or as a performance of its own -->
-      {#if onsave}<button type="button" class="small" onclick={onsave}><Icon name="plus" size="0.9em" />{saveLabel}</button>
-      {:else if preset}<button
+  <!-- one element for its changes (the owner's ask of 2026-12-23): how it plays, what changed (in its details), Keep,
+       Revert, and Restart where a change waits for it; a stage with no transport keeps each change at once -->
+  {#if hasTransport && !mini && (changedHere || waiting || (text && fromItsText.by[key] !== undefined) || againAt.length)}
+    <ChangesBar
+      label={changedHere ? 'Changed here' : 'How it plays'}
+      summary={changedHere ? `Changed from ${seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet.` : ''}
+      changes={listed}
+      changed={changedHere}
+      {keep}
+      onrevert={revert}
+      {waiting}
+      onrestart={playAgain}
+    >
+      {#snippet lead()}
+        {#if text && fromItsText.by[key] !== undefined}
+          <span
+            class="how small"
+            class:own={fromItsText.by[key] === ''}
+            data-from-text={fromItsText.by[key] === '' ? 'yes' : 'no'}
+            title={fromItsText.by[key] === ''
+              ? 'Each part on the instrument chosen below'
+              : `Played as written, its parts of cells play ${typeof text === 'string' ? 'its own text' : 'its player'}`}
+          >
+            {#if fromItsText.by[key] === ''}<Icon name="cells" size="1em" /> Live from {typeof text === 'string' ? 'its own text' : 'its player'} of cells{:else}Live from its
+              notes, as {fromItsText.by[key]}{/if}
+          </span>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
+        <button
           type="button"
           class="small"
-          onclick={() => preset && void updatePerformance(preset, preset.source && 'page' in preset.source ? preset.source.page : key, perf)}
+          aria-pressed={savedOn}
+          title="Play it as saved, its changes here left as they are: Play on the transport plays it as it is now"
+          onclick={() => void playSaved()}
         >
-          <Icon name="import" size="0.9em" />Keep as it plays now
+          <Icon name={savedOn ? 'stop' : 'play'} size="0.9em" />{savedOn ? 'Stop' : 'Play as saved'}
         </button>
-      {:else if page}
-        <input type="text" class="naming" placeholder="{page.title}, performed" aria-label="The performance's title" bind:value={naming} />
-        <button type="button" class="small" onclick={keepAs} disabled={!perf.voicings.length}><Icon name="plus" size="0.9em" />Keep this performance</button>
-      {/if}
-      <button type="button" class="ghost small" onclick={revert}>Revert</button>
-    </p>
+      {/snippet}
+      {#snippet notes()}
+        {#if againAt.length}
+          <p class="again-legend small" role="note">
+            <span aria-hidden="true">↻</span>
+            Changed as it plays, {againAt.map((k) => AGAIN_WORDS[k]).join(', ')} wait for Restart: it plays again from the next bar, what sounds cut there. The rest is heard in place.
+          </p>
+        {/if}
+      {/snippet}
+    </ChangesBar>
+  {/if}
+  {#if mini && changedHere && hasTransport}
+    <ChangesBar
+      label="Changed here"
+      summary="Changed from {seed ? 'what this page starts it as' : preset ? 'as kept' : 'its defaults'}, not kept yet."
+      changes={listed}
+      changed={changedHere}
+      {keep}
+      onrevert={revert}
+      {waiting}
+      onrestart={playAgain}
+    />
   {/if}
   {#snippet fieldPlus(slot: string, label: string, chosen: string)}
     {@const scoped = fieldPick(slot)}
@@ -4010,10 +4108,6 @@
     color: var(--warn);
     margin: 0;
   }
-  .changed .naming {
-    min-width: 8rem;
-    flex: 0 1 13rem;
-  }
   .meters {
     display: grid;
     grid-template-columns: 2rem minmax(0, 14rem);
@@ -4023,16 +4117,6 @@
   }
   .meters .full {
     grid-column: 1 / -1;
-  }
-  .changed {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin: 0;
-    padding: 0.25rem 0.5rem;
-    border-left: 3px solid var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .stage-face {
     order: 10;

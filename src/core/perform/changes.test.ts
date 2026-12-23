@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { disruptionOf, stageChanges, type LiveFacts } from './changes';
+import { changesSaid, disruptionOf, stageChanges, type LiveFacts } from './changes';
 import { withStrip } from './mix';
 import { plainPerformance as plain } from './performance';
 
@@ -49,5 +49,16 @@ describe('how a change is heard while it plays', () => {
     expect(disruptionOf('click', piece)).toBe('bar');
     expect(disruptionOf('transpose', { ...piece, text: true })).toBe('bar');
     expect(disruptionOf('tempo', { ...piece, beside: true })).toBe('bar');
+  });
+});
+
+describe('a stage’s changes said', () => {
+  it('names each by its part and its page', () => {
+    const said = changesSaid(new Set(['transport', 'voice:0:1:cells/bass', 'events:0:1:processors/arp', 'events:play:processors/chord', 'mix:0:2']), {
+      part: (id) => `Part ${id}`,
+      page: (n) => n.split('/').pop()!,
+    });
+    expect(said.map((x) => x.label)).toEqual(['Its tempo, swing or loop', 'Part 0:1: bass', 'Part 0:1: arp', 'Every part: chord', 'Part 0:2: its mix']);
+    expect(said.map((x) => x.kind)).toEqual(['tempo', 'knob', 'events', 'events', 'mix']);
   });
 });
