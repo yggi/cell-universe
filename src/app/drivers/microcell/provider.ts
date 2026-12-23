@@ -11,6 +11,7 @@ import { manifestOf } from './program.svelte';
 import Slots from './Slots.svelte';
 import { sendToDevice, takers, takesOf } from './slots.svelte';
 import StageFace from './StageFace.svelte';
+import { channelCells } from './channels-cells.svelte';
 import StageGlance from './StageGlance.svelte';
 import { knownOfChannels, watchChannels } from './stage-nodes';
 
@@ -22,6 +23,7 @@ export const microcell: Provider = {
     when: (page) => isMicrocell(page) && !!manifestOf(page)?.stage && !!takesOf(page),
     watch: watchChannels,
     knows: knownOfChannels,
+    running: (page) => channelCells.runs(page),
     glance: StageGlance,
     face: StageFace,
   },

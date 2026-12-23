@@ -16,6 +16,8 @@
   import StageGraph from '../stage/graph/StageGraph.svelte';
   import { states } from '../states.svelte';
   import { targets as declared } from '../targets.svelte';
+  import { steady } from '../steady';
+  import DeviceClock from './DeviceClock.svelte';
   import { deviceStage } from './node-set.svelte';
   import { untrack } from 'svelte';
 
@@ -50,7 +52,9 @@
     title: (n: string) => (isHost(n) ? 'This computer' : setups.title(n)),
     ...brings?.knows?.(page),
   });
-  const stage = $derived(driver && deviceStageOf(driver, knows));
+  // (read every second or so: drawn anew only where it says something else)
+  const same = steady<ReturnType<typeof deviceStageOf> | undefined>();
+  const stage = $derived(same(driver && deviceStageOf(driver, knows)));
   const parts = $derived(stage?.parts.map((p) => p.id) ?? []);
   const online = $derived((void devices.found, devices.online(page)));
   $effect(() => {
@@ -117,6 +121,7 @@
   {#if online && brings?.face}<div class="own"><brings.face {page} node={n} /></div>{/if}
 {/snippet}
 
+{#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
 {#if graph}<StageGraph
     {graph}
     {hrefOf}

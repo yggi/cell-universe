@@ -75,6 +75,19 @@ function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows, prog
   ];
 }
 
+/** A device's own clock as its bar takes it: whether it was told to run, whether it follows another, and what sets it. */
+export function deviceClockFace(d: Driver, k: DeviceStageKnows): { readonly playing: boolean; readonly follows: boolean; readonly params: readonly FaceParam[] } | undefined {
+  const c = d.stage?.clock;
+  if (!c) return undefined;
+  const source = d.parameters?.find((p) => p.id === c.source);
+  const from = source && (k.value(source.id) ?? source.initial ?? 0);
+  return {
+    playing: paramOf(d, c.play, 'play', k)[0]?.value === true,
+    follows: source?.domain.kind === 'choice' && from !== undefined && source.domain.choices.length > 1 && from >= source.domain.choices[1]!.from,
+    params: c.controls.flatMap((x) => paramOf(d, x.parameter, x.label, k)),
+  };
+}
+
 /** A face's value as its parameter's address carries it. */
 export function deviceValue(d: Driver, id: string, value: FaceParam['value'], k: DeviceStageKnows): { readonly parameter: DeviceParameter; readonly to: number } | undefined {
   const p = d.parameters?.find((x) => x.id === id);

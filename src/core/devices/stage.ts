@@ -84,7 +84,20 @@ export interface StageEffect {
   readonly parameters?: readonly string[];
 }
 
+/** A clock of the device's own its parts play by: the parameters that run it. */
+export interface StageClock {
+  /** A switch: on, it runs. */
+  readonly play: string;
+  /** What lets go everything held, pressed as it is stopped. */
+  readonly silence?: string;
+  /** Where it comes from: its first choice the device's own, any other one it follows. */
+  readonly source?: string;
+  /** What else it is set by, each by a word. */
+  readonly controls: readonly { readonly parameter: string; readonly label: string }[];
+}
+
 export interface DeviceStage {
+  readonly clock?: StageClock;
   readonly sources: readonly StageSource[];
   readonly parts: readonly StagePart[];
   /** The effects its strips send to, each shared by all of them. */
@@ -113,6 +126,7 @@ export function stageProblems(d: Driver): string[] {
   for (const x of s.sources) for (const k of x.streams ?? []) need(streams, k, 'stream');
   for (const k of s.to) need(streams, k, 'stream');
   for (const e of [...(s.sends ?? []), ...s.main]) for (const p of e.parameters ?? []) need(parameters, p, 'parameter');
+  if (s.clock) for (const id of [s.clock.play, s.clock.silence, s.clock.source, ...s.clock.controls.map((c) => c.parameter)]) need(parameters, id, 'parameter');
   for (const p of s.parts) {
     for (const f of p.from) need(sources, f, 'source');
     if (typeof p.channel !== 'number') need(parts, p.channel.part, 'part');

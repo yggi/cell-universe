@@ -13,6 +13,8 @@ import { fakeDevices } from '../fakes/devices.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
+/** The clock's controls, by their numbers (yggi/microcell devices/protocell/src/controls.h). */
+const [CLOCK_BPM, CLOCK_PLAY, PANIC] = [16, 17, 48];
 const fail = [];
 const expect = (ok, what) => ok || fail.push(what);
 const step = (s) => console.log(`· ${s}`);
@@ -68,6 +70,23 @@ try {
   );
   await shot(page, 'flow-1-mixer');
 
+  step('its clock over the graph: stopped as it runs, started again, its tempo turned');
+  const clock = page.getByRole('group', { name: 'Its clock' });
+  from = await sentSoFar(page);
+  await clock.getByRole('button', { name: 'Stop' }).click();
+  await page.waitForTimeout(300);
+  const ended = await set(page, from);
+  expect(ended.some(([n, v]) => n === CLOCK_PLAY && v === 0) && ended.some(([n, v]) => n === PANIC && v > 0), `stopped, and what is held let go: ${JSON.stringify(ended)}`);
+  await clock.getByRole('slider', { name: /tempo/ }).focus();
+  from = await sentSoFar(page);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(300);
+  expect(
+    (await set(page, from)).some(([n]) => n === CLOCK_BPM),
+    `its tempo: ${JSON.stringify(await set(page, from))}`,
+  );
+  await shot(page, 'flow-1b-clock');
+
   step('an instrument and its own knob');
   await open('voice-ch1-0');
   expect((await face.count()) === 1, 'one face at a time');
@@ -82,6 +101,10 @@ try {
 
   step('the Sequencer before channel 1');
   await flow.locator('[data-at="events:ch1:0"] button').first().click();
+  // (it stays while the device is read, every second and a half)
+  await page.waitForTimeout(4000);
+  expect((await page.locator('dialog.pick[open]').count()) === 1, 'the window still open after four seconds');
+  if (!(await page.locator('dialog.pick[open]').count())) await flow.locator('[data-at="events:ch1:0"] button').first().click();
   await page
     .getByRole('button', { name: /Sequencer/ })
     .or(page.getByRole('option', { name: /Sequencer/ }))
@@ -121,7 +144,7 @@ try {
   );
   const drawn = await slider(3).getAttribute('aria-valuenow');
   expect(drawn !== was && drawn === (await slider(4).getAttribute('aria-valuenow')), `steps 3 to 5 as drawn, read back: ${was} ${drawn}`);
-  expect((await face.getByRole('button', { name: 'Sent', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on what was sent');
+  expect((await face.getByRole('button', { name: 'Edited', exact: true }).getAttribute('aria-pressed')) === 'true', 'the channel on what was sent');
   await shot(page, 'flow-3-sequence');
 
   step('undone: its own sequence again');
@@ -140,9 +163,9 @@ try {
   expect((await notes.locator('.step').count()) === 15, `15 steps: ${await notes.locator('.step').count()}`);
   expect((await page.getByRole('button', { name: 'Change them' }).count()) === 0, 'asked once');
 
-  step('run by the latest key, a new one at the next loop');
+  step('run by the clock, a new one at the next loop');
   from = await sentSoFar(page);
-  await face.getByRole('button', { name: 'Latest key', exact: true }).click();
+  await face.getByRole('button', { name: 'Clock', exact: true }).click();
   await face.getByRole('slider', { name: /takes new keys/ }).focus();
   await page.keyboard.press('End');
   await page.waitForTimeout(2000);

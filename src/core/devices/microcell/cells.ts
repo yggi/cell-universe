@@ -269,6 +269,10 @@ export async function erasePiece(link: Link, slot: number, ms = 3000): Promise<s
   return typeof got === 'string' ? got : null;
 }
 
+/** How long a transfer stands still before it is taken for left behind, in ms: a part of one takes a few. */
+const STILL = 600;
+const MEASURING = 'it is measuring (its hardware test, or a probe), and takes nothing meanwhile: `test stop` and `probe stop` on its console end them';
+
 /** How often in a row a part may go unanswered before a transfer is given up. */
 const RETRIES = 5;
 
@@ -284,7 +288,19 @@ export async function sendPiece(
   ms: { readonly part: number; readonly end: number } = { part: 1000, end: 5000 },
 ): Promise<string | null> {
   const { code } = piece;
-  const begun = await ask(link, frame(PIECE.BEGIN, [...u14(slot), ...u21(code.length), ...u32(pieceHash(code)), ...ascii(pieceName(piece.name)), 0]), PIECE.ACK, ms.part);
+  const begin = () => ask(link, frame(PIECE.BEGIN, [...u14(slot), ...u21(code.length), ...u32(pieceHash(code)), ...ascii(pieceName(piece.name)), 0]), PIECE.ACK, ms.part);
+  let begun = await begin();
+  if (begun === SILENT || begun === PIECE_REASONS[5]) {
+    // an answer lost leaves it waiting for a piece nobody sends, ten seconds long: called off where nothing moves on it
+    const was = await pieceRoom(link, ms.part);
+    if (typeof was !== 'string' && was.receiving) {
+      await link.pause(STILL);
+      const now = await pieceRoom(link, ms.part);
+      if (typeof now !== 'string' && now.receiving && now.next !== was.next) return 'another piece is on its way to it: try again once that is there';
+      await ask(link, frame(PIECE.ABORT), PIECE.ACK, ms.part);
+    } else if (typeof was !== 'string' && begun !== SILENT) return MEASURING;
+    begun = await begin();
+  }
   if (typeof begun === 'string') return begun;
   const failed = async (why: string) => {
     await ask(link, frame(PIECE.ABORT), PIECE.ACK, ms.part);

@@ -11,6 +11,8 @@
   import GraphNode from './GraphNode.svelte';
   import GraphWire from './GraphWire.svelte';
   import Icon from '../../Icon.svelte';
+  import { listPick, type ListPick } from '../../pick.svelte';
+  import { Pick } from '../../../ui/pick';
   import { Fit, GraphBox, routeWires } from '../../../ui/graph';
 
   let {
@@ -148,12 +150,27 @@
         faded: !!path && !path.wires.has(w.id),
         onfollow: follow,
         offers: w.at && offers ? offers(w.at) : [],
-        oninsert: (name: string) => w.at && oninsert?.(w.at, name),
+        onadd: () => add(w),
         points: routes.get(w.id),
       },
       selectable: false,
     }));
   });
+  // what may go on a wire, picked in the window (decision 191 step 4): kept here, as a wire drawn anew would take it along
+  let adding = $state(false);
+  let addAt = $state.raw<ChainPlace>();
+  let addPick = $state.raw<ListPick>();
+  function add(w: StageGraph['wires'][number]) {
+    if (!w.at || !offers) return;
+    const kind = w.at.chain === 'audio' || w.at.chain === 'main' ? 'audio' : 'events';
+    addAt = w.at;
+    addPick = listPick(
+      'wire',
+      w.part ? 'This part, here' : 'The main chain, here',
+      offers(w.at).map((o) => ({ value: o.value, title: o.title, kind })),
+    );
+    adding = true;
+  }
   let box = $state(0);
   const zoom = $derived(box ? Math.max(least, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
   const opened = $derived(face && isOpen ? graph.nodes.find((n) => isOpen(n)) : undefined);
@@ -192,6 +209,9 @@
     <Fit {box} width={graph.width} pad={PAD} {least} />
   </SvelteFlow>
 </GraphBox>
+{#if adding && addPick}
+  <Pick bind:open={adding} scope={addPick.scope} search={addPick.search} label="Put a processor here" onpick={(r) => addAt && addPick && oninsert?.(addAt, addPick.valueOf(r))} />
+{/if}
 {#if opened && face}
   <section class="node-face" aria-label="{opened.title}’s face" data-node-face={opened.id} style:--c={opened.colour ?? 'var(--line-strong)'}>
     <header>

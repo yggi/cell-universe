@@ -6,6 +6,9 @@ import { encodeInstrument } from '../../cells/encode';
 import { sequenceOf, withSequence } from '../../cells/sequence';
 import { modelLink } from '../model';
 import type { Link } from '../sdk';
+import { PIECE } from './cells';
+import { u14 } from './protocol';
+import { frame, pack7, u21, u32 } from './update';
 import {
   BY_CC,
   erasePiece,
@@ -163,6 +166,32 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
     const silent: Link = { send: () => {}, request: async () => null, pause: async () => {} };
     expect(await sendPiece(silent, takes.first, kit)).toMatch(/did not answer/);
     expect(await sendPiece(unit({ dropPiece: 1 }), takes.first, kit, undefined, { part: 1, end: 1 })).toMatch(/not taken after 5 tries/);
+  });
+
+  it('calls off a piece left behind, and leaves one on its way alone', async () => {
+    const kit = piece('ensemble_kit');
+    const link = unit();
+    // (begun for another slot, its sender gone: the page reloaded)
+    const begin = (slot: number) => link.request(frame(PIECE.BEGIN, [...u14(slot), ...u21(500), ...u32(1), 97, 0]), () => true, 1);
+    await begin(takes.first + 1);
+    expect(await sendPiece(link, takes.first, kit)).toBeNull();
+    // (begun, its answer lost)
+    let lost = false;
+    const deaf: Link = {
+      ...link,
+      request: async (bytes, fits, ms) => {
+        const got = await link.request(bytes, fits, ms);
+        return bytes[4] === PIECE.BEGIN && !lost ? ((lost = true), null) : got;
+      },
+    };
+    expect(await sendPiece(deaf, takes.first, kit)).toBeNull();
+    // (another's, moving meanwhile)
+    await begin(takes.first + 1);
+    const moving: Link = {
+      ...link,
+      pause: async () => void (await link.request(frame(PIECE.DATA, [...u21(0), ...pack7(Uint8Array.from([1, 2, 3]))]), () => true, 1)),
+    };
+    expect(await sendPiece(moving, takes.first, kit)).toMatch(/another piece is on its way/);
   });
 
   it('lists more slots than one message holds, in order', async () => {

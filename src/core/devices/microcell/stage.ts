@@ -4,12 +4,32 @@
  * `ch<n>.program` controls: its stage is put together from those and from what was read in its source, `yggi/microcell
  * devices/protocell` @ cf20825, src/channels.h, src/audio.h and README.md ("Four instruments at once"). Pure.
  */
-import { outp, inp, streamKey, type DeviceStage } from '../sdk';
+import { outp, inp, streamKey, type DeviceStage, type StageClock } from '../sdk';
 import { AS_CHANNEL_1, pinsOf, programControlsOf } from './inputs';
 import type { Manifest, ManifestStage } from './manifest';
 
 /** The stage of a device: the one its manifest declares, else the one its channels' programs show; undefined where neither says. */
-export const manifestStage = (m: Manifest): DeviceStage | undefined => (m.stage ? declaredStage(m, m.stage) : channelStage(m));
+export const manifestStage = (m: Manifest): DeviceStage | undefined => {
+  const stage = m.stage ? declaredStage(m, m.stage) : channelStage(m);
+  const clock = clockOf(m);
+  return stage && clock ? { ...stage, clock } : stage;
+};
+
+/** Its clock, where it has one a host can run: by the names microcell gives its controls. */
+function clockOf(m: Manifest): StageClock | undefined {
+  const has = (id: string) => m.controls.some((c) => c.id === id);
+  if (!has('clock.play') || !has('clock.bpm')) return undefined;
+  return {
+    play: 'clock.play',
+    ...(has('play.panic') ? { silence: 'play.panic' } : {}),
+    ...(has('clock.source') ? { source: 'clock.source' } : {}),
+    controls: [
+      { parameter: 'clock.bpm', label: 'tempo' },
+      ...(has('clock.source') ? [{ parameter: 'clock.source', label: 'clock from' }] : []),
+      ...(has('clock.click') ? [{ parameter: 'clock.click', label: 'click' }] : []),
+    ],
+  };
+}
 
 function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
   return {

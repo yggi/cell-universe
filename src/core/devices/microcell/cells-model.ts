@@ -104,8 +104,8 @@ export function cellsLibrary(
         return say(PIECE.LIST, n === all.length ? 1 : 0, n, ...out);
       }
       case PIECE.BEGIN: {
-        if (receiving) return nak(cmd, 5);
         const slot = rd14(p, 0);
+        if (receiving && receiving.slot !== slot) return nak(cmd, 5);
         const size = rd21(p, 2);
         const name = String.fromCharCode(...p.slice(10, -1));
         if (outside(slot)) return nak(cmd, outside(slot));
