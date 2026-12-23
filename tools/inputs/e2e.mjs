@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
-import { offeredBy, pickIn } from '../pick.mjs';
+import { offeredBy, pickIn, pickMatching } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -101,9 +101,7 @@ try {
   const notes = await page.evaluate((n) => window.__fakes.log.slice(n).flatMap((l) => ([0x80, 0x90].includes(l.bytes[0] & 0xf0) ? [l.bytes.join(' ')] : [])), from);
   expect(notes.join() === '153 38 100,137 38 0', `a pin’s note on the drums’ channel alone: ${notes}`);
   // (and on an instrument of cells: a live shell of its own, the one the keys open left shut)
-  await column(drums).locator('.ons .chooser-trigger').first().click();
-  const kits = page.locator('.chooser-list').getByRole('option', { name: /^Drum kit/ });
-  await kits.first().click();
+  await pickMatching(column(drums).locator('.ons .voice-pick').first(), /^Drum kit/);
   await choosePart(other);
   const shells = await page.evaluate(() => window.__live);
   await pin(true);
