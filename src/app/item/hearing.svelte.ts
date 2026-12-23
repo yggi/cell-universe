@@ -13,6 +13,7 @@ import { notify } from '../notify.svelte';
 import { fileOf } from '../page-file';
 import { playback } from '../playback.svelte';
 import { play as playNotes, timed } from '../player';
+import { savedStageOf } from '../stage/saved-stage';
 
 /** Whether a page can be heard as it is: a WAV recording, or a score kept as MIDI. */
 export const audible = (p: LibraryPage | undefined): p is LibraryPage =>
@@ -77,7 +78,15 @@ export async function playAsSaved(what: {
   let text = what.text;
   if (text === undefined && page?.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
   const player = text === undefined && page && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
-  const base = what.performance ?? pageDefault(page?.name ?? what.key, scorePartsOf(file));
+  const parts = scorePartsOf(file);
+  const base = what.performance ?? pageDefault(page?.name ?? what.key, parts);
+  const played = (what.over ?? ((p) => p))(base);
   const said = { key: what.key, title: what.title, ...(page ? { page: page.name } : {}), ...(what.from !== undefined ? { from: what.from } : {}) };
-  await perform(file, (what.over ?? ((p) => p))(base), said, false, text ?? (player && !('why' in player) ? player : undefined));
+  // (its tree said on the setup's stage while it plays, though no stage of it is open: decision 201)
+  const { setups } = await import('../setups.svelte');
+  const { targets } = await import('../targets.svelte');
+  const { stagesNow } = await import('../stage-now.svelte');
+  const reading = { targets: targets(), knows: setups.knows(), routes: setups.loadedPage()?.routes ?? [] };
+  stagesNow.say({ ...said, input: savedStageOf({ title: page?.title ?? what.title, ...(page ? { page: page.name } : {}) }, parts, played, reading) });
+  await perform(file, played, said, false, text ?? (player && !('why' in player) ? player : undefined));
 }

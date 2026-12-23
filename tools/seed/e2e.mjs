@@ -2101,7 +2101,13 @@ try {
       .first()
       .waitFor({ timeout: 30000 })
       .catch(() => fail.push('the tree’s ▶ does not play the chords as saved'));
-    await page.locator('.pane.tree').getByRole('button', { name: 'Stop Chords', exact: true }).first().click();
+    // (and said on the current setup's stage while it plays, a tree of its own, no stage of it open: #466 item 1)
+    await page.evaluate(() => (location.hash = '#/setups/now/~routes/patch'));
+    const saved = page.locator(`[data-computer-stage] [data-stage-now="${at}#saved"]`);
+    await saved.waitFor({ timeout: 10000 }).catch(() => fail.push('the tree’s ▶ is not said on the current setup’s stage'));
+    if (!(await page.locator('[data-computer-stage] [data-stage-graph] [data-kind="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords as saved');
+    await shot(page, '15b-tree-play-now');
+    await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
     // (the current setup's stage, step 4: what plays now beside its live parts, a tree of its own, its page closed)
     await page.goto(`http://localhost:${port}/#/scores/${at}`);
     await page.locator('section[aria-label="Perform"]').getByRole('button', { name: 'Play', exact: true }).click();
