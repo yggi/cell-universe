@@ -2046,6 +2046,18 @@ try {
     await closed.getByRole('button', { name: 'Open it' }).click();
     await page.waitForURL(new RegExp(at), { timeout: 5000 }).catch(() => fail.push('Open it goes nowhere'));
     await page.keyboard.press('Escape');
+    // (the tree's ▶ plays it as saved, step 3: on its own voices, its swing left open on its page left out)
+    const row = page.locator('.pane.tree').getByRole('button', { name: 'Play Chords', exact: true }).first();
+    if (!/Play as saved: what is open/.test((await row.getAttribute('title').catch(() => '')) ?? ''))
+      fail.push(`the tree's ▶ says: ${await row.getAttribute('title').catch(() => '')}`);
+    await row.click();
+    await page
+      .locator('header.bar')
+      .getByText(/Chords, as saved/)
+      .first()
+      .waitFor({ timeout: 30000 })
+      .catch(() => fail.push('the tree’s ▶ does not play the chords as saved'));
+    await page.locator('.pane.tree').getByRole('button', { name: 'Stop Chords', exact: true }).first().click();
   }
 } finally {
   await browser.close();
