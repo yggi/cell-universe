@@ -236,4 +236,18 @@ describe('effects the parts share on the graph (decision 197)', () => {
   it('are drawn with no way back where it isn’t known, as a device’s are', () => {
     expect(g([], false).wires.some((w) => w.from === 'send-0')).toBe(false);
   });
+
+  it('draws a controller once, wired past the split into each part it plays, clear of the other sources (decision 202)', () => {
+    const pins = { id: 'devices/protocell', title: 'protocell', page: 'devices/protocell' };
+    const g = stageGraphOf({ ...band, parts: band.parts.map((p, i) => (i < 2 ? { ...p, inputs: i ? [pins] : [pins, { id: '#keys', title: 'Keys' }] } : p)) });
+    const sources = g.nodes.filter((n) => n.x === 0).sort((a, b) => a.y - b.y);
+    expect(sources.map((n) => n.id).sort()).toEqual(['input-#keys', 'input-devices/protocell', 'score']);
+    sources.slice(1).forEach((n, i) => expect(n.y).toBeGreaterThan(sources[i]!.y + nodeHigh(sources[i]!)));
+    expect(g.wires.filter((w) => w.from === 'input-devices/protocell').map((w) => [w.to, w.part])).toEqual([
+      ['events-2-0', '2'],
+      ['voice-1-0', '1'],
+    ]);
+    expect(pathOf(g, '2').nodes.has('input-devices/protocell')).toBe(true);
+    expect(pathOf(g, '2').nodes.has('input-#keys')).toBe(false);
+  });
 });

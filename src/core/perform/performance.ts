@@ -210,6 +210,7 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
   const p = meta.parameters && typeof meta.parameters === 'object' && !Array.isArray(meta.parameters) ? (meta.parameters as Record<string, unknown>) : {};
   const voices = Array.isArray(p.voices) ? p.voices : [];
   const mixed = mixOf(p.mix, linkedPage);
+  const others = partsOf(p.parts, linkedPage, chainPage);
   const voicings: Voicing[] = [];
   for (const v of voices) {
     if (!v || typeof v !== 'object') continue;
@@ -244,8 +245,9 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
     swing: clamp(p.swing, 0.5, 0.75, 0.5),
     loop: p.loop === true,
     ...(typeof p.setup === 'string' && linkedPage(p.setup) ? { setup: linkedPage(p.setup)! } : {}),
-    // (this browser's last performance keeps its mix beside version 7's voices)
+    // (this browser's last performance keeps its mix and its parts no voice holds beside version 7's voices)
     ...(mixed ? { mix: mixed } : {}),
+    ...(others.length ? { others } : {}),
   });
 }
 
@@ -363,6 +365,7 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
     })),
     ...(mixSays(p.mix) ? { mix: mixYaml(p.mix) } : {}),
     ...(p.splits && Object.keys(p.splits).length ? { splits: p.splits } : {}),
+    ...(p.others?.length ? { parts: p.others.map(partYaml) } : {}),
   };
 }
 
@@ -429,6 +432,8 @@ function playPerformance(meta: Readonly<Record<string, unknown>>, chainPage?: (p
       others.push(p);
       continue;
     }
+    // (a controller played into it, written on the same entry: an input of its own beside its voices, decision 202)
+    if (p.from !== undefined) others.push({ part: p.part, from: p.from, ...(p.channel !== undefined ? { channel: p.channel } : {}) });
     if (p.name) names[p.part] = p.name;
     if (p.chain.split) splits[p.part] = p.chain.split;
     voicingsOfChain(p.part, p.chain, [], p.chain.instrument ? sweepsOf(p.sweeps) : undefined).forEach((v) => voicings.push(v));

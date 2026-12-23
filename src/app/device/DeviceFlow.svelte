@@ -15,16 +15,27 @@
   import Face from '../stage/Face.svelte';
   import StageGraph from '../stage/graph/StageGraph.svelte';
   import { states } from '../states.svelte';
+  import { targets as declared } from '../targets.svelte';
   import { deviceStage } from './node-set.svelte';
   import { untrack } from 'svelte';
 
   let { page }: { page: DevicePage } = $props();
 
   // (the setup its graph is drawn in: the loaded one where it holds the device, else what is plugged in now)
-  const wires = $derived.by(() => {
+  const around = $derived.by(() => {
     void [session.library, devices.found, devices.audio];
-    return setups.graph(setups.around(page.name).setup).wires;
+    return setups.around(page.name);
   });
+  const wires = $derived(setups.graph(around.setup).wires);
+  /** The controllers its setup's live parts play into it, each on its voice's channel (decision 202). */
+  const controllers = $derived(
+    (around.page?.parts ?? []).flatMap((x) => {
+      const i = x.chain?.instrument;
+      if (x.from === undefined || i?.to !== page.name) return [];
+      const channel = i.voice ? declared().find((t) => t.id === `${i.to}#${i.voice}`)?.channel : i.channel;
+      return [{ from: x.from, ...(channel !== undefined ? { channel } : {}) }];
+    }),
+  );
   const driver = $derived((void devices.found, driverOf(page.driver)));
   const held = $derived(states.of(page));
   /** A parameter's value as something told it, not as it is assumed. */
@@ -35,6 +46,7 @@
     value: known,
     channels: channelsSet(page),
     wires,
+    controllers,
     title: (n: string) => (isHost(n) ? 'This computer' : setups.title(n)),
     ...brings?.knows?.(page),
   });

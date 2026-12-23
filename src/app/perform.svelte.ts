@@ -9,6 +9,8 @@ import {
   groupValues,
   isAudioStage,
   crossingsOf,
+  isHost,
+  takesChannel,
   groupsAround,
   groupsInward,
   mixEffectsOf,
@@ -84,6 +86,9 @@ import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
 import { isEventProcessor, isMidiScore, midiOf, movedBy, throughStages } from './auditions.svelte';
+import { partInputs } from './part-inputs.svelte';
+import { HOST_PAGE } from './host-page';
+import { devices } from './devices.svelte';
 import { along } from './chains.svelte';
 import { route } from './route.svelte';
 import { notify } from './notify.svelte';
@@ -437,6 +442,8 @@ function scoreText(
     const voice = i === undefined ? undefined : c.voices[c.of.indexOf(i)];
     const page = i === undefined ? undefined : c.pages.find((x) => x.name === p.voicings[i]!.to);
     if (i === undefined || !voice || !page) {
+      // (a player's drums are cells' kit's, a collection, whose line takes no `off`)
+      if (part.drums && typeof score !== 'string') return { why: 'its drums are off, or not on cells' };
       parts.push({ names: ns });
       continue;
     }
@@ -1036,7 +1043,32 @@ function runAlong(p: Performance): () => void {
     return [{ ...x, chain: { ...x.chain, instrument: { ...i, ...(channel !== undefined ? { channel } : {}) } } }];
   });
   if (!live.length) return () => {};
-  return along.run(crossingsOf(live));
+  // (one straight into a device's voice is no chain: its notes sent on the voice's channel, as a setup's patch sends them)
+  const direct = live.flatMap((x) => {
+    const { to, channel } = x.chain.instrument;
+    const into = devices.pages().find((d) => d.name === to);
+    const head = isHost(x.from!) ? HOST_PAGE : devices.pages().find((d) => d.name === x.from);
+    if (!into || !head || x.chain.events.length) return [];
+    const send = (data: readonly number[]) => devices.play(into, data, undefined, 'person', false, 'played');
+    const held = new Map<string, readonly number[]>();
+    const stop = devices.listen(
+      head,
+      ([status = 0, note = 0, velocity = 0]) => {
+        const kind = status & 0xf0;
+        const from = (status & 0x0f) + 1;
+        if ((kind !== 0x80 && kind !== 0x90) || !takesChannel({ channel: x.channel ?? 0 }, from)) return;
+        const out = (typeof channel === 'number' && channel ? channel : from) - 1;
+        if (kind === 0x90 && velocity > 0) held.set(`${out}:${note}`, [0x80 | out, note, 0]);
+        else held.delete(`${out}:${note}`);
+        send([kind | out, note, velocity]);
+      },
+      'played',
+    );
+    // (what is held as the play stops let go)
+    return [() => (stop(), held.forEach((d) => send(d)))];
+  });
+  const stop = along.run(crossingsOf(live));
+  return () => (stop(), direct.forEach((s) => s()));
 }
 
 /** A voicing's processors of audio played after its instrument (decision 185 step 7): those of pages, and a Crossover. */
@@ -1448,6 +1480,11 @@ export async function perform(
     void playing.ended.then(() => (ends.forEach((f) => f()), around === mine && ((around = null), sayLive())));
     const stopAlong = runAlong(p);
     void playing.ended.then(stopAlong);
+    // the controllers played into its score's parts, heard as its stage hears them (decision 202)
+    const partsKey = said.key.replace(/#pick$/, '');
+    const voices = new Map(declared().map((t) => [t.id, t]));
+    const unhear = partInputs.hear(partsKey, 'play', { performance: performed, parts: scorePartsOf(file), targetOf: (id) => voices.get(id) });
+    void playing.ended.then(unhear);
     // its voices lit on a setup's graph while it plays, each in its part's colour (cell-universe#282)
     const partsAt = scorePartsOf(file).map((x) => x.id);
     performing.key = said.key;

@@ -3,7 +3,7 @@
   // through processors of events into an instrument), its main chain the block below; no transport, since they play as
   // long as the app runs on the setup. A change is kept on the setup's page at once, with an Undo, and heard at once
   // where the app runs on it.
-  import { plainPerformance, silentScore, withLiveParts, livePartsOf, type Performance, type SetupPage } from '../../core';
+  import { plainPerformance, silentScore, withLiveParts, liveEntriesOf, type Performance, type SetupPage } from '../../core';
   import { untrack } from 'svelte';
   import Stage from '../stage/Stage.svelte';
   import { setups } from '../setups.svelte';
@@ -19,7 +19,7 @@
   const seed = $derived(seedOf(page));
   let staged = $state<Performance | undefined>();
   // (kept once the person changes it: what the page says compared with what the stage holds)
-  const said = (p: Performance | undefined) => JSON.stringify(p ? livePartsOf(p) : null);
+  const said = (p: Performance | undefined) => JSON.stringify(p ? liveEntriesOf(p) : null);
   // what the page said last; the page changed from elsewhere (a device taken out of the setup with all that names it, an
   // Undo) is the stage's anew, never written back over by what the stage held before (cell-universe#403)
   let base = untrack(() => said(seed));
@@ -39,7 +39,7 @@
     if (!now || said(now) === base) return;
     const t = setTimeout(() => {
       writing++;
-      void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...livePartsOf(now)]).finally(() => {
+      void setups.partsChanged(page, [...(page.parts ?? []).filter((x) => x.from === undefined), ...liveEntriesOf(now)]).finally(() => {
         writing--;
         base = untrack(() => said(seed));
       });

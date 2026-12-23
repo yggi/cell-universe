@@ -143,10 +143,10 @@ export class Chains {
       if (!p || !isItem(p)) return;
       for (const d of out) void ready.then(() => !stopped && hands.send(c.to, cellsTarget(p as ItemPage), d, instrument.knobs[c.to]));
     };
-    // (this computer's surface a head as any device is, decision 182)
+    // (this computer's surface a head as any device is, decision 182; a device's on the port its notes come on, decision 164)
     const stops = chains.flatMap((c) => {
       const head = isHost(c.from) ? HOST_PAGE : devices.pages().find((p) => p.name === c.from);
-      return head ? [devices.listen(head, (data) => play(c, data))] : [];
+      return head ? [devices.listen(head, (data) => play(c, data), 'played')] : [];
     });
     return () => {
       stopped = true;

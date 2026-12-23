@@ -341,7 +341,8 @@ A play's and a setup's `parts` are lists of maps:
 | `chain`  | what fills it: a link to a chain, or a chain inline                                                                                                                                                                                           |
 | `sweeps` | optional, a score part's: its instrument's knobs moved over time, each by name a `step` (`64n`) and `values`, a share a step (decision 124); on layers passed by                                                                              |
 
-A part with no `chain` is silent; two parts may share a source, each a strip.
+A part with no `chain` is silent, unless it has both a `part` and a `from`: then it is a controller played into the part of that name, on the chain that part's other entry gives it, any number of them ([decision 202](decisions/202-inputs-of-a-part.md)); two parts may share a source, each a strip.
+A live part whose chain is another's and whose name is that one's with ` + 2`, ` + 3` and so on is a further input of it, shown with it as one part.
 
 ### A mix, in a play or a setup
 

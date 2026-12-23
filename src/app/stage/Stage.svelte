@@ -35,7 +35,6 @@
     notesOfPart,
     bpm,
     intervalName,
-    partVoice,
     performanceOf,
     samePerformance,
     stageChanges,
@@ -72,6 +71,17 @@
     audioPartsOf,
     withAudioParts,
     livePartsOf,
+    liveInputsOf,
+    withLiveInputs,
+    partInputsOf,
+    withPartInputs,
+    withScoreInput,
+    withoutScoreInput,
+    scoreRemovable,
+    scoreInputId,
+    partOfInput,
+    inputOfPage,
+    type PartInput,
     withLiveParts,
     livePartName,
     livePartOf,
@@ -115,6 +125,7 @@
   import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { hands } from '../hands.svelte';
+  import { handsThrough, handsVoiceOf, partInputs, Struck } from '../part-inputs.svelte';
   import { devices } from '../devices.svelte';
   import {
     armed,
@@ -511,7 +522,7 @@
     { name: COMPUTER, title: 'This computer’s keys' },
     ...devices
       .pages()
-      .filter((d) => !!devices.foundFor(d)?.input)
+      .filter((d) => !!devices.portsOf(d, 'played')?.input)
       .map((d) => ({ name: d.name, title: d.title }))
       .sort((a, b) => a.title.localeCompare(b.title)),
   ]);
@@ -526,6 +537,27 @@
     const to = Object.values(pinned)[0] ?? perf.voicings[0]?.to ?? (targets.find((t) => t.kind !== 'browser') ?? targets[0])?.id;
     if (to) setLiveParts([...liveParts, livePartOf(from, to, livePartName(liveParts))]);
   }
+  /** What plays a part beside its score, or a live part (decision 202), set anew: a controller of the score's is heard at once, nothing played again. */
+  const setPartInputs = (part: string, inputs: readonly PartInput[]) => {
+    set(withPartInputs(perf, part, inputs));
+    liveTurn = JSON.stringify(perf);
+  };
+  /** An input picked for a part of the score, by its slot's part: this computer's keys go where the part chosen is, so it is chosen. */
+  function addInput(slot: string, id: string) {
+    if (slot.startsWith('input:')) {
+      const part = slot.slice(6);
+      if (id === COMPUTER) selected = part;
+      else setPartInputs(part, [...partInputsOf(perf, part), { from: id }]);
+      return;
+    }
+    const name = slot.slice('input-of:'.length);
+    const part = partOfInput(id);
+    if (part !== undefined) {
+      set(withScoreInput(perf, name, part));
+      selected = part;
+    } else set(withLiveInputs(perf, name, [...liveInputsOf(perf, name), { from: id }]));
+  }
+  const inputWords = (x: PartInput) => `${fromWords(x.from)}${x.channel ? `, channel ${Array.isArray(x.channel) ? x.channel.join(', ') : x.channel}` : ''}`;
   const mixGroups = $derived(groupsInward(mixGroupsOf(perf)));
   /** The effects its parts share by sends (decision 197). */
   const mixEffects = $derived(mixEffectsOf(perf));
@@ -1175,6 +1207,17 @@
     { id: 'input', kind: 'recording', title: 'This computer’s input', about: 'Its first two inputs, live', tags: [], source: 'computer' },
     ...recordings.map((x) => pageCandidate(x, 'recording', { facts: { length: lengthOf(x) } })),
     ...liveSources.map((x): Candidate => ({ id: x.name, kind: 'input', title: x.title, tags: [], source: x.name === COMPUTER ? 'computer' : 'device' })),
+    // (a part of the score as a live part's input, decision 202)
+    ...(liveParts.length ? parts : []).map((p): Candidate => ({
+      id: scoreInputId(p.id),
+      kind: 'input',
+      title: p.label,
+      group: title,
+      about: voicesOf(p).length ? 'A part of the score, its notes played on this instrument in place of its own' : 'A part of the score, its notes played on this instrument',
+      tags: [],
+      source: 'mine',
+      drums: p.drums,
+    })),
     ...interfaces.map((x): Candidate => ({ id: x.name, kind: 'output', title: x.title, about: x.label, tags: [], source: 'device' })),
   ]);
   const pickIndex = $derived(indexOf(pickCandidates));
@@ -1184,10 +1227,12 @@
     const whole = playScope(perf, parts);
     const voicedOnCells = (id: string) => !!targetOf(perf.voicings.find((v) => v.part === id)?.to ?? '')?.cells;
     const slots = whole.slots
+      .filter((x) => !mini || !x.id.startsWith('input'))
       .filter((x) => x.id !== 'over' && (x.id !== 'output' || interfaces.length > 0))
       .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id === 'effect' || x.id.startsWith('audio-of:')))
       .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || x.id.startsWith('audio:group:') || voicedOnCells(x.id.slice(6)))
       .map((x) => {
+        if (x.id === `input:${handsVoice?.part.id}`) return { ...x, has: [...(x.has ?? []), COMPUTER] };
         if (x.id === 'events:every' && (perf.transpose || transposeShown)) return { ...x, has: [...(x.has ?? []), TRANSPOSE_CARD] };
         const part = x.id.startsWith('events:') ? x.id.slice(7) : '';
         if (part && part !== 'every' && (laneTransposed[part] || perf.voicings.some((v) => v.part === part && v.transpose)))
@@ -1263,6 +1308,7 @@
       if (place.id === 'events:every') transposeShown = true;
       else laneTransposed = { ...laneTransposed, [place.id.slice(7)]: true };
     } else if (place.id === 'event-part') addLivePart(id);
+    else if (/^input(-of)?:/.test(place.id)) addInput(place.id, id);
     else void wetOf(place.id, id).then((wet) => set(withPicked(perf, place.id, id, wet)));
     picked(row.key, place.id);
   }
@@ -1276,7 +1322,7 @@
       return;
     }
     const id = idOfRow(row);
-    if (id === TRANSPOSE_CARD || place.id === 'event-part' || place.id === 'output' || place.id === 'go') return;
+    if (id === TRANSPOSE_CARD || place.id === 'event-part' || /^input(-of)?:/.test(place.id) || place.id === 'output' || place.id === 'go') return;
     hearingPick = true;
     try {
       const copy = withPicked($state.snapshot(perf) as Performance, place.id, id, await wetOf(place.id, id));
@@ -1699,6 +1745,10 @@
       label: p.label,
       colour: colourOf(p.id),
       from: { kind: 'score', note: String(p.notes) },
+      inputs: [
+        ...(keysShown && handsVoice?.part.id === p.id ? [{ id: KEYS_INPUT, title: 'This computer’s keys', sub: 'on the part chosen' }] : []),
+        ...partInputsOf(perf, p.id).map((x) => ({ ...inputOfPage(x.from, knows), sub: 'a controller' })),
+      ],
       events: stagedAt(`events:${p.id}`),
       voices: voicesOf(p).map(({ v, i }) => {
         const x = { ...voiceOf(v.to, pinned[p.id] === v.to), key: String(i) };
@@ -1719,6 +1769,9 @@
         ...(x.channel !== undefined && !Array.isArray(x.channel) ? { sub: `played live · ch ${x.channel}` } : {}),
         ...(x.from && x.from !== COMPUTER ? judged(x.from) : {}),
       },
+      inputs: liveInputsOf(perf, x.name!)
+        .slice(1)
+        .map((i) => inputOfPage(i.from, knows)),
       events: (x.chain?.events ?? []).map(stageOf),
       voices: liveTargetOf(x) ? [voiceOf(liveTargetOf(x)!)] : [],
       audio: [],
@@ -1937,15 +1990,9 @@
   // one set of keys, played by hand on a part's instrument (#235's companion): its first voice of cells, or a device's
   // voice on its channel; heard alone, beside the performance, a part's knobs its voice's
   const handsPart = $derived(selected ?? null);
-  const handsTargetOf = (part: ScorePart) =>
-    voicesOf(part)
-      .map(({ v, i }) => ({ v, i, target: targetOf(v.to) }))
-      .find((x) => !!x.target?.cells || (x.target?.kind === 'midi' && !!x.target.output && !!x.target.channel));
-  const handsable = (part: ScorePart) => !!handsTargetOf(part);
   const handsVoice = $derived.by(() => {
-    const part = parts.find((p) => p.id === handsPart && handsable(p));
-    const x = part && handsTargetOf(part);
-    return part && x?.target ? { part, v: x.v, i: x.i, target: x.target } : null;
+    const part = parts.find((p) => p.id === handsPart);
+    return (part && handsVoiceOf(perf, part, targetOf)) ?? null;
   });
   const handsId = $derived(handsVoice ? `${key}#${handsVoice.part.id}` : '');
   /** Its keys from the C at or below the part's lowest note to the C at or above its highest, two octaves at least. */
@@ -1955,29 +2002,18 @@
     const low = lo - (((lo % 12) + 12) % 12);
     return { low, high: Math.max(low + 24, hi + ((12 - (hi % 12)) % 12)) };
   });
-  const struck = new Map<number, { readonly send: (data: readonly number[]) => void; readonly as: number }>();
-  function strikeKey(note: number, velocity: number) {
-    const h = handsVoice;
-    if (!h) return;
-    const send = h.target.cells
-      ? (data: readonly number[]) => hands.send(handsId, h.target, data, h.v.knobs, partVoice(h.part))
-      : (data: readonly number[]) => h.target.output?.()?.send([(data[0]! & 0xf0) | (h.target.channel! - 1), data[1]!, data[2]!]);
-    // (moved as its notes are, by the play's and its voice's Transpose, decision 188; a part of drums kept on its keys)
-    const shift = h.part.drums || h.target.role === 'drums' ? 0 : (perf.transpose ?? 0) + (h.v.transpose ?? 0);
-    const as = Math.max(0, Math.min(127, note + shift));
-    struck.set(note, { send, as });
-    send([0x90, as, Math.max(1, Math.min(127, velocity))]);
-  }
-  function unstrikeKey(note: number) {
-    const was = struck.get(note);
-    was?.send([0x80, was.as, 0]);
-    struck.delete(note);
-  }
+  /** Whether this computer's keys stand under the stage, an input of the part chosen (decision 202). */
+  const keysShown = $derived(keys && !mini && !!handsVoice);
+  /** The keys' node on the graph, no page's name. */
+  const KEYS_INPUT = '#keys';
+  const struck = new Struck();
+  const strikeKey = (note: number, velocity: number) => handsVoice && struck.strike(hands, handsId, handsVoice, note, velocity);
+  const unstrikeKey = (note: number) => struck.letGo(note);
   // (a part chosen anew, or the view gone: what was held let go, its shell closed)
   $effect(() => {
     const id = handsId;
     return () => {
-      [...struck.keys()].forEach(unstrikeKey);
+      struck.letAllGo();
       hands.close(id);
     };
   });
@@ -1989,25 +2025,43 @@
     const h = handsVoice;
     const id = handsId;
     if (!h?.target.cells) return;
-    const { stages, values } = chainAt(`events:${h.part.id}`);
-    const n = stages.findIndex((e) => engineOfStage(e) === undefined);
-    const first = n < 0 ? undefined : stages[n];
     // (with the values its card sets here, decision 186: a control moved opens the keys' shell anew at the next key)
-    const here = n < 0 ? undefined : values[n];
+    const { through: first, values: here } = handsThrough(h.v);
     if (untrack(() => hands.through[id]) !== first || JSON.stringify(untrack(() => hands.values[id])) !== JSON.stringify(here)) hands.choose(id, first, here);
   });
-  // a keyboard's or pads' MIDI, heard on any input, plays the part the keys play: only listened to
+  /** The devices put on a part (decision 202), by their ports: theirs alone, not the part chosen's. A live part's is, while it plays. */
+  const putOn = $derived.by(() => {
+    const names = new Set([...parts.flatMap((p) => partInputsOf(perf, p.id)), ...(playing ? liveParts.flatMap((x) => liveInputsOf(perf, x.name!)) : [])].map((x) => x.from));
+    return new Set(
+      devices
+        .pages()
+        .filter((d) => names.has(d.name))
+        .flatMap((d) => [devices.foundFor(d)?.input?.id, devices.portsOf(d, 'played')?.input?.id]),
+    );
+  });
+  // a keyboard's or pads' MIDI, heard on any input but those put on a part, plays the part the keys play: only listened to
   $effect(() => {
     const midi = devices.midi;
     if (!midi || !handsVoice) return;
     return midi.tap((m) => {
-      if (m.dir !== 'rx') return;
+      if (m.dir !== 'rx' || untrack(() => putOn).has(m.id)) return;
       const [status = 0, note = 0, velocity = 0] = m.data;
       const kind = status & 0xf0;
       if (kind === 0x90 && velocity > 0) strikeKey(note, velocity);
       else if (kind === 0x80 || kind === 0x90) unstrikeKey(note);
     });
   });
+  // the controllers put on its parts, heard while the stage is open (decision 202)
+  // (changed, heard on as it is now: what is held stays held; let go of as the stage closes)
+  let unhear = () => {};
+  let heardAs = '';
+  $effect(() => {
+    void devices.found;
+    if (heardAs !== key) unhear();
+    heardAs = key;
+    unhear = partInputs.hear(key, 'stage', { performance: $state.snapshot(perf) as Performance, parts, targetOf });
+  });
+  $effect(() => () => unhear());
 </script>
 
 {#snippet activityLight(on: boolean, what: string)}
@@ -2380,6 +2434,76 @@
   {#snippet groupStrip(g: (typeof mixGroups)[number], shut = false)}
     <MixStrip label={g.name} strip={{ part: g.name, ...g }} mixed {soloed} {shut} onchange={(x) => set(withGroupStrip(perf, g.name, x))} />
   {/snippet}
+  <!-- what plays a part (decision 202): its notes in the score, this computer's keys while it is chosen, the controllers put on it -->
+  {#snippet inputChip(x: PartInput, label: string, onremove: (() => void) | undefined)}
+    <span class="chip" data-input={x.from} title="Played live from {inputWords(x)}">
+      <Icon name={x.from === COMPUTER ? 'keyboard' : 'plug'} size="1em" /><span class="from-words">{x.from === COMPUTER ? 'keys' : fromWords(x.from)}</span>
+      {#if onremove}<button type="button" class="ghost icon" aria-label="Take {fromWords(x.from)} off {label}" onclick={onremove}><Icon name="close" /></button>{/if}
+    </span>
+  {/snippet}
+  {#snippet scoreInputs(p: ScorePart)}
+    {@const inputs = partInputsOf(perf, p.id)}
+    <span
+      class="chip"
+      data-input="score"
+      title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}"
+    >
+      <Icon name="score" size="1em" /><span class="num">{p.notes}</span>
+      {#if scoreRemovable(perf, p.id)}<button
+          type="button"
+          class="ghost icon"
+          aria-label="Take the score off {p.label}"
+          title="Played by its controllers alone, a live part"
+          onclick={() => set(withoutScoreInput(perf, p.id))}
+        >
+          <Icon name="close" />
+        </button>{/if}
+    </span>
+    {#if handsVoice?.part.id === p.id}<span
+        class="chip keys"
+        data-input="keys"
+        title="This computer’s keys, below, and any controller put on no part play the part chosen: they move with it, and are not kept"
+      >
+        <Icon name="keyboard" size="1em" /><span class="from-words">keys</span>
+      </span>{/if}
+    {#each inputs as x, n (n)}{@render inputChip(x, p.label, () =>
+        setPartInputs(
+          p.id,
+          inputs.filter((_, j) => j !== n),
+        ),
+      )}{/each}
+    {@render fieldPlus(`input:${p.id}`, `${p.label}: played by`, '+ input')}
+  {/snippet}
+  {#snippet liveInputs(x: PlayPart)}
+    {@const inputs = liveInputsOf(perf, x.name!)}
+    {#each inputs as i, n (n)}{@render inputChip(
+        i,
+        x.name!,
+        inputs.length > 1
+          ? () =>
+              set(
+                withLiveInputs(
+                  perf,
+                  x.name!,
+                  inputs.filter((_, j) => j !== n),
+                ),
+              )
+          : undefined,
+      )}{/each}
+    {@render fieldPlus(`input-of:${x.name}`, `${x.name}: played by`, '+ input')}
+  {/snippet}
+  {#snippet inputsFace(ids: readonly string[])}
+    <!-- the inputs of parts on the graph, as the table's cells hold them -->
+    <div class="inputs-face">
+      {#each ids as id (id)}
+        {@const p = partOf(id)}
+        {@const x = liveParts[liveAt(id)]}
+        {#if p || x}<div class="row" role="group" aria-label="{p?.label ?? x?.name}’s inputs">
+            <span class="name">{p?.label ?? x?.name}</span>{#if p}{@render scoreInputs(p)}{:else if x}{@render liveInputs(x)}{/if}
+          </div>{/if}
+      {/each}
+    </div>
+  {/snippet}
   {#snippet graphFace(n: GraphNode)}
     {#if n.kind === 'mix' || n.kind === 'bus'}
       <!-- the Mixer's face (decision 193): its strips side by side, as under the table's columns -->
@@ -2410,7 +2534,10 @@
     {:else if n.at?.chain === 'every' && !pl}<div class="row">{@render transposeControls()}</div>
     {:else if n.at}<p class="soft small">Its settings are on its page.</p>
     {:else if n.kind === 'output'}<div class="row">{@render outputPick()}</div>
-    {:else if n.kind === 'score' || n.kind === 'arrange'}<p class="soft small">Its notes, split by part: a part is chosen by its row.</p>
+    {:else if n.kind === 'score' || n.kind === 'arrange'}{@render inputsFace(parts.filter((p) => voicesOf(p).length).map((p) => p.id))}
+    {:else if n.kind === 'source' && !audioPartOf(n.part)}{@render inputsFace([
+        ...new Set([...(n.part ? [n.part] : []), ...(graph?.wires.flatMap((w) => (w.from === n.id && w.part ? [w.part] : [])) ?? [])]),
+      ])}
     {:else if n.kind === 'source'}<p class="soft small">What it hears is chosen on the table, in its part’s column.</p>{/if}
   {/snippet}
   {#if graph}<StageGraph
@@ -2700,15 +2827,7 @@
             </button>
           </span>
           <span class="col input">
-            {#if input}{@render input(p)}{:else}<span
-                class="chip"
-                title="Its notes in the score: {p.notes}, {p.range[0] === p.range[1] ? p.range[0] : `${p.range[0]} to ${p.range[1]}`}{p.drums ? ', drums' : ''}"
-              >
-                <Icon name="score" size="1em" /><span class="num">{p.notes}</span>
-              </span>
-              {#if isChosen && handsVoice?.part.id === p.id}<span class="chip keys" title="This computer’s keys, below, play this part while it is chosen; not kept">
-                  <Icon name="keyboard" size="1em" /><span class="sr">keys</span>
-                </span>{/if}{/if}
+            {#if input}{@render input(p)}{:else}{@render scoreInputs(p)}{/if}
           </span>
           <span class="col events" class:moved={moved(`chain:events:${p.id}`)} class:again={again('events')} role="group" aria-label="{p.label}’s processors of events">
             {#if !p.drums && mine.length && (laneTransposed[p.id] || mine.some(({ v }) => v.transpose))}
@@ -3011,9 +3130,7 @@
             </button>
           </span>
           <span class="col input">
-            <span class="chip" title="Played live from {fromWords(x.from!)}{x.channel ? `, channel ${x.channel}` : ''}">
-              <Icon name={x.from === COMPUTER ? 'keyboard' : 'plug'} size="1em" /><span class="from-words">{fromWords(x.from!)}</span>
-            </span>
+            {@render liveInputs(x)}
           </span>
           <span class="col events" role="group" aria-label="{x.name}’s processors of events">
             {#each evs as e, n (e)}
@@ -3728,6 +3845,7 @@
   }
   /* a row shut to its summary (decision 190): its cards' names, no faces, no "+" */
   .row-shut-input .col.input :global(select),
+  .row-shut-input .col.input :global(.pick-button.add),
   .row-shut-events .col.events .stage-face,
   .row-shut-events .col.events :global(.pick-button.add),
   .row-shut-events .col.events :global(button[aria-label$='controls on']),
@@ -3834,6 +3952,17 @@
     color: var(--soft);
     white-space: nowrap;
   }
+  .chip .icon {
+    padding: 0 0.15rem;
+    min-height: 0;
+  }
+  .inputs-face {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .inputs-face .name {
+    min-width: 8rem;
+  }
   .chip.keys {
     border-style: dashed;
     color: var(--accent);
@@ -3895,13 +4024,6 @@
   .col :global(.pick-button.add) {
     width: auto;
     max-width: 100%;
-  }
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   .card .icon {
     padding: 0 0.15rem;
