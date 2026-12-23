@@ -2,7 +2,7 @@
  * A microcell device's inputs as they stand (decision 195): how far each is pressed, how it is read and its range, and
  * what learning one is at, asked for over the configuration port (SysEx 36) while a page shows them; a route of them set,
  * taken off and kept (32, 34); and its bare pins, each an input beside the controls that set it. As yggi/microcell
- * `docs/control-protocol.md` @ c3b639e writes them; this package's own firmware, so its document is the vendor's
+ * `docs/control-protocol.md` @ 1b601e9 writes them; this package's own firmware, so its document is the vendor's
  * (decision 004). Pure.
  */
 import type { Link } from '../sdk';
@@ -10,7 +10,7 @@ import type { Manifest, ManifestControl, ManifestRoute } from './manifest';
 import { CMD, isReply, rd14, request } from './protocol';
 import { encodeRoute, ROUTE_BYTES } from './routes';
 
-/** One input now: 0 to 1, whether it is held, and what it was found to be. */
+/** One input now: how firmly it is pressed while held, how near a hand is while not (0 to 1), and what it was found to be. */
 export interface InputNow {
   readonly value: number;
   readonly held: boolean;
@@ -25,12 +25,14 @@ export interface InputNow {
 }
 
 export interface InputLearning {
-  /** The input being learned, by its place; null where none is. */
+  /** The input being learned, by its place; null where none is, or all of them. */
   readonly input: number | null;
+  /** All of them are: where they rest, nothing touched. */
+  readonly every: boolean;
   readonly phase: 'none' | 'hands-off' | 'touch';
   /** How the last one ended. */
-  readonly result: 'none' | 'found' | 'nothing-felt' | 'stopped';
-  /** How clearly a touch is felt so far, 0 to 1. */
+  readonly result: 'none' | 'found' | 'nothing-felt' | 'stopped' | 'disturbed';
+  /** How clearly a touch is felt so far, 0 to 1; how far it is where all are learned. */
   readonly clear: number;
 }
 
@@ -40,8 +42,9 @@ export interface InputsNow {
 }
 
 const NONE = 0x7f;
+const EVERY = 0x7e;
 const PHASES = ['none', 'hands-off', 'touch'] as const;
-const RESULTS = ['none', 'found', 'nothing-felt', 'stopped'] as const;
+const RESULTS = ['none', 'found', 'nothing-felt', 'stopped', 'disturbed'] as const;
 
 export function readInputs(b: ArrayLike<number>): InputsNow | null {
   if (b[4] !== CMD.inputsReply || !isReply(CMD.inputsReply)(b)) return null;
@@ -54,7 +57,17 @@ export function readInputs(b: ArrayLike<number>): InputsNow | null {
     const way = b[p + 2]!;
     return { value: b[p]! / 127, held: !!(flags & 1), known: !!(flags & 2), falls: !!(flags & 4), ...(way === NONE ? {} : { way }), range: rd14(b, p + 3) };
   });
-  return { inputs, learning: { input: b[at] === NONE ? null : b[at]!, phase: PHASES[b[at + 1]!] ?? 'none', result: RESULTS[b[at + 2]!] ?? 'none', clear: b[at + 3]! / 127 } };
+  const learned = b[at]!;
+  return {
+    inputs,
+    learning: {
+      input: learned >= EVERY ? null : learned,
+      every: learned === EVERY,
+      phase: PHASES[b[at + 1]!] ?? 'none',
+      result: RESULTS[b[at + 2]!] ?? 'none',
+      clear: b[at + 3]! / 127,
+    },
+  };
 }
 
 /** How its inputs stand now; null where no answer came, or its firmware doesn't say. */
@@ -102,6 +115,13 @@ export function pinsOf(m: Manifest): readonly Pin[] {
     const [plays, number, drum, channel, way] = [of('plays'), of('number'), of('drum'), of('channel'), of('way')];
     return n && plays && number && drum && channel && way ? [{ input, source: i.id, label: i.label, plays, number, drum, channel, way }] : [];
   });
+}
+
+/** What `pins.learn` is set to for all of them, where they rest (one past its last pin); null where its firmware can't. */
+export function learnEvery(m: Manifest): number | null {
+  const c = m.controls.find((x) => x.id === 'pins.learn');
+  const count = m.inputs?.length ?? 0;
+  return c && count && c.hi > count ? count + 1 : null;
 }
 
 /** The CC of an instrument's first knob, on the channel it plays, and how many it may have. */
