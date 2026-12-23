@@ -239,6 +239,7 @@
     own,
     transport: hasTransport = true,
     audioLanes = true,
+    master = audioLanes,
     subject,
     onsave,
     saveLabel = 'Save as a play',
@@ -282,6 +283,8 @@
     transport?: boolean;
     /** Whether it has audio of its own: audio parts and the mix's row (a setup's live parts are events alone, its main chain a block of its own). */
     audioLanes?: boolean;
+    /** Whether it has the mixer's Master row, its main chain, where it has no audio lanes (a setup's live parts: its main chain on everything this computer plays). */
+    master?: boolean;
     /** The page it stands on, where that is a stage of its own (a processor's): its card lit and kept, till it is saved as a play. */
     subject?: string;
     /** The score's own row, its roll, at the top of the rack (decision 190 step 2: the score page holds the stage). */
@@ -1429,7 +1432,7 @@
     const slots = whole.slots
       .filter((x) => !mini || !x.id.startsWith('input'))
       .filter((x) => x.id !== 'over' && (x.id !== 'output' || interfaces.length > 0))
-      .filter((x) => audioLanes || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id === 'effect' || x.id.startsWith('audio-of:')))
+      .filter((x) => audioLanes || (master && x.id === 'audio:main') || !(x.id === 'audio:main' || x.id === 'audio-part' || x.id === 'effect' || x.id.startsWith('audio-of:')))
       .filter((x) => !x.id.startsWith('audio:') || x.id === 'audio:main' || x.id.startsWith('audio:group:') || voicedOnCells(x.id.slice(6)))
       .map((x) => {
         if (x.id === `input:${handsVoice?.part.id}`) return { ...x, has: [...(x.has ?? []), COMPUTER] };
@@ -3568,8 +3571,8 @@
         {@render outputPick()}
       </span>
     </div>
-  {:else if audioLanes}
-    {#if !mini || mixEffects.length}
+  {:else if audioLanes || master}
+    {#if audioLanes && (!mini || mixEffects.length)}
       <!-- the effects its parts share (decision 197): what the strips send them, through their processors, back into the mixer -->
       <div class="effects" role="group" aria-label="Shared effects">
         <span class="row-label" class:moved={moved('effects')}><Icon name="wave" size="1em" />Effects</span>
@@ -3663,7 +3666,7 @@
           {@render fieldPlus('audio:main', 'The main chain: through a processor', (perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio')}
         {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}
         <span class="soft" aria-hidden="true">→</span>
-        {@render outputPick()}
+        {#if audioLanes}{@render outputPick()}{:else}<span class="soft small">this computer’s outputs</span>{/if}
       </span>
     </div>{/if}
   {#if (mini && (subjectParts.length || handsVoice)) || panelStages.length}
