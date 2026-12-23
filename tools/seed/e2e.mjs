@@ -617,19 +617,22 @@ try {
     const audioOrder = () =>
       graph.locator(`[data-kind="audio"][data-part="${one}"]`).evaluateAll((all) =>
         all
-          .map((n) => [n.closest('.svelte-flow__node').getBoundingClientRect().x, n.querySelector('.title').textContent.trim()])
+          .map((n) => [n.getBoundingClientRect().y, n.querySelector('.title').textContent.trim()])
           .sort((a, b) => a[0] - b[0])
           .map((x) => x[1]),
       );
     await page.waitForTimeout(300);
     if ((await audioOrder()).join('|') !== 'Compressor|Tape echo') fail.push(`Channel 1's audio on the graph: ${JSON.stringify(await audioOrder())}`);
     {
-      const a = await graph.locator(`[data-node="audio-${one}-0"] .head .kind`).boundingBox();
-      const b = await graph.locator(`[data-node="audio-${one}-1"] .head .kind`).boundingBox();
-      await page.mouse.move(a.x + 10, a.y + 4);
+      // (the two one node, a step each: the first dragged down past the second)
+      if ((await graph.locator(`[data-kind="chain"] [data-node^="audio-${one}-"]`).count()) !== 2) fail.push('two processors in turn are not one node of the graph');
+      await shot(page, '6g-chain');
+      const a = await graph.locator(`[data-node="audio-${one}-0"] .words`).boundingBox();
+      const b = await graph.locator(`[data-node="audio-${one}-1"] .words`).boundingBox();
+      await page.mouse.move(a.x + 40, a.y + a.height / 2);
       await page.mouse.down();
-      await page.mouse.move(a.x + 60, a.y + 4, { steps: 5 });
-      await page.mouse.move(b.x + 80, b.y + 4, { steps: 10 });
+      await page.mouse.move(a.x + 40, a.y + a.height, { steps: 5 });
+      await page.mouse.move(b.x + 40, b.y + b.height, { steps: 10 });
       await page.mouse.up();
       await page.waitForTimeout(500);
     }

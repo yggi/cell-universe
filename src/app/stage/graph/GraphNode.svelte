@@ -1,14 +1,31 @@
 <script lang="ts">
   // A node of the stage's graph (decision 189): a stage as the table's card names it (what it is, its title, a line on
   // it), linked to its page; the score's parts, the play's own events, a device's voices and the mix's strips a row
-  // each, with a handle each, a row a part's; the page the stage stands on lit and locked, as on the table.
-  import { Handle, Position, type Node, type NodeProps } from '@xyflow/svelte';
+  // each, with a handle each, a row a part's; a chain of processors one node, its steps top to bottom, in at its first and
+  // out at its last (cell-universe#442); the page the stage stands on lit and locked, as on the table.
+  import { Handle, Position, useSvelteFlow, type Node, type NodeProps } from '@xyflow/svelte';
   import type { GraphNode } from '../../../core';
   import { getContext, type Snippet } from 'svelte';
   import Icon from '../../Icon.svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
 
+  /** What a step of a chain does, as a node of its own would. */
+  interface StepLive {
+    readonly step: GraphNode;
+    readonly href?: string | undefined;
+    readonly removable: boolean;
+    readonly onremove: () => void;
+    readonly openable: boolean;
+    readonly open: boolean;
+    readonly onopen: () => void;
+    readonly movable: boolean;
+    /** Dropped with its top at a height of the graph's. */
+    readonly ondrop: (y: number) => void;
+    /** A processor put before it, where one may be. */
+    readonly onadd?: (() => void) | undefined;
+  }
   type Data = GraphNode & {
+    chain?: readonly StepLive[] | undefined;
     href?: string | undefined;
     chosen?: string | undefined;
     onselect?: ((part: string) => void) | undefined;
@@ -52,6 +69,34 @@
   const rowOut = $derived(['score', 'arrange', 'every'].includes(data.kind));
   const live = getContext<GraphLive | undefined>(GRAPH_LIVE);
   const pct = (x: number) => `${Math.round(x * 100)} %`;
+  const flow = useSvelteFlow();
+  /** The step dragged, by id, and how far, in pixels of the screen; a press that moves less opens its face. */
+  let dragged = $state<{ readonly id: string; readonly from: number; readonly by: number }>();
+  const LEAST = 4;
+  /** Whether the press just let go was a drag: the click it ends in is no click on the title's link. */
+  let moved = false;
+  function press(e: PointerEvent, s: StepLive) {
+    moved = false;
+    if (s.movable && e.button === 0 && !(e.target as Element).closest('button')) dragged = { id: s.step.id, from: e.clientY, by: 0 };
+  }
+  function drag(e: PointerEvent, s: StepLive) {
+    if (dragged?.id !== s.step.id) return;
+    const by = e.clientY - dragged.from;
+    // (caught only once it is a drag, so a press on the link stays the link's)
+    if (!moved && Math.abs(by) < LEAST) return;
+    if (!moved) (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    moved = true;
+    dragged = { ...dragged, by };
+  }
+  function release(s: StepLive) {
+    const by = dragged?.by;
+    dragged = undefined;
+    if (moved && by !== undefined) s.ondrop(s.step.y + by / flow.getZoom());
+  }
+  function click(e: MouseEvent, s: StepLive) {
+    if (moved) return (e.preventDefault(), void (moved = false));
+    if (s.openable && !(e.target as Element).closest('a, button')) s.onopen();
+  }
   const width = (x: number) => `${Math.round(Math.max(0, Math.min(1, x)) * 100)}%`;
 </script>
 
@@ -64,19 +109,22 @@
   class:faded={data.faded}
   onpointerenter={() => data.part && data.onfollow?.(data.part)}
   onpointerleave={() => data.part && data.onfollow?.(null)}
-  class:rows={!!data.rows}
+  class:rows={!!data.rows || !!data.chain}
+  class:chain={!!data.chain}
   class:warn={data.verdict === 'warn'}
   class:look={data.verdict === 'look'}
   data-verdict={data.verdict}
   style:--c={data.colour ?? 'var(--line-strong)'}
   data-node={data.id}
-  data-kind={data.kind}
+  data-kind={data.chain ? 'chain' : data.kind}
   data-part={data.part}
 >
-  {#if ins}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
+  {#if ins && !data.chain}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
   <div class="head">
-    <span class="kind">{KIND[data.kind]}</span>
-    {#if data.verdict}<span class="said" title={data.says}>{data.verdict === 'warn' ? '⚠' : '?'} {data.says}</span>{/if}
+    <span class="kind">
+      {KIND[data.kind]}{#if data.chain}&nbsp;· {data.chain.length} in turn{/if}
+    </span>
+    {#if data.verdict && !data.chain}<span class="said" title={data.says}>{data.verdict === 'warn' ? '⚠' : '?'} {data.says}</span>{/if}
     {#if data.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
     {#if data.openable}<button
         type="button"
@@ -92,12 +140,69 @@
         <Icon name="close" size="0.95em" />
       </button>{/if}
   </div>
-  <div class="title">
-    {#if data.href}<a href={data.href} class="nodrag">{data.title}</a>{:else}{data.title}{/if}
-  </div>
+  {#if data.chain}
+    <ol>
+      {#each data.chain as s, k (s.step.id)}
+        {@const n = s.step}
+        <!-- (a keyboard opens its face by its button) -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <li
+          class="step nodrag nopan"
+          class:openable={s.openable}
+          class:open={s.open}
+          class:subject={n.subject}
+          class:warn={n.verdict === 'warn'}
+          class:look={n.verdict === 'look'}
+          class:dragged={dragged?.id === n.id && dragged.by !== 0}
+          style:translate={dragged?.id === n.id ? `0 ${dragged.by / flow.getZoom()}px` : undefined}
+          data-node={n.id}
+          data-kind={n.kind}
+          data-part={n.part}
+          data-verdict={n.verdict}
+          onpointerdown={(e) => press(e, s)}
+          onpointermove={(e) => drag(e, s)}
+          onpointerup={() => release(s)}
+          onpointercancel={() => (dragged = undefined)}
+          onclick={(e) => click(e, s)}
+        >
+          {#if ins && k === 0}<Handle type="target" position={Position.Left} id="in" isConnectable={false} />{/if}
+          {#if k}<i class="then" aria-hidden="true"></i>{/if}
+          {#if k && s.onadd}<button type="button" class="ghost between" aria-label="Put a processor before {n.title}" title="Put a processor here" onclick={() => s.onadd?.()}>
+              +
+            </button>{/if}
+          <div class="words">
+            <div class="title">
+              {#if s.href}<a href={s.href} draggable="false">{n.title}</a>{:else}{n.title}{/if}
+            </div>
+            {#if n.verdict}<div class="said" title={n.says}>{n.verdict === 'warn' ? '⚠' : '?'} {n.says}</div>
+            {:else if n.sub}<div class="sub">{n.sub}</div>{/if}
+          </div>
+          {#if n.subject}<span class="here" title="The page this stage stands on: kept on it till it is saved as a play">this page</span>{/if}
+          {#if s.openable}<button
+              type="button"
+              class="ghost icon"
+              aria-label="{n.title}’s controls"
+              aria-pressed={s.open}
+              title="What it is set to, under the graph"
+              onclick={s.onopen}
+            >
+              <Icon name="settings" size="0.95em" />
+            </button>{/if}
+          {#if s.removable}<button type="button" class="ghost icon" aria-label="Take {n.title} off" title="Take it off" onclick={s.onremove}>
+              <Icon name="close" size="0.95em" />
+            </button>{/if}
+          {#if outs && k === data.chain.length - 1}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
+        </li>
+      {/each}
+    </ol>
+  {:else}
+    <div class="title">
+      {#if data.href}<a href={data.href} class="nodrag">{data.title}</a>{:else}{data.title}{/if}
+    </div>
+  {/if}
   {#if data.sub}<div class="sub">{data.sub}</div>{/if}
   {#if data.seam}<a class="seam nodrag" href={data.seam.href} data-seam>{data.seam.words} ↗</a>{/if}
-  {#if data.glance}{@render data.glance(data)}{/if}
+  {#if data.glance && !data.chain}{@render data.glance(data)}{/if}
   {#if data.rows}
     <ul>
       {#each data.rows as r, i (i)}
@@ -130,7 +235,7 @@
       {/each}
     </ul>
   {/if}
-  {#if outs}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
+  {#if outs && !data.chain}<Handle type="source" position={Position.Right} id="out" isConnectable={false} />{/if}
 </div>
 
 <style>
@@ -169,6 +274,103 @@
   .node.open {
     outline: 2px solid var(--text);
     outline-offset: 2px;
+  }
+  /* (a chain's head and each step as high as core lays them: GRAPH_CHAIN_HEAD, GRAPH_STEP) */
+  .chain > .head {
+    height: 14px;
+  }
+  .chain ul {
+    margin-top: 0;
+  }
+  ol {
+    list-style: none;
+    margin: 4px -10px 0;
+    padding: 0;
+  }
+  li.step {
+    box-sizing: border-box;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px 0 10px;
+    background: var(--panel);
+    touch-action: none;
+  }
+  ol li.step:last-child {
+    border-radius: 0 0 7px 7px;
+  }
+  .chain:has(ul) ol li.step:last-child {
+    border-radius: 0;
+  }
+  li.step.openable {
+    cursor: pointer;
+  }
+  li.step.open {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+  }
+  li.step.subject {
+    background: color-mix(in srgb, var(--c) 10%, var(--panel));
+  }
+  li.step.warn {
+    background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  }
+  li.step.look .said {
+    color: var(--look);
+  }
+  li.step.dragged {
+    z-index: 2;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 50%);
+  }
+  .words {
+    flex: 1;
+    min-width: 0;
+  }
+  /* one after another: an arrow down across the line between two steps */
+  .then {
+    position: absolute;
+    left: 14px;
+    top: -4px;
+    border: 4px solid transparent;
+    border-top: 6px solid var(--c);
+    border-bottom: 0;
+  }
+  .step :global(button.icon) {
+    min-height: 0;
+    padding: 1px;
+    color: var(--faint);
+  }
+  .step :global(button.icon:hover),
+  .step :global(button.icon[aria-pressed='true']) {
+    color: var(--text);
+  }
+  .step .here {
+    font: 9px var(--mono);
+  }
+  button.between {
+    position: absolute;
+    z-index: 3;
+    top: -9px;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    line-height: 1;
+    border-radius: 9px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    opacity: 0;
+  }
+  .chain:hover button.between,
+  button.between:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    button.between {
+      opacity: 1;
+    }
   }
   .head :global(button.icon) {
     min-height: 0;

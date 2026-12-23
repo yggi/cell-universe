@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { routeWires } from '../../ui/graph/route';
-import { GRAPH_COLUMN, dropPlace, nodeHigh, nodeWide, pathOf, stageEnds, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
+import { GRAPH_COLUMN, GRAPH_STEP, dropPlace, graphStages, nodeHigh, nodeWide, pathOf, stageEnds, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
@@ -25,6 +25,15 @@ const band: StageGraphIn = {
   mixed: true,
   main: [{ name: 'processors/comp', title: 'Compressor' }],
   output: 'Speakers',
+};
+
+const two = (name: string) => [1, 2].map((n) => ({ name: `${name}${n}`, title: `${name} ${n}` }));
+/** The band with a chain of more than one wherever one can be. */
+const chained: StageGraphIn = {
+  ...band,
+  every: two('every'),
+  parts: [part('1', { audio: [...two('audio'), { name: 'audio3', title: 'audio 3' }] }), { ...band.parts[1]!, events: two('events') }, band.parts[2]!],
+  main: two('main'),
 };
 
 describe('a play’s stage as a graph', () => {
@@ -143,20 +152,46 @@ describe('a play’s stage as a graph', () => {
         part('3', { voices: [] }),
       ],
     });
-    const a = g.nodes.find((n) => n.id === 'events-1-0')!;
-    const b = g.nodes.find((n) => n.id === 'events-1-1')!;
-    expect(dropPlace(g, a.id, b.x + 10, a.y)).toEqual({ chain: 'events', part: '1', index: 1 });
-    expect(dropPlace(g, a.id, a.x + 5, a.y)).toBeUndefined();
+    const a = graphStages(g).find((n) => n.id === 'events-1-0')!;
+    const b = graphStages(g).find((n) => n.id === 'events-1-1')!;
+    expect(dropPlace(g, a.id, b.y + 5)).toEqual({ chain: 'events', part: '1', index: 1 });
+    expect(dropPlace(g, b.id, a.y - 5)).toEqual({ chain: 'events', part: '1', index: 0 });
+    expect(dropPlace(g, a.id, a.y + 5)).toBeUndefined();
     const two = g.bands.find((x) => x.part === '2')!;
-    expect(dropPlace(g, b.id, a.x - 50, two.y + 4)).toEqual({ chain: 'events', part: '2', index: 0 });
+    expect(dropPlace(g, b.id, two.y + 4)).toEqual({ chain: 'events', part: '2', index: 0 });
     // (a part that plays nothing takes no processor)
     const three = g.bands.find((x) => x.part === '3')!;
-    expect(dropPlace(g, b.id, b.x, three.y + 4)).toBeUndefined();
-    expect(dropPlace(g, 'mix', 0, 0)).toBeUndefined();
+    expect(dropPlace(g, b.id, three.y + 4)).toBeUndefined();
+    expect(dropPlace(g, 'mix', 0)).toBeUndefined();
   });
 
-  it('routes each wire in right angles from its source’s right to its target’s left, never through a node', () => {
-    const g = stageGraphOf(band);
+  it('draws a chain of two or more as one node, its steps top to bottom, in at its first and out at its last', () => {
+    const g = stageGraphOf(chained);
+    expect(g.nodes.filter((n) => n.steps).map((n) => [n.id, n.steps!.map((s) => s.id)])).toEqual([
+      ['chain-every', ['every-0', 'every-1']],
+      ['chain-events-2', ['events-2-0', 'events-2-1']],
+      ['chain-audio-1', ['audio-1-0', 'audio-1-1', 'audio-1-2']],
+      ['chain-main', ['main-0', 'main-1']],
+    ]);
+    // a column a chain, however long, and nothing above the graph
+    expect(g.nodes.find((n) => n.id === 'out')!.x).toBe(8 * GRAPH_COLUMN);
+    expect(Math.min(...g.nodes.map((n) => n.y))).toBeGreaterThanOrEqual(0);
+    const { ends } = stageEnds(g);
+    const audio = g.nodes.find((n) => n.id === 'chain-audio-1')!;
+    const [first, , last] = audio.steps!;
+    expect(ends.find((e) => e.to === audio.id)!.ty).toBe(first!.y + GRAPH_STEP / 2);
+    expect(ends.find((e) => e.from === audio.id)!.sy).toBe(last!.y + GRAPH_STEP / 2);
+    // the play's own chain still a row a part under its steps, and each part's band as high as its chain
+    const every = g.nodes.find((n) => n.id === 'chain-every')!;
+    expect(every.rows!.map((r) => r.part)).toEqual(['1', '2', '3']);
+    expect(g.bands[0]!.high).toBeGreaterThan(nodeHigh(audio));
+    expect(g.wires.find((w) => w.to === audio.id)!.at).toEqual({ chain: 'audio', part: '1', index: 0 });
+    expect(g.wires.find((w) => w.from === audio.id)!.at).toEqual({ chain: 'audio', part: '1', index: 3 });
+    expect(pathOf(g, '1').nodes.has(audio.id)).toBe(true);
+  });
+
+  it.each([band, chained])('routes each wire in right angles from its source’s right to its target’s left, never through a node', (given) => {
+    const g = stageGraphOf(given);
     const { boxes, ends } = stageEnds(g);
     const routes = routeWires(boxes, ends);
     const byId = new Map(g.nodes.map((n) => [n.id, n]));

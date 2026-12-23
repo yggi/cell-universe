@@ -3,7 +3,7 @@ import { CIRCUIT_TRACKS_DRIVER, controlOf, driverOf, stageProblems, type Driver 
 import type { Wire } from '../setups/setup';
 import { deviceFaceOf } from './device-faces';
 import { deviceStageOf, type DeviceStageKnows } from './device-stage';
-import { nodeHigh, stageGraphOf } from './stage-graph';
+import { graphStages, nodeHigh, stageGraphOf } from './stage-graph';
 
 const PROTOCELL = driverOf('microcell-protocell')!;
 const CT = 'devices/ct';
@@ -156,7 +156,7 @@ describe('a device’s inside as a stage (decision 196)', () => {
   it('draws a pedal straight from its input through its effects to its output, no mixer between, those its patch has by name', () => {
     const d = driverOf('zoom-ms-70cdr')!;
     const nothing = stageGraphOf(deviceStageOf(d, knows())!);
-    expect(nothing.nodes.map((n) => [n.kind, n.title])).toEqual([
+    expect(graphStages(nothing).map((n) => [n.kind, n.title])).toEqual([
       ['source', 'INPUT (L/MONO, R)'],
       ...[1, 2, 3, 4, 5, 6].map((n) => ['main', `Effect ${n}`]),
       ['output', 'OUTPUT (L/MONO, R)'],
@@ -170,7 +170,7 @@ describe('a device’s inside as a stage (decision 196)', () => {
         }),
       )!,
     );
-    expect(g.nodes.map((n) => [n.title, n.sub])).toEqual([
+    expect(graphStages(g).map((n) => [n.title, n.sub])).toEqual([
       ['INPUT (L/MONO, R)', 'from L6MAX'],
       ['Ba PEQ', 'the main chain'],
       ['Delay', 'off'],
@@ -180,9 +180,10 @@ describe('a device’s inside as a stage (decision 196)', () => {
     expect(g.wires.map((w) => [at(w.from), at(w.to), w.signal])).toEqual([
       [0, 1, 'audio'],
       [1, 2, 'audio'],
-      [2, 3, 'audio'],
     ]);
-    expect(new Set(g.nodes.map((n) => n.y)).size).toBe(1);
+    // (in turn, on one node about the height of its input and output)
+    expect(g.nodes[1]!.steps!.map((n) => n.title)).toEqual(['Ba PEQ', 'Delay']);
+    expect(new Set(g.nodes.map((n) => n.y + nodeHigh(n) / 2)).size).toBe(1);
   });
 
   it('draws the EP-133’s groups told apart by note, its input beside them, one effect they share and its compressor', () => {
