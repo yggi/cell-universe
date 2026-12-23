@@ -8,10 +8,8 @@
 //   node tools/repositories/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { watcher } from '../watch.mjs';
 
 const require = createRequire(import.meta.url);
@@ -25,15 +23,10 @@ const port = 5300 + Math.floor(Math.random() * 500);
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
 await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes('Local') && resolve()));
 const watched = watcher();
-// A profile on disk, as a person's browser has one, not Playwright's private window: there Chromium 153 (Playwright
-// 1.63's) ends its whole browser process once a page reads an OPFS folder's handle back from IndexedDB, as the remembered
-// mirror is (cell-universe#266; not with a profile, and not in 159)
-const profile = mkdtempSync(join(tmpdir(), 'cell-universe-repositories-'));
-const context = await chromium.launchPersistentContext(profile, watched.launch({ viewport: { width: 1440, height: 1000 } }));
-watched.browser(context.browser());
+const browser = watched.browser(await chromium.launch(watched.launch()));
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
 try {
-  const page = watched.page(await context.newPage());
+  const page = watched.page(await browser.newPage({ viewport: { width: 1440, height: 1000 } }));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Studio', { create: true });
@@ -141,8 +134,7 @@ try {
   fail.push(String(e));
 } finally {
   watched.closing();
-  await context.close();
-  rmSync(profile, { recursive: true, force: true });
+  await browser.close();
   process.kill(-vite.pid);
 }
 if (fail.length) {
