@@ -219,15 +219,20 @@ class InstrumentPlay {
   /** Whether this visit's audition differs from what its page keeps. */
   changed = (page: LibraryPage): boolean => !sameAudition(this.auditionNow(page), auditionOf(page.meta));
 
-  /** This visit's audition kept on its page, as `audition:` (format: decision 190 step 4). */
-  keepAudition(page: LibraryPage): void {
-    const yaml = auditionYaml(this.auditionNow(page));
-    void editPage('Keeping its audition…', page, (t) => withKey(t, 'audition', yaml), `${page.title} opens with this audition now.`);
+  /** This visit's audition kept on its page, as `audition:` (format: decision 190 step 4); or the one given (some of its changes, decision 201). */
+  keepAudition(page: LibraryPage, a: Audition = this.auditionNow(page)): Promise<boolean> {
+    const yaml = auditionYaml(a);
+    return editPage('Keeping its audition…', page, (t) => withKey(t, 'audition', yaml), `${page.title} opens with this audition now.`);
   }
 
   /** Its audition taken back to what its page keeps: heard so, its stage made anew. */
   revertAudition(page: LibraryPage): void {
-    this.#take(page, auditionOf(page.meta));
+    this.setAudition(page, auditionOf(page.meta));
+  }
+
+  /** Its audition set for this visit (some of its changes reverted, decision 201): heard so, its stage made anew. */
+  setAudition(page: LibraryPage, a: Audition | undefined): void {
+    this.#take(page, a);
     this.reverts = { ...this.reverts, [page.name]: (this.reverts[page.name] ?? 0) + 1 };
     if (isItem(page))
       for (const k of this.panels[page.name] ?? []) {

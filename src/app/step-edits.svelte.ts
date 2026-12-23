@@ -2,43 +2,41 @@
 // anew when the library changes, and they outlive it. `of` is the content of the file they changed: one since saved or
 // read anew leaves them behind.
 import { SvelteMap } from 'svelte/reactivity';
+import { drafts } from './drafts.svelte';
 
 export interface StepEdit {
   readonly of: number;
   readonly bytes: Uint8Array;
 }
 
-const KEPT = 'cell-universe.step-edits';
 const bytesOf = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const b64Of = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+/** Where an edit is held among the drafts' states (decision 201): by who plays it. */
+const HELD_AS = '#its steps';
+const OLD = 'cell-universe.step-edits';
 
-/** The edits, kept in this browser as they change till saved or reverted (decision 201: a draft outlives a reload). */
+/** The edits, held in this browser as the drafts hold a page's state, till saved or reverted (decision 201: a draft outlives a reload). */
 class KeptEdits extends SvelteMap<string, StepEdit> {
   constructor() {
     super();
+    for (const h of drafts.heldAll<string>(HELD_AS)) super.set(h.key.slice(0, -HELD_AS.length), { of: Number(h.of), bytes: bytesOf(h.value) });
+    // (those this browser kept on a key of their own before, held as the drafts hold them once)
     try {
-      const kept = JSON.parse(globalThis.localStorage?.getItem(KEPT) ?? '{}') as Record<string, { of: number; bytes: string }>;
-      for (const [k, v] of Object.entries(kept)) super.set(k, { of: v.of, bytes: bytesOf(v.bytes) });
+      const old = JSON.parse(globalThis.localStorage?.getItem(OLD) ?? 'null') as Record<string, { of: number; bytes: string }> | null;
+      for (const [k, v] of Object.entries(old ?? {})) this.set(k, { of: v.of, bytes: bytesOf(v.bytes) });
+      globalThis.localStorage?.removeItem(OLD);
     } catch {
-      // (none kept, or unreadable: none)
-    }
-  }
-  #keep(): void {
-    try {
-      const all = Object.fromEntries([...super.entries()].map(([k, v]) => [k, { of: v.of, bytes: b64Of(v.bytes) }]));
-      globalThis.localStorage?.setItem(KEPT, JSON.stringify(all));
-    } catch {
-      // (a full storage keeps them for the visit alone)
+      // (unreadable: left behind)
     }
   }
   override set(k: string, v: StepEdit): this {
     super.set(k, v);
-    this.#keep();
+    drafts.hold(k + HELD_AS, String(v.of), b64Of(v.bytes));
     return this;
   }
   override delete(k: string): boolean {
     const was = super.delete(k);
-    if (was) this.#keep();
+    if (was) drafts.hold(k + HELD_AS, '', undefined);
     return was;
   }
 }

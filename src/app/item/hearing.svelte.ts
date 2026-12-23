@@ -2,7 +2,8 @@
 // (decision 201: its kept play on its own voices, its text of cells where it has one, whatever is open on its page), as
 // the app's one playback (decisions 067 and 072): one at a time, the transport saying it, the same button stopping it,
 // heard through the output the person chose.
-import { isItem, scorePartsOf, type ItemPage, type LibraryPage, type Performance, type SetupChange } from '../../core';
+import { isItem, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance, type SetupChange } from '../../core';
+import type { ScoreText } from '../perform.svelte';
 import { overlaid } from '../../core/changes';
 import { cellsBlockOf } from '../../core/cells/block';
 import { cellsPlayerOf } from '../../core/cells/player';
@@ -28,7 +29,7 @@ export const hearing = {
     const said = { key: page.name, title: page.title, page: page.name };
     try {
       if (page.kind === 'recording') await playWav(await fileOf(page), 0, said);
-      else if (page.kind === 'score') await playSaved(page as ItemPage);
+      else if (page.kind === 'score') await playAsSaved({ page: page as ItemPage, key: savedKeyOf(page), title: `${page.title}, as saved` });
       else playNotes(timed(await midiOf(page as Parameters<typeof midiOf>[0]), 1, 0.5), undefined, said);
     } catch (e) {
       notify(`${page.title} can't be heard: ${e instanceof Error ? e.message : String(e)}`, 'warn');
@@ -46,24 +47,37 @@ export const layerKeyOf = (name: string): string => `${name}#layer`;
 export async function toggleLayered(page: ItemPage, changes: readonly SetupChange[], layer: string): Promise<void> {
   if (playback.playing(layerKeyOf(page.name))) return playback.stop();
   try {
-    await playSaved(page, (p) => overlaid(p, changes, page.name, 'its stage'), { key: layerKeyOf(page.name), title: `${page.title}, under ${layer}`, page: page.name });
+    await playAsSaved({ page, over: (p) => overlaid(p, changes, page.name, 'its stage'), key: layerKeyOf(page.name), title: `${page.title}, under ${layer}` });
   } catch (e) {
     notify(`${page.title} can't be heard: ${e instanceof Error ? e.message : String(e)}`, 'warn');
   }
 }
 
-/** A score as saved: its play kept, on its own voices, its text of cells or its MIDI's cells player (decisions 187, 201). */
-async function playSaved(
-  page: ItemPage,
-  over: (p: Performance) => Performance = (p) => p,
-  said: { key: string; title: string; page: string } = { key: savedKeyOf(page), title: `${page.title}, as saved`, page: page.name },
-): Promise<void> {
+/**
+ * A score as saved (decisions 187, 201): its play kept, on its own voices, its text of cells or its MIDI's cells player;
+ * the one way the tree's ▶, a stage's Play as saved and a layer's Play play it. Whatever is given (the stage's file, text
+ * and what it starts as) is taken, the rest read from the page.
+ */
+export async function playAsSaved(what: {
+  readonly page?: ItemPage;
+  readonly key: string;
+  readonly title: string;
+  readonly file?: MidiFile;
+  readonly text?: ScoreText;
+  readonly performance?: Performance;
+  readonly over?: (p: Performance) => Performance;
+  readonly from?: number;
+}): Promise<void> {
   // (read as it plays: the performer's module loads after the app's state, as a page's stage does)
   const { perform, pageDefault } = await import('../perform.svelte');
   const { cells } = await import('../cells.svelte');
-  const file = await midiOf(page);
-  let text: string | undefined;
-  if (page.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
-  const player = text === undefined && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
-  await perform(file, over(pageDefault(page.name, scorePartsOf(file))), said, false, text ?? (player && !('why' in player) ? player : undefined));
+  const page = what.page;
+  if (!what.file && !page) throw new Error('nothing to play');
+  const file = what.file ?? (await midiOf(page!));
+  let text = what.text;
+  if (text === undefined && page?.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
+  const player = text === undefined && page && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
+  const base = what.performance ?? pageDefault(page?.name ?? what.key, scorePartsOf(file));
+  const said = { key: what.key, title: what.title, ...(page ? { page: page.name } : {}), ...(what.from !== undefined ? { from: what.from } : {}) };
+  await perform(file, (what.over ?? ((p) => p))(base), said, false, text ?? (player && !('why' in player) ? player : undefined));
 }
