@@ -2,7 +2,8 @@
 // time limit, then a table of what passed and how long each took: what the nightly workflow runs. Not in verify.
 //   node tools/e2e.mjs                 every run
 //   node tools/e2e.mjs clock seed      the runs whose path names one of these
-// The local stack's (it needs nix-shell and SilverBullet) and the mockups' pictures (they write docs/) are left out.
+// The local stack's (it needs nix-shell and SilverBullet), the server's (it needs its image, which .github/workflows/server.yml
+// builds and runs it on) and the mockups' pictures (they write docs/) are left out.
 import { spawn } from 'node:child_process';
 import { readdirSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ const LIMIT_S = Number(process.env.E2E_LIMIT_S ?? 240);
 // whole output kept as a file in E2E_LOGS where that names a folder (the nightly's, uploaded when a run fails)
 const TAIL = 150;
 const LOGS = process.env.E2E_LOGS;
-const SKIP = new Set(['tools/local/e2e.mjs']);
+const SKIP = new Set(['tools/local/e2e.mjs', 'tools/server/e2e.mjs']);
 
 const runs = [];
 for (const area of readdirSync('tools', { withFileTypes: true })
