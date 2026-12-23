@@ -192,6 +192,24 @@ try {
   expect(by.some(([n]) => n === 160) && by.some(([n, v]) => n === 176 && v > 0), `160 and 176 set: ${JSON.stringify(by)}`);
   await shot(page, 'flow-3b-by-key');
 
+  step('a key written into its steps as its clock runs, sent whole; the key itself not played into the channel');
+  await face.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.waitForTimeout(3000);
+  const sounded = (n) => page.evaluate((k) => window.__fakes.log.slice(k).filter((l) => (l.bytes[0] & 0xf0) === 0x90).length, n);
+  const cleared = (await pieces(page)).length;
+  from = await sentSoFar(page);
+  await face.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.evaluate(() => window.__fakes.emit('microcell-protocell', [0x90, 67, 100], 'music'));
+  await page.waitForTimeout(80);
+  await page.evaluate(() => window.__fakes.emit('microcell-protocell', [0x80, 67, 0], 'music'));
+  await page.waitForTimeout(3500);
+  const kept = await notes.locator('.step').evaluateAll((x) => x.map((e) => e.getAttribute('aria-valuetext')).filter((t) => t !== 'a rest'));
+  expect(kept.length === 1 && kept[0].startsWith('+7 '), `one note written, read back: ${kept}`);
+  expect((await pieces(page)).slice(cleared).join() === '1041', `sent once: ${(await pieces(page)).slice(cleared)}`);
+  expect((await sounded(from)) === 0, 'the key played into the channel');
+  await shot(page, 'flow-3c-recorded');
+  await face.getByRole('button', { name: 'Record', exact: true }).click();
+
   step('on a phone');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);

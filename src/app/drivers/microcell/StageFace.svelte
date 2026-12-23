@@ -5,6 +5,8 @@
   import type { FaceParam } from '../../../core/perform/face';
   import Face from '../../stage/Face.svelte';
   import SequenceFace from '../../stage/SequenceFace.svelte';
+  import { devices } from '../../devices.svelte';
+  import { stepRecording } from '../../step-recording.svelte';
   import { channelCells } from './channels-cells.svelte';
   import { channelOfNode } from './stage-nodes';
 
@@ -13,6 +15,23 @@
   const processor = $derived(channel === undefined || node.kind !== 'events' ? undefined : channelCells.processor(page, channel));
   const sequence = $derived(processor?.sequence);
   const playing = $derived(channel === undefined || node.kind !== 'instrument' ? undefined : channelCells.playing(page, channel));
+  // Its steps written by keys (decision 204): any keyboard's here, the device's own pins and this computer's, and those
+  // under the steps. They are not played on into the channel, where they would start its pattern or move it.
+  const steps = $derived(channel === undefined ? undefined : `${page.name}#${channel}`);
+  const written = (key: number, velocity: number) => {
+    const writes = steps === undefined ? undefined : stepRecording.at(steps);
+    if (velocity) writes?.strike(key, velocity);
+    else writes?.letGo(key);
+  };
+  $effect(() => {
+    if (steps === undefined || stepRecording.id !== steps) return;
+    void devices.midi;
+    return devices.tap((m) => {
+      const [status = 0, key = 0, velocity = 0] = m.data;
+      const kind = status & 0xf0;
+      if (m.dir === 'rx' && (kind === 0x90 || kind === 0x80)) written(key, kind === 0x90 ? velocity : 0);
+    });
+  });
   const share = (k: { readonly name: string; readonly value: number }): FaceParam => ({
     name: k.name,
     label: k.name,
@@ -27,6 +46,7 @@
       {sequence}
       at={channelCells.step(page, channel)}
       label="Channel {channel}"
+      record={{ id: steps!, place: () => channelCells.place(page, channel, performance.now()), onkey: written, unheard: true }}
       ondraw={(drawn) => channelCells.draw(page, channel, drawn)}
       onlift={() => void channelCells.lift(page, channel)}
       ontake={(got) => channelCells.take(page, channel, got)}

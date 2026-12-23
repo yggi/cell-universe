@@ -77,10 +77,14 @@ class ChannelCells {
   /** The step of a channel's sequence heard now; none while the clock stands. */
   step(page: DevicePage, channel: number): number | undefined {
     const s = this.processor(page, channel)?.sequence;
+    return s && stepAt(s, this.place(page, channel, this.#now));
+  }
+  /** How many ticks into its pattern a channel's processor is at a time of the page's; none while it stands. */
+  place(page: DevicePage, channel: number, ms: number): number | undefined {
     const c = this.#clocks.get(key(page, channel));
-    if (!s || !c) return undefined;
+    if (!c) return undefined;
     const tempo = manifestOf(page)?.controls.some((x) => x.id === 'clock.bpm') ? this.#bpm(page) : 120;
-    return stepAt(s, c.ticks + (Math.max(0, this.#now - c.at) / 1000) * (tempo / 60) * 24);
+    return c.ticks + (Math.max(0, ms - c.at) / 1000) * (tempo / 60) * 24;
   }
   #bpm(page: DevicePage): number {
     const c = manifestOf(page)!.controls.find((x) => x.id === 'clock.bpm')!;

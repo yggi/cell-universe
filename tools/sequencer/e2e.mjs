@@ -186,6 +186,45 @@ try {
   const onGrid = times.every((t) => t !== undefined && Math.abs((t - times[0]) / 0.125 - Math.round((t - times[0]) / 0.125)) < 0.05);
   expect(onGrid, `its steps off the grid: ${times.map((t) => t?.toFixed(3))}`);
 
+  step('its keys written into its steps while it stands: a chord on the step chosen, the next one then, toggled off, a step cleared');
+  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await page.waitForTimeout(500);
+  if (!(await face.count())) await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
+  await face.getByRole('button', { name: 'Clear', exact: true }).click();
+  await face.getByRole('button', { name: 'Record', exact: true }).click();
+  const said = (i) => face.locator('.lane.notes .step').nth(i).getAttribute('aria-valuetext');
+  const chosenStep = () => face.locator('.numbers button[aria-pressed="true"]').textContent();
+  {
+    const before = await pressed();
+    await pin(true, 60);
+    await pin(true, 64);
+    await page.waitForTimeout(300);
+    expect((await chosenStep()) === '1', `moved on with keys held: ${await chosenStep()}`);
+    await pin(false, 60);
+    await pin(false, 64);
+    await page.waitForTimeout(300);
+    expect((await said(0)) === '0 +4 semitones' && (await chosenStep()) === '2', `written: ${await said(0)}, then step ${await chosenStep()}`);
+    expect((await pressed()) - before === 2, `heard ${(await pressed()) - before} times, not as struck`);
+    // (by the keys under the steps, on a step chosen)
+    await face.getByRole('button', { name: 'Write on step 6' }).click();
+    await face.locator('.keys, [role="group"][aria-label^="Keys written"]').first().locator('[aria-label^="C4"], [data-note="60"]').first().click();
+    await page.waitForTimeout(300);
+    expect((await said(5)) === '0 semitones' && (await chosenStep()) === '7', `by its own keys: ${await said(5)}, then step ${await chosenStep()}`);
+    await shot(page, '3b-recording');
+    await face.getByLabel('Keys toggle notes').check();
+    await face.getByRole('button', { name: 'Write on step 1', exact: true }).click();
+    await pin(true, 64);
+    await pin(false, 64);
+    await page.waitForTimeout(300);
+    expect((await said(0)) === '0 semitones' && (await chosenStep()) === '1', `toggled: ${await said(0)}, step ${await chosenStep()}`);
+    await face.getByRole('button', { name: 'Clear step' }).click();
+    expect((await said(0)) === 'a rest', `cleared: ${await said(0)}`);
+    await face.getByLabel('Keys toggle notes').uncheck();
+    await face.getByRole('button', { name: 'Record', exact: true }).click();
+    expect(!(await face.locator('.numbers').count()), 'still recording');
+    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  }
+
   step('a live part from protocell’s pins through a Sequencer, back into protocell: playing with no key held, moved by one at the bar');
   await page.goto(`${base}scores/scores/seed/drums-half-time`);
   await perform.waitFor({ timeout: 20000 });
@@ -230,7 +269,42 @@ try {
   await page.waitForTimeout(2200);
   expect((await sent(from)).length > 2, 'not heard with its gate open');
   await pin(false, 62);
+
+  step('keys written while it plays: heard at once, on the step nearest, not moving it; and by its input while it stands');
+  await face.getByRole('button', { name: 'Clear', exact: true }).click();
+  await face.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.waitForTimeout(500);
+  from = await log();
+  await pin(true, 65);
+  await page.waitForTimeout(60);
+  await pin(false, 65);
+  await page.waitForTimeout(100);
+  const atOnce = await sent(from);
+  expect(atOnce.length === 1 && atOnce[0][1] === 65, `not heard once as struck: ${JSON.stringify(atOnce)}`);
+  const written = (await notesDrawn()).flatMap((x, i) => (x === 'a rest' ? [] : [[i, x]]));
+  expect(written.length === 1 && written[0][1].startsWith('+5 '), `written: ${JSON.stringify(written)}`);
+  // (32 steps, two a beat at 120: 8 s a lap)
+  await page.waitForTimeout(9000);
+  const round = await sent(from);
+  expect(round.length >= 2 && round.every((x) => x[1] === 65), `not played as it comes round: ${JSON.stringify(round)}`);
+  await shot(page, '6-recorded');
   await stop();
+  {
+    const before = (await notesDrawn()).filter((x) => x !== 'a rest').length;
+    await page.waitForTimeout(1000);
+    await face.getByRole('button', { name: 'Write on step 3', exact: true }).click();
+    from = await log();
+    await pin(true, 67);
+    await page.waitForTimeout(100);
+    await pin(false, 67);
+    await page.waitForTimeout(400);
+    expect(
+      (await sent(from)).some((x) => x[1] === 67),
+      'not heard while it stands',
+    );
+    expect((await said(2)).startsWith('+7 ') || (await said(2)).includes('+7'), `not on step 3: ${await said(2)}, ${before} before`);
+    await face.getByRole('button', { name: 'Record', exact: true }).click();
+  }
   // (nothing left sounding: every note on let go)
   const open = await page.evaluate(() => {
     const down = new Map();

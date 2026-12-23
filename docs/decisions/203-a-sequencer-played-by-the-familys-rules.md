@@ -31,6 +31,5 @@ How a sequence starts, stops and follows a key was written down nowhere but in m
 ## Limits
 
 - A play kept with the old Sequencer and no steps of its own is silent until steps are set: the demo pattern it played is gone. One with steps set starts and stops with its notes now.
-- No recording yet: the next step of the proposal.
 - A step's notes share its velocity, gate, chance and repeats, as cells' lanes hold them: a chord taken from a score is as loud and as long as its loudest and longest note, and that is said.
 - Rendered into samples or into a file, a score through a sequencer follows the same rules; a sequencer amid other processors on a live part takes the notes after those before it.

@@ -5,6 +5,7 @@ import { engineOfStage, eventsOfVoicing, isHost, partInputsOf, partVoice, takesC
 import { devices } from './devices.svelte';
 import { Hands } from './hands.svelte';
 import { HOST_PAGE } from './host-page';
+import { partSteps, stepRecording } from './step-recording.svelte';
 import type { AuditionTarget } from './targets.svelte';
 
 /** A part's voice played by hand: its first of cells, or a device's on its channel; none, nothing plays it. */
@@ -39,10 +40,16 @@ export function handsThrough(v: Voicing): { readonly through?: string; readonly 
 
 /** The notes struck on a voice and not let go: each let go where it was struck, whatever changed since. */
 export class Struck {
-  #held = new Map<number, { readonly send: (data: readonly number[]) => void; readonly as: number; readonly on: string }>();
+  /** What a part's keys are written into its steps by (decision 204), where it isn't the shell's id. */
+  readonly #steps: string | undefined;
+  constructor(steps?: string) {
+    this.#steps = steps;
+  }
+  #held = new Map<number, { readonly send: (data: readonly number[]) => void; readonly as: number; readonly on: string; readonly steps: string }>();
 
   strike(shell: Hands, id: string, h: HandsVoice, note: number, velocity: number): void {
     const { target, v, part } = h;
+    const steps = this.#steps ?? id;
     const send = target.cells
       ? (data: readonly number[]) => shell.send(id, target, data, v.knobs, partVoice(part))
       : (data: readonly number[]) => target.output?.()?.send([(data[0]! & 0xf0) | (target.channel! - 1), data[1]!, data[2]!]);
@@ -52,14 +59,17 @@ export class Struck {
     // (struck again elsewhere before it was let go: let go there first)
     const was = this.#held.get(note);
     if (was && (was.as !== as || was.on !== target.id)) this.letGo(note);
-    this.#held.set(note, { send, as, on: target.id });
+    this.#held.set(note, { send, as, on: target.id, steps });
+    stepRecording.at(steps)?.strike(as, velocity);
     send([0x90, as, Math.max(1, Math.min(127, velocity))]);
   }
 
   letGo(note: number): void {
     const was = this.#held.get(note);
-    was?.send([0x80, was.as, 0]);
+    if (!was) return;
     this.#held.delete(note);
+    was.send([0x80, was.as, 0]);
+    stepRecording.at(was.steps)?.letGo(was.as);
   }
 
   letAllGo(): void {
@@ -117,7 +127,7 @@ class PartInputs {
       const by = voice.target.cells ? handsThrough(voice.v) : {};
       const through = JSON.stringify([voice.target.id, by]);
       const had = lanes.get(part.id);
-      const lane: Lane = had ?? { voice, through: '', on: '', shell: new Hands(), struck: new Struck(), heard: new Map() };
+      const lane: Lane = had ?? { voice, through: '', on: '', shell: new Hands(false, partSteps(key, part.id)), struck: new Struck(partSteps(key, part.id)), heard: new Map() };
       if (lane.through !== through) {
         // (values alone set anew: a sequencer that plays goes on with the keys it holds, decision 203)
         const on = JSON.stringify([voice.target.id, by.through]);

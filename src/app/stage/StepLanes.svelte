@@ -15,6 +15,8 @@
     onchange,
     onlift,
     disabled = false,
+    chosen,
+    onchoose,
   }: {
     steps: readonly Step[];
     /** The step heard now, from 0, while it plays. */
@@ -24,7 +26,21 @@
     /** A hand let go: what was drawn is whole. */
     onlift?: (() => void) | undefined;
     disabled?: boolean | undefined;
+    /** The step keys are written on, where one is. */
+    chosen?: number | undefined;
+    /** A step chosen for them: the steps numbered over the notes, each a button. */
+    onchoose?: ((step: number) => void) | undefined;
   } = $props();
+
+  /** The steps' numbers walked by the arrows, one tab stop for them all. */
+  function walk(e: KeyboardEvent, i: number) {
+    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? steps.length - 1 : undefined;
+    if (to === undefined) return;
+    e.preventDefault();
+    const at = (to + steps.length) % steps.length;
+    onchoose?.(at);
+    (e.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>('button')[at]?.focus();
+  }
 
   let pointed = $state<number | null>(null);
   const said = $derived(pointed === null ? undefined : steps[pointed]);
@@ -133,6 +149,25 @@
 </script>
 
 <div class="lanes" class:disabled role="group" aria-label={label} style:--n={steps.length}>
+  {#if onchoose}
+    <span class="name">step</span>
+    <div class="lane numbers" role="group" aria-label="The step the keys are written on">
+      {#each steps as _, i (i)}
+        <button
+          type="button"
+          class:chosen={chosen === i}
+          class:beat={i % 4 === 0}
+          aria-pressed={chosen === i}
+          aria-label="Write on step {i + 1}"
+          tabindex={i === (chosen ?? 0) ? 0 : -1}
+          onclick={() => onchoose(i)}
+          onkeydown={(e) => walk(e, i)}
+        >
+          {i + 1}
+        </button>
+      {/each}
+    </div>
+  {/if}
   <span class="name">note</span>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -150,6 +185,7 @@
         class="step"
         class:beat={i % 4 === 0}
         class:now={at === i}
+        class:chosen={chosen === i}
         role="slider"
         tabindex="0"
         aria-label="Step {i + 1}"
@@ -260,6 +296,29 @@
   }
   .step.beat {
     background: var(--raise);
+  }
+  .numbers {
+    cursor: default;
+  }
+  .numbers button {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--panel);
+    font: 10px var(--mono);
+    color: var(--soft);
+    cursor: pointer;
+  }
+  .numbers button.beat {
+    background: var(--raise);
+  }
+  .numbers button.chosen {
+    background: var(--c, var(--accent));
+    color: var(--bg);
+  }
+  .step.chosen {
+    box-shadow: inset 0 0 0 1.5px var(--c, var(--accent));
   }
   .step.now {
     background: color-mix(in srgb, var(--look) 26%, var(--panel));

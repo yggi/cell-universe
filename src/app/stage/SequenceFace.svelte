@@ -2,13 +2,16 @@
   // A sequence set at its face, a device's or a stage's of a play alike (decisions 200 and 203): its controls, how many
   // steps it has, its steps drawn on, and a pattern taken from a score of one part. It says what is drawn as it is drawn
   // (`ondraw`) and when the hand lets go, whole (`onlift`), and keeps nothing itself but the hand.
+  // Where it may be recorded into (`record`, decision 204), keys are written into its steps while the switch is on.
   import { STEPS_MOST, type Drawn, type Sequence } from '../../core/cells/sequence';
   import type { FaceParam } from '../../core/perform/face';
-  import { cleared } from '../../core/perform/steps';
+  import { cleared, REST } from '../../core/perform/steps';
+  import { Keys } from '@yggi/cell-ui/widgets';
   import { scoreSteps, type ScoreSteps } from '../../core/perform/score-steps';
   import { midiOf, scores } from '../auditions.svelte';
   import { notify } from '../notify.svelte';
   import { pageChoice } from '../pick.svelte';
+  import { stepRecording } from '../step-recording.svelte';
   import PickList from '../PickList.svelte';
   import Face from './Face.svelte';
   import StepLanes from './StepLanes.svelte';
@@ -18,6 +21,7 @@
     at,
     label,
     switches = [],
+    record,
     ondraw,
     onlift,
     ontake,
@@ -30,6 +34,19 @@
     label: string;
     /** Choices of how it is played, set at once. */
     switches?: readonly FaceParam[];
+    /**
+     * How keys are written into it (`unheard`, only the pattern sounds them, not the key as it is struck): the id its part's keys come by, how many ticks into its pattern it is heard (none
+     * while it stands), a key of its own keyboard struck or let go (velocity 0), and the switch turned on.
+     */
+    record?:
+      | {
+          readonly id: string;
+          readonly place: () => number | undefined;
+          readonly onkey: (key: number, velocity: number) => void;
+          readonly onstart?: () => void;
+          readonly unheard?: boolean;
+        }
+      | undefined;
     ondraw: (drawn: Drawn) => void;
     onlift: () => void;
     ontake: (got: ScoreSteps) => void | Promise<void>;
@@ -62,6 +79,42 @@
     long = undefined;
     onlift();
   }
+  // Keys written into its steps (decision 204): the nearest while it is heard, else the one chosen
+  const transpose = $derived(sequence.params.find((p) => p.label === 'transpose'));
+  const recordId = $derived(record?.id);
+  const recording = $derived(recordId !== undefined && stepRecording.id === recordId);
+  const toggleRecord = () => {
+    if (!record) return;
+    if (recording) return stepRecording.stop(record.id);
+    record.onstart?.();
+    stepRecording.start(record.id, {
+      now: () => ({
+        steps: sequence.steps,
+        every: 24 / sequence.rate,
+        transpose: Number(transpose?.value ?? 0),
+        place: record?.place(),
+      }),
+      write: (steps) => (ondraw({ steps }), onlift()),
+    });
+  };
+  // (the face gone, or another's in its place: nothing is written unseen)
+  $effect(() => {
+    const id = recordId;
+    return () => void (id && stepRecording.stop(id));
+  });
+  let stands = $state(true);
+  $effect(() => {
+    if (!recording) return;
+    let frame = 0;
+    const follow = () => {
+      stands = record?.place() === undefined;
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  });
+  const chosen = $derived(recording && stands ? Math.min(stepRecording.chosen, sequence.steps.length - 1) : undefined);
+
   // A pattern taken from a score of one part: every score offered but those tagged as what one instrument's steps can't be
   const NOT_A_LINE = ['drums', 'band'];
   const lines = $derived(scores().filter((p) => !p.tags.some((t) => NOT_A_LINE.includes(t))));
@@ -105,17 +158,64 @@
         type="button"
         class="ghost small"
         disabled={!sequence.steps.some((s) => s.notes.length)}
-        title="Every step a rest, its controls as they are"
+        title="Every step a rest, over C4 again; its other controls as they are"
         onclick={() => {
-          ondraw({ steps: cleared(sequence.steps) });
+          // (a score's transposition came with its notes, and goes with them: what is written next isn't octaves off)
+          ondraw({ steps: cleared(sequence.steps), ...(transpose ? { params: { [transpose.name]: 0 } } : {}) });
           lift();
         }}
       >
         Clear
       </button>
+      {#if record}
+        <button
+          type="button"
+          class="ghost small record"
+          aria-pressed={recording}
+          title="Keys are written into its steps: the nearest while it plays, the one chosen while it stands. They don’t move or start the pattern meanwhile."
+          onclick={toggleRecord}
+        >
+          <i></i>Record
+        </button>
+      {/if}
+      {#if recording}
+        <button
+          type="button"
+          class="ghost small"
+          disabled={chosen === undefined || !sequence.steps[chosen]?.notes.length}
+          title="The step chosen a rest"
+          onclick={() => {
+            ondraw({ steps: sequence.steps.map((s, i) => (i === chosen ? REST : s)) });
+            lift();
+          }}
+        >
+          Clear step
+        </button>
+        <label class="small" title="While it stands, a key whose note is on the step already takes it off">
+          <input type="checkbox" bind:checked={stepRecording.toggles} /> Keys toggle notes
+        </label>
+      {/if}
     </div>
   </div>
-  <StepLanes steps={sequence.steps} {at} label="{label}’s steps" onchange={(steps) => ondraw({ steps })} onlift={lift} />
+  <div class="drawn">
+    <StepLanes
+      steps={sequence.steps}
+      {at}
+      label="{label}’s steps"
+      onchange={(steps) => ondraw({ steps })}
+      onlift={lift}
+      {chosen}
+      onchoose={recording && stands ? (i) => stepRecording.choose(i) : undefined}
+    />
+    {#if recording}
+      <Keys low={48} high={72} switcher label="Keys written into {label}’s steps" height="4rem" onnote={(e) => record?.onkey(e.note, e.on ? e.velocity : 0)} />
+      <p class="soft small says">
+        {chosen === undefined ? 'What you play goes to the step nearest.' : `What you play goes on step ${chosen + 1}; let go of all keys, the next is chosen.`}{record?.unheard
+          ? ' It is heard as its step comes round.'
+          : ''}
+      </p>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -140,7 +240,26 @@
     gap: 0.75rem;
     justify-items: start;
   }
-  .sequence > :global(.lanes) {
+  .drawn {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .says {
+    margin: 0;
+  }
+  .record i {
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    margin-right: 0.4em;
+    border-radius: 50%;
+    background: var(--soft);
+  }
+  .record[aria-pressed='true'] i {
+    background: var(--warn);
+  }
+  .drawn > :global(.lanes) {
     overflow-x: auto;
   }
   @media (max-width: 640px) {

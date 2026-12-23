@@ -18,9 +18,25 @@ export interface SequencerSetting {
   readonly by: PlayedBy;
 }
 
+/**
+ * What takes its keys while they are written into its steps (decision 204): struck, for how many ticks yet the pattern is
+ * not to strike the key itself. They move and start nothing then: each is heard as it is struck, the pattern beside it.
+ */
+export interface TakesKeys {
+  strike(key: number, velocity: number): number;
+  letGo(key: number): void;
+}
+
 export class SequencerRun {
   #set: SequencerSetting;
-  readonly #rules: PlayRules;
+  #rules: PlayRules;
+  /** What takes its keys now, and whether the pattern is heard with the transport beside them. */
+  readonly #recording: (() => TakesKeys | undefined) | undefined;
+  readonly #beside: boolean;
+  #recorded = false;
+  /** The keys heard by hand while recorded, and until when the pattern leaves each to the hand. */
+  readonly #byHand = new Set<number>();
+  readonly #leaves = new Map<number, number>();
   readonly #play: PlaysNote;
   readonly #bpm: () => number;
   readonly #now: () => number;
@@ -31,12 +47,23 @@ export class SequencerRun {
   #next = 0;
   /** What sounds, and when each is let go. */
   readonly #sounding = new Map<number, number>();
+  /** When each was struck last: a little ahead of now, it may be yet to come. */
+  readonly #struckAt = new Map<number, number>();
   /** Where the pattern was at the ticks looked at last, by when each is heard. */
   #places: { readonly ms: number; readonly place: number | undefined }[] = [];
   readonly #timer: ReturnType<typeof setInterval>;
 
-  constructor(set: SequencerSetting, play: PlaysNote, bpm: () => number = () => 120, now: () => number = () => performance.now()) {
+  constructor(
+    set: SequencerSetting,
+    play: PlaysNote,
+    bpm: () => number = () => 120,
+    now: () => number = () => performance.now(),
+    /** What takes its keys, asked as it plays; `beside`, its pattern is played by something else then. */
+    recording?: { readonly by: () => TakesKeys | undefined; readonly beside?: boolean },
+  ) {
     this.#set = set;
+    this.#recording = recording?.by;
+    this.#beside = recording?.beside ?? false;
     this.#rules = new PlayRules(set.by, set.pattern.loop);
     this.#play = play;
     this.#bpm = bpm;
@@ -48,16 +75,52 @@ export class SequencerRun {
   /** Its steps drawn on or a switch turned, as it plays. */
   set(set: SequencerSetting): void {
     this.#set = set;
-    this.#rules.set(set.by, set.pattern.loop);
+    this.#rules.set(this.#by(), set.pattern.loop);
+  }
+
+  /** How it is played: as it is set, but while its keys are written with the transport, over C4. */
+  #by(): PlayedBy {
+    return this.#recorded ? { run: this.#beside ? 'gate' : 'transport', transpose: 'off' } : this.#set.by;
+  }
+
+  /** Recording switched on or off since it was last asked: the keys held until then are held no more. */
+  #records(): TakesKeys | undefined {
+    const takes = this.#recording?.();
+    if (!!takes !== this.#recorded) {
+      this.#recorded = !!takes;
+      for (const key of [...this.#byHand]) this.#lift(key);
+      this.#leaves.clear();
+      this.#rules = new PlayRules(this.#by(), this.#set.pattern.loop);
+      this.#rules.from(this.#next);
+    }
+    return takes;
   }
 
   strike(key: number, velocity: number): void {
-    this.#rules.strike(key, velocity);
+    const takes = this.#records();
+    if (!takes) this.#rules.strike(key, velocity);
+    else {
+      const now = this.#now();
+      const ticks = takes.strike(key, velocity);
+      if (this.#clock) this.#leaves.set(key, now + ticks * (this.#clock.msAt(1) - this.#clock.msAt(0)));
+      // (what the pattern has of it sounding ends as the hand strikes it)
+      const over = (this.#struckAt.get(key) ?? 0) <= now && this.#sounding.delete(key);
+      if (over || this.#byHand.has(key)) this.#play(key, 0, now);
+      this.#byHand.add(key);
+      this.#play(key, velocity, now);
+    }
     this.#look();
   }
 
   letGo(key: number): void {
-    this.#rules.letGo(key);
+    const takes = this.#records();
+    if (takes) takes.letGo(key);
+    else this.#rules.letGo(key);
+    this.#lift(key);
+  }
+
+  #lift(key: number): void {
+    if (this.#byHand.delete(key)) this.#play(key, 0, this.#now());
   }
 
   /** How many ticks into its pattern it is heard now; undefined while it is silent. */
@@ -68,6 +131,7 @@ export class SequencerRun {
 
   stop(): void {
     clearInterval(this.#timer);
+    for (const key of [...this.#byHand]) this.#lift(key);
     for (const key of this.#sounding.keys()) this.#play(key, 0, this.#now());
     this.#sounding.clear();
     this.#places = [];
@@ -75,6 +139,7 @@ export class SequencerRun {
 
   #look(): void {
     const now = this.#now();
+    this.#records();
     this.#follow(now);
     const until = now + AHEAD;
     const clock = this.#clock;
@@ -87,8 +152,10 @@ export class SequencerRun {
       if (!heard || ms < now - AHEAD) continue;
       for (const n of this.#set.pattern.notes(heard)) {
         const at = Math.max(now, clock.msAt(tick + n.at));
+        if (this.#byHand.has(n.key) || at < (this.#leaves.get(n.key) ?? 0)) continue;
         this.#letGoBefore(at, n.key);
         this.#play(n.key, n.velocity, at);
+        this.#struckAt.set(n.key, at);
         this.#sounding.set(n.key, Math.max(at + 5, clock.msAt(tick + n.at + n.dur)));
       }
     }
