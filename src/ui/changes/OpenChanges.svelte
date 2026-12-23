@@ -29,18 +29,20 @@
     label?: string;
   } = $props();
 
-  const all = $derived(groups.filter((g) => g.open).flatMap((g) => g.changes.map((c) => c.id)));
+  /** A group whose changes can be ticked here: its page open, and not one listed alone. */
+  const here = (g: ChangesGroup) => g.open && !g.listed;
+  const all = $derived(groups.filter(here).flatMap((g) => g.changes.map((c) => c.id)));
   const count = $derived(groups.reduce((n, g) => n + g.changes.length, 0));
   const mine = $derived(new Set([...picked].filter((id) => all.includes(id))));
   const keepable = $derived(
     new Set(
       groups
-        .filter((g) => g.open && g.keeps)
+        .filter((g) => here(g) && g.keeps)
         .flatMap((g) => g.changes.map((c) => c.id))
         .filter((id) => mine.has(id)),
     ),
   );
-  const waits = $derived(groups.some((g) => g.open && g.changes.some((c) => c.waits)));
+  const waits = $derived(groups.some((g) => here(g) && g.changes.some((c) => c.waits)));
   const tick = (ids: readonly string[], on: boolean) => {
     const next = new Set(picked);
     for (const id of ids) {
@@ -64,20 +66,21 @@
         <input
           type="checkbox"
           aria-label="Every change of {g.title}, {g.kind}"
-          disabled={!g.open}
-          checked={g.open && on === ids.length}
+          disabled={!here(g)}
+          checked={here(g) && on === ids.length}
           indeterminate={on > 0 && on < ids.length}
           onchange={(e) => tick(ids, e.currentTarget.checked)}
         />
         <span class="title">{g.title}</span><span class="soft small">{g.kind}</span>
         {#if ongo}<button type="button" class="ghost small go" onclick={() => ongo(g.key)}>{g.open ? 'Go to it' : 'Open it'}</button>{/if}
       </h3>
-      {#if !g.open}<p class="soft small note">Closed: open it to keep or revert these.</p>
+      {#if g.listed}<p class="soft small note" data-listed>What it holds, edited live: kept or reverted on its page.</p>
+      {:else if !g.open}<p class="soft small note">Closed: open it to keep or revert these.</p>
       {:else if !g.keeps}<p class="soft small note">Kept only as a page of its own, on its page; reverted here.</p>{/if}
       <ul>
         {#each g.changes as c (c.id)}
           <li class:off={!mine.has(c.id)} data-change={c.id}>
-            <input type="checkbox" aria-label={c.label} disabled={!g.open} checked={mine.has(c.id)} onchange={(e) => tick([c.id], e.currentTarget.checked)} />
+            <input type="checkbox" aria-label={c.label} disabled={!here(g)} checked={mine.has(c.id)} onchange={(e) => tick([c.id], e.currentTarget.checked)} />
             <span class="what">{c.label}</span>
             {#if c.detail}<span class="detail soft">{c.detail}</span>{/if}
             {#if c.waits}<span class="waits">waits for Restart</span>{/if}
