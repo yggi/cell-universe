@@ -210,6 +210,27 @@ try {
   await shot(page, 'flow-3c-recorded');
   await face.getByRole('button', { name: 'Record', exact: true }).click();
 
+  step('another sequence there by now, as when the device goes to another of its patterns: not written over, shown anew');
+  await page.evaluate(async () => {
+    const [{ channelCells }, { devices }, cells, seq, { encodeCore }] = await Promise.all([
+      import('/src/app/drivers/microcell/channels-cells.svelte.ts'),
+      import('/src/app/devices.svelte.ts'),
+      import('/src/core/devices/microcell/cells.ts'),
+      import('/src/core/cells/sequence.ts'),
+      import('/@id/@yggi/cells'),
+    ]);
+    const device = devices.pages().find((x) => x.name === 'protocell') ?? devices.pages()[0];
+    const { text, sequence } = channelCells.processor(device, 1);
+    const five = sequence.steps.slice(0, 5);
+    const why = await devices.withLink(device, (link) => cells.sendPiece(link, 1041, { name: 'Other', code: encodeCore(seq.withSequence(text, { steps: five, params: {} })) }));
+    if (why) throw new Error(why);
+    channelCells.draw(device, 1, { steps: sequence.steps.slice(0, 9) });
+    void channelCells.lift(device, 1);
+  });
+  await page.getByText(/plays another sequence there by now/).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(3000);
+  expect((await notes.locator('.step').count()) === 5, `the other one's five steps: ${await notes.locator('.step').count()}`);
+
   step('on a phone');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);

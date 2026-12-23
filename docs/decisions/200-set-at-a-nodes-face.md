@@ -23,6 +23,10 @@ protocell plays cells' own Sequencer before each channel's instrument, and the s
 
 9. **A pattern may be taken from a score of one part** (`src/core/perform/score-steps.ts`): read onto the coarsest grid its notes start on, one note a step, as many whole bars as 32 steps hold, its octave the transposition's, so cells' sequencer plays the score's own notes. What doesn't fit is said; drums and scores of several parts are refused.
 
+10. **A channel's slot is asked what it holds before it is written to**: a device may have gone to another of its patterns, or recorded keys, since it was read (yggi/microcell pull request 196, a bank of 16).
+    What it holds by then stays, the change is not sent, and the face shows the device's sequence anew; an undo asks the same.
+    What a pattern held before the first change of a visit is kept in the library, each pattern once.
+
 ## Consequences
 
 - Flow is no longer read-only (196, point 6): opening it still sets nothing, a control turned on it does.
