@@ -12,7 +12,7 @@ Two places can disagree, and a driver written later would have to keep both.
 
 1. **A stage is read, not repeated** (`stageReadings`, `src/core/devices/stage.ts`): as a driver is stacked (`stackOf`), its `mix` and its audio passages are filled in from its stage, so what reads them (its roles, its mixer panel, a setup's node and its routes) doesn't change.
    - **Mix:** a track a strip, a voice or an input by where its part plays, its level and pan the controls its parameters are.
-   - **Passages:** what comes back to a part played outside the device passes to each of its outputs.
+   - **Passages:** what comes back to a part played outside the device, and what comes into a part that is an input, passes to each of its outputs.
 2. **Saying it twice is refused**: a driver whose stage gives a mix or a passage and that declares the same one doesn't load.
    A passage the stage doesn't show stays declared, a mode's MIDI Thru on its jack.
 3. **Only what can be set is a mix.** A stage none of whose strips has a control of the device's own gives none: protocell's levels are CC 7, which its manifest doesn't tell, so it is no mixer here.

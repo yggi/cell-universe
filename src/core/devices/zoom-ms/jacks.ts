@@ -2,9 +2,11 @@
 // its batteries' note (p. 6) and its specifications (p. 33); read in docs, not yet seen on hardware. Its USB "Firmware
 // update" alone by Zoom's word; MIDI on it by the community's (g200kg/zoom-ms-utility `midimessage.md`), accepted by
 // the owner as its source (decision 126).
-import { inp, jack, outp, streamKey, type Jack, type Through } from '../sdk';
+import { inp, jack, outp, type Jack } from '../sdk';
 
 export const MANUAL = "Zoom's MS-70CDR Operation Manual";
+/** The community's second source, tested by its author on a 2.x unit. */
+export const WIKI = 'shooking/ZoomPedalFun wiki "De re MS 70 CDR" (read 2026-12-23)';
 export const COMMUNITY = 'g200kg/zoom-ms-utility midimessage.md (master, "a non-official document", read 2026-12-12)';
 
 export const MS_70CDR_JACKS: readonly Jack[] = [
@@ -25,17 +27,4 @@ export const MS_70CDR_JACKS: readonly Jack[] = [
   jack('usb', 'USB', 'USB', [inp('midi'), outp('midi')], `${MANUAL}, pp. 4-5 and p. 33: "USB: Firmware update", and bus power; MIDI both ways by ${COMMUNITY}, not by Zoom`, {
     usb: true,
   }),
-];
-
-/**
- * What passes it: its inputs through its effects to its outputs, mono or stereo (pp. 4-5); whether a mono input reaches
- * both outputs depends on the effect (a stereo chorus or delay makes stereo of mono, pp. 24-29), so its channels are
- * not said.
- */
-export const MS_70CDR_THROUGH: readonly Through[] = [
-  {
-    from: streamKey('inputs', inp('audio')),
-    to: streamKey('outputs', outp('audio')),
-    seen: `${MANUAL}, pp. 4-5: INPUT and OUTPUT, mono or stereo; its effects between them, pp. 24-29; read, not run`,
-  },
 ];
