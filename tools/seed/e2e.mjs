@@ -400,6 +400,11 @@ try {
       await pickKey(over, `score:${other}`);
       const changed = page.getByRole('group', { name: 'Changed here' });
       await changed.waitFor({ timeout: 10000 }).catch(() => fail.push('a score chosen to play over shows no change to keep'));
+      // (its audition a draft like any page's, decision 201: in the open changes too)
+      if (
+        !(await page.evaluate(async () => (await import('/src/app/drafts.svelte.ts')).drafts.changesOf('instruments/seed/saw-bass#its audition').some((c) => c.path[0] === 'over')))
+      )
+        fail.push('the audition’s change is not among the open changes');
       await changed.getByRole('button', { name: 'Keep as its audition' }).click();
       await changed.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the audition kept still shows a change'));
       const md = await page.evaluate(async () => {

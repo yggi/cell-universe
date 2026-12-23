@@ -183,6 +183,7 @@
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
+  import { playAsSaved } from '../item/hearing.svelte';
   import { overlaid, pathOfText, valueAt as valueAtPath, valueWords, apply as applyChanges, diff as diffOf } from '../../core/changes';
   import { hardwareRouteOf, isDeviceStage } from '../hardware-stage';
   import { channelsSet } from '../drivers/channels';
@@ -1602,7 +1603,16 @@
     if (savedOn) return playback.stop();
     problem = '';
     try {
-      await perform(file, $state.snapshot(defaults) as Performance, { key: savedKey, title: `${title}, as saved`, from }, false, text);
+      // (as the tree's ▶ plays it, what it starts as here: decision 201)
+      await playAsSaved({
+        ...(page && isItem(page) ? { page } : {}),
+        key: savedKey,
+        title: `${title}, as saved`,
+        file,
+        ...(text !== undefined ? { text } : {}),
+        performance: $state.snapshot(defaults) as Performance,
+        from,
+      });
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
     }

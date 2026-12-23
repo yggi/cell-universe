@@ -205,6 +205,23 @@ class Drafts {
     }
   }
 
+  /** Every state held under keys ending so (`#its steps`), each with what it was made of: taken up as the app opens. */
+  heldAll<T>(suffix: string): { readonly key: string; readonly of: string; readonly value: T }[] {
+    const out: { key: string; of: string; value: T }[] = [];
+    try {
+      const store = globalThis.localStorage;
+      for (let i = 0; store && i < store.length; i++) {
+        const k = store.key(i);
+        if (!k?.startsWith(HELD) || !k.endsWith(suffix)) continue;
+        const v = JSON.parse(store.getItem(k) ?? 'null') as { of: string; value: T } | null;
+        if (v) out.push({ key: k.slice(HELD.length), of: v.of, value: v.value });
+      }
+    } catch {
+      // (none held, or unreadable: none)
+    }
+    return out;
+  }
+
   /** What a page held for a draft, where it was made of the same `of`; else nothing. */
   held<T>(key: string, of: string): T | undefined {
     try {

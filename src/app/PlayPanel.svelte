@@ -10,6 +10,8 @@
   import { untrack } from 'svelte';
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
+  import { drafts } from './drafts.svelte';
+  import { auditionOf, type Audition } from '../core/format/audition';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import { Dot, Segmented } from '@yggi/cell-ui/ui';
@@ -62,6 +64,28 @@
   }
   // what its page keeps of its audition, read into this visit as it first opens (decision 190 step 4)
   $effect(() => instrument.open(page));
+  // its audition's draft (decision 201): what its page keeps and what this visit hears, each change kept or reverted on its own
+  $effect(() => {
+    const at = `${page.name}#its audition`;
+    const p = page;
+    const saved = auditionOf(p.meta) ?? {};
+    const now = instrument.auditionNow(p);
+    if (!instrument.changed(p)) return void drafts.say(at, undefined);
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its audition',
+      saved,
+      now,
+      label: (c) => `Its audition: ${c.path.join(' ')}`,
+      set: (x) => instrument.setAudition(p, x as Audition),
+      write: (x) => void instrument.keepAudition(p, x as Audition),
+    });
+  });
+  $effect(() => {
+    const at = `${page.name}#its audition`;
+    return () => drafts.close(at);
+  });
   const kept = $derived(JSON.stringify(page.meta.audition ?? null));
   // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned),
   // as its page keeps another, or as it is taken back to what it keeps
