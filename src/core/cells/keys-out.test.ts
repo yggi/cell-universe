@@ -34,14 +34,6 @@ describe('a processor of cells played out from the keys held (decision 188)', ()
         .map((n) => n.key),
     ).toEqual([62, 65, 69]);
   });
-  it('plays the sequencer under the lowest key held, and nothing where no key is held', () => {
-    expect(
-      out('sequencer', [57, 60, 64], 0)
-        .slice(0, 4)
-        .map((n) => n.key),
-    ).toEqual([33, 33, 45, 33]);
-    expect(out('sequencer', [], 0)).toEqual([]);
-  });
   it('plays cells’ Chords on the key held, the key’s seventh struck once and held while the key is, its shared tones tied and led (cells#1234, #1243, #1244)', () => {
     const piece = keysPieceOf(seed('chords'))!;
     const plan = (keys: number[], at: number) => {

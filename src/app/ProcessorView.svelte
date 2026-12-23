@@ -27,6 +27,7 @@
     type YamlValue,
     type ScorePart,
   } from '../core';
+  import type { StageValues } from '../core/format/play';
   import { withEvents } from '../core/perform/rig';
   import { defaultPerformance } from './perform.svelte';
   import { fileOf } from './page-file';
@@ -85,6 +86,8 @@
   let over = $state.raw<{ for: string; bytes: Uint8Array; seed: Performance } | null>(null);
   /** The part whose Input cell chooses the score (its first voiced). */
   const firstPart = $derived(over?.seed.voicings[0]?.part);
+  /** What it is set to on the stage below, not kept on its page: what it plays there is what is drawn, counted and saved. */
+  let setTo = $state.raw<{ for: string; values: StageValues } | undefined>();
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
   let read = $state.raw<{ for: string; over: 'score' | 'notes' | 'keys' | undefined; fragment: string | undefined; voiced: boolean; scoreOnly: boolean } | null>(null);
@@ -134,10 +137,12 @@
       const seed = parts.filter((x) => !x.drums).reduce((q, x) => withEvents(q, x.id, [p.name]), defaultPerformance(parts));
       over = { for: `${p.name} ${name}`, bytes, seed };
     });
-    void midiOf(from as ItemPage)
-      .then((m) => processed(p, m))
+    const here = setTo?.for === `${p.name} ${name}` ? setTo.values : undefined;
+    // (a knob turned: once it rests)
+    void new Promise((r) => setTimeout(r, here ? 250 : 0))
+      .then(() => (gone ? undefined : midiOf(from as ItemPage).then((m) => processed(p, m, here))))
       .then((file) => {
-        if (gone) return;
+        if (gone || !file) return;
         const bytes = writeMidi({ ppq: file.ppq, name: p.title, micros: file.tempos[0]?.micros, meter: file.meters[0], notes: file.notes, end: file.end });
         result = { for: `${p.name} ${name}`, file, bytes };
       })
@@ -310,6 +315,7 @@
           subject={page.name}
           mini
           input={overIn}
+          onset={(values) => (setTo = values && result ? { for: result.for, values } : undefined)}
           title={`${page.title}, over ${pageNamed(result.for.slice(page.name.length + 1))?.title ?? 'a score'}`}
           key={`processor:${page.name}`}
         />{/key}

@@ -125,7 +125,14 @@
   import { panelOfPage } from '../../web/cells/client';
   import { Keys } from '@yggi/cell-ui/widgets';
   import { groupHex } from '@yggi/cell-ui/dsp';
+  import { along } from '../chains.svelte';
   import { hands } from '../hands.svelte';
+  import { playClock } from '../play-clock';
+  import { withStageValues } from '../../core/cells/events';
+  import { sequenceOf } from '../../core/cells/sequence';
+  import { heardOver } from '../../core/cells/sequencer';
+  import { playedByOf } from '../../core/perform/play-rules';
+  import SequencerFace from './SequencerFace.svelte';
   import { handsThrough, handsVoiceOf, partInputs, Struck } from '../part-inputs.svelte';
   import { devices } from '../devices.svelte';
   import {
@@ -180,7 +187,7 @@
   import TargetPicker from '../TargetPicker.svelte';
   import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioProcessor, isEventProcessor } from '../auditions.svelte';
-  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, moveStage, revalueStage, stageTap } from '../audio-chain';
+  import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, sequencerText, moveStage, revalueStage, stageTap } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
@@ -693,6 +700,37 @@
       if (opened === o) openedControls = 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]);
     });
   });
+  /** The pieces of the play's sequencers, by page, read once; undefined for a processor that is none. */
+  let sequencers = $state.raw<Readonly<Record<string, string | undefined>>>({});
+  const eventNames = $derived([
+    ...new Set(
+      [...(perf.events ?? []), ...perf.voicings.flatMap((v) => eventsOfVoicing(v)), ...liveParts.flatMap((x) => x.chain?.events ?? [])].filter(
+        (e) => engineOfStage(e) === undefined,
+      ),
+    ),
+  ]);
+  $effect(() => {
+    // (read again as its page is changed)
+    for (const name of eventNames) if (pageNamed(name)) void sequencerText(name).then((t) => sequencers[name] !== t && (sequencers = { ...sequencers, [name]: t }));
+  });
+  /** How many ticks into its pattern a sequencer is heard now: a live part's, the keys' by hand, or with the play it runs with. */
+  const sequencerPlace = (where: string, n: number): number | undefined => {
+    if (where.startsWith(LIVE_EVENTS)) return along.place(where.slice(LIVE_EVENTS.length));
+    const by = handsVoice && where === `events:${handsVoice.part.id}` ? hands.place(handsId) : undefined;
+    const tick = by === undefined && playing ? playClock()?.tickAt(globalThis.performance.now()) : undefined;
+    if (tick === undefined || tick < 0) return by;
+    if (playedByOf(chainAt(where).values[n]).run === 'transport') return tick;
+    return scorePlaces.length ? scorePlaces[Math.floor(tick) % scorePlaces.length]?.place : undefined;
+  };
+  /** Where the sequencer whose face is open is as its part's notes play it, tick by tick of the score. */
+  const scorePlaces = $derived.by(() => {
+    const text = opened && !opened.where.startsWith(LIVE_EVENTS) ? sequencers[opened.name] : undefined;
+    if (!opened || text === undefined) return [];
+    const part = parts.find((p) => `events:${p.id}` === opened!.where);
+    const values = chainAt(opened.where).values[opened.n];
+    const s = sequenceOf(withStageValues(text, values));
+    return 'problem' in s ? [] : heardOver(Math.round((s.steps.length / s.rate) * 24), part ? { ...file, notes: notesOfPart(file.notes, part) } : file, values);
+  });
   /** Each processor of audio's controls on the play, by page, read once: its cards' values at a glance. */
   let stageControls = $state.raw<Readonly<Record<string, Control[]>>>({});
   const audioNames = $derived([
@@ -741,11 +779,18 @@
     };
   };
   const openStage = (where: string, n: number, name: string) => (opened = opened?.where === where && opened.n === n ? null : { where, n, name });
+  /** Where a live part's processors of events are, before its name (decision 203). */
+  const LIVE_EVENTS = 'events:live:';
+  const liveNamed = (where: string) => liveParts.find((x) => `${LIVE_EVENTS}${x.name}` === where);
   /** A chain's processors and their values, where it is. */
   const chainAt = (where: string): { readonly stages: readonly string[]; readonly values: readonly (StageValues | undefined)[] } => {
     if (where === 'main') return { stages: perf.mix?.main ?? [], values: perf.mix?.mainValues ?? [] };
     // (a processor of events': the play's own, or a part's as its first voice keeps them, decision 186)
     if (where === 'events:play') return { stages: perf.events ?? [], values: perf.eventValues ?? [] };
+    if (where.startsWith(LIVE_EVENTS)) {
+      const x = liveNamed(where);
+      return { stages: x?.chain?.events ?? [], values: x?.chain?.eventValues ?? [] };
+    }
     if (where.startsWith('events:')) {
       const v = perf.voicings.find((x) => x.part === where.slice(7));
       return { stages: v ? eventsOfVoicing(v) : [], values: v?.eventValues ?? [] };
@@ -792,6 +837,13 @@
     else if (where === 'events:play') {
       const { eventValues: _, ...rest } = perf;
       set({ ...rest, ...(kept ? { eventValues: kept } : {}) });
+    } else if (where.startsWith(LIVE_EVENTS)) {
+      const x = liveNamed(where);
+      if (!x?.chain) return;
+      const { eventValues: _, ...rest } = x.chain;
+      changeLive(liveParts.indexOf(x), { ...x, chain: { ...rest, ...(kept ? { eventValues: next } : {}) } });
+      // (a sequencer that plays goes on as it is set now)
+      if (playing) void along.resequence(x.name!, stages[n]!, $state.snapshot(next[n]) as StageValues | undefined);
     } else if (where.startsWith('events:'))
       set({
         ...perf,
@@ -1916,7 +1968,7 @@
       if (p) return setEvents(p, next);
       const k = liveAt(at.part);
       const x = liveParts[k];
-      if (x) changeLive(k, { ...x, chain: { ...(x.chain ?? { events: [], audio: [] }), events: [...next] } });
+      if (x) changeLive(k, withLiveEvents(x, next));
       return;
     }
     if (p) return setAudio(p, next);
@@ -1951,12 +2003,12 @@
       chainOf(n.at).filter((_, j) => j !== k),
     );
   };
-  /** Where a stage's face opens, as the table's cards name it; a live part's processors have none there. */
+  /** Where a stage's face opens, as the table's cards name it. */
   const placeOf = (at: ChainPlace): { readonly where: string; readonly n: number } | undefined => {
     if (at.chain === 'every') return keptIndex(at) < 0 ? undefined : { where: 'events:play', n: keptIndex(at) };
     if (at.chain === 'main') return { where: 'main', n: at.index };
     if (at.chain === 'group') return { where: at.part!, n: at.index };
-    if (at.chain === 'events') return partOf(at.part) ? { where: `events:${at.part}`, n: at.index } : undefined;
+    if (at.chain === 'events') return partOf(at.part) || liveAt(at.part) >= 0 ? { where: `events:${at.part}`, n: at.index } : undefined;
     return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
   };
   /** The node whose face is open under the graph (decision 200), by id: one at a time; none, that of the stage opened on the table. */
@@ -2050,6 +2102,7 @@
   /** The keys' node on the graph, no page's name. */
   const KEYS_INPUT = '#keys';
   const struck = new Struck();
+  $effect(() => void (hands.bpm = Math.round(bpm(file.tempos[0]!) * perf.tempo * 100) / 100));
   const strikeKey = (note: number, velocity: number) => handsVoice && struck.strike(hands, handsId, handsVoice, note, velocity);
   const unstrikeKey = (note: number) => struck.letGo(note);
   // (a part chosen anew, or the view gone: what was held let go, its shell closed)
@@ -2254,6 +2307,19 @@
         onchange={(g) => setSound(where, n, g)}
       />
     </div>
+  {:else if stage && sequencers[stage] && !onPanelAt(where, n)}
+    <!-- a sequencer (decision 203): its steps and how it is played, the same face as a device's -->
+    {#if roomy || (opened?.where === where && opened.n === n)}
+      <div class="stage-face sequencer" role="group" aria-label="{titleOf(stage)} on {label}" data-stage-face={where}>
+        <SequencerFace
+          text={sequencers[stage]!}
+          values={chainAt(where).values[n]}
+          {label}
+          place={() => sequencerPlace(where, n)}
+          onset={(values) => setValuesAt(where, n, () => values)}
+        />
+      </div>
+    {/if}
   {:else if programs && opened}
     <!-- a device's stage: its program recalled as it starts, the one thing its driver may send it (decision 004) -->
     <div class="stage-face" role="group" aria-label="{titleOf(opened.name)} on {label}" data-stage-face={where}>
@@ -3184,6 +3250,7 @@
                 >
                   {titleOf(e)}
                 </a>
+                {@render eventFace(`${LIVE_EVENTS}${x.name}`, n, e, x.name ?? '')}
                 <button
                   type="button"
                   class="ghost icon"

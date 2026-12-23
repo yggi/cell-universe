@@ -9,6 +9,9 @@ import {
   groupValues,
   isAudioStage,
   crossingsOf,
+  engineOfStage,
+  liveColumnsOf,
+  liveEntriesOf,
   isHost,
   takesChannel,
   groupsAround,
@@ -1067,7 +1070,19 @@ function runAlong(p: Performance): () => void {
     // (what is held as the play stops let go)
     return [() => (stop(), held.forEach((d) => send(d)))];
   });
-  const stop = along.run(crossingsOf(live));
+  // (each chain set as its part's is: a part's further inputs its own, so a sequencer is one for them all)
+  const columns = liveColumnsOf(liveEntriesOf(p));
+  const stop = along.run(crossingsOf(live), (c) => {
+    const x = columns.find(({ part, more }) => {
+      const pages = part.chain?.events.filter((e) => engineOfStage(e) === undefined) ?? [];
+      return [part, ...more].some((y) => y.from === c.from) && part.chain?.instrument?.to === c.to && JSON.stringify(pages) === JSON.stringify(c.through ?? []);
+    })?.part;
+    if (!x?.chain) return undefined;
+    const last = x.chain.events.reduce((at, e, i) => (engineOfStage(e) === undefined ? i : at), -1);
+    const channel = live.find((y) => y.from === x.from && y.chain.instrument.to === c.to)?.chain.instrument.channel;
+    const values = x.chain.eventValues?.[last];
+    return { part: x.name!, ...(values ? { values } : {}), ...(typeof channel === 'number' && channel ? { channel } : {}) };
+  });
   return () => (stop(), direct.forEach((s) => s()));
 }
 

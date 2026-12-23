@@ -107,10 +107,10 @@ describe('the seed’s processors in cells (decision 059)', () => {
       played.push(out.notes.slice(0, 6).map((n) => n.key));
     }
     expect(played).toEqual([
-      // (cells' own: the arpeggiator up two octaves, the sequencer two octaves under the root, A minor's seventh on A,
+      // (cells' own: the arpeggiator up two octaves, the sequencer with nothing on its steps, A minor's seventh on A,
       // the chords themselves moved by nothing as it starts)
       [57, 60, 64, 69, 72, 76],
-      [33, 33, 45, 33, 36, 40],
+      [],
       // (the Euclid's hits on the root, the Scale lock's chords on C minor: A to A flat, E to E flat)
       [57, 57, 57, 57, 57, 53],
       [57, 60, 64, 67, 57, 60],

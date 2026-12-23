@@ -78,6 +78,7 @@ interface Playing {
 interface Lane {
   voice: HandsVoice;
   through: string;
+  on: string;
   readonly shell: Hands;
   readonly struck: Struck;
   /** By its device's port and channels: let go of as either changes. */
@@ -116,11 +117,17 @@ class PartInputs {
       const by = voice.target.cells ? handsThrough(voice.v) : {};
       const through = JSON.stringify([voice.target.id, by]);
       const had = lanes.get(part.id);
-      const lane: Lane = had ?? { voice, through: '', shell: new Hands(), struck: new Struck(), heard: new Map() };
+      const lane: Lane = had ?? { voice, through: '', on: '', shell: new Hands(), struck: new Struck(), heard: new Map() };
       if (lane.through !== through) {
-        lane.struck.letAllGo();
+        // (values alone set anew: a sequencer that plays goes on with the keys it holds, decision 203)
+        const on = JSON.stringify([voice.target.id, by.through]);
+        if (lane.on !== on) {
+          lane.struck.letAllGo();
+          lane.shell.close(id);
+        }
         lane.shell.choose(id, by.through, by.values);
         lane.through = through;
+        lane.on = on;
       }
       lane.voice = voice;
       lanes.set(part.id, lane);

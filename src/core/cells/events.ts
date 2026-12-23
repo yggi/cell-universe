@@ -10,9 +10,9 @@
  * `midiimport.ts` @ v0.35.1, decision 119), as `through.ts` reads it; a test holds it. Pure.
  */
 import { cellsFromMidi, codeShifts, compileSource, pieceMidi, readMidi as readCellsMidi, writeMidi as writeCellsMidi } from '@yggi/cells';
-import { controlsOf, setFree } from '@yggi/cells/edit';
+import { controlsOf, setFree, withHeld } from '@yggi/cells/edit';
 import { resolverOf } from '@yggi/cells/library';
-import { freeValuesOf } from '../perform/face';
+import { freeTextsOf, freeValuesOf } from '../perform/face';
 import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi, type MidiFile } from '../midi/smf';
 
@@ -137,10 +137,14 @@ export function latchedText(text: string): boolean {
 
 /**
  * A processor's piece with its values where it is used written into its free()s (decision 186's values, decision 188):
- * each by its name as a stage's face keys it, the last in the text written first so the others' places hold.
+ * each by its name as a stage's face keys it, the last in the text written first so the others' places hold; a braid's
+ * (a sequencer's steps, decision 203) as it is written.
  */
 export function withStageValues(text: string, values: Readonly<Record<string, unknown>> | undefined): string {
   if (!values || !Object.keys(values).length) return text;
+  const compiled = compileSource(text);
+  const texts = freeTextsOf(controlsOf(compiled, text), values);
+  if (texts.length) text = withHeld(text, compiled, new Map(texts.map((t) => [t.index, t.value])));
   const controls = controlsOf(compileSource(text), text);
   const set = freeValuesOf(controls, values);
   const at = new Map(controls.map((c) => [c.index, c]));

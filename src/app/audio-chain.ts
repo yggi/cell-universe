@@ -11,6 +11,7 @@ import { CROSSOVER_STAGE, bandGains, isItem, isSoundEngine, sameSplit, soundGrou
 import { LAYERS_DEEP } from '../core/format/play';
 import { freeValuesOf } from '../core/perform/face';
 import { takesInput, AUDIO_INPUT } from '../core/cells/audio';
+import { isSequencer } from '../core/cells/sequencer';
 import { instrumentText } from '../core/cells/through';
 import { splitSound } from '../web/crossover';
 import { HANDS_RING, playLive, type LiveAsk, type LivePiece } from '../web/cells/live';
@@ -74,7 +75,16 @@ export async function eventControls(name: string): Promise<Control[]> {
   if (!page || !isItem(page) || !(page as ItemPage).cells) return [];
   const text = instrumentText(await cells.textOf(page as ItemPage));
   // (every one, not only those moved as it plays: a processor of events plays its piece anew with them)
-  return text ? controlsOf(compileSource(text), text) : [];
+  // (a sequencer's steps are no knobs: its own face draws them, decision 203)
+  return text ? controlsOf(compileSource(text), text).filter((c) => c.scale !== 'text') : [];
+}
+
+/** A processor of events' piece where it is a sequencer: what its face draws its steps on; none of any other. */
+export async function sequencerText(name: string): Promise<string | undefined> {
+  const page = pageNamed(name);
+  if (!page || !isItem(page) || !(page as ItemPage).cells) return undefined;
+  const text = instrumentText(await cells.textOf(page as ItemPage));
+  return text && isSequencer(text) ? text : undefined;
 }
 
 /**
