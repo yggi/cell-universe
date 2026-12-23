@@ -855,6 +855,11 @@
             : where.startsWith('effect:')
               ? where.slice(7)
               : `${where.slice(6)}’s sound`;
+  /** A place's activity light on the front panel: a part's while its notes pass, the rest while anything plays. */
+  const placeLit = (where: string): boolean => {
+    const id = where.startsWith('events:') && where !== 'events:play' ? where.slice(7) : where.startsWith('part:') ? where.slice(5) : undefined;
+    return playing && (id ? notesOn.has(id) : notesOn.size > 0 || where.startsWith('audio:'));
+  };
   const placeTint = (where: string): string | undefined => {
     const id = where.startsWith('events:') ? where.slice(7) : where.startsWith('part:') ? where.slice(5) : undefined;
     const part = id ? parts.find((p) => p.id === id) : undefined;
@@ -3192,18 +3197,18 @@
          cell-ui's slots (its decision 021) -->
     <FrontPanel bind:this={frontPanel} onslots={(all) => (slotNames = all.map((x) => x.label))}>
       {#if mini && subject && subjectParts.length}
-        <PanelModule name={titleOf(subject)} kind="this page" pinned>
+        <PanelModule name={titleOf(subject)} kind="this page" pinned lit={playing && subjectParts.some((p) => notesOn.has(p.id))}>
           {#if opened?.name === subject}{@render stageFace(opened.where, opened.n, titleOf(subject))}{/if}
         </PanelModule>
       {/if}
       {#if mini && handsVoice && handsVoice.v.to !== own}
-        <PanelModule name={handsVoice.target.label} kind="the keys play it" tint={groupHex(parts.indexOf(handsVoice.part))} pinned>
+        <PanelModule name={handsVoice.target.label} kind="the keys play it" tint={groupHex(parts.indexOf(handsVoice.part))} pinned lit={playing && notesOn.has(handsVoice.part.id)}>
           <Face face={voiceFace(handsVoice.v)} label={handsVoice.part.label} onchange={(name, x) => faceMoved(handsVoice!.i, handsVoice!.v, name, x)} />
         </PanelModule>
       {/if}
       {#each panelStages as x (`${x.where} ${x.n}`)}
         {@const f = cardFace(x.where, x.n, x.name)}
-        <PanelModule name={titleOf(x.name)} kind={placeWords(x.where)} tint={placeTint(x.where)} onclose={() => togglePanel(x.where, x.n)}>
+        <PanelModule name={titleOf(x.name)} kind={placeWords(x.where)} tint={placeTint(x.where)} lit={placeLit(x.where)} onclose={() => togglePanel(x.where, x.n)}>
           {#if f}<Face face={f} label="{titleOf(x.name)} on {placeWords(x.where)}" onchange={(name, v) => movedAt(x.where, x.n, cardControls[x.name] ?? [], name, v)} />
           {:else}<span class="soft small">its controls…</span>{/if}
         </PanelModule>

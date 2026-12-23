@@ -1884,6 +1884,17 @@ try {
     for (let t = Date.now(); Date.now() - t < 10000 && !(numbered = await slots()).length;) await page.waitForTimeout(200);
     if (!numbered[0]?.startsWith('1 Arpeggiator on Channel 1: ')) fail.push(`the front panel's slots: ${numbered.join(' | ')}`);
     await shot(page, '14-front-panel');
+    // its light (cell-ui's PanelModule `lit`): lit while Channel 1's notes pass through it, dark once stopped
+    await perform.getByRole('button', { name: 'Play', exact: true }).first().click();
+    await module
+      .locator('[data-lit]')
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the Arpeggiator on the front panel never lights as the band plays'));
+    await perform.getByRole('button', { name: 'Stop', exact: true }).first().click();
+    await module
+      .locator('[data-lit]')
+      .waitFor({ state: 'detached', timeout: 5000 })
+      .catch(() => fail.push('the front panel’s light stays lit once stopped'));
     // kept as a play, the toggle written on its stage (`panel: true`, format 11) and read back as the play opens
     await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band on the panel');
     await perform.getByRole('button', { name: 'Keep this performance' }).click();
