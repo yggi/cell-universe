@@ -19,7 +19,9 @@ How a sequence starts, stops and follows a key was written down nowhere but in m
 4. **A score's part through a sequencer plays its keys**: the part's notes start it, stop it and move it by the switches; of a chord the lowest key counts (`sequencedScore`, `src/core/cells/sequencer.ts`).
 5. **A live part and the keys by hand** run it here, on the play's clock where a play is on and on a clock of their own at the stage's tempo where none is (`src/app/sequencer-run.ts`, `play-clock.ts`), laid 60 ms ahead. The step heard is lit.
 6. **By hand on a score's part, transport acts as gate**: the part itself is already playing the sequence, and a second one beside it with no key held would double it.
-7. **The seed's Sequencer brings no pattern** (seed 25): its steps are empty, and it is no longer an audition.
+7. **A step holds up to six notes, and a gate over 1 holds them into the steps after** (`src/core/perform/steps.ts`): cells' own forms, `[0,4,7]` in the notes and `3` in the gates, so nothing is added to the piece. Written by hand as `0 _ _` or `0@3` it is read as the same.
+   A tap on the step view adds a note beside those there or takes the one tapped off, dragging it across holds it, and Clear empties the pattern; a score's chords and long notes are taken so too.
+8. **The seed's Sequencer brings no pattern** (seed 25): its steps are empty, and it is no longer an audition.
 
 ## Why
 
@@ -29,5 +31,6 @@ How a sequence starts, stops and follows a key was written down nowhere but in m
 ## Limits
 
 - A play kept with the old Sequencer and no steps of its own is silent until steps are set: the demo pattern it played is gone. One with steps set starts and stops with its notes now.
-- One note a step, no ties, no recording: the next steps of the proposal.
+- No recording yet: the next step of the proposal.
+- A step's notes share its velocity, gate, chance and repeats, as cells' lanes hold them: a chord taken from a score is as loud and as long as its loudest and longest note, and that is said.
 - Rendered into samples or into a file, a score through a sequencer follows the same rules; a sequencer amid other processors on a live part takes the notes after those before it.

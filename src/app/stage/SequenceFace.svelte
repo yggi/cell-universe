@@ -4,6 +4,7 @@
   // (`ondraw`) and when the hand lets go, whole (`onlift`), and keeps nothing itself but the hand.
   import { STEPS_MOST, type Drawn, type Sequence } from '../../core/cells/sequence';
   import type { FaceParam } from '../../core/perform/face';
+  import { cleared } from '../../core/perform/steps';
   import { scoreSteps, type ScoreSteps } from '../../core/perform/score-steps';
   import { midiOf, scores } from '../auditions.svelte';
   import { notify } from '../notify.svelte';
@@ -61,8 +62,8 @@
     long = undefined;
     onlift();
   }
-  // A pattern taken from a score of one part: every score offered but those tagged as what a line of steps can't be
-  const NOT_A_LINE = ['drums', 'chords', 'band'];
+  // A pattern taken from a score of one part: every score offered but those tagged as what one instrument's steps can't be
+  const NOT_A_LINE = ['drums', 'band'];
   const lines = $derived(scores().filter((p) => !p.tags.some((t) => NOT_A_LINE.includes(t))));
   async function takeScore(name: string) {
     const score = lines.find((p) => p.name === name);
@@ -88,17 +89,31 @@
 >
   <div class="settings">
     <Face face={{ params: knobs }} label="{label}’s sequence" onchange={turn} onlift={lift} />
-    <PickList
-      scope="pattern"
-      label="{label}’s steps from a score"
-      none="Steps from a score…"
-      value={undefined}
-      class="small"
-      choices={lines.map((p) => pageChoice(p, 'score'))}
-      disabled={!lines.length}
-      title={lines.length ? 'A bassline or a melody as its steps, in place of these' : 'No score of one part in the library'}
-      onchoose={(name) => void takeScore(name)}
-    />
+    <div class="whole">
+      <PickList
+        scope="pattern"
+        label="{label}’s steps from a score"
+        none="Steps from a score…"
+        value={undefined}
+        class="small"
+        choices={lines.map((p) => pageChoice(p, 'score'))}
+        disabled={!lines.length}
+        title={lines.length ? 'A bassline, a melody or chords as its steps, in place of these' : 'No score of one part in the library'}
+        onchoose={(name) => void takeScore(name)}
+      />
+      <button
+        type="button"
+        class="ghost small"
+        disabled={!sequence.steps.some((s) => s.notes.length)}
+        title="Every step a rest, its controls as they are"
+        onclick={() => {
+          ondraw({ steps: cleared(sequence.steps) });
+          lift();
+        }}
+      >
+        Clear
+      </button>
+    </div>
   </div>
   <StepLanes steps={sequence.steps} {at} label="{label}’s steps" onchange={(steps) => ondraw({ steps })} onlift={lift} />
 </div>
@@ -113,6 +128,12 @@
   /* with switches beside its controls, they stand in a row over the steps, which keep the whole width */
   .stacked {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .whole {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
   }
   .settings {
     display: grid;
