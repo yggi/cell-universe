@@ -4,7 +4,7 @@
   // and a part played outside it by what the setup has between its jacks, that device's node a link. What it holds is read
   // once as this is shown, where its driver says how, as its remote control reads it. A node chosen opens its face under
   // the graph (decision 200): the parameters its stage names there, sent as they are turned, and what its driver adds.
-  import { deviceFaceOf, deviceStageOf, deviceValue, driverOf, isHost, stageGraphOf, type ChainPlace, type DevicePage, type GraphNode } from '../../core';
+  import { deviceFaceOf, deviceStageOf, deviceValue, driverOf, graphStages, isHost, stageGraphOf, type ChainPlace, type DevicePage, type GraphNode } from '../../core';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { devices } from '../devices.svelte';
   import { DRIVER_PROVIDERS } from '../drivers';
@@ -126,7 +126,7 @@
     {graph}
     {hrefOf}
     least={0.5}
-    chosen={graph.nodes.find((n) => n.id === open)?.part}
+    chosen={graphStages(graph).find((n) => n.id === open)?.part}
     onselect={() => {}}
     canOpen={() => true}
     isOpen={(n) => n.id === open}

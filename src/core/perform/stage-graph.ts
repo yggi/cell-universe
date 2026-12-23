@@ -154,6 +154,8 @@ export interface GraphNode extends Ready {
   readonly page?: string;
   /** A row each, with a handle each: the parts Arrange splits a score into, the play's own events on each, a device's voices, a group's or the mix's strips. */
   readonly rows?: readonly GraphRow[];
+  /** A chain of two processors or more on one node, first to last from the top (a sequence, where rows stand side by side): each as its own node would be, its place where it is drawn. */
+  readonly steps?: readonly GraphNode[];
   /** The page the stage stands on: lit and locked. */
   readonly subject?: boolean;
   /** A stage's place in its chain, for a ✕. */
@@ -196,6 +198,9 @@ export const GRAPH_LANE = 76;
 export const GRAPH_NODE_HIGH = 58;
 export const GRAPH_ROW = 30;
 export const GRAPH_HEAD = 50;
+/** A chain's head and each of its steps, in pixels at zoom 1. */
+export const GRAPH_CHAIN_HEAD = 26;
+export const GRAPH_STEP = 44;
 /** The colour of what is no one part's: the mix's out, the main chain. */
 export const GRAPH_MIXED = 'var(--soft)';
 
@@ -207,6 +212,35 @@ const worstOf = (xs: readonly Ready[]): Ready => readyOf(xs.find((x) => x.verdic
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const rowsHigh = (n: number) => GRAPH_HEAD + n * GRAPH_ROW;
+/** How high a chain of so many processors stands: one a card, more a node of their own. */
+const chainHigh = (n: number) => (n > 1 ? GRAPH_CHAIN_HEAD + n * GRAPH_STEP : GRAPH_NODE_HIGH);
+
+/** A node of a chain, without where it stands. */
+type Step = Omit<GraphNode, 'x' | 'y'>;
+
+/** A chain's one node, at `x` about `centre`: its processor alone, or a node of them all, top to bottom, `id` its own; its rows under them. */
+function chainNode(id: string, steps: readonly Step[], x: number, centre: number): GraphNode {
+  const [first] = steps;
+  const rows = first!.rows;
+  const high = chainHigh(steps.length) + (rows ? (steps.length > 1 ? 0 : GRAPH_HEAD - GRAPH_NODE_HIGH) + rows.length * GRAPH_ROW : 0);
+  const y = centre - high / 2;
+  if (steps.length === 1) return { ...first!, x, y };
+  const { kind, part, colour } = first!;
+  return {
+    id,
+    kind,
+    x,
+    y,
+    title: `${steps.length} processors`,
+    ...(part !== undefined ? { part } : {}),
+    ...(colour !== undefined ? { colour } : {}),
+    ...(rows ? { rows } : {}),
+    steps: steps.map(({ rows: _, ...s }, k) => ({ ...s, x, y: y + GRAPH_CHAIN_HEAD + k * GRAPH_STEP })),
+  };
+}
+
+/** Every processor, voice and join of a graph, a chain's each by itself: what a face opens for and what a ✕ takes off. */
+export const graphStages = (g: Pick<StageGraph, 'nodes'>): GraphNode[] => g.nodes.flatMap((n) => n.steps ?? [n]);
 
 /** A play's stage laid out as a graph: nodes by column, a part's band as high as its voices, wires in its colour. */
 export function stageGraphOf(g: StageGraphIn): StageGraph {
@@ -230,15 +264,14 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   };
   const xSource = col(1);
   const xArrange = col(arranged ? 1 : 0);
-  const xEvery = col(hasEvery ? tree.each.length : 0);
-  const xEvents = col(Math.max(0, ...chains.map((c) => c.events.length)));
+  const xEvery = col(hasEvery ? 1 : 0);
+  const xEvents = col(chains.some((c) => c.events.length) ? 1 : 0);
   const xVoices = col(chains.some((c) => c.voices.length) ? 1 : 0);
-  const xAudio = col(Math.max(0, ...chains.map((c) => (c.voices.some((v) => v.heard) || c.p.from.kind === 'audio' ? c.audio.length : 0))));
+  const heardAudio = (c: (typeof chains)[number]) => (c.voices.some((v) => v.heard) || c.p.from.kind === 'audio' ? c.audio.length : 0);
+  const xAudio = col(chains.some((c) => heardAudio(c)) ? 1 : 0);
   // (each group in a column past those it holds, its mixer and then its processors)
   const busHigh = (id: string): number => 1 + Math.max(0, ...buses.filter((b) => buses.find((x) => x.id === id)!.bus.parts.includes(b.id)).map((b) => busHigh(b.id)));
-  const xBus = Array.from({ length: Math.max(0, ...buses.map((b) => busHigh(b.id))) }, (_, i) =>
-    col(1 + Math.max(0, ...buses.filter((b) => busHigh(b.id) === i + 1).map((b) => b.bus.audio.length))),
-  );
+  const xBus = Array.from({ length: Math.max(0, ...buses.map((b) => busHigh(b.id))) }, (_, i) => col(buses.some((b) => busHigh(b.id) === i + 1 && b.bus.audio.length) ? 2 : 1));
   const inMix = (p: GraphPart) => !!p.strip || p.voices.some((v) => v.heard) || p.from.kind === 'audio';
   type Row = { readonly part: GraphPart } | { readonly bus: GraphGroup };
   const idOf = (r: Row) => ('part' in r ? r.part.id : r.bus.id);
@@ -256,16 +289,18 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   // (effects that come back stand before what they come back into, a column of their own)
   const back = sends.some((s) => s.back);
   const xSend = back ? col(1) : x;
-  const xMain = col(mixRows.length ? Math.max(tree.after.length, sends.length && !back ? 1 : 0) : 0);
+  const xMain = col(mixRows.length ? (tree.after.length || (sends.length && !back) ? 1 : 0) : 0);
   const outed = tree.after.length > 0 || back || straight;
   // (with no main chain and no effect that comes back, the output is a line on the mix's node, not a column of its own)
   const xOut = col(mixRows.length && outed ? 1 : 0);
 
-  // bands: a part as high as its voices, one lane at least
+  // bands: a part as high as its voices or its longest chain, one lane at least
   const bands = new Map<string, { y: number; high: number }>();
   let y = 0;
-  for (const { p, voices } of chains) {
-    const high = Math.max(1, voices.length) * GRAPH_LANE;
+  const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
+  for (const c of chains) {
+    const { p, voices } = c;
+    const high = Math.max(Math.max(1, voices.length) * GRAPH_LANE, chainHigh(c.events.length) + gap, chainHigh(heardAudio(c)) + gap);
     bands.set(p.id, { y, high });
     y += high;
   }
@@ -327,24 +362,23 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     }
     scored.forEach((p, i) => last.set(p.id, { id: arranged ? 'arrange' : 'score', row: i }));
     // the play's own events: a node a stage, a row a part, each part's notes through them in turn
-    if (hasEvery)
-      stagesIn(tree.each, 'events').forEach(({ stage: s, at }, k) => {
-        const id = `every-${k}`;
-        nodes.push({
-          id,
-          kind: 'every',
-          at,
-          x: xEvery + k * GRAPH_COLUMN,
-          y: centred(ids, rowsHigh(scored.length)),
-          ...stageNode(s),
-          sub: [s.sub, scored.length > 1 ? 'every part' : 'the score'].filter(Boolean).join(' · '),
-          rows: scored.map((p) => ({ label: p.label, colour: p.colour, part: p.id, ...(p.voices.length ? {} : { dim: true }) })),
-        });
-        scored.forEach((p, i) => {
-          if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events', at);
-          last.set(p.id, { id, row: i });
-        });
+    if (hasEvery) {
+      const steps = stagesIn(tree.each, 'events').map(({ stage: s, at }, k): Step => ({
+        id: `every-${k}`,
+        kind: 'every',
+        at,
+        ...stageNode(s),
+        sub: [s.sub, scored.length > 1 ? 'every part' : 'the score'].filter(Boolean).join(' · '),
+        rows: scored.map((p) => ({ label: p.label, colour: p.colour, part: p.id, ...(p.voices.length ? {} : { dim: true }) })),
+      }));
+      const n = chainNode('chain-every', steps, xEvery, 0);
+      const { id } = n;
+      nodes.push(movedTo(n, centred(ids, nodeHigh(n))));
+      scored.forEach((p, i) => {
+        if (p.voices.length) wire(last.get(p.id)!, { id, row: i }, p, 'events', steps[0]!.at);
+        last.set(p.id, { id, row: i });
       });
+    }
   }
   for (const p of g.parts) {
     if (p.from.kind === 'score') continue;
@@ -374,7 +408,6 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     }
   for (const { input, parts } of played.values()) {
     const { id, title, sub, page } = input;
-    const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
     let at = one(parts[0]!.id);
     for (const n of nodes.filter((n) => n.x === xSource).sort((a, b) => a.y - b.y))
       if (at < n.y + nodeHigh(n) + gap && n.y < at + GRAPH_NODE_HIGH + gap) at = n.y + nodeHigh(n) + gap;
@@ -398,20 +431,21 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   };
   for (const { p, events, voices } of chains) {
     if (!voices.length && p.from.kind !== 'audio') continue;
-    events.forEach(({ stage: s, at }, k) => {
-      const id = `events-${p.id}-${k}`;
-      nodes.push({ id, kind: 'events', x: xEvents + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
-      wire(last.get(p.id)!, { id }, p, 'events', at);
-      if (!k && voices.length) wireInputs(p, { id });
-      last.set(p.id, { id });
-    });
+    if (!events.length) continue;
+    const steps = events.map(({ stage: s, at }, k): Step => ({ id: `events-${p.id}-${k}`, kind: 'events', ...stageNode(s), colour: p.colour, part: p.id, at }));
+    const n = chainNode(`chain-events-${p.id}`, steps, xEvents, centre(p.id));
+    nodes.push(n);
+    wire(last.get(p.id)!, { id: n.id }, p, 'events', steps[0]!.at);
+    if (voices.length) wireInputs(p, { id: n.id });
+    last.set(p.id, { id: n.id });
   }
 
   // the instruments: a node a voice, a device's voices gathered on one node, a row each, where the first of them stands
   const devices = new Map<string, { id: string; rows: GraphRow[] }>();
   const heardFrom = new Map<string, { id: string; row?: number }[]>();
   for (const { p, events, voices } of chains) {
-    const band = bands.get(p.id)!;
+    // (about the middle of a band a chain makes higher)
+    const top = centre(p.id) - (voices.length * GRAPH_LANE) / 2;
     const ends: { id: string; row?: number }[] = [];
     voices.forEach((v, i) => {
       let to: { id: string; row?: number };
@@ -424,7 +458,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
             id: d.id,
             kind: 'device',
             x: xVoices,
-            y: band.y + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
+            y: top + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
             title: v.deviceTitle ?? v.device,
             sub: v.back ? `device · ${v.back}` : v.heard ? 'device' : 'device · mixed on itself',
             page: v.device,
@@ -439,7 +473,7 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
           id: to.id,
           kind: 'instrument',
           x: xVoices,
-          y: band.y + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
+          y: top + i * GRAPH_LANE + (GRAPH_LANE - GRAPH_NODE_HIGH) / 2,
           title: v.title,
           ...(v.sub ? { sub: v.sub } : {}),
           colour: p.colour,
@@ -466,12 +500,13 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   for (const { p, audio } of chains) {
     let ends = heardFrom.get(p.id) ?? [];
     if (!ends.length) continue;
-    audio.forEach(({ stage: s, at }, k) => {
-      const id = `audio-${p.id}-${k}`;
-      nodes.push({ id, kind: 'audio', x: xAudio + k * GRAPH_COLUMN, y: one(p.id), ...stageNode(s), colour: p.colour, part: p.id, at });
-      for (const e of ends) wire(e, { id }, p, 'audio', at);
-      ends = [{ id }];
-    });
+    if (audio.length) {
+      const steps = audio.map(({ stage: s, at }, k): Step => ({ id: `audio-${p.id}-${k}`, kind: 'audio', ...stageNode(s), colour: p.colour, part: p.id, at }));
+      const n = chainNode(`chain-audio-${p.id}`, steps, xAudio, centre(p.id));
+      nodes.push(n);
+      for (const e of ends) wire(e, { id: n.id }, p, 'audio', steps[0]!.at);
+      ends = [{ id: n.id }];
+    }
     outs.set(p.id, ends);
   }
   const stripRow = (r: Row): GraphRow => {
@@ -518,13 +553,14 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
     });
     wireRows(rows, id);
     let end: { id: string } = { id };
-    stagesIn(steps, 'audio').forEach(({ stage: s, at }, k) => {
-      const next = `group-${bus.id}-${k}`;
-      nodes.push({ id: next, kind: 'audio', x: x0 + (k + 1) * GRAPH_COLUMN, y: Math.max(0, mid - GRAPH_NODE_HIGH / 2), ...stageNode(s), colour: bus.colour, part: bus.id, at });
-      wire(end, { id: next }, undefined, 'audio', at);
+    const own = stagesIn(steps, 'audio').map(({ stage: s, at }, k): Step => ({ id: `group-${bus.id}-${k}`, kind: 'audio', ...stageNode(s), colour: bus.colour, part: bus.id, at }));
+    if (own.length) {
+      const n = chainNode(`chain-${bus.id}`, own, x0 + GRAPH_COLUMN, mid);
+      nodes.push(n);
+      wire(end, { id: n.id }, undefined, 'audio', own[0]!.at);
       wires.push({ ...wires.pop()!, colour: bus.colour, group: bus.id });
-      end = { id: next };
-    });
+      end = { id: n.id };
+    }
     outs.set(bus.id, [end]);
   }
   if (!straight) wireRows(mixRows, mixId);
@@ -546,22 +582,22 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
       });
     const mid = my + high / 2 - GRAPH_NODE_HIGH / 2;
     let from: { id: string } = straight ? outs.get(idOf(mixRows[0]!))![0]! : { id: mixId };
-    stagesIn(tree.after, 'audio').forEach(({ stage: s, at }, k) => {
-      const id = `main-${k}`;
-      nodes.push({ id, kind: 'main', x: xMain + k * GRAPH_COLUMN, y: mid, ...stageNode(s), sub: s.sub ?? 'the main chain', at });
-      wire(from, { id }, undefined, 'audio', at);
-      from = { id };
-    });
+    const steps = stagesIn(tree.after, 'audio').map(({ stage: s, at }, k): Step => ({ id: `main-${k}`, kind: 'main', ...stageNode(s), sub: s.sub ?? 'the main chain', at }));
+    const main = steps.length ? chainNode('chain-main', steps, xMain, my + high / 2) : undefined;
+    if (main) {
+      nodes.push(main);
+      wire(from, { id: main.id }, undefined, 'audio', steps[0]!.at);
+      from = { id: main.id };
+    }
     // (under the main chain, one under another, as high as their rows)
-    const gap = GRAPH_LANE - GRAPH_NODE_HIGH;
-    let under = (outed ? mid + GRAPH_NODE_HIGH : my) + gap;
+    let under = (outed ? mid + chainHigh(steps.length) / 2 + GRAPH_NODE_HIGH / 2 : my) + gap;
     sends.forEach((s, k) => {
       const id = `send-${k}`;
       const node: GraphNode = { id, kind: 'main', x: xSend, y: under, title: s.title, ...(s.sub ? { sub: s.sub } : {}), ...(s.rows ? { rows: s.rows } : {}) };
       nodes.push(node);
       under += nodeHigh(node) + gap;
       wire({ id: mixId }, { id }, undefined, 'audio');
-      if (s.back) wire({ id }, { id: tree.after.length ? 'main-0' : 'out' }, undefined, 'audio');
+      if (s.back) wire({ id }, { id: main?.id ?? 'out' }, undefined, 'audio');
     });
     if (outed) {
       nodes.push({ id: 'out', kind: 'output', x: xOut, y: mid, title: capital(g.output ?? 'the app’s output'), sub: 'output', ...(g.outputPage ? { page: g.outputPage } : {}) });
@@ -572,11 +608,14 @@ export function stageGraphOf(g: StageGraphIn): StageGraph {
   // a device's node as ready as the worst of its voices
   for (const [i, n] of nodes.entries()) if (n.kind === 'device' && n.rows) nodes[i] = { ...n, ...worstOf(n.rows) };
 
-  const bottom = Math.max(y, ...nodes.map((n) => n.y + (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH)));
+  // (a chain higher than all beside it reaches above the first band: all of it laid lower by as much)
+  const down = Math.max(0, -Math.min(0, ...nodes.map((n) => n.y)));
+  const laid = down ? nodes.map((n) => movedTo(n, n.y + down)) : nodes;
+  const bottom = Math.max(y + down, ...laid.map((n) => n.y + nodeHigh(n)));
   return {
-    nodes,
+    nodes: laid,
     wires,
-    bands: g.parts.map((p) => ({ part: p.id, ...bands.get(p.id)! })),
+    bands: g.parts.map((p) => ({ part: p.id, high: bands.get(p.id)!.high, y: bands.get(p.id)!.y + down })),
     width: Math.max(GRAPH_NODE_WIDE, ...nodes.map((n) => n.x + nodeWide(n))),
     height: bottom,
   };
@@ -596,49 +635,58 @@ export function pathOf(g: StageGraph, part: string): { readonly nodes: ReadonlyS
 }
 
 /**
- * Where a stage dragged to (x, y) lands (decision 189 step 4): in its own chain at the place its x falls among the
- * others' (counted without it), or a part's chain of the same kind where its y falls in another part's band that has one (a processor of
+ * Where a stage dragged to `y` lands (decision 189 step 4): in its own chain at the place its middle falls among the
+ * others', top to bottom (counted without it), or a part's chain of the same kind where its y falls in another part's band that has one (a processor of
  * events onto a part that plays something, of audio onto one heard here); undefined where it can't go or stays put.
  */
-export function dropPlace(g: StageGraph, id: string, x: number, y: number): ChainPlace | undefined {
-  const n = g.nodes.find((m) => m.id === id);
+export function dropPlace(g: StageGraph, id: string, y: number): ChainPlace | undefined {
+  const stages = graphStages(g);
+  const n = stages.find((m) => m.id === id);
   const at = n?.at;
   if (!n || !at) return undefined;
+  const half = (m: GraphNode) => (g.nodes.includes(m) ? GRAPH_NODE_HIGH : GRAPH_STEP) / 2;
+  const centre = y + half(n);
   let part = at.part;
   if (at.chain === 'events' || at.chain === 'audio') {
-    const centre = y + GRAPH_NODE_HIGH / 2;
     const band = g.bands.find((b) => centre >= b.y && centre < b.y + b.high);
     // (a part's chain of that kind takes it where the part has somewhere for it: a node of that chain, or a wire that offers one)
     if (band && band.part !== at.part && g.wires.some((w) => w.at?.chain === at.chain && w.at.part === band.part)) part = band.part;
   }
-  const others = g.nodes.filter((m) => m.id !== id && m.at?.chain === at.chain && m.at.part === part);
+  const others = stages.filter((m) => m.id !== id && m.at?.chain === at.chain && m.at.part === part);
   // (its place counted among the others, as the chain will be once it is taken out of it)
-  const index = others.filter((m) => m.x < x).length;
+  const index = others.filter((m) => m.y + half(m) < centre).length;
   const to: ChainPlace = { chain: at.chain, ...(part !== undefined ? { part } : {}), index };
   return part === at.part && index === at.index ? undefined : to;
 }
 
-/** A node's height as laid out: its head and a row each, or a plain card's (a face opened in it is drawn above the wires). */
-export const nodeHigh = (n: GraphNode): number => (n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH);
+/** A node's height as laid out: its head and a row each, a chain's steps, or a plain card's (a face opened in it is drawn above the wires). */
+export const nodeHigh = (n: GraphNode): number => (n.steps ? chainHigh(n.steps.length) + (n.rows?.length ?? 0) * GRAPH_ROW : n.rows ? rowsHigh(n.rows.length) : GRAPH_NODE_HIGH);
+/** A node laid at another height, its steps with it. */
+const movedTo = (n: GraphNode, y: number): GraphNode => ({ ...n, y, ...(n.steps ? { steps: n.steps.map((s) => ({ ...s, y: s.y + y - n.y })) } : {}) });
 /** A node's width as drawn: the mix's wider for its faders and meters, a node with rows a little wider than a card. */
-export const nodeWide = (n: GraphNode): number => (n.kind === 'mix' || n.kind === 'bus' ? 220 : n.rows ? 200 : GRAPH_NODE_WIDE);
+export const nodeWide = (n: GraphNode): number => (n.kind === 'mix' || n.kind === 'bus' ? 220 : n.rows || n.steps ? 200 : GRAPH_NODE_WIDE);
 
 /**
  * What the graph kit's router takes (decision 189, `routeWires` in src/ui/graph/route.ts): each node as a box, and each
- * wire from its row's handle on the right, or the node's middle, to its row's or middle on the left.
+ * wire from its row's handle on the right, or the node's middle, to its row's or middle on the left; into a chain at its
+ * first step, out of it at its last.
  */
 export function stageEnds(g: StageGraph): {
   readonly boxes: readonly { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
   readonly ends: readonly { readonly id: string; readonly from: string; readonly to: string; readonly sx: number; readonly sy: number; readonly tx: number; readonly ty: number }[];
 } {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const at = (n: GraphNode, row: number | undefined) => n.y + (row !== undefined ? GRAPH_HEAD + row * GRAPH_ROW + GRAPH_ROW / 2 : nodeHigh(n) / 2);
+  const at = (n: GraphNode, row: number | undefined, end: 'in' | 'out') => {
+    if (row !== undefined) return n.y + (n.steps ? chainHigh(n.steps.length) : GRAPH_HEAD) + row * GRAPH_ROW + GRAPH_ROW / 2;
+    if (n.steps) return n.y + GRAPH_CHAIN_HEAD + (end === 'in' ? 0 : n.steps.length - 1) * GRAPH_STEP + GRAPH_STEP / 2;
+    return n.y + nodeHigh(n) / 2;
+  };
   return {
     boxes: g.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: nodeWide(n), h: nodeHigh(n) })),
     ends: g.wires.flatMap((w) => {
       const a = byId.get(w.from);
       const b = byId.get(w.to);
-      return a && b ? [{ id: w.id, from: w.from, to: w.to, sx: a.x + nodeWide(a), sy: at(a, w.fromRow), tx: b.x, ty: at(b, w.toRow) }] : [];
+      return a && b ? [{ id: w.id, from: w.from, to: w.to, sx: a.x + nodeWide(a), sy: at(a, w.fromRow, 'out'), tx: b.x, ty: at(b, w.toRow, 'in') }] : [];
     }),
   };
 }

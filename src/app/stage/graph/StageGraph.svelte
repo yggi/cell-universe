@@ -5,7 +5,7 @@
   // pointed at (its node, its row, its wire) is followed, its whole path lit and the rest faded.
   import { SvelteFlow, Controls, type Edge, type Node } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
-  import { dropPlace, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
+  import { dropPlace, graphStages, pathOf, stageEnds, type ChainPlace, type GraphNode as Node_, type StageGraph } from '../../../core';
   import { setContext, type Snippet } from 'svelte';
   import { GRAPH_LIVE, type GraphLive } from './live';
   import GraphNode from './GraphNode.svelte';
@@ -97,6 +97,14 @@
   const nodeTypes = { stage: GraphNode };
   const edgeTypes = { wire: GraphWire };
   let nodes = $state.raw<Node[]>([]);
+  /** A processor or a voice moved to where it was let go, or laid again where the graph says. */
+  function drop(id: string, y: number) {
+    const n = graphStages(graph).find((x) => x.id === id);
+    const to = dropPlace(graph, id, y);
+    if (n && to) onmove?.(n, to);
+    laid++;
+  }
+  const mayRemove = (n: Node_) => !!onremove && !n.subject && (!!n.at || n.voice !== undefined) && canRemove(n);
   $effect(() => {
     void laid;
     nodes = graph.nodes.map((n) => ({
@@ -111,16 +119,28 @@
         onfollow: follow,
         faded: !!path && !path.nodes.has(n.id),
         sends: graph.wires.some((w) => w.from === n.id && w.fromRow === undefined),
-        removable: !!onremove && !n.subject && (!!n.at || n.voice !== undefined) && canRemove(n),
+        removable: !n.steps && mayRemove(n),
         onremove: () => onremove?.(n),
-        openable: !!canOpen?.(n),
-        open: !!isOpen?.(n),
+        openable: !n.steps && !!canOpen?.(n),
+        open: !n.steps && !!isOpen?.(n),
         onopen: () => onopen?.(n),
         glance,
         seam: seamOf?.(n),
+        chain: n.steps?.map((s, k) => ({
+          step: s,
+          href: s.page ? hrefOf(s.page) : undefined,
+          removable: mayRemove(s),
+          onremove: () => onremove?.(s),
+          openable: !!canOpen?.(s),
+          open: !!isOpen?.(s),
+          onopen: () => onopen?.(s),
+          movable: !!onmove && !!canMove?.(s),
+          ondrop: (y: number) => drop(s.id, y),
+          onadd: k && s.at && offers?.(s.at).length ? () => add(s.at, s.part) : undefined,
+        })),
       },
       zIndex: 1,
-      draggable: !!onmove && !!canMove?.(n),
+      draggable: !n.steps && !!onmove && !!canMove?.(n),
       selectable: false,
     }));
   });
@@ -150,7 +170,7 @@
         faded: !!path && !path.wires.has(w.id),
         onfollow: follow,
         offers: w.at && offers ? offers(w.at) : [],
-        onadd: () => add(w),
+        onadd: () => add(w.at, w.part),
         points: routes.get(w.id),
       },
       selectable: false,
@@ -160,20 +180,20 @@
   let adding = $state(false);
   let addAt = $state.raw<ChainPlace>();
   let addPick = $state.raw<ListPick>();
-  function add(w: StageGraph['wires'][number]) {
-    if (!w.at || !offers) return;
-    const kind = w.at.chain === 'audio' || w.at.chain === 'main' ? 'audio' : 'events';
-    addAt = w.at;
+  function add(at: ChainPlace | undefined, part: string | undefined) {
+    if (!at || !offers) return;
+    const kind = at.chain === 'audio' || at.chain === 'main' ? 'audio' : 'events';
+    addAt = at;
     addPick = listPick(
       'wire',
-      w.part ? 'This part, here' : 'The main chain, here',
-      offers(w.at).map((o) => ({ value: o.value, title: o.title, kind })),
+      part ? 'This part, here' : 'The main chain, here',
+      offers(at).map((o) => ({ value: o.value, title: o.title, kind })),
     );
     adding = true;
   }
   let box = $state(0);
   const zoom = $derived(box ? Math.max(least, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
-  const opened = $derived(face && isOpen ? graph.nodes.find((n) => isOpen(n)) : undefined);
+  const opened = $derived(face && isOpen ? graphStages(graph).find((n) => isOpen(n)) : undefined);
   // (and room under it for its controls)
   const high = $derived(Math.max(LOWEST, Math.min(TALLEST, graph.height * zoom + 2 * PAD + 36)));
 </script>
@@ -189,17 +209,15 @@
     nodesConnectable={false}
     onnodedragstop={({ nodes: moved }) => {
       const m = moved[0];
-      const n = m && graph.nodes.find((x) => x.id === m.id);
-      const to = m && dropPlace(graph, m.id, m.position.x, m.position.y);
-      if (n && to) onmove?.(n, to);
       // (laid again where the graph puts it: at once where it lands nowhere, else as the play changes)
-      laid++;
+      if (m) drop(m.id, m.position.y);
     }}
     elementsSelectable={false}
     onnodeclick={({ node, event }) => {
       // (a link, a row and a button on it do their own)
       const n = graph.nodes.find((x) => x.id === node.id);
-      if (n && canOpen?.(n) && !(event.target as Element).closest('a, button')) onopen?.(n);
+      // (a chain's steps open their own)
+      if (n && !n.steps && canOpen?.(n) && !(event.target as Element).closest('a, button')) onopen?.(n);
     }}
     deleteKey={null}
     zoomOnScroll={false}
