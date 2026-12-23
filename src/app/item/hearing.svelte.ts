@@ -2,7 +2,8 @@
 // (decision 201: its kept play on its own voices, its text of cells where it has one, whatever is open on its page), as
 // the app's one playback (decisions 067 and 072): one at a time, the transport saying it, the same button stopping it,
 // heard through the output the person chose.
-import { isItem, scorePartsOf, type ItemPage, type LibraryPage } from '../../core';
+import { isItem, scorePartsOf, type ItemPage, type LibraryPage, type Performance, type SetupChange } from '../../core';
+import { overlaid } from '../../core/changes';
 import { cellsBlockOf } from '../../core/cells/block';
 import { cellsPlayerOf } from '../../core/cells/player';
 import { play as playWav } from '../audio';
@@ -38,8 +39,25 @@ export const hearing = {
 /** What a page plays as saved under: its stage's Play as saved plays there too. */
 export const savedKeyOf = (page: LibraryPage): string => `${page.name}#saved`;
 
+/** What a page plays as under a layer (decision 201): `${page}#layer`. */
+export const layerKeyOf = (name: string): string => `${name}#layer`;
+
+/** A score under a layer's changes, or stopped when that is what plays: its saved play with the layer's values over it. */
+export async function toggleLayered(page: ItemPage, changes: readonly SetupChange[], layer: string): Promise<void> {
+  if (playback.playing(layerKeyOf(page.name))) return playback.stop();
+  try {
+    await playSaved(page, (p) => overlaid(p, changes, page.name, 'its stage'), { key: layerKeyOf(page.name), title: `${page.title}, under ${layer}`, page: page.name });
+  } catch (e) {
+    notify(`${page.title} can't be heard: ${e instanceof Error ? e.message : String(e)}`, 'warn');
+  }
+}
+
 /** A score as saved: its play kept, on its own voices, its text of cells or its MIDI's cells player (decisions 187, 201). */
-async function playSaved(page: ItemPage): Promise<void> {
+async function playSaved(
+  page: ItemPage,
+  over: (p: Performance) => Performance = (p) => p,
+  said: { key: string; title: string; page: string } = { key: savedKeyOf(page), title: `${page.title}, as saved`, page: page.name },
+): Promise<void> {
   // (read as it plays: the performer's module loads after the app's state, as a page's stage does)
   const { perform, pageDefault } = await import('../perform.svelte');
   const { cells } = await import('../cells.svelte');
@@ -47,6 +65,5 @@ async function playSaved(page: ItemPage): Promise<void> {
   let text: string | undefined;
   if (page.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
   const player = text === undefined && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
-  const said = { key: savedKeyOf(page), title: `${page.title}, as saved`, page: page.name };
-  await perform(file, pageDefault(page.name, scorePartsOf(file)), said, false, text ?? (player && !('why' in player) ? player : undefined));
+  await perform(file, over(pageDefault(page.name, scorePartsOf(file))), said, false, text ?? (player && !('why' in player) ? player : undefined));
 }

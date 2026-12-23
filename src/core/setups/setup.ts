@@ -378,7 +378,10 @@ export function partsOfPatch(
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'base' | 'absent' | 'ranges'>,
+  setup: Pick<
+    SetupPage,
+    'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'base' | 'absent' | 'ranges' | 'changes' | 'stage'
+  >,
   kindOf?: (page: string) => string | undefined,
 ): { [key: string]: YamlValue } {
   const played = setup.patch?.length ? partsOfPatch(setup.patch, setup.parts, kindOf) : { parts: [], stranded: [] };
@@ -446,5 +449,18 @@ export function setupFrontmatter(
           })),
         }
       : {}),
+    // (its changes to other pages and the plays it arms, decision 201)
+    ...(setup.changes?.length
+      ? {
+          changes: setup.changes.map((c) => ({
+            page: linkTo(c.page),
+            of: c.of,
+            path: c.path,
+            ...(c.value !== undefined ? { value: c.value as YamlValue } : {}),
+            ...(c.was !== undefined ? { was: c.was as YamlValue } : {}),
+          })),
+        }
+      : {}),
+    ...(setup.stage?.length ? { stage: setup.stage.map(linkTo) } : {}),
   };
 }

@@ -169,6 +169,7 @@
   import { controlName, latest, voicesTurned } from '../../core/perform/learn';
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
+  import { overlaid, pathOfText, valueAt as valueAtPath, valueWords, apply as applyChanges, diff as diffOf } from '../../core/changes';
   import { hardwareRouteOf, isDeviceStage } from '../hardware-stage';
   import { channelsSet } from '../drivers/channels';
   import { session } from '../session.svelte';
@@ -186,6 +187,7 @@
   import { audioInput } from '../audio-input.svelte';
   import { audioMeters } from '../audio-parts.svelte';
   import { drafts } from '../drafts.svelte';
+  import { stagesNow } from '../stage-now.svelte';
   import { measurable } from '../suggest.svelte';
   import { lengthOf } from '../kinds';
   import { everyPage, pageNamed } from '../remotes.svelte';
@@ -193,11 +195,11 @@
   import { STAGE_MOST, engineOfStage } from '../../core/format/play';
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
-  import { backOf, pageVerdict } from '../../core/perform/stage-model';
+  import { backOf, needsOf, pageVerdict } from '../../core/perform/stage-model';
   import { busyOf, seamOf } from './graph/seams.svelte';
   import { traffic } from '../traffic.svelte';
   import { audioColumn, stageColumns, liveColumn } from '../../core/perform/groups';
-  import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice } from '../../core/perform/stage-graph';
+  import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice, type StageGraphIn } from '../../core/perform/stage-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
   import StageGraph from './graph/StageGraph.svelte';
@@ -290,7 +292,15 @@
 
   const parts = $derived(scorePartsOf(file));
   const targets = $derived(declared());
-  const start = (): Performance => seed ?? (preset ? performanceOf(preset.meta) : page ? lastPerformance(page.name, scorePartsOf(file)) : lastPerformance(key, scorePartsOf(file)));
+  // (what the loaded setup's layer says of this page's stage read over it, decision 201: the page itself stays as saved)
+  const layerOf = (name: string | undefined, p: Performance): Performance => (name && !seed ? overlaid(p, setups.layered(), name, 'its stage') : p);
+  const start = (): Performance => {
+    if (seed) return seed;
+    if (preset) return layerOf(subject ?? page?.name ?? preset.name, performanceOf(preset.meta));
+    const name = page?.name ?? key;
+    const last = lastPerformance(name, scorePartsOf(file));
+    return samePerformance(last, pageDefault(name, scorePartsOf(file))) ? layerOf(subject ?? page?.name, last) : last;
+  };
   let perf = $state<Performance>(start());
   $effect(() => void (performance = perf));
   let problem = $state('');
@@ -340,7 +350,32 @@
   const kept = $derived(page ? performancesOf(page.name) : []);
   // what the page starts it as, nothing changed here (decision 185 step 8): changed, it offers Save and Revert, and is
   // marked on the stage and on the page's row in the tree
-  const defaults = $derived(seed ?? (preset ? performanceOf(preset.meta) : pageDefault(page?.name ?? key, scorePartsOf(file))));
+  /** What the page itself keeps, under no layer. */
+  const ownDefaults = $derived(seed ?? (preset ? performanceOf(preset.meta) : pageDefault(page?.name ?? key, scorePartsOf(file))));
+  const defaults = $derived(layerOf(subject ?? page?.name ?? preset?.name, ownDefaults));
+  // (a layer loaded or let go of while nothing is changed here: the stage follows it)
+  let defaultsWere: Performance | undefined;
+  $effect.pre(() => {
+    const d = defaults;
+    untrack(() => {
+      if (defaultsWere && !samePerformance(d, defaultsWere) && samePerformance(perf, defaultsWere)) perf = settledSplits(d);
+      defaultsWere = d;
+    });
+  });
+  /** The loaded layer's changes to this stage. */
+  const layerHere = $derived.by(() => {
+    const name = subject ?? page?.name ?? preset?.name;
+    return name && !seed ? setups.layered().filter((c) => c.page === name && c.of === 'its stage') : [];
+  });
+  /** The loaded layer's changes to this stage the page says otherwise of since they were kept (decision 201): the layer's heard, the page's offered. */
+  const layerConflicts = $derived.by(() => {
+    const name = subject ?? page?.name ?? preset?.name;
+    if (!name || seed) return [];
+    return setups
+      .layered()
+      .filter((c) => c.page === name && c.of === 'its stage' && c.was !== undefined)
+      .filter((c) => JSON.stringify(valueAtPath(ownDefaults, pathOfText(c.path))) !== JSON.stringify(c.was));
+  });
   const changedHere = $derived(changed || !samePerformance(perf, defaults));
   /** Each place that changed from what the page starts it as, marked where it stands (the owner's ask, 2026-12-22). */
   const changes = $derived(changedHere ? stageChanges(perf, defaults) : new Set<string>());
@@ -375,6 +410,7 @@
     const was = $state.snapshot(defaults) as Performance;
     const names = { part: (id: string) => parts.find((x) => x.id === id)?.label ?? id, page: (n: string) => titleOf(n) };
     const on = preset;
+    const own = $state.snapshot(ownDefaults) as Performance;
     drafts.say(at, {
       page: marked,
       title: titleOf(marked),
@@ -385,7 +421,12 @@
       waits: (c) => waiting && (waitingFor.has(kindAt(c.path[0])) || again(kindAt(c.path[0]))),
       set: (x) => set(x as Performance),
       ...(waiting ? { restart: () => playAgain() } : {}),
-      ...(on ? { write: (x: unknown) => void updatePerformance(on, on.source && 'page' in on.source ? on.source.page : key, x as Performance) } : {}),
+      // (kept on the page over what the page keeps, a layer's changes left in the layer)
+      ...(on
+        ? {
+            write: (x: unknown) => void updatePerformance(on, on.source && 'page' in on.source ? on.source.page : key, applyChanges(own, diffOf('', was, x)) as Performance),
+          }
+        : {}),
     });
   });
   // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its draft,
@@ -1781,8 +1822,9 @@
       name === CROSSOVER_STAGE ? { ...stageOf(name), title: audioTitle(where, i, name), sub: soundGroupWords(soundGroupOf(values[i])) } : stageOf(name),
     );
   };
-  const graph = $derived.by(() => {
-    if (!graphed) return undefined;
+  /** What the graph draws, drawn or not: the current setup's stage takes it while it plays (decision 201). */
+  const graphIn = $derived.by((): StageGraphIn | undefined => {
+    if (!graphed && !playing && !busy) return undefined;
     const scored = parts.map((p): GraphPart => ({
       id: p.id,
       label: p.label,
@@ -1832,7 +1874,7 @@
       audio: soundAt(`audio:${a.name}`),
       strip: { level: audioStrip(a.name)?.level ?? 1, mute: !!audioStrip(a.name)?.mute, solo: !!audioStrip(a.name)?.solo },
     }));
-    return stageGraphOf({
+    return {
       score: { title, sub: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ...(page ? { page: page.name, subject: !subject && !own } : {}) },
       every: [...(perf.transpose || transposeShown ? [{ name: TRANSPOSE_STAGE, title: 'Transpose', sub: intervalName(perf.transpose ?? 0) }] : []), ...stagedAt('events:play')],
       // (in the columns' order, a group's parts together)
@@ -1869,7 +1911,19 @@
       })),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
       ...(rendered && ownOutput ? { outputPage: ownOutput } : {}),
-    });
+    };
+  });
+  const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn) : undefined);
+  // (what it needs of a setup, read as it stands, for a layer that arms it: decision 201)
+  $effect(() => {
+    const name = subject ?? page?.name;
+    if (!name || seed || mini) return;
+    stagesNow.sayNeeds(name, needsOf(parts.map((p) => ({ voices: voicesOf(p).map(({ v }) => voiceOf(v.to)), audio: soundAt(`part:${p.id}`) }))));
+  });
+  // (playing, its tree on the current setup's stage, till another plays or it stops: decision 201)
+  $effect(() => {
+    // (said as it starts too: the page may be left before its first note, and it plays on)
+    if ((playing || busy) && graphIn && hasTransport) stagesNow.say({ key, title, ...(page ? { page: page.name } : {}), input: $state.snapshot(graphIn) as StageGraphIn });
   });
   // the wires into a device lit while the app sees MIDI pass to it (decision 189, setups and stages step 4): traffic
   // watched while the graph is drawn
@@ -2370,6 +2424,19 @@
 
   <!-- one element for its changes (the owner's ask of 2026-12-23): how it plays, what changed (in its details), Keep,
        Revert, and Restart where a change waits for it; a stage with no transport keeps each change at once -->
+  {#if hasTransport && !mini && layerHere.length}
+    <p class="layered small" data-layered>
+      <span>
+        Under {setups.loadedPage()?.title ?? 'the loaded setup'}: {layerHere.length} change{layerHere.length === 1 ? '' : 's'} heard over the page, the page left as saved.
+      </span>
+      {#each layerConflicts as c (c.path)}
+        <span class="conflict" role="note">
+          {c.path} was {valueWords(c.was)} when kept; the page says {valueWords(valueAtPath(ownDefaults, pathOfText(c.path)))} now, the layer’s {valueWords(c.value)} heard.
+          <button type="button" class="ghost small" onclick={() => void setups.takePage(c)}>Take the page’s</button>
+        </span>
+      {/each}
+    </p>
+  {/if}
   {#if hasTransport && !mini && (changedHere || waiting || (text && fromItsText.by[key] !== undefined) || againAt.length)}
     <ChangesBar
       label={changedHere ? 'Changed here' : 'How it plays'}
@@ -4360,5 +4427,15 @@
   }
   .audio-card:has(.stage-face) {
     border-color: var(--stage-audio, #ffb547);
+  }
+  .layered {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0.4rem 0;
+    color: var(--muted);
+  }
+  .layered .conflict {
+    color: var(--warn, var(--text));
   }
 </style>

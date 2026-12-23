@@ -3,7 +3,8 @@
   // mix heard as it stands, kept on the page as the bundle's `mix` with an Undo, and bounced into a stereo recording of
   // its own, 32-bit float. Each track sounds through its own recipe, so a track is trimmed or shaped on its own page.
   import { untrack } from 'svelte';
-  import { apply, diff } from '../core/changes';
+  import { apply, diff, overlaid } from '../core/changes';
+  import { setups } from './setups.svelte';
   import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Slider } from '@yggi/cell-ui/ui';
@@ -18,7 +19,9 @@
   let { page }: { page: BundlePage } = $props();
   const get = (name: string | null) => (name ? session.library?.pages.get(name) : undefined);
 
-  const kept = $derived(mixOf(page));
+  // (what the loaded setup's layer says of its mix read over it, decision 201; the page keeps its own)
+  const own = $derived(mixOf(page));
+  const kept = $derived(overlaid(own, setups.layered(), page.name, 'its mix'));
   let mix = $state<Mix>({ tracks: [] });
   let title = $state('');
   // the draft follows the page's mix as it changes (kept, undone); the title only another page
@@ -53,7 +56,7 @@
       now,
       label: (c) => `Its mix: ${c.path.join(' ')}`,
       set: (x) => (mix = structuredClone(x) as Mix),
-      write: (x) => void setMix(p, x as Mix),
+      write: (x) => void setMix(p, apply(own, diff('', kept, x)) as Mix),
     });
   });
   // (closed with its draft open: listed as it was till it opens again)

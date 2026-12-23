@@ -23,6 +23,8 @@ export const SETUP_FOLD = {
   controls: 'by-key',
   absent: 'by-key',
   ranges: 'by-key',
+  changes: 'by-key',
+  stage: 'by-key',
 } as const satisfies Readonly<Record<string, FoldRule>>;
 
 export type FoldedKey = keyof typeof SETUP_FOLD;
@@ -40,6 +42,8 @@ export const SETUP_KEYS: { readonly [K in Exclude<FoldedKey, 'clock'>]: (x: NonN
   controls: (c) => `${c.from}:${c.channel}:${c.cc}`,
   absent: (a) => absenceKey(a),
   ranges: (r) => `${r.device}:${r.between ? 'between' : r.parameter}`,
+  changes: (c) => `${c.page}#${c.of}#${c.path}`,
+  stage: (s) => s,
 };
 
 /** An absence's key: its device's name, or its route's ends and signal. */

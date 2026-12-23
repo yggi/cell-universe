@@ -11,7 +11,7 @@ import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/13';
+export const FORMAT = 'cell-universe/14';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -20,7 +20,7 @@ export const FORMAT = 'cell-universe/13';
  * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with stages set where used (decision 186),
  * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a stage's place on
  * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's stages (`split`, `parts` and `join`,
- * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197); `migrateLibrary` writes any as version 13.
+ * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201); `migrateLibrary` writes any as version 14.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -35,6 +35,7 @@ export const FORMATS = [
   'cell-universe/10',
   'cell-universe/11',
   'cell-universe/12',
+  'cell-universe/13',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -418,6 +419,23 @@ export interface SetupPage extends Common {
   readonly absent?: readonly SetupAbsence[];
   /** The ranges its devices' values are kept in while the app runs on it (decision 168, #234). */
   readonly ranges?: readonly SetupRange[];
+  /** Its changes to other pages (version 14, decision 201): read over them while it is loaded, the pages left as saved. */
+  readonly changes?: readonly SetupChange[];
+  /** The plays it arms when loaded (version 14, decision 201), by their pages. */
+  readonly stage?: readonly string[];
+}
+
+/**
+ * A setup's change to another page (decision 201): at a path in what of the page it changes (`its stage`: its play;
+ * `its mix`), the value it has while the setup is loaded (none: taken away), and what it was under it when kept.
+ */
+export interface SetupChange {
+  readonly page: string;
+  readonly of: string;
+  /** Keys and indices joined by `.`: `voicings.0.knobs.cutoff`. */
+  readonly path: string;
+  readonly value?: unknown;
+  readonly was?: unknown;
 }
 
 /** A negative requirement of a setup (decision 168): a device that must not be plugged in, or a route that must not be heard. */
@@ -825,6 +843,9 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     const base = typeof fm.base === 'string' ? linkedPage(fm.base) : undefined;
     const absent = setupAbsentOf(fm.absent, linkedPage);
     const ranges = setupRangesOf(fm.ranges, linkedPage);
+    // its changes to other pages and the plays it arms (decision 201): passed by where they can't be read
+    const changes = setupChangesOf(fm.changes, linkedPage);
+    const stage = Array.isArray(fm.stage) ? links('stage') : [];
     result = {
       ...common(),
       kind,
@@ -841,6 +862,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(base !== undefined ? { base } : {}),
       ...(absent.length ? { absent } : {}),
       ...(ranges.length ? { ranges } : {}),
+      ...(changes.length ? { changes } : {}),
+      ...(stage.length ? { stage } : {}),
     };
   } else if (kind === 'chain' || kind === 'play') {
     // version 7 reads them too: the app writes version 8's pages before a library is upgraded (decision 184)
@@ -1149,6 +1172,8 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
     if (page.base) out.push({ key: 'base', page: page.base });
     for (const a of page.absent ?? []) if ('device' in a && !ends.has(a.device)) out.push({ key: 'absent', page: a.device });
     for (const p of new Set((page.ranges ?? []).flatMap((r) => r.between ?? []))) out.push({ key: 'ranges', page: p });
+    for (const p of new Set((page.changes ?? []).map((c) => c.page))) out.push({ key: 'changes', page: p });
+    for (const p of page.stage ?? []) out.push({ key: 'stage', page: p });
   }
   // a check's capture kept with its owner (decision 111): its setup's or its device's
   if (page.kind === 'data')
@@ -1284,7 +1309,7 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      // (the pages of versions 11 to 13 are version 10's: only its library page says so)
+      // (the pages of versions 11 to 14 are version 10's: only its library page says so)
       const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
       const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
@@ -1507,6 +1532,20 @@ export function setupAbsentOf(v: unknown, linked: (text: string) => string | und
     if (from === undefined || to === undefined || !(SIGNALS as readonly unknown[]).includes(r?.signal)) continue;
     const route = { from, to, signal: r!.signal as Signal };
     if (!out.some((x) => 'route' in x && x.route.from === from && x.route.to === to && x.route.signal === route.signal)) out.push({ route });
+  }
+  return out;
+}
+
+/** A setup's `changes` as written (decision 201): each a page, what of it, a path and its value; one that can't be read passed by. */
+export function setupChangesOf(v: unknown, linked: (text: string) => string | undefined): SetupChange[] {
+  const out: SetupChange[] = [];
+  for (const a of Array.isArray(v) ? v : []) {
+    if (typeof a !== 'object' || a === null || Array.isArray(a)) continue;
+    const o = a as Record<string, unknown>;
+    const page = typeof o.page === 'string' ? linked(o.page) : undefined;
+    if (page === undefined || typeof o.of !== 'string' || !o.of || typeof o.path !== 'string') continue;
+    if (out.some((x) => x.page === page && x.of === o.of && x.path === o.path)) continue;
+    out.push({ page, of: o.of, path: o.path, ...('value' in o ? { value: o.value } : {}), ...('was' in o ? { was: o.was } : {}) });
   }
   return out;
 }
