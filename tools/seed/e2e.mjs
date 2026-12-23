@@ -933,6 +933,8 @@ try {
           .click();
         const waits = await bar.locator('li.waits').count();
         if (!waits) fail.push('the changes bar lists no change waiting for Restart');
+        // (its draft, decision 201: the tree's row marked by what the stage says it changed)
+        if (!(await page.locator('[data-unsaved*="melody"]').count())) fail.push('the melody changed on its stage is not marked in the tree');
         await bar.getByRole('button', { name: /Restart/ }).click();
       } else await perform.getByRole('button', { name: 'Play', exact: true }).click();
       await page.waitForFunction((n) => window.__live > n, before, { timeout: 30000 }).catch(() => fail.push(`the melody${clicked ? ' with a click' : ''} not played live`));
@@ -1884,6 +1886,17 @@ try {
     for (let t = Date.now(); Date.now() - t < 10000 && !(numbered = await slots()).length;) await page.waitForTimeout(200);
     if (!numbered[0]?.startsWith('1 Arpeggiator on Channel 1: ')) fail.push(`the front panel's slots: ${numbered.join(' | ')}`);
     await shot(page, '14-front-panel');
+    // its light (cell-ui's PanelModule `lit`): lit while Channel 1's notes pass through it, dark once stopped
+    await perform.getByRole('button', { name: 'Play', exact: true }).first().click();
+    await module
+      .locator('[data-lit]')
+      .waitFor({ timeout: 10000 })
+      .catch(() => fail.push('the Arpeggiator on the front panel never lights as the band plays'));
+    await perform.getByRole('button', { name: 'Stop', exact: true }).first().click();
+    await module
+      .locator('[data-lit]')
+      .waitFor({ state: 'detached', timeout: 5000 })
+      .catch(() => fail.push('the front panel’s light stays lit once stopped'));
     // kept as a play, the toggle written on its stage (`panel: true`, format 11) and read back as the play opens
     await perform.getByLabel('The performance’s title').or(perform.getByLabel("The performance's title")).fill('Band on the panel');
     await perform.getByRole('button', { name: 'Keep this performance' }).click();
@@ -1989,6 +2002,62 @@ try {
     await bassline.waitFor({ timeout: 5000 }).catch(() => fail.push('Ctrl K finds no bassline'));
     await bassline.click();
     await page.waitForURL(/#\/scores\/scores\/seed\/bassline-octaves/, { timeout: 5000 }).catch(() => fail.push('Ctrl K does not go to the bassline'));
+  }
+
+  step('open changes (decision 201): every page’s in one list from the bar, one reverted alone, a page closed listed as it was after a reload');
+  {
+    const at = 'scores/seed/chords-am-f-c-g';
+    await page.goto(`http://localhost:${port}/#/scores/${at}`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const tempo = perform
+      .getByRole('slider', { name: 'Tempo' })
+      .or(perform.locator('label.slide', { hasText: 'Tempo' }).getByRole('slider'))
+      .first();
+    await tempo.fill('1.2');
+    await perform
+      .getByRole('slider', { name: 'Swing' })
+      .or(perform.locator('label.slide', { hasText: 'Swing' }).getByRole('slider'))
+      .first()
+      .fill('0.6');
+    const chip = page.locator('header.bar button.open-changes');
+    await chip.waitFor({ timeout: 5000 }).catch(() => fail.push('no open changes in the bar after a tempo moved'));
+    await chip.click();
+    const pane = page.getByRole('complementary', { name: 'Open changes pane' });
+    const group = pane.locator(`[data-group="${at}#its stage"]`);
+    await group.waitFor({ timeout: 5000 }).catch(() => fail.push('the open changes list no group for the chords’ stage'));
+    const said = await group.locator('li').allInnerTexts();
+    if (!said.some((t) => /Its tempo/.test(t)) || !said.some((t) => /Its swing/.test(t))) fail.push(`the chords’ open changes: ${said.join(' | ')}`);
+    await pane.getByRole('button', { name: 'Pick none' }).click();
+    await group.getByRole('checkbox', { name: 'Its tempo' }).check();
+    await pane.getByRole('button', { name: /^Revert/ }).click();
+    await page.waitForTimeout(300);
+    if ((await tempo.inputValue()) !== '1') fail.push(`the tempo reverted alone reads ${await tempo.inputValue()}`);
+    const left = await group.locator('li').allInnerTexts();
+    if (left.some((t) => /Its tempo/.test(t)) || !left.some((t) => /Its swing/.test(t))) fail.push(`after the tempo reverted alone: ${left.join(' | ')}`);
+    await shot(page, '15-open-changes');
+    await pane.getByRole('button', { name: 'Close the open changes' }).click();
+    // (another page, the app opened anew: the swing still open, listed from this browser till its page opens)
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-octaves`);
+    await page.reload();
+    await chip.click();
+    const closed = pane.locator(`[data-group="${at}#its stage"]`);
+    await closed.waitFor({ timeout: 10000 }).catch(() => fail.push('the chords’ open swing is not listed after a reload'));
+    if (!(await closed.getByRole('button', { name: 'Open it' }).count())) fail.push('a closed page’s changes are not offered to be opened');
+    await closed.getByRole('button', { name: 'Open it' }).click();
+    await page.waitForURL(new RegExp(at), { timeout: 5000 }).catch(() => fail.push('Open it goes nowhere'));
+    await page.keyboard.press('Escape');
+    // (the tree's ▶ plays it as saved, step 3: on its own voices, its swing left open on its page left out)
+    const row = page.locator('.pane.tree').getByRole('button', { name: 'Play Chords', exact: true }).first();
+    if (!/Play as saved: what is open/.test((await row.getAttribute('title').catch(() => '')) ?? ''))
+      fail.push(`the tree's ▶ says: ${await row.getAttribute('title').catch(() => '')}`);
+    await row.click();
+    await page
+      .locator('header.bar')
+      .getByText(/Chords, as saved/)
+      .first()
+      .waitFor({ timeout: 30000 })
+      .catch(() => fail.push('the tree’s ▶ does not play the chords as saved'));
+    await page.locator('.pane.tree').getByRole('button', { name: 'Stop Chords', exact: true }).first().click();
   }
 } finally {
   await browser.close();

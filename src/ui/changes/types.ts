@@ -15,3 +15,17 @@ export interface OpenChange {
 export type KeepWay =
   | { readonly kind: 'here'; readonly label: string; readonly onkeep: () => void; readonly disabled?: boolean }
   | { readonly kind: 'as'; readonly label: string; readonly placeholder: string; readonly field?: string; readonly onkeep: (name: string) => void; readonly disabled?: boolean };
+
+/** A page's open changes as the list of every page's shows them (decision 201). */
+export interface ChangesGroup {
+  /** Stable: the page and what of it (`melody#its stage`). */
+  readonly key: string;
+  readonly title: string;
+  /** What of it changed: "its stage", "its notes". */
+  readonly kind: string;
+  /** Its page is open now: its changes can be kept or reverted here; else only gone to. */
+  readonly open: boolean;
+  /** Its page keeps its changes in place; else only as a page of its own, on its page. */
+  readonly keeps: boolean;
+  readonly changes: readonly OpenChange[];
+}

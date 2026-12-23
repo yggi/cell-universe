@@ -21,6 +21,7 @@ import {
   chooseProgram,
   PROTOCELL_DRIVER,
   PROTOCELL_MANIFEST,
+  PROTOCELL_MANIFEST_TEXT,
   protocellModel,
   readPieceBack,
   sendPiece,
@@ -113,7 +114,9 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
   });
 
   it('has a model that answers as the receiver does', () => {
-    const model = protocellModel(PROTOCELL_DRIVER);
+    // (the library's own test has a receiver of its own: eight programs before its slots, profile 3)
+    const text = PROTOCELL_MANIFEST_TEXT.replace(`"first":${takes.first}`, '"first":8').replace(`"profile":${takes.profile}`, '"profile":3');
+    const model = protocellModel(PROTOCELL_DRIVER, { manifest: text });
     for (let i = 0; i < transcript.length; i += 2) {
       const asked = Uint8Array.from(transcript[i]!.bytes.split(' '), (h) => parseInt(h, 16));
       if (asked[4] === 0x7c) continue; // (what plays is the player's, and in the transcript set by hand)
@@ -124,11 +127,11 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
   it('sends, chooses and names the knobs the instrument brought; turned, they stand where they were turned to', async () => {
     const model = protocellModel(PROTOCELL_DRIVER, { building: 2 });
     const link = modelLink(model);
-    expect(await sendPiece(link, 8, piece('ensemble_keys', 'Keys'))).toBeNull();
-    for (const m of chooseProgram(takes.bank, 8)) link.send(Uint8Array.from(m));
-    expect(await pieceReady(link, 8)).toEqual({
+    expect(await sendPiece(link, takes.first, piece('ensemble_keys', 'Keys'))).toBeNull();
+    for (const m of chooseProgram(takes.bank, takes.first)) link.send(Uint8Array.from(m));
+    expect(await pieceReady(link, takes.first)).toEqual({
       state: 'ready',
-      program: 8,
+      program: takes.first,
       kit: false,
       name: 'Keys',
       why: '',
@@ -154,12 +157,12 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
   it('sends a lost part again from where the device stands, and gives up on a silent one', async () => {
     const kit = piece('ensemble_kit');
     const link = unit({ dropPiece: 3 });
-    expect(await sendPiece(link, 8, kit, undefined, { part: 5, end: 5 })).toBeNull();
+    expect(await sendPiece(link, takes.first, kit, undefined, { part: 5, end: 5 })).toBeNull();
     const slots = await pieceSlots(link);
     expect(typeof slots !== 'string' && (await readPieceBack(link, slots[0]!))).toEqual(kit.code);
     const silent: Link = { send: () => {}, request: async () => null, pause: async () => {} };
-    expect(await sendPiece(silent, 8, kit)).toMatch(/did not answer/);
-    expect(await sendPiece(unit({ dropPiece: 1 }), 8, kit, undefined, { part: 1, end: 1 })).toMatch(/not taken after 5 tries/);
+    expect(await sendPiece(silent, takes.first, kit)).toMatch(/did not answer/);
+    expect(await sendPiece(unit({ dropPiece: 1 }), takes.first, kit, undefined, { part: 1, end: 1 })).toMatch(/not taken after 5 tries/);
   });
 
   it('lists more slots than one message holds, in order', async () => {
@@ -175,7 +178,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
     expect(pieceProblem(p, takes)).toBeNull();
     expect(pieceProblem(p, { ...takes, bytecode: 1 })).toMatch(/bytecode 2, and its firmware reads 1/);
     expect(pieceProblem(p, { ...takes, dictionary: '00000001' })).toMatch(/another version of cells/);
-    expect(pieceProblem({ ...p, profile: 4 }, takes)).toMatch(/profile 4/);
+    expect(pieceProblem({ ...p, profile: 5 }, takes)).toMatch(/profile 5/);
   });
 
   it('puts a piece where its name already is, else in the first empty slot', () => {
@@ -183,8 +186,8 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
       { slot: 8, size: 1, hash: 0, name: 'Bass' },
       { slot: 10, size: 1, hash: 0, name: 'Cafe' },
     ];
-    expect(slotFor('Café', slots, takes)).toBe(10);
-    expect(slotFor('Lead', slots, takes)).toBe(9);
+    expect(slotFor('Café', slots, { first: 8, last: 127 })).toBe(10);
+    expect(slotFor('Lead', slots, { first: 8, last: 127 })).toBe(9);
     expect(slotFor('Lead', slots, { first: 8, last: 8 })).toBeNull();
     expect(pieceName('  Größe — “ß”  ')).toBe('Groe');
     expect(pieceName('ŋ')).toBe('untitled');

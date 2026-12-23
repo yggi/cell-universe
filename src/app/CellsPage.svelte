@@ -4,6 +4,7 @@
   // repository's page shown as it is. Hearing it as kept, rendering it, its neighbours and making a remote page the
   // person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
+  import { drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
@@ -51,7 +52,8 @@
       .then(async (t) => {
         await cellsFile(`${p.name}.md`, t);
         saved = t;
-        draft = cellsBlockOf(t)?.text ?? '';
+        // (a draft held in this browser over the same text is taken up again, decision 201)
+        draft = drafts.held<string>(`${page.name}#its text`, cellsBlockOf(t)?.text ?? '') ?? cellsBlockOf(t)?.text ?? '';
         id = /^id:\s*(\S+)/m.exec(t)?.[1] ?? null;
       })
       .catch((e) => (problem = e instanceof Error ? e.message : String(e)));
@@ -82,6 +84,31 @@
     if (await cells.save(page, after)) saved = after;
   }
   const revert = () => block && (draft = block.text);
+  // its text's draft (decision 201): one change, kept or reverted whole
+  $effect(() => {
+    const at = `${page.name}#its text`;
+    if (!block) return;
+    drafts.hold(at, block.text, dirty ? draft : undefined);
+    if (!dirty) return void drafts.say(at, undefined);
+    const was = block.text.split('\n').length;
+    const n = draft.split('\n').length;
+    drafts.say(at, {
+      page: page.name,
+      title: page.title,
+      kind: 'its text',
+      saved: { text: 'as saved' },
+      now: { text: 'edited' },
+      label: () => 'Its text',
+      detail: () => (n === was ? `${n} lines, edited` : `${was} → ${n} lines`),
+      set: () => revert(),
+      write: () => save(),
+    });
+  });
+  // (closed with its draft open: listed as it was till it opens again)
+  $effect(() => {
+    const at = `${page.name}#its text`;
+    return () => drafts.close(at);
+  });
   function keys(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
@@ -98,6 +125,7 @@
   {#if dirty}
     <ChangesBar
       label="Its text changed"
+      changes={drafts.changesOf(`${page.name}#its text`)}
       summary="Its text changed, not saved yet (Ctrl S saves it)."
       changed
       keep={{ kind: 'here', label: 'Save', onkeep: save, disabled: session.busy }}

@@ -3,6 +3,7 @@
   import type { LibraryPage } from '../../core';
   import Icon from '../Icon.svelte';
   import { audible, hearing } from './hearing.svelte';
+  import { drafts } from '../drafts.svelte';
 
   let { page, size = 'small' }: { page: LibraryPage; size?: 'small' | 'big' } = $props();
   const on = $derived(hearing.playing(page));
@@ -13,7 +14,7 @@
     class="play {size}"
     class:on
     aria-label="{on ? 'Stop' : 'Play'} {page.title}"
-    title={on ? 'Stop' : 'Play'}
+    title={on ? 'Stop' : page.kind === 'score' ? `Play as saved${drafts.has(page.name) ? ': what is open on its page left out' : ''}` : 'Play'}
     onclick={(e) => {
       e.stopPropagation();
       e.preventDefault();
