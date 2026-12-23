@@ -3,7 +3,7 @@
 // [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06]; read in docs, not yet seen on hardware. The two models
 // differ in their channels (six, eight), their SUB OUT (the L6max's alone) and their USB audio (12 out, or the L6max's
 // 14 or a stereo mix by its menu); the rest is one.
-import { inp, jack, outp, type EffectPassage, type Jack, type JackStream, type Recorder, type Through, type TrackSpec } from '../sdk';
+import { inp, jack, outp, type Jack, type JackStream, type Recorder, type Through, type TrackSpec } from '../sdk';
 
 export type LiveTrakModel = 'L6' | 'L6max';
 
@@ -26,7 +26,7 @@ export interface LiveTrak {
 export const L6: LiveTrak = { model: 'L6', mono: 2, stereo: 4, usbOut: 12, usbFeeds: [5, 6], subOut: false, scenes: 3, manual: 'Zoom L6 operation manual' };
 export const L6MAX: LiveTrak = { model: 'L6max', mono: 4, stereo: 4, usbOut: 14, usbFeeds: [7, 8], subOut: true, scenes: 4, manual: 'Zoom L6max operation manual' };
 
-const channels = (m: LiveTrak) => Array.from({ length: m.mono + m.stereo }, (_, i) => i + 1);
+export const liveTrakChannels = (m: LiveTrak) => Array.from({ length: m.mono + m.stereo }, (_, i) => i + 1);
 
 /** Where its channels are mixed to: the master, the two AUX sends, the monitor, and the L6max's SUB OUT. */
 const buses = (m: LiveTrak) => ['master', 'aux-1', 'aux-2', 'monitor', ...(m.subOut ? ['sub-out'] : [])];
@@ -43,7 +43,7 @@ export function liveTrakJacks(m: LiveTrak): Jack[] {
   ];
   const toComputer = (n: number) => outp('audio', n);
   return [
-    ...channels(m).map((n): Jack => {
+    ...liveTrakChannels(m).map((n): Jack => {
       if (n <= m.mono) return jack(`input-${n}`, `INPUT ${n}`, 'XLR/TRS combo', [inp('audio', 1)], `${M}, specifications: mic/line inputs, XLR/TRS combo`);
       const line = jack(`input-${n}`, `INPUT ${n} (L/R)`, '¼″ TS ×2', [inp('audio', 2)], `${M}, specifications: line inputs, stereo, TS phone jacks`);
       // the channels the computer's audio may take: while USB 1/2 (or 3/4) is lit, the jack is out and the computer's two channels in
@@ -101,12 +101,11 @@ export function liveTrakJacks(m: LiveTrak): Jack[] {
   ];
 }
 
-/** What passes it: every channel to every bus and to the computer, the MIDI jacks to and from their USB port; the computer's audio to the buses only by a channel's USB mode. */
+/** What passes it beside its mix, which its stage says (`stage.ts`): every channel to the computer, the MIDI jacks to and from their USB port; the computer's audio to the buses only by a channel's USB mode. */
 export function liveTrakThrough(m: LiveTrak): Through[] {
   const M = m.manual;
   return [
-    ...channels(m).flatMap((n) => buses(m).map((to) => ({ from: `input-${n}.audio.in`, to: `${to}.audio.out`, seen: `${M}: a channel's level, pan and sends` }))),
-    ...channels(m).map((n) => ({ from: `input-${n}.audio.in`, to: 'usb.audio.out', seen: `${M}: its channels and master recorded over USB` })),
+    ...liveTrakChannels(m).map((n) => ({ from: `input-${n}.audio.in`, to: 'usb.audio.out', seen: `${M}: its channels and master recorded over USB` })),
     { from: 'midi-in.midi.in', to: 'usb.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
     { from: 'usb.midi.in', to: 'midi-out.midi.out', seen: `${M}: the MIDI I/O port uses "the MIDI IN/OUT jacks as a USB MIDI interface"` },
   ];
@@ -127,23 +126,7 @@ export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | und
   return out;
 }
 
-const L6MAX_PAGES = 'Zoom L6max operation manual (Z2I-5717-01)';
-
-/**
- * The L6max's internal effect, its EFX (decision 142): each channel "sent to the internal effect", its send set by
- * channel with the EFX button and the encoders, one of six types chosen, its level by the EFX RTN knob into the master
- * ("Signal flow", ⑨ and ⑮, pp. 23-24; "Using internal effects", pp. 52-53), to MASTER L/R. Each channel's send by
- * its EFX SEND control (`mixer.ts`). AI Noise Reduction, one of its types, takes no send and acts on MASTER L/R alone
- * (p. 63). Read, not run.
- */
-export const L6MAX_EFX: EffectPassage = {
-  id: 'efx',
-  label: 'EFX',
-  from: channels(L6MAX).map((n) => `input-${n}.audio.in`),
-  to: ['master.audio.out'],
-  sends: Object.fromEntries(channels(L6MAX).map((n) => [`input-${n}.audio.in`, { part: `CH ${n}`, name: `EFX SEND CH ${n}` }])),
-  seen: `${L6MAX_PAGES}, "Signal flow" pp. 23-24 and "Using internal effects" pp. 52-53: each channel's EFX send to its internal effect, returned to MASTER L/R; read, not run`,
-};
+export const L6MAX_PAGES = 'Zoom L6max operation manual (Z2I-5717-01)';
 
 /**
  * What the L6max records onto its microSD card (decision 142): "Channel inputs 1–8 and the master outputs" ("Signal

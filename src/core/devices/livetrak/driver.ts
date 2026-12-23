@@ -20,10 +20,11 @@ import {
   type HardwareFamily,
   type Release,
 } from '../sdk';
-import { L6, L6MAX, L6MAX_EFX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
+import { L6, L6MAX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 import { l6maxModel } from './model';
+import { liveTrakStage } from './stage';
 
 const L6MAX_MANUAL: DeviceDocument = {
   id: 'operation-manual',
@@ -270,6 +271,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
         capability: { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
         gives: {},
       },
+      { id: 'stage', gives: { stage: liveTrakStage(m, max) } },
       {
         id: 'usb-audio',
         capability: {
@@ -319,11 +321,9 @@ export function liveTrakStock(m: LiveTrak): Firmware {
           needs: ['midi'],
           via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
         },
-        // its EFX a passage beside the jacks' (decision 142), each channel's send among the controls it sets
         gives: max
           ? {
               mixer: L6MAX_MIXER_SPEC,
-              effects: [L6MAX_EFX],
               // its mixer, heard and set, a tool of its page (decisions 055 and 146)
               tools: [{ id: 'mixer', label: 'Mixer', group: 'control', icon: 'gain', roles: ['mixer', 'effect'], hint: 'its faders, mutes, pans, EQ and sends, heard and set' }],
             }

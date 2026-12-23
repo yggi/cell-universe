@@ -6,7 +6,7 @@
 import { groupHex } from '@yggi/cell-ui/dsp';
 import { channelsFor, type Driver } from '../devices/driver';
 import { anchorsOf } from '../devices/jacks';
-import type { StageEffect, StagePart, StageProgram, StageStrip } from '../devices/stage';
+import type { StageEffect, StagePart, StageProgram, StageSend, StageStrip, StageVoice } from '../devices/stage';
 import { valueWords } from '../devices/state';
 import { isHost } from '../format/library';
 import type { Wire } from '../setups/setup';
@@ -70,6 +70,12 @@ function amountOf(d: Driver, parameters: readonly (string | undefined)[], k: Dev
   return { note: shares.map((x) => (x === undefined ? '–' : Math.round(x * 100))).join(' · ') };
 }
 
+/** Whether a switch is known to be on. */
+function isOn(d: Driver, parameter: string | undefined, k: DeviceStageKnows): boolean {
+  const domain = d.parameters?.find((p) => p.id === parameter)?.domain;
+  return domain?.kind === 'switch' && (k.value(parameter!) ?? 0) >= domain.on;
+}
+
 /** The processor a part's notes pass now, as a stage of its events; none where it is off, or nothing told it and it ships so. */
 function processorOf(d: Driver, p: StagePart, k: DeviceStageKnows): GraphStage[] {
   const parameter = d.parameters?.find((x) => x.id === p.processor?.parameter);
@@ -80,6 +86,7 @@ function processorOf(d: Driver, p: StagePart, k: DeviceStageKnows): GraphStage[]
 
 /** A part's strips as one row of the mixer: their level, or a word on it. */
 function stripOf(d: Driver, strips: readonly StageStrip[], k: DeviceStageKnows): NonNullable<GraphPart['strip']> {
+  if (strips.every((s) => isOn(d, s.mute, k)) && strips.length) return { plain: true, note: 'muted' };
   const said = strips.length === 1 ? strips[0]!.said : undefined;
   const amount = amountOf(
     d,
@@ -113,8 +120,10 @@ function outsideVoice(d: Driver, v: { readonly out: string; readonly back: strin
 }
 
 /** What comes into a jack: the jack, and what the setup has plugged in there. */
-function inputOf(d: Driver, stream: string, k: DeviceStageKnows): Extract<GraphPart['from'], { readonly kind: 'live' | 'audio' }> {
-  const title = anchorsOf(d.jacks ?? []).find((a) => a.key === stream)?.jack.label ?? stream;
+function inputOf(d: Driver, plays: Extract<StageVoice, { readonly kind: 'input' }>, k: DeviceStageKnows): Extract<GraphPart['from'], { readonly kind: 'live' | 'audio' }> {
+  const instead = isOn(d, plays.instead?.parameter, k) ? plays.instead : undefined;
+  const stream = instead?.stream ?? plays.stream;
+  const title = instead?.label ?? anchorsOf(d.jacks ?? []).find((a) => a.key === stream)?.jack.label ?? stream;
   const from = [...new Set(k.wires.filter((w) => w.to === k.id && w.signal === 'audio' && w.in === stream).map((w) => w.from))];
   return {
     kind: 'audio',
@@ -131,6 +140,13 @@ function typeOf(d: Driver, e: StageEffect, k: DeviceStageKnows): { readonly sub?
   return value !== undefined ? { sub: valueWords(parameter!, value) } : e.sub ? { sub: e.sub } : parameter ? { sub: 'not read' } : {};
 }
 
+/** What a send of it says: the jacks it leaves by, else what it is now, else that it is shared. */
+function sendSays(d: Driver, e: StageSend, k: DeviceStageKnows): string {
+  if (e.to) return `out · ${e.to.map((key) => jackOf(d, key)).join(', ')}`;
+  return typeOf(d, e, k).sub ?? 'shared · how much of each';
+}
+const jackOf = (d: Driver, key: string) => d.jacks?.find((j) => key.startsWith(`${j.id}.`))?.label ?? key;
+
 /** A device's stage now, as the graph takes it; undefined where its driver declares none. */
 export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | undefined {
   const s = d.stage;
@@ -143,7 +159,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
           id: p.id,
           label: p.label,
           colour: groupHex(i),
-          from: inputOf(d, p.plays.stream, k),
+          from: inputOf(d, p.plays, k),
           events: [],
           voices: [],
           audio: [],
@@ -190,8 +206,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
     ];
   });
   const reached = new Set(s.parts.filter((p) => parts.some((x) => x.id === p.id)).flatMap((p) => p.from));
-  const jacks = d.jacks ?? [];
-  const to = s.to.map((key) => jacks.find((j) => key.startsWith(`${j.id}.`))?.label ?? key);
+  const to = s.to.map((key) => jackOf(d, key));
   return {
     sources: s.sources.filter((x) => reached.has(x.id)).map((x) => ({ title: x.label, ...(x.sub ? { sub: x.sub } : {}) })),
     split: { title: s.split?.title ?? 'Channels', sub: `${s.split?.by ?? 'by channel'} · into ${parts.filter((p) => p.from.kind === 'score').length}` },
@@ -203,18 +218,24 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
     sends: (s.sends ?? []).map((e) => ({
       name: e.id,
       title: e.label,
-      sub: typeOf(d, e, k).sub ?? 'shared · how much of each',
-      rows: parts.map((p) => ({
-        label: p.label,
-        colour: p.colour,
-        part: p.id,
-        plain: true,
-        ...amountOf(
-          d,
-          s.parts.find((x) => x.id === p.id)!.strips.map((t) => t.sends?.[e.id]),
-          k,
-        ),
-      })),
+      sub: sendSays(d, e, k),
+      ...(e.returns ? { back: true } : {}),
+      // (a bus with a jack of its own a card: how much of each is at its face)
+      ...(e.to
+        ? {}
+        : {
+            rows: parts.map((p) => ({
+              label: p.label,
+              colour: p.colour,
+              part: p.id,
+              plain: true,
+              ...amountOf(
+                d,
+                s.parts.find((x) => x.id === p.id)!.strips.map((t) => t.sends?.[e.id]),
+                k,
+              ),
+            })),
+          }),
     })),
     main: s.main.flatMap((e) => {
       const now = k.effects?.[e.id];
