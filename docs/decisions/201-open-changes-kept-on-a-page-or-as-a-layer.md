@@ -1,6 +1,6 @@
 # 201 · Open changes, kept on a page or as a layer
 
-**Date:** 2026-12-23 · **Status:** accepted, step 1 built (the owner, 2026-12-23: one element for changes, "a flexible, reusable 'page-changed' mechanism with UI components", "one global 'ephemeral changes' list", kept "as a (setup) layer" like "cherry-picking changes for a git commit"; the proposal's questions answered, "format change accepted, go ahead") · Builds on [168](168-setups-in-layers-with-absences-and-ranges.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
+**Date:** 2026-12-23 · **Status:** accepted, steps 1 and 2 built (the owner, 2026-12-23: one element for changes, "a flexible, reusable 'page-changed' mechanism with UI components", "one global 'ephemeral changes' list", kept "as a (setup) layer" like "cherry-picking changes for a git commit"; the proposal's questions answered, "format change accepted, go ahead") · Builds on [168](168-setups-in-layers-with-absences-and-ranges.md), [185](185-one-stage-for-every-page-that-plays.md) and [189](189-the-stage-as-a-graph.md)
 
 ## Context
 
@@ -31,4 +31,4 @@ The shape: [engine.png](201/engine.png).
 
 - `unsaved.svelte.ts` is gone: the tree reads the drafts.
 - A draft holds plain data: a page's changes are what its frontmatter would say.
-- Built: step 1 (drafts, `core/changes`, every page's bar fed from them). Steps 2 to 6 follow, one pull request each.
+- Built: step 1 (drafts, `core/changes`, every page's bar fed from them); step 2 (`OpenChanges` in `src/ui/changes/`, opened from the bar's count, `OpenChangesPane.svelte`; drafts, a step edit, a cells text and a mix kept in this browser till kept or reverted, a closed page's listed to be opened). Steps 3 to 6 follow.

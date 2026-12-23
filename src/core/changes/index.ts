@@ -18,9 +18,15 @@ const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) =
 /** A change's id: its page and its path, the same however often it is read. */
 export const changeId = (c: Pick<Change, 'page' | 'path'>): string => `${c.page}#${c.path.join('.')}`;
 
+/** What names an item of a list, in the order looked for: an item named anew is another item, changed whole. */
+export const ITEM_NAMES = ['id', 'name', 'to', 'page', 'part'] as const;
+
+const renamed = (a: Record<string, unknown>, b: Record<string, unknown>) => ITEM_NAMES.some((k) => k in a && k in b && !same(a[k], b[k]));
+
 /**
- * The changes from `saved` to `now`: a map's keys one by one, a list of the same length its items one by one, anything
- * else (a list grown or shrunk, a value) one change where it differs; `depth` the deepest a change is looked for.
+ * The changes from `saved` to `now`: a map's keys one by one, a list of the same length its items one by one (an item
+ * named anew, by `ITEM_NAMES`, one change whole), anything else (a list grown or shrunk, a value) one change where it
+ * differs; `depth` the deepest a change is looked for.
  */
 export function diff(page: string, saved: unknown, now: unknown, depth = 6): Change[] {
   const out: Change[] = [];
@@ -31,7 +37,11 @@ export function diff(page: string, saved: unknown, now: unknown, depth = 6): Cha
       return;
     }
     if (path.length < depth && Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
-      a.forEach((x, i) => walk(x, b[i], [...path, i]));
+      a.forEach((x, i) => {
+        const y = b[i];
+        if (plain(x) && plain(y) && renamed(x, y)) out.push({ page, path: [...path, i], was: x, now: y });
+        else walk(x, y, [...path, i]);
+      });
       return;
     }
     out.push({ page, path, was: a, now: b });
@@ -59,7 +69,7 @@ export const apply = <T>(data: T, picked: readonly Change[]): T => picked.reduce
 /** `data` with each change's `was` written back at its path: the picked reverted, the rest as `data` has them. */
 export const unapply = <T>(data: T, picked: readonly Change[]): T => picked.reduce<unknown>((d, c) => setAt(d, c.path, c.was), clone(data)) as T;
 
-/** A value as a change shows it: a number to its hundredths, a flag on or off, a word, a list by its length; '—' for none. */
+/** A value as a change shows it: a number to its hundredths, a flag on or off, a word, a list by its length, an item by its name; '—' for none. */
 export function valueWords(x: unknown): string {
   if (x === undefined || x === null) return '—';
   if (typeof x === 'number') return String(Math.round(x * 100) / 100);
@@ -70,5 +80,7 @@ export function valueWords(x: unknown): string {
       .split('/')
       .pop()!;
   if (Array.isArray(x)) return `${x.length} item${x.length === 1 ? '' : 's'}`;
-  return '…';
+  // (an item by what names it)
+  const named = plain(x) ? ITEM_NAMES.map((k) => x[k]).find((v) => typeof v === 'string') : undefined;
+  return named ? valueWords(named) : '…';
 }

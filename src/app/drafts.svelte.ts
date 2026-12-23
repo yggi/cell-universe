@@ -4,7 +4,7 @@
 // unsaved.svelte.ts was (decision 185 step 8).
 
 import { untrack } from 'svelte';
-import { changeId, diff, valueWords, type Change } from '../core/changes';
+import { apply, changeId, diff, unapply, valueWords, type Change } from '../core/changes';
 
 /** A page's draft: what it saved, what it holds now, and how to change either. */
 export interface Draft {
@@ -24,6 +24,8 @@ export interface Draft {
   readonly waits?: (c: Change) => boolean;
   /** What it holds now set to this (some changes reverted). */
   readonly set: (now: unknown) => void;
+  /** Plays it again, from its next bar, where a change waits for its transport. */
+  readonly restart?: () => void;
   /** This written as what it saved (some changes kept on its page); absent where it keeps only as a page of its own. */
   readonly write?: (saved: unknown) => void | Promise<void>;
 }
@@ -36,32 +38,82 @@ export interface OpenChange extends Change {
   readonly waits: boolean;
 }
 
-class Drafts {
-  of = $state.raw<Readonly<Record<string, Draft>>>({});
+/** A draft whose page is not open now: its changes as they were last said, kept in this browser (decision 201). */
+export interface ClosedDraft {
+  readonly page: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly changes: readonly OpenChange[];
+}
 
-  /** A draft said under its key (a page's name and what of it, `melody#its stage`), or taken back (`undefined`). */
+const KEPT = 'cell-universe.drafts';
+const HELD = 'cell-universe.held.';
+
+function readKept(): Record<string, ClosedDraft> {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(KEPT) ?? '{}');
+    return v && typeof v === 'object' ? (v as Record<string, ClosedDraft>) : {};
+  } catch {
+    return {};
+  }
+}
+
+class Drafts {
+  /** The drafts of the pages open now. */
+  of = $state.raw<Readonly<Record<string, Draft>>>({});
+  /** The drafts of pages closed, as last said: listed until their page opens and says them again, or they are kept or reverted. */
+  closed = $state.raw<Readonly<Record<string, ClosedDraft>>>(readKept());
+
+  #keep(): void {
+    const all: Record<string, ClosedDraft> = { ...this.closed };
+    for (const [key, d] of Object.entries(this.of)) all[key] = { page: d.page, title: d.title, kind: d.kind, changes: this.changesOf(key) };
+    try {
+      globalThis.localStorage?.setItem(KEPT, JSON.stringify(all));
+    } catch {
+      // (a full or closed storage keeps them for the visit alone)
+    }
+  }
+
+  /** A draft said under its key (a page's name and what of it, `melody#its stage`), or taken back (`undefined`: nothing open on it). */
   say(key: string, draft: Draft | undefined): void {
     // (said from a page's effect, which must not come to read what it writes)
     untrack(() => {
-      if (!draft) {
-        if (!(key in this.of)) return;
-        const { [key]: _, ...rest } = this.of;
-        this.of = rest;
-        return;
+      if (key in this.closed) {
+        const { [key]: _, ...rest } = this.closed;
+        this.closed = rest;
       }
-      this.of = { ...this.of, [key]: draft };
+      if (!draft) {
+        if (key in this.of) {
+          const { [key]: _, ...rest } = this.of;
+          this.of = rest;
+        }
+      } else this.of = { ...this.of, [key]: draft };
+      this.#keep();
+    });
+  }
+
+  /** A page closed with its draft still open: listed as it was, till the page opens again. */
+  close(key: string): void {
+    untrack(() => {
+      const d = this.of[key];
+      if (!d) return;
+      const changes = this.changesOf(key);
+      const { [key]: _, ...rest } = this.of;
+      this.of = rest;
+      if (changes.length) this.closed = { ...this.closed, [key]: { page: d.page, title: d.title, kind: d.kind, changes } };
+      this.#keep();
     });
   }
 
   /** Whether a page has a change open, in any of its drafts. */
   has(page: string): boolean {
-    return Object.values(this.of).some((d) => d.page === page);
+    return Object.values(this.of).some((d) => d.page === page) || Object.values(this.closed).some((d) => d.page === page);
   }
 
   /** A draft's open changes, each said. */
   changesOf(key: string): OpenChange[] {
     const d = this.of[key];
-    if (!d) return [];
+    if (!d) return [...(this.closed[key]?.changes ?? [])];
     return diff(d.page, d.saved, d.now).map((c) => ({
       ...c,
       id: changeId(c),
@@ -71,9 +123,64 @@ class Drafts {
     }));
   }
 
-  /** Every draft's open changes, by its key. */
-  get all(): { readonly key: string; readonly draft: Draft; readonly changes: OpenChange[] }[] {
-    return Object.entries(this.of).map(([key, draft]) => ({ key, draft, changes: this.changesOf(key) }));
+  /** Every draft's open changes, by its key, the open pages' first: `draft` absent for a page closed. */
+  get all(): { readonly key: string; readonly page: string; readonly title: string; readonly kind: string; readonly draft?: Draft; readonly changes: OpenChange[] }[] {
+    return [
+      ...Object.entries(this.of).map(([key, draft]) => ({ key, page: draft.page, title: draft.title, kind: draft.kind, draft, changes: this.changesOf(key) })),
+      ...Object.entries(this.closed)
+        .filter(([key]) => !(key in this.of))
+        .map(([key, d]) => ({ key, page: d.page, title: d.title, kind: d.kind, changes: [...d.changes] })),
+    ].filter((x) => x.changes.length);
+  }
+
+  /** How many changes are open, across every page. */
+  get count(): number {
+    return this.all.reduce((n, x) => n + x.changes.length, 0);
+  }
+
+  /** The picked changes kept on their pages, those whose page can keep them there; what was kept, by count. */
+  async keep(ids: ReadonlySet<string>): Promise<number> {
+    let n = 0;
+    for (const [key, d] of Object.entries(this.of)) {
+      if (!d.write) continue;
+      const picked = this.changesOf(key).filter((c) => ids.has(c.id));
+      if (!picked.length) continue;
+      await d.write(apply(d.saved, picked));
+      n += picked.length;
+    }
+    return n;
+  }
+
+  /** The picked changes reverted on their pages (a closed page's are kept or reverted once it opens). */
+  revert(ids: ReadonlySet<string>): number {
+    let n = 0;
+    for (const [key, d] of Object.entries(this.of)) {
+      const picked = this.changesOf(key).filter((c) => ids.has(c.id));
+      if (!picked.length) continue;
+      d.set(unapply(d.now, picked));
+      n += picked.length;
+    }
+    return n;
+  }
+
+  /** A page's own state for a draft, held in this browser beside what it was made of (`of`), to be taken up as it opens again. */
+  hold(key: string, of: string, value: unknown): void {
+    try {
+      if (value === undefined) globalThis.localStorage?.removeItem(HELD + key);
+      else globalThis.localStorage?.setItem(HELD + key, JSON.stringify({ of, value }));
+    } catch {
+      // (kept for the visit alone)
+    }
+  }
+
+  /** What a page held for a draft, where it was made of the same `of`; else nothing. */
+  held<T>(key: string, of: string): T | undefined {
+    try {
+      const v = JSON.parse(globalThis.localStorage?.getItem(HELD + key) ?? 'null') as { of: string; value: T } | null;
+      return v && v.of === of ? v.value : undefined;
+    } catch {
+      return undefined;
+    }
   }
 }
 

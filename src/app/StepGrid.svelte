@@ -48,7 +48,11 @@
       set: () => revert(),
       write: () => save(),
     });
-    return () => drafts.say(at, undefined);
+  });
+  // (closed with its draft open: listed as it was till it opens again)
+  $effect(() => {
+    const at = `${page?.name}#its steps`;
+    return () => drafts.close(at);
   });
   function save() {
     const p = page;

@@ -52,7 +52,8 @@
       .then(async (t) => {
         await cellsFile(`${p.name}.md`, t);
         saved = t;
-        draft = cellsBlockOf(t)?.text ?? '';
+        // (a draft held in this browser over the same text is taken up again, decision 201)
+        draft = drafts.held<string>(`${page.name}#its text`, cellsBlockOf(t)?.text ?? '') ?? cellsBlockOf(t)?.text ?? '';
         id = /^id:\s*(\S+)/m.exec(t)?.[1] ?? null;
       })
       .catch((e) => (problem = e instanceof Error ? e.message : String(e)));
@@ -86,7 +87,9 @@
   // its text's draft (decision 201): one change, kept or reverted whole
   $effect(() => {
     const at = `${page.name}#its text`;
-    if (!dirty || !block) return void drafts.say(at, undefined);
+    if (!block) return;
+    drafts.hold(at, block.text, dirty ? draft : undefined);
+    if (!dirty) return void drafts.say(at, undefined);
     const was = block.text.split('\n').length;
     const n = draft.split('\n').length;
     drafts.say(at, {
@@ -100,7 +103,11 @@
       set: () => revert(),
       write: () => save(),
     });
-    return () => drafts.say(at, undefined);
+  });
+  // (closed with its draft open: listed as it was till it opens again)
+  $effect(() => {
+    const at = `${page.name}#its text`;
+    return () => drafts.close(at);
   });
   function keys(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {

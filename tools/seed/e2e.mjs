@@ -2003,6 +2003,50 @@ try {
     await bassline.click();
     await page.waitForURL(/#\/scores\/scores\/seed\/bassline-octaves/, { timeout: 5000 }).catch(() => fail.push('Ctrl K does not go to the bassline'));
   }
+
+  step('open changes (decision 201): every page’s in one list from the bar, one reverted alone, a page closed listed as it was after a reload');
+  {
+    const at = 'scores/seed/chords-am-f-c-g';
+    await page.goto(`http://localhost:${port}/#/scores/${at}`);
+    const perform = page.locator('section[aria-label="Perform"]');
+    const tempo = perform
+      .getByRole('slider', { name: 'Tempo' })
+      .or(perform.locator('label.slide', { hasText: 'Tempo' }).getByRole('slider'))
+      .first();
+    await tempo.fill('1.2');
+    await perform
+      .getByRole('slider', { name: 'Swing' })
+      .or(perform.locator('label.slide', { hasText: 'Swing' }).getByRole('slider'))
+      .first()
+      .fill('0.6');
+    const chip = page.locator('header.bar button.open-changes');
+    await chip.waitFor({ timeout: 5000 }).catch(() => fail.push('no open changes in the bar after a tempo moved'));
+    await chip.click();
+    const pane = page.getByRole('complementary', { name: 'Open changes pane' });
+    const group = pane.locator(`[data-group="${at}#its stage"]`);
+    await group.waitFor({ timeout: 5000 }).catch(() => fail.push('the open changes list no group for the chords’ stage'));
+    const said = await group.locator('li').allInnerTexts();
+    if (!said.some((t) => /Its tempo/.test(t)) || !said.some((t) => /Its swing/.test(t))) fail.push(`the chords’ open changes: ${said.join(' | ')}`);
+    await pane.getByRole('button', { name: 'Pick none' }).click();
+    await group.getByRole('checkbox', { name: 'Its tempo' }).check();
+    await pane.getByRole('button', { name: /^Revert/ }).click();
+    await page.waitForTimeout(300);
+    if ((await tempo.inputValue()) !== '1') fail.push(`the tempo reverted alone reads ${await tempo.inputValue()}`);
+    const left = await group.locator('li').allInnerTexts();
+    if (left.some((t) => /Its tempo/.test(t)) || !left.some((t) => /Its swing/.test(t))) fail.push(`after the tempo reverted alone: ${left.join(' | ')}`);
+    await shot(page, '15-open-changes');
+    await pane.getByRole('button', { name: 'Close the open changes' }).click();
+    // (another page, the app opened anew: the swing still open, listed from this browser till its page opens)
+    await page.goto(`http://localhost:${port}/#/scores/scores/seed/bassline-octaves`);
+    await page.reload();
+    await chip.click();
+    const closed = pane.locator(`[data-group="${at}#its stage"]`);
+    await closed.waitFor({ timeout: 10000 }).catch(() => fail.push('the chords’ open swing is not listed after a reload'));
+    if (!(await closed.getByRole('button', { name: 'Open it' }).count())) fail.push('a closed page’s changes are not offered to be opened');
+    await closed.getByRole('button', { name: 'Open it' }).click();
+    await page.waitForURL(new RegExp(at), { timeout: 5000 }).catch(() => fail.push('Open it goes nowhere'));
+    await page.keyboard.press('Escape');
+  }
 } finally {
   await browser.close();
   process.kill(-vite.pid);

@@ -373,12 +373,20 @@
       label: (c) => performanceChangeLabel(c.path, now, was, names),
       waits: (c) => waiting && (waitingFor.has(kindAt(c.path[0])) || again(kindAt(c.path[0]))),
       set: (x) => set(x as Performance),
+      ...(waiting ? { restart: () => playAgain() } : {}),
       ...(on ? { write: (x: unknown) => void updatePerformance(on, on.source && 'page' in on.source ? on.source.page : key, x as Performance) } : {}),
     });
   });
-  // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its mark)
-  $effect(() => () => {
-    if (seed && marked) drafts.say(`${marked}#its stage`, undefined);
+  // (a stage the page seeds keeps nothing: its mark goes with it; a score's is kept in this browser, and so is its draft,
+  // listed as it was while the page is closed)
+  $effect(() => {
+    const at = marked && `${marked}#its stage`;
+    const seeded = !!seed;
+    return () => {
+      if (!at) return;
+      if (seeded) drafts.say(at, undefined);
+      else drafts.close(at);
+    };
   });
   /** How the changes bar keeps them: as the page keeps them, as its preset, or as a performance of its own. */
   const keep = $derived.by((): KeepWay | undefined => {

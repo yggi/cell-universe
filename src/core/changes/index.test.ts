@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, changeId, diff, unapply } from '.';
+import { apply, changeId, diff, unapply, valueWords } from '.';
 
 const saved = { tempo: 1, loop: true, voicings: [{ part: 'a', knobs: { cutoff: 0.6 } }, { part: 'b' }], notes: [1, 2] };
 const now = { tempo: 1.1, voicings: [{ part: 'a', knobs: { cutoff: 0.4, echo: 0.3 } }, { part: 'b' }], notes: [1, 2, 3] };
@@ -30,6 +30,11 @@ describe('open changes', () => {
     expect(back.voicings).toEqual(saved.voicings);
     expect(back.tempo).toBe(1.1);
     expect(unapply(now, cs)).toEqual(saved);
+  });
+  it('takes an item named anew as one change, said by its name', () => {
+    const cs = diff('p', { v: [{ part: 'a', to: 'x', level: 1 }] }, { v: [{ part: 'b', to: 'y', level: 1 }] });
+    expect(cs.map(changeId)).toEqual(['p#v.0']);
+    expect(valueWords(cs[0]!.now)).toBe('y');
   });
   it('stops at its depth', () => expect(diff('p', { a: { b: { c: 1 } } }, { a: { b: { c: 2 } } }, 1).map(changeId)).toEqual(['p#a']));
 });

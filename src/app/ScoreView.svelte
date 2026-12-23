@@ -138,7 +138,11 @@
       set: () => revertNotes(),
       write: () => saveNotes(),
     });
-    return () => drafts.say(at, undefined);
+  });
+  // (closed with its draft open: listed as it was till it opens again)
+  $effect(() => {
+    const at = `${page?.name}#its notes`;
+    return () => drafts.close(at);
   });
 
   // a score of cells' own text (decision 154): its page's, or the page a kept performance performs; played as it is
