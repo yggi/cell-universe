@@ -61,6 +61,13 @@ try {
   await knob1.selectOption({ label: cutoff });
   await page.getByLabel("Knob 8's channel").selectOption('track');
   await shot(page, '2-editing');
+  // (an open change of its page while it is edited, decision 201: listed with every page's, the 2 controls changed)
+  const opened = await page.evaluate(async () => {
+    const { drafts } = await import('/src/app/drafts.svelte.ts');
+    for (let i = 0; i < 50 && !drafts.all.some((x) => x.kind === 'its controls'); i++) await new Promise((r) => setTimeout(r, 100));
+    return drafts.all.find((x) => x.kind === 'its controls')?.changes.length ?? 0;
+  });
+  if (!opened) fail.push('its edit is not listed among the open changes');
   const was = await pages(page);
   await page.getByRole('button', { name: 'Save' }).click();
   await page
@@ -69,6 +76,8 @@ try {
     .waitFor({ timeout: 10000 });
   await page.getByRole('cell', { name: 'Filter · CUTOFF' }).first().waitFor({ timeout: 5000 });
   await shot(page, '3-saved');
+  if (await page.evaluate(async () => (await import('/src/app/drafts.svelte.ts')).drafts.all.some((x) => x.kind === 'its controls')))
+    fail.push('its open change stays once it is saved');
   const now = await pages(page);
   const md = Object.entries(now).find(([n]) => n.endsWith('.md'))[1];
   if (!/- name: Knob 1\n\s+channel: 1\n\s+cc: 43/.test(md)) fail.push('Knob 1 saved as CC 43 on channel 1');

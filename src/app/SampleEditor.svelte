@@ -128,6 +128,7 @@
   import { selectionPitch } from './selection-pitch';
   import { featuresFor } from './suggest.svelte';
   import { session } from './session.svelte';
+  import { drafts } from './drafts.svelte';
   import { followSeed, seededSections } from './editor/seeds';
 
   /** The file, once read; until then its kept peaks draw the waveform alone (decision 030). */
@@ -282,14 +283,30 @@
     drawn = true;
     performance.mark('cell-universe:waveform', { detail: page.name });
   };
+  /** The page's recipe as this editor opens it, nothing edited. */
+  let opening = $state.raw<{ sections: Sections; points: EnvelopePoint[] }>({ sections: whole, points: [] });
+  /** A recipe as it changes the sound: no edit that does nothing, its effect in order. */
+  const plain = (r: Recipe): Recipe => {
+    const e = effectClamped(r.effect);
+    const kept = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'effect' && v !== undefined && v !== 0 && v !== false));
+    return { ...kept, ...(e ? { effect: e } : {}) };
+  };
   /** The recipe's channels and pan alone: the draft a page opens with. */
   const channelsOf = (r: Recipe): Recipe => ({ ...(r.channels !== undefined ? { channels: r.channels } : {}), ...(r.pan !== undefined ? { pan: r.pan } : {}) });
+  /** The page's recipe as this editor opens it, nothing edited: the edit is an open change only where it differs from this. */
+  const unedited = $derived(editedRecipe(channelsOf(page.recipe), opening.sections, opening.points, frames));
   $effect.pre(() => {
     drawn = false;
     const n = untrack(() => decoded?.frames ?? page.frames ?? 1);
-    draft = channelsOf(page.recipe);
-    sections = untrack(() => seededSections(page.name, page.recipe, n)) ?? sectionsOf(page.recipe, n);
-    points = pointsOf(page.recipe, n);
+    // (an edit left open on it, held in this browser while its recipe is as it was then: decision 201)
+    const held = untrack(() => drafts.held<Recipe>(`${page.name}#its recipe`, recipeKey(plain(page.recipe))));
+    const from = held ?? page.recipe;
+    const fresh = untrack(() => seededSections(page.name, page.recipe, n)) ?? sectionsOf(page.recipe, n);
+    // (what it opens as with nothing edited: the edit an open change only where it differs from this)
+    opening = { sections: fresh, points: pointsOf(page.recipe, n) };
+    draft = channelsOf(from);
+    sections = held ? sectionsOf(from, n) : fresh;
+    points = pointsOf(from, n);
     selected = undefined;
     sliceEdits = { count: 0, list: [] };
     resampleTo = 0;
@@ -310,18 +327,44 @@
   const end = $derived(trim[1]);
   /** The draft as the sections and the hull make it: its trim, its envelope and, while one section is on, its fades and own edits. */
   const edited = $derived(editedRecipe(draft, sections, points, frames));
-  /** A recipe as it changes the sound: no edit that does nothing, its effect in order. */
-  const plain = (r: Recipe): Recipe => {
-    const e = effectClamped(r.effect);
-    const kept = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'effect' && v !== undefined && v !== 0 && v !== false));
-    return { ...kept, ...(e ? { effect: e } : {}) };
-  };
   const same = (a: Recipe, b: Recipe) => recipeKey(plain(a)) === recipeKey(plain(b));
   const dirty = $derived(!same(edited, page.recipe));
   /** Each edit that differs from the page's recipe, before and after, in words. */
   const changes = $derived(recipeChanges(page.recipe, edited, frames, rate));
   const changed = $derived(new Set(changes.map((c) => c.key)));
   const tenth = (db: number) => Math.round(db * 10) / 10;
+  /** The editor set to a recipe: its channels, its sections and its hull. */
+  function setTo(r: Recipe) {
+    draft = channelsOf(r);
+    sections = sectionsOf(r, frames);
+    points = pointsOf(r, frames);
+  }
+  // its edit an open change (decision 201): listed with every page's, kept as its recipe or reverted from there, held in
+  // this browser till then; a chop is a page of its own, never a draft of this one
+  $effect(() => {
+    const at = `${page.name}#its recipe`;
+    const p = page;
+    const saved = plain(p.recipe);
+    const now = plain(edited);
+    // (an edit, against the page's recipe as this editor reads it: a de-click's fades are the recipe's own, not a change)
+    const open = !chopped && !same(edited, unedited);
+    drafts.hold(at, recipeKey(saved), open ? now : undefined);
+    if (!open) return void drafts.say(at, undefined);
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its recipe',
+      saved,
+      now,
+      label: (c) => `Its recipe: ${c.path.join(' ')}`,
+      set: (x) => setTo(x as Recipe),
+      write: async (x) => void (await overwriteRecipe(p, x as Recipe)),
+    });
+  });
+  $effect(() => {
+    const at = `${page.name}#its recipe`;
+    return () => drafts.close(at);
+  });
   function resetAll() {
     draft = channelsOf(page.recipe);
     sections = sectionsOf(page.recipe, frames);
@@ -953,6 +996,8 @@
     open = false; // its toast and its Undo on the page
     if (keep === 'recipe') saveEdit(page, r, t, tags);
     else bounce(page, r, t, resampleTo || undefined, depth, tags);
+    // (the edit kept as a page of its own: no longer an open change of this one's)
+    if (!chopped) setTo(page.recipe);
   }
   const canNew = (i: number) => !session.busy && !!legend[i]?.name.trim() && (chopped || keep === 'bounce' || dirty);
   /** Every slice made at once, one change with one Undo. */
