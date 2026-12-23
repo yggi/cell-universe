@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CIRCUIT_TRACKS_DRIVER, controlOf, driverOf, stageProblems, type Driver } from '../devices';
 import type { Wire } from '../setups/setup';
+import { deviceFaceOf } from './device-faces';
 import { deviceStageOf, type DeviceStageKnows } from './device-stage';
 import { nodeHigh, stageGraphOf } from './stage-graph';
 
@@ -182,5 +183,38 @@ describe('a device’s inside as a stage (decision 196)', () => {
       [2, 3, 'audio'],
     ]);
     expect(new Set(g.nodes.map((n) => n.y)).size).toBe(1);
+  });
+
+  it('draws the EP-133’s groups told apart by note, its input beside them, one effect they share and its compressor', () => {
+    const d = driverOf('ep-133')!;
+    const k = knows({ value: (id) => (id === 'fx-x' ? 127 : undefined), voices: { 'ep133:A': { title: '3 pads with a sound', sub: 'project 1' } } });
+    const s = deviceStageOf(d, k)!;
+    expect(s.split).toEqual({ title: 'Groups', sub: 'by note · into 5' });
+    expect(s.parts.map((p) => [p.label, p.from.kind === 'score' ? p.from.note : p.from.title, p.voices[0]?.title, p.strip!.note])).toEqual([
+      ['Group A', 'notes 36–47', '3 pads with a sound', 'by its fader'],
+      ['Group B', 'notes 48–59', 'Twelve pads', 'by its fader'],
+      ['Group C', 'notes 60–71', 'Twelve pads', 'by its fader'],
+      ['Group D', 'notes 72–83', 'Twelve pads', 'by its fader'],
+      ['Input', 'Input', undefined, 'by knob X in main mode'],
+    ]);
+    const g = stageGraphOf(s);
+    const node = (title: string) => g.nodes.find((n) => n.title === title)!;
+    const face = (title: string) =>
+      deviceFaceOf(
+        d,
+        node(title),
+        k,
+        s.parts.map((p) => p.id),
+      );
+    expect(face('FX').groups.map((x) => x.params.map((p) => [p.name, p.value]))).toEqual([
+      [
+        ['fx-x', 127],
+        ['fx-y', 64],
+      ],
+    ]);
+    expect(face('Master compressor').says).toMatch(/SHIFT and FX/);
+    expect(face('Twelve pads')).toEqual({ groups: [], says: expect.stringMatching(/in sound edit/) });
+    expect(face('Groups').says).toMatch(/the group its number is in/);
+    expect(g.nodes.at(-1)!.title).toBe('Output');
   });
 });

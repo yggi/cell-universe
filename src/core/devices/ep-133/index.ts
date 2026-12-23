@@ -5,6 +5,7 @@ export { EP133_CCS, EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_LABELS, EP133_PAD
 export { EP_133_CONTROL } from './remote';
 export * from './jacks';
 export { EP133_PARAMETERS } from './parameters';
+export { EP_133_STAGE } from './stage';
 export { ep133Model, type Ep133Pads, type Ep133Sound } from './model';
 import { driverPackage } from '../sdk';
 import { EP_133_DRIVER as DRIVER } from './driver';

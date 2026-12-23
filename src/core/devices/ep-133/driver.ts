@@ -10,7 +10,7 @@
  */
 
 import { EP133_CLOCK, EP133_CLOCK_PARAMETERS } from './clock';
-import { EP_133_EFFECTS, EP_133_JACKS } from './jacks';
+import { EP_133_JACKS } from './jacks';
 import {
   audition,
   downloadSlot,
@@ -24,8 +24,10 @@ import {
   nodeId,
   parseDeviceInfo,
   parseStat,
+  padLabel,
+  padNode,
+  padNum,
   readDeviceState,
-  readGroup,
   readMetadata,
   regionFor,
   stat,
@@ -61,6 +63,7 @@ import {
 import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS, EP133_PADS } from './face';
 import { EP_133_CONTROL } from './remote';
 import { EP133_PARAMETERS } from './parameters';
+import { EP_133_STAGE } from './stage';
 import { ep133Model } from './model';
 
 /** TE's manufacturer id. */
@@ -235,7 +238,8 @@ export async function silenceEp133(link: Link, slot: string): Promise<void> {
 /**
  * What each group's pads hold in the project the device is on (decision 070), through ep133-sysex v0.3.0's safe tier:
  * `/projects`' document for the active project (its `readDeviceState`), each pad's own document for the slot it plays
- * (`readGroup`, its `sym`), then each slot's for its name; nothing written. By voice (`ep133:A` …), each pad's key in its
+ * (`sym`), its level, its pan and how it plays (`sound.amplitude`, `sound.pan`, `sound.playmode`, ep133-sysex
+ * docs/protocol/metadata-schemas.md @ v0.3.0, verified there on OS 2.5.1), then each slot's for its name; nothing written. By voice (`ep133:A` …), each pad's key in its
  * group's notes (TE's EP-133 guide, 14.2).
  */
 export async function readEp133Pads(link: Link): Promise<PadsRead> {
@@ -244,8 +248,15 @@ export async function readEp133Pads(link: Link): Promise<PadsRead> {
   const state = await readDeviceState(session);
   if (!state.activeProject) return { held: {}, problems: [`the project it is on could not be read${state.note ? ` (${state.note})` : ''}`] };
   const problems: string[] = [];
-  const read: Record<string, Awaited<ReturnType<typeof readGroup>>> = {};
-  for (const g of EP133_GROUPS) read[g] = await readGroup(session, state.activeProject, g as Group);
+  const read: Record<string, { readonly label: string; readonly fields: Record<string, unknown> | null; readonly slot: number | undefined }[]> = {};
+  for (const g of EP133_GROUPS) {
+    read[g] = [];
+    for (let n = 1; n <= 12; n++) {
+      const pad = padNum(n);
+      const { fields } = await readMetadata(session, padNode(state.activeProject, g as Group, pad));
+      read[g].push({ label: padLabel(pad), fields, slot: num(fields?.['sym']) });
+    }
+  }
   const slots = [...new Set(Object.values(read).flatMap((pads) => pads.flatMap((p) => (p.slot !== undefined ? [p.slot] : []))))];
   const names = new Map<number, string>();
   for (const slot of slots) {
@@ -255,14 +266,23 @@ export async function readEp133Pads(link: Link): Promise<PadsRead> {
   }
   const held: Record<string, PadHeld[]> = {};
   for (const g of EP133_GROUPS) {
-    const unread = read[g]!.filter((p) => p.error).map((p) => p.label);
+    const unread = read[g]!.filter((p) => !p.fields).map((p) => p.label);
     if (unread.length) problems.push(`group ${g}: no document for pad${unread.length === 1 ? '' : 's'} ${unread.join(', ')}`);
-    held[`ep133:${g}`] = read[g]!.map((p) => ({
-      key: EP133_GROUP_NOTES[g] + EP133_PAD_OFFSETS[p.label]!,
-      label: p.label,
-      ...(p.slot !== undefined ? { slot: ep133Slot(p.slot) } : {}),
-      ...(p.slot !== undefined && names.has(p.slot) ? { name: names.get(p.slot)! } : {}),
-    })).sort((a, b) => a.key - b.key);
+    held[`ep133:${g}`] = read[g]!.map((p) => {
+      const level = num(p.fields?.['sound.amplitude']);
+      const pan = num(p.fields?.['sound.pan']);
+      const mode = p.fields?.['sound.playmode'];
+      return {
+        key: EP133_GROUP_NOTES[g] + EP133_PAD_OFFSETS[p.label]!,
+        label: p.label,
+        ...(p.slot !== undefined ? { slot: ep133Slot(p.slot) } : {}),
+        ...(p.slot !== undefined && names.has(p.slot) ? { name: names.get(p.slot)! } : {}),
+        // (a pad with no sound plays nothing, whatever its document sets)
+        ...(p.slot !== undefined && level !== undefined ? { level } : {}),
+        ...(p.slot !== undefined && pan !== undefined ? { pan } : {}),
+        ...(p.slot !== undefined && typeof mode === 'string' ? { mode } : {}),
+      };
+    }).sort((a, b) => a.key - b.key);
   }
   return { held, problems, from: `project ${state.activeProject}` };
 }
@@ -381,8 +401,8 @@ export const EP_133_STOCK: Firmware = {
     },
   ],
   adds: [
-    // its input through its effects (decision 142): a fact the roles read, nothing sent
-    { id: 'effects', gives: { effects: EP_133_EFFECTS } },
+    // its inside (decision 196), its input's way through its effects among it (decision 142): nothing sent
+    { id: 'stage', gives: { stage: EP_133_STAGE } },
     {
       id: 'samples',
       capability: {

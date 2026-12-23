@@ -39,6 +39,10 @@ export interface PadHeld {
   readonly label: string;
   readonly slot?: string;
   readonly name?: string;
+  /** Its own level and pan, and how it plays, as the device counts and calls them. */
+  readonly level?: number;
+  readonly pan?: number;
+  readonly mode?: string;
 }
 
 /** A voice of drums with a map laid over where its driver places them. */

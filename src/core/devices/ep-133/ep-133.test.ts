@@ -373,7 +373,7 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
     ];
     // project 2: group A's "." (PadNum 10) plays slot 1, its "7" (PadNum 1) slot 7; group B's "." slot 7
     const p2 = 4000;
-    const fake = ep133(sounds, { project: 2, pads: { [p2 + 200 + 10]: 1, [p2 + 200 + 1]: 7, [p2 + 300 + 10]: 7 } });
+    const fake = ep133(sounds, { project: 2, pads: { [p2 + 200 + 10]: 1, [p2 + 200 + 1]: { slot: 7, level: 80, pan: -5 }, [p2 + 300 + 10]: 7 } });
     const link = linkOver(fake);
     try {
       const read = await EP_133_DRIVER.pads!(link);
@@ -382,10 +382,11 @@ describe('the EP-133 driver, against ep133-sysex’s FakeDevice', () => {
       expect(Object.keys(read.held)).toEqual(['ep133:A', 'ep133:B', 'ep133:C', 'ep133:D']);
       const a = read.held['ep133:A']!;
       expect(a).toHaveLength(12);
-      expect(a[0]).toEqual({ key: 36, label: '.', slot: '001', name: 'BD 909' });
-      expect(a.find((p) => p.label === '7')).toEqual({ key: 45, label: '7', slot: '007', name: 'Open HH' });
+      expect(a[0]).toEqual({ key: 36, label: '.', slot: '001', name: 'BD 909', level: 100, pan: 0, mode: 'oneshot' });
+      expect(a.find((p) => p.label === '7')).toEqual({ key: 45, label: '7', slot: '007', name: 'Open HH', level: 80, pan: -5, mode: 'oneshot' });
       expect(a.filter((p) => p.slot)).toHaveLength(2);
-      expect(read.held['ep133:B']![0]).toEqual({ key: 48, label: '.', slot: '007', name: 'Open HH' });
+      expect(a[1]).toEqual({ key: 37, label: '0' });
+      expect(read.held['ep133:B']![0]).toMatchObject({ key: 48, label: '.', slot: '007', name: 'Open HH' });
     } finally {
       link.close();
     }

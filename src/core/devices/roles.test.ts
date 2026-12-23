@@ -66,6 +66,9 @@ describe("a device's roles (decision 102)", () => {
     const why = (id: string, role: Role) => driverRoles(driverOf(id)!).find((r) => r.role === role)?.why;
     expect(why('circuit-tracks', 'mixer')).toBe('its mix of 8 tracks to its outputs');
     expect(why('ep-133', 'effect')).toBe('its FX, an audio input through it to an output');
+    // (read from its stage: its input reaches its output by the effect, and whether dry too isn't said, so no passage is)
+    expect(driverOf('ep-133')!.effects?.map((e) => [e.id, e.from, e.to])).toEqual([['fx', ['input.audio.in'], ['output.audio.out']]]);
+    expect(driverOf('ep-133')!.through).toBeUndefined();
     expect(why('zoom-livetrak-l6max', 'effect')).toBe('its EFX, an audio input through it to an output');
     expect(why('zoom-livetrak-l6max', 'recorder')).toBe('it records 14 tracks onto its microSD');
   });
