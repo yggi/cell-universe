@@ -18,15 +18,15 @@ Two places can disagree, and a driver written later would have to keep both.
 3. **Only what can be set is a mix.** A stage none of whose strips has a control of the device's own gives none: protocell's levels are CC 7, which its manifest doesn't tell, so it is no mixer here.
    Its manifest tells them since [decision 199](199-a-devices-stage-from-its-manifest.md), which says why it is none still.
 4. **A stage with no part played outside says nothing of what passes through**, which stays unknown as before, not refused: a setup's route through such a device isn't cut.
-5. **A device with no stage declares its facts as before**: the EP-133's and the L6max's effects, the L6max's recorder.
+5. **A device with no stage declares its facts as before**: the L6max's effects and its recorder.
 
 ## Consequences
 
 - Circuit Tracks declares its mix and its inputs' passage once, in `circuit-tracks/stage.ts`; a test holds what is read from it equal to what it declared, word for word.
 - No page looks different: its roles, its mixer panel, its node in a setup and its routes are the same.
 - Its other roles follow from facts a stage doesn't hold: its voices' engines, its sample slots, the clock it follows, its MIDI out.
-- An effect's passage (`effects`) is read from no stage yet: Circuit Tracks' inputs do reach its reverb and delay, but their sends have no control it names, and its effect role stands on its passage already.
+- An effect's passage (`effects`) is read from a stage whose input names the effect it reaches its outputs by (`by`, added 2026-12-23 with the EP-133's stage, cell-universe#442), the passage itself then not claimed. From no other: Circuit Tracks' inputs do reach its reverb and delay, but their sends have no control it names, and its effect role stands on its passage already.
 
 ## Follow-ups
 
-- The EP-133 and the L6max as stages, which gives each a Flow view and takes their `effects` over.
+- The L6max as a stage, which gives it a Flow view and takes its `effects` over.

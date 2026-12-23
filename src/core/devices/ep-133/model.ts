@@ -28,10 +28,10 @@ export interface Ep133Sound {
   readonly format?: string;
 }
 
-/** The project it is on (1–9) and what its pads play: by pad node (ep133-sysex's `padNode`), the slot. */
+/** The project it is on (1–9) and what its pads play: by pad node (ep133-sysex's `padNode`), the slot, alone or with the pad's level and pan. */
 export interface Ep133Pads {
   readonly project: number;
-  readonly pads: Readonly<Record<number, number>>;
+  readonly pads: Readonly<Record<number, number | { readonly slot: number; readonly level?: number; readonly pan?: number }>>;
 }
 
 const be16 = (n: number) => [(n >> 8) & 0xff, n & 0xff];
@@ -69,8 +69,14 @@ export function ep133Model(driver: Driver, options: Readonly<Record<string, unkn
       const node = u16(2);
       let doc: string;
       if (pads && (node === 2000 || node >= 3000)) {
-        const slot = pads.pads[node];
-        doc = node === 2000 ? `{"active":${3000 + (pads.project - 1) * 1000}}` : slot === undefined ? '{}' : `{"sym":${slot},"sound.playmode":"oneshot"}`;
+        const pad = pads.pads[node];
+        const { slot, level = 100, pan = 0 } = typeof pad === 'object' ? pad : { slot: pad };
+        doc =
+          node === 2000
+            ? `{"active":${3000 + (pads.project - 1) * 1000}}`
+            : slot === undefined
+              ? '{}'
+              : `{"sym":${slot},"sound.playmode":"oneshot","sound.amplitude":${level},"sound.pan":${pan}}`;
       } else {
         const s = sounds.find((x) => x.node === node);
         doc = `{"channels":${s?.channels ?? 1},"samplerate":46875,"format":"${s?.format ?? 's16'}","name":${JSON.stringify(s?.name ?? '')}${s?.crc === undefined ? '' : `,"crc":${s.crc}`}${s?.end === undefined ? '' : `,"sample.start":0,"sample.end":${s.end}`}}`;
@@ -117,7 +123,7 @@ export function ep133Model(driver: Driver, options: Readonly<Record<string, unkn
     behaviours: [
       { what: 'Answers the identity inquiry and GREET as a unit was recorded answering', seen: CAPTURED },
       { what: 'Lists /sounds, and answers STAT, METADATA GET by page and GET by page for each sound it holds', seen: PROTOCOL },
-      { what: 'Answers METADATA GET for /projects with the project it is on, and for a pad with the slot it plays (`sym`)', seen: PROTOCOL },
+      { what: 'Answers METADATA GET for /projects with the project it is on, and for a pad with the slot it plays (`sym`), its level, its pan and how it plays', seen: PROTOCOL },
       { what: 'Takes PLAYBACK START and STOP', seen: PROTOCOL },
       { what: "Its keys on the basic channel, groups A–D's twelve pads each, sound on its output and over USB", seen: `${GUIDE}, 14.2 the MIDI note map; what's new, os 2.5` },
     ],

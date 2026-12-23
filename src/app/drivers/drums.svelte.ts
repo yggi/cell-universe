@@ -16,9 +16,19 @@ function heldOf(v: unknown): Record<string, PadHeld[]> {
   for (const [voice, pads] of Object.entries(record(v))) {
     if (!Array.isArray(pads)) continue;
     out[voice] = pads.flatMap((p: unknown) => {
-      const { key, label, slot, name } = record(p);
+      const { key, label, slot, name, level, pan, mode } = record(p);
       return typeof key === 'number' && typeof label === 'string'
-        ? [{ key, label, ...(typeof slot === 'string' ? { slot } : {}), ...(typeof name === 'string' ? { name } : {}) }]
+        ? [
+            {
+              key,
+              label,
+              ...(typeof slot === 'string' ? { slot } : {}),
+              ...(typeof name === 'string' ? { name } : {}),
+              ...(typeof level === 'number' ? { level } : {}),
+              ...(typeof pan === 'number' ? { pan } : {}),
+              ...(typeof mode === 'string' ? { mode } : {}),
+            },
+          ]
         : [];
     });
   }

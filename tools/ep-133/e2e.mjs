@@ -38,7 +38,7 @@ try {
           { node: 2, name: 'snare', pcm: ramp(600, 5), crc: 22 },
           { node: 7, name: 'hat', pcm: ramp(300, 7), crc: 33 },
         ],
-        pads: { project: 1, pads: { 3210: 2, 3211: 1, 3201: 7 } },
+        pads: { project: 1, pads: { 3210: 2, 3211: { slot: 1, level: 80, pan: -5 }, 3201: 7 } },
       },
     },
   ]);
@@ -154,6 +154,28 @@ try {
     await page.reload();
     await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).waitFor({ timeout: 15000 });
     if ((await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).inputValue()) !== '37') fail.push('the map was not kept');
+  }
+
+  step('its Flow: four groups by note and its input, one effect they share, the compressor and the output, the pads read (cell-universe#442)');
+  await at('');
+  {
+    const graph = page.getByRole('region', { name: 'Its graph' });
+    await graph.waitFor({ timeout: 15000 });
+    const from = (await fileOps(page)).length;
+    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+    const flow = graph.locator('[data-stage-graph]');
+    await flow.getByText('3 pads with a sound').waitFor({ timeout: 15000 });
+    const said = (await flow.innerText()).replace(/\s+/g, ' ');
+    for (const want of ['Its pads and sequencer', 'MIDI in', 'Groups', 'Group D', 'notes 72–83', 'No sounds', 'Input', 'FX', 'Master compressor', 'Output'])
+      if (!said.includes(want)) fail.push(`its Flow shows no "${want}": ${said}`);
+    const read = await parsed(page, from);
+    if (!read.length || read.some((x) => x.op !== 7 && x.op !== 1)) fail.push(`its Flow sent ${read.map((x) => x.op).join(', ') || 'nothing'}, not METADATA alone`);
+    await flow.getByText('3 pads with a sound').click();
+    const pads = page.getByRole('table', { name: 'Its pads' });
+    await pads.waitFor({ timeout: 5000 });
+    const rows = (await pads.locator('tbody tr').allInnerTexts()).map((t) => t.split(/\s+/).join(' '));
+    if (JSON.stringify(rows) !== JSON.stringify(['. snare 100 0 oneshot', '0 kick 80 -5 oneshot', '7 hat 100 0 oneshot'])) fail.push(`group A's pads: ${JSON.stringify(rows)}`);
+    await shot(page, '2c-flow');
   }
 
   step('its samples listed');

@@ -41,3 +41,4 @@ The conformance suite holds that every stream, source, effect, part and paramete
 - A part may be what comes into a jack, with no notes and no channel (`kind: 'input'`, added 2026-12-23, cell-universe#442); where a device has one such part and no strip for it, there is no mixer and it passes the main chain alone.
   The Zoom MS-70CDR is the first: its input, the effects of the patch it plays, its output.
   What stands in a place of the main chain may come from what was read of the device (`DeviceStageKnows.effects`), a place with nothing in it left out.
+- What tells a stage's parts apart may be something other than their channel (`DeviceStage.split`, added 2026-12-23, cell-universe#442): the EP-133's four groups share one channel and are told apart by note.

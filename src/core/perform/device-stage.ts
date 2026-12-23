@@ -23,6 +23,8 @@ export interface DeviceStageKnows {
   readonly wires: readonly Wire[];
   /** What a part's processor is, where its own piece says more than the choice of it, by part. */
   readonly processors?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
+  /** What a part's own instrument holds now, where its driver reads it (a group's pads), by part. */
+  readonly voices?: Readonly<Record<string, { readonly title?: string; readonly sub?: string }>>;
   /** What stands in a place of its main chain now, where that changes (a pedal's patch), by the effect's id; `none` where nothing does. */
   readonly effects?: Readonly<Record<string, { readonly title: string; readonly sub?: string } | 'none'>>;
   /** What the device keeps in program slots of its own, by the parameter that chooses them: names no driver knows. */
@@ -155,6 +157,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
           .filter(Boolean)
           .join(' · '),
         heard: true,
+        ...k.voices?.[p.id],
       };
     }
     return [
@@ -184,7 +187,7 @@ export function deviceStageOf(d: Driver, k: DeviceStageKnows): StageGraphIn | un
   const to = s.to.map((key) => jacks.find((j) => key.startsWith(`${j.id}.`))?.label ?? key);
   return {
     sources: s.sources.filter((x) => reached.has(x.id)).map((x) => ({ title: x.label, ...(x.sub ? { sub: x.sub } : {}) })),
-    split: { title: 'Channels', sub: `by channel · into ${parts.length}` },
+    split: { title: s.split?.title ?? 'Channels', sub: `${s.split?.by ?? 'by channel'} · into ${parts.length}` },
     every: [],
     parts,
     mixed: true,

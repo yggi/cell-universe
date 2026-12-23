@@ -110,8 +110,12 @@ function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceG
   const first = program ? paramOf(d, program.parameter, 'plays', k, program) : [];
   const groups: DeviceFaceGroup[] = first.length ? [{ params: first }] : [];
   if (typeof p.channel !== 'object') return groups;
-  const strips = new Set(p.strips.flatMap((s) => [s.level, s.pan, ...Object.values(s.sends ?? {})]));
-  const own = deviceKnobs(d.parameters ?? [], p.channel.part, p.label).filter((x) => !strips.has(x.parameter.id) && x.parameter.id !== program?.parameter);
+  // (what sets its strips, a shared effect or the whole mix is set at their own nodes)
+  const elsewhere = new Set([
+    ...p.strips.flatMap((s) => [s.level, s.pan, ...Object.values(s.sends ?? {})]),
+    ...[...(d.stage?.sends ?? []), ...(d.stage?.main ?? [])].flatMap((e) => e.parameters ?? []),
+  ]);
+  const own = deviceKnobs(d.parameters ?? [], p.channel.part, p.label).filter((x) => !elsewhere.has(x.parameter.id) && x.parameter.id !== program?.parameter);
   const played = own.some((x) => x.parameter.played);
   const sections = new Map<string, FaceParam[]>();
   for (const x of own) {
@@ -146,9 +150,9 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
   switch (n.kind) {
     case 'source':
       if (part?.plays.kind === 'input') return says('Where sound comes in. What is plugged in there is drawn on Setup.');
-      return says('Where notes come in. What plays them is chosen by their channel.');
+      return says(`Where notes come in. ${s.split ? s.split.says : 'What plays them is chosen by their channel.'}`);
     case 'arrange':
-      return says('Each note goes to the part on its channel.');
+      return says(s.split?.says ?? 'Each note goes to the part on its channel.');
     case 'events':
       return orSay(
         part?.processor
@@ -158,7 +162,7 @@ export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part
       );
     case 'instrument':
       if (part?.plays.kind === 'outside') return says('Played outside this device: it is set on its own page.');
-      return orSay(part ? instrumentOf(d, part, k) : [], 'Its driver tells no control of it.');
+      return orSay(part ? instrumentOf(d, part, k) : [], (part?.plays.kind === 'own' && part.plays.says) || 'Its driver tells no control of it.');
     case 'mix':
       return orSay(
         there.flatMap((p) =>
