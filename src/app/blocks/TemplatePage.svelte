@@ -28,6 +28,8 @@
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import TemplateTable from '../device/TemplateTable.svelte';
+  import { drafts } from '../drafts.svelte';
+  import { untrack } from 'svelte';
 
   let { page }: { page: ItemPage } = $props();
   const template = $derived(templateOfPage(page.meta));
@@ -72,8 +74,44 @@
   };
   const clamp = (v: number, hi = 127) => Math.max(0, Math.min(hi, Math.round(Number.isFinite(v) ? v : 0)));
 
-  async function save() {
-    const controls = draft;
+  // its controls edited an open change of its page (decision 201): listed with every page's, kept or reverted from
+  // there, held in this browser till then and taken up again as it opens
+  $effect(() => {
+    const at = `${page.name}#its controls`;
+    const t = template;
+    if (!t) return;
+    untrack(() => {
+      const held = draft ? undefined : drafts.held<TemplateControl[]>(at, JSON.stringify(t.controls));
+      if (held) draft = held;
+    });
+  });
+  $effect(() => {
+    const at = `${page.name}#its controls`;
+    const t = template;
+    const p = page;
+    const saved = t ? t.controls.map((c) => ({ ...c })) : [];
+    const now = draft ? ($state.snapshot(draft) as TemplateControl[]) : undefined;
+    const open = !!t && !!now && JSON.stringify(now) !== JSON.stringify(saved);
+    drafts.hold(at, JSON.stringify(t?.controls ?? []), open ? now : undefined);
+    if (!open) return void drafts.say(at, undefined);
+    drafts.say(at, {
+      page: p.name,
+      title: p.title,
+      kind: 'its controls',
+      saved,
+      now,
+      label: (c) => `Its controls: ${c.path.join(' ')}`,
+      set: (x) => (draft = (x as TemplateControl[]).map((c) => ({ ...c }))),
+      write: (x) => save(x as TemplateControl[]),
+    });
+  });
+  $effect(() => {
+    const at = `${page.name}#its controls`;
+    return () => drafts.close(at);
+  });
+
+  async function save(given?: readonly TemplateControl[]) {
+    const controls = given ?? draft;
     if (!controls || !template) return;
     await change(`Saving ${page.title}…`, async () => {
       const md = await session.textOf(page.name);
@@ -81,14 +119,15 @@
       const write: { path: string; data: string | Uint8Array }[] = [];
       // its bytes written again from what it now sends, so its file is what the page says
       if ('text' in r && store?.encode && page.attachment) {
-        const bytes = store.encode({ index: template.index, name: page.title, controls });
+        const bytes = store.encode({ index: template.index, name: page.title, controls: [...controls] });
         write.push({ path: attachmentPath(page.name, page.attachment), data: bytes });
         r = withKey(r.text, 'hash', await pageHash(sha256, bytes));
       }
       if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
       return { say: `${page.title} saved.`, write: [{ path: `${page.name}.md`, data: r.text }, ...write] };
     });
-    draft = null;
+    // (some of its changes kept from the open changes: the rest stay open)
+    if (!given || JSON.stringify(given) === JSON.stringify(draft)) draft = null;
   }
 
   async function chooseFor() {
@@ -191,7 +230,7 @@
         </table>
       </div>
       <p class="acts">
-        <button type="button" class="primary" onclick={save} disabled={session.busy}>Save</button>
+        <button type="button" class="primary" onclick={() => save()} disabled={session.busy}>Save</button>
         <button type="button" class="ghost" onclick={() => (draft = null)}>Cancel</button>
         <span class="soft small">Saved on this page and its {store ? `${store.label.replace(/s$/, '')} file` : 'file'}; nothing is sent to a device.</span>
       </p>

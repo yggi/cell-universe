@@ -211,9 +211,14 @@ try {
   await page.getByRole('button', { name: 'Low-pass' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
 
+  // the edit an open change of the page's recipe (decision 201, #466 item 2): listed with every page's, gone once kept
+  const recipeOpen = () => page.evaluate(async (name) => (await import('/src/app/drafts.svelte.ts')).drafts.changesOf(`${name}#its recipe`).length, pagePath.replace(/\.md$/, ''));
+  check(await until(async () => (await recipeOpen()) > 0), 'the edit is listed among the open changes, as the page’s recipe');
+
   // Overwrite in Recipe: amber, the recipe replaced, the file as it was
   await page.getByRole('button', { name: 'Overwrite', exact: true }).click();
   check(await until(async () => /recipe:[\s\S]*effect:/.test((await text(pagePath)) ?? '')), 'Overwrite in Recipe writes the take’s recipe');
+  check(await until(async () => (await recipeOpen()) === 0), 'and its open change goes once it is kept');
   check((await sizeOf()) === before, 'and leaves its file alone');
 
   // Bounce: the red Overwrite asks; No sends nothing
@@ -367,6 +372,26 @@ try {
   const sliceMd = (await text(`${slice(1)}.md`)) ?? '';
   check(!sliceMd.includes('recipe:') && sliceMd.includes('attachment: take-1.wav'), 'a slice has no recipe and its own attachment');
   check((await sizeOf()) === before, 'and the take is as it was');
+
+  // a pack composed of it: its unsaved changes an open change of its bundle page (decision 201, #466 item 2)
+  await page.goto(`http://localhost:${port}/#/compose`);
+  await page.getByLabel('Name').fill('Pack A');
+  await page.getByRole('button', { name: 'Save as a bundle' }).click();
+  const bundle = await page.evaluate(async () => {
+    const { composer } = await import('/src/app/composer.svelte.ts');
+    for (let i = 0; i < 100 && !composer.current.bundle; i++) await new Promise((r) => setTimeout(r, 100));
+    return composer.current.bundle ?? '';
+  });
+  check(!!bundle, `the pack saved as a bundle page (${bundle})`);
+  await page.getByLabel('Name').fill('Pack B');
+  const slotsOpen = () => page.evaluate(async (key) => (await import('/src/app/drafts.svelte.ts')).drafts.changesOf(key), `${bundle}#its slots`);
+  check(await until(async () => (await slotsOpen()).some((c) => c.now === 'Pack B')), 'its name changed is an open change of its bundle page');
+  await page.evaluate(async (key) => {
+    const { drafts } = await import('/src/app/drafts.svelte.ts');
+    drafts.revert(new Set(drafts.changesOf(key).map((c) => c.id)));
+  }, `${bundle}#its slots`);
+  check(await until(async () => (await page.getByLabel('Name').inputValue()) === 'Pack A'), 'reverted from the open changes, the composer is as saved');
+  check(await until(async () => (await slotsOpen()).length === 0), 'and nothing is left open');
 } catch (e) {
   fail.push(String(e));
   console.error(e);

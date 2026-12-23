@@ -38,6 +38,9 @@
   import { carry, taken, takenPages } from './dnd';
   import { now, session } from './session.svelte';
   import { change } from './changes.svelte';
+  import { drafts } from './drafts.svelte';
+  import { untrack } from 'svelte';
+  import type { Composition } from '../core';
 
   let what = $state<SlotKind>('samples');
   let selected = $state<number | null>(0);
@@ -99,16 +102,55 @@
   };
 
   let file: LibraryFile | undefined;
-  const save = () =>
+  /** A composition saved as its pack's bundle page (a new one where it has none), the composer on it after. */
+  const saveAs = (x: Composition) =>
     change(
       'Saving the pack…',
       () => {
-        const previous = c.bundle ? library?.pages.get(c.bundle) : undefined;
-        file = compositionPage(c, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
+        const previous = x.bundle ? library?.pages.get(x.bundle) : undefined;
+        file = compositionPage(x, { added: now(), ...(previous?.kind === 'bundle' ? { previous } : {}) });
         return { say: `Saved ${file.path}.`, write: [file] };
       },
-      { made: () => file && composer.set({ ...c, bundle: file.path.slice(0, -3) }, false) },
+      { made: () => file && composer.set({ ...x, bundle: file.path.slice(0, -3) }, !same(x, composer.current)) },
     );
+  const save = () => saveAs(c);
+  const same = (a: Composition, b: Composition) => JSON.stringify(a) === JSON.stringify(b);
+  /** A pack's bundle page, where the composition has one. */
+  const bundleOf = (x: Composition): BundlePage | undefined => sets.find((s) => s.name === x.bundle);
+  // a pack's unsaved changes an open change of its bundle page (decision 201): listed with every page's, kept or
+  // reverted from there, held in this browser till then and taken up again after a reload
+  $effect(() => {
+    const b = bundleOf(c);
+    if (!b) return;
+    const at = `${b.name}#its slots`;
+    const saved = compositionOf(b);
+    const now = $state.snapshot(c) as Composition;
+    const open = composer.dirty && !same(saved, now);
+    drafts.hold(at, JSON.stringify(saved), open ? now : undefined);
+    if (!open) return void drafts.say(at, undefined);
+    drafts.say(at, {
+      page: b.name,
+      title: b.title,
+      kind: 'its slots',
+      saved,
+      now,
+      label: (ch) => `Its slots: ${ch.path.join(' ')}`,
+      set: (x) => composer.set(x as Composition, !same(x as Composition, saved)),
+      write: async (x) => void (await saveAs(x as Composition)),
+    });
+    return () => drafts.close(at);
+  });
+  $effect(() => {
+    // (after a reload: a pack's changes held, while its bundle is as it was)
+    if (!library) return;
+    untrack(() => {
+      if (composer.dirty || c.bundle) return;
+      for (const h of drafts.heldAll<Composition>('#its slots')) {
+        const b = sets.find((s) => `${s.name}#its slots` === h.key);
+        if (b && JSON.stringify(compositionOf(b)) === h.of) return composer.set(h.value, true);
+      }
+    });
+  });
   const build = () =>
     session.task('Building the pack…', async () => {
       if (!session.store || !library) return;
