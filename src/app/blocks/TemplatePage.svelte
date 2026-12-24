@@ -28,7 +28,7 @@
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import TemplateTable from '../device/TemplateTable.svelte';
-  import { drafts } from '../drafts.svelte';
+  import { closesDraft, drafts } from '../drafts.svelte';
   import { untrack } from 'svelte';
 
   let { page }: { page: ItemPage } = $props();
@@ -105,10 +105,7 @@
       write: (x) => save(x as TemplateControl[]),
     });
   });
-  $effect(() => {
-    const at = `${page.name}#its controls`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page.name}#its controls`);
 
   async function save(given?: readonly TemplateControl[]) {
     const controls = given ?? draft;

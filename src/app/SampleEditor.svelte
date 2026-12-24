@@ -128,7 +128,7 @@
   import { selectionPitch } from './selection-pitch';
   import { featuresFor } from './suggest.svelte';
   import { session } from './session.svelte';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { followSeed, seededSections } from './editor/seeds';
 
   /** The file, once read; until then its kept peaks draw the waveform alone (decision 030). */
@@ -361,10 +361,7 @@
       write: async (x) => void (await overwriteRecipe(p, x as Recipe)),
     });
   });
-  $effect(() => {
-    const at = `${page.name}#its recipe`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page.name}#its recipe`);
   function resetAll() {
     draft = channelsOf(page.recipe);
     sections = sectionsOf(page.recipe, frames);
