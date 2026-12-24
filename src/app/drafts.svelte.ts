@@ -235,3 +235,16 @@ class Drafts {
 }
 
 export const drafts = new Drafts();
+
+/**
+ * Closes a draft as its component goes, or as it turns to another page; called while a component starts. Its key is
+ * derived, so a page read afresh (kept, synced) closes nothing: a page kept by its own editor says its draft closed and is
+ * replaced in one flush, and a cleanup reads the state from before it, so the draft just closed would be listed again.
+ */
+export function closesDraft(key: () => string): void {
+  const at = $derived(key());
+  $effect(() => {
+    const was = at;
+    return () => drafts.close(was);
+  });
+}

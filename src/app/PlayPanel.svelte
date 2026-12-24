@@ -10,7 +10,7 @@
   import { untrack } from 'svelte';
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { auditionOf, type Audition } from '../core/format/audition';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
@@ -82,10 +82,7 @@
       write: (x) => void instrument.keepAudition(p, x as Audition),
     });
   });
-  $effect(() => {
-    const at = `${page.name}#its audition`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page.name}#its audition`);
   const kept = $derived(JSON.stringify(page.meta.audition ?? null));
   // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned),
   // as its page keeps another, or as it is taken back to what it keeps

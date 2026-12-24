@@ -2,7 +2,7 @@
   // A drum score as a step sequencer (decision 118): the kit's drums its rows, its sixteenths its steps, a tap a hit or a
   // rest; heard as it is changed while it plays, kept as the score's own MIDI file, a seed's as a pattern of the person's.
   import { drumMidi, drumSteps, SEED_KIT_MEMBERS, toggled, withBars, type DrumSteps, type ItemPage, type MidiFile } from '../core';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { untrack } from 'svelte';
   import { stepEdits } from './step-edits.svelte';
@@ -50,10 +50,7 @@
     });
   });
   // (closed with its draft open: listed as it was till it opens again)
-  $effect(() => {
-    const at = `${page?.name}#its steps`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page?.name}#its steps`);
   function save() {
     const p = page;
     const by = edit;

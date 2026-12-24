@@ -4,7 +4,7 @@
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, a tap there moving where it
   // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
   import { Roll } from '@yggi/cell-ui/widgets';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy, untrack, type Snippet } from 'svelte';
@@ -154,10 +154,7 @@
     });
   });
   // (closed with its draft open: listed as it was till it opens again)
-  $effect(() => {
-    const at = `${page?.name}#its notes`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page?.name}#its notes`);
 
   // a score of cells' own text (decision 154): its page's, or the page a kept performance performs; played as it is
   // where its notes are as kept

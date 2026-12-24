@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import { apply, diff, overlaid } from '../core/changes';
   import { setups } from './setups.svelte';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import { Slider } from '@yggi/cell-ui/ui';
   import { dbSaid } from '@yggi/cell-ui/dsp';
@@ -60,10 +60,7 @@
     });
   });
   // (closed with its draft open: listed as it was till it opens again)
-  $effect(() => {
-    const at = `${page.name}#its mix`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page.name}#its mix`);
   const tracks = $derived(page.slots.tracks ?? []);
   const master = $derived(get(page.slots.master?.[0] ?? null));
   const soloing = $derived(mix.tracks.some((t) => t.solo));

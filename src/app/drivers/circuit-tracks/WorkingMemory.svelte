@@ -14,7 +14,7 @@
   import { readPatchSysex } from '../../../core';
   import { channelsFor, memory, type Synth } from './memory.svelte';
   import { PATCH_EDITOR, fieldValue } from '../../../core';
-  import { drafts } from '../../drafts.svelte';
+  import { closesDraft, drafts } from '../../drafts.svelte';
 
   let { page }: { page: DevicePage } = $props();
 
@@ -49,13 +49,8 @@
       });
     }
   });
-  $effect(() => {
-    const name = page.name;
-    return () => {
-      drafts.close(`${name}#synth 1`);
-      drafts.close(`${name}#synth 2`);
-    };
-  });
+  closesDraft(() => `${page.name}#synth 1`);
+  closesDraft(() => `${page.name}#synth 2`);
   // what this session's Read found is what the synths play
   $effect(() => {
     if (live) memory.take(page, live.state.held, live.at);

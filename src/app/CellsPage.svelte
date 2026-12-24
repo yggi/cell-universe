@@ -4,7 +4,7 @@
   // repository's page shown as it is. Hearing it as kept, rendering it, its neighbours and making a remote page the
   // person's are its actions, in the head.
   import { cellsBlockOf, withCellsBlock } from '../core/cells/block';
-  import { drafts } from './drafts.svelte';
+  import { closesDraft, drafts } from './drafts.svelte';
   import { ChangesBar } from '../ui/changes';
   import type { ItemPage } from '../core';
   import { cellsFile, checkOf, type CellsDiagnostic } from '../web/cells/client';
@@ -105,10 +105,7 @@
     });
   });
   // (closed with its draft open: listed as it was till it opens again)
-  $effect(() => {
-    const at = `${page.name}#its text`;
-    return () => drafts.close(at);
-  });
+  closesDraft(() => `${page.name}#its text`);
   function keys(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
