@@ -19,6 +19,14 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
    The owner's correction, 2026-12-24, of the eight tracks the proposal had.
 7. **A change is a draft**, a layer below the page that holds the value: the highest open layer that sets it, else the one that placed its node (`layers.ts`, `changed`).
 
+![The Circuit Tracks as a net: jacks, one sequencer of five tracks, two instruments, the mixer](207/circuit-tracks.png)
+
+![The same graph as a grid: a line a track, what leaves the line named](207/circuit-tracks-grid.png)
+
+![The LiveTrak L6max by the same view, read from its stage](207/l6max.png)
+
+Drawn from the graphs in `src/` by a sketch outside the app, the first two with made-up values.
+
 ## Alternatives
 
 - **More fields on the stage**: each device so far needed one, and the views a case for it.
@@ -26,6 +34,7 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 
 ## Consequences
 
+- One view draws all seven models that declare a stage, with nothing written for any of them; the sketch shows two things the real one needs: a cable's channels drawn as one line until it is opened, and rows not in use folded (protocell has sixteen).
 - Step 1 changes nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage (`src/core/devices/graph.ts`), so the views can move over before the drivers do.
 - A test holds every driver's graph to its stage: each wire joins, each parameter is the driver's own and none is lost, and each part is heard where the stage says.
 - What the stage had no place for now has one: the Circuit Tracks' sidechain, each drum's sample, its effects inside its Mixer.
