@@ -1398,11 +1398,13 @@ try {
     await pickIn(auto.getByLabel('Auto-play over'), 'Bassline');
     const before = await page.evaluate(() => window.__sent.length);
     await play.getByRole('group', { name: 'Transport' }).getByRole('button', { name: 'Play', exact: true }).click();
-    await play
-      .getByRole('group', { name: /on Synth 1$/ })
-      .locator('button[aria-pressed="true"]')
-      .first()
-      .waitFor({ timeout: 10000 })
+    // (looked for on every frame: a note is lit for a sixth of a second and the bassline's lie on a grid of half a second, as
+    // a locator's looks do, so waitFor can fall between them for as long as it waits, cell-universe#266)
+    await page
+      .waitForFunction(() => document.querySelector('section[aria-label="Play it"] [role=group][aria-label$="on Synth 1"] button[aria-pressed="true"]'), null, {
+        timeout: 10000,
+        polling: 'raf',
+      })
       .catch(async () =>
         // (what there was instead, for a run that misses it on the runner alone: the panel's lines, its groups, the
         // transport's buttons and the notes sent since Play, cell-universe#266)
