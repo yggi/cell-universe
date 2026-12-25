@@ -1,18 +1,21 @@
 <script lang="ts">
-  // A device's inside (decisions 196 and 207): its graph drawn as a net, from what comes into its jacks to where it is
-  // heard, each cell what its state knows, each jack what the setup has plugged in. What it holds is read once as this is
+  // A device's inside (decisions 196 and 207): its graph drawn as a net or as a grid, as this browser keeps it, from what
+  // comes into its jacks to where it is heard, each cell what its state knows, each jack what the setup has plugged in. What it holds is read once as this is
   // shown, where its driver says how, as its remote control reads it. A place chosen opens what is set there under the
   // graph (decision 200), by one rule for every node, sent as it is turned, with what its driver adds; a node with a graph
   // inside it opens in its place.
   import { cellOf, deviceNet, deviceGraph, deviceValue, driverOf, heardNow, isHost, panelOf, pluggedIn, type DevicePage, type DeviceStageKnows, type NodeAt } from '../../core';
   import { netOf, type Graph } from '../../core/graph';
   import { groupHex } from '@yggi/cell-ui/dsp';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import { DRIVER_PROVIDERS } from '../drivers';
   import { channelsSet } from '../drivers/channels';
+  import Grid from '../graph/Grid.svelte';
   import NetGraph from '../graph/NetGraph.svelte';
   import type { NetView } from '../graph/view';
   import Icon from '../Icon.svelte';
+  import { keepText, keptText } from '../kept';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
@@ -70,6 +73,16 @@
     return out;
   });
   const graph = $derived(trail.at(-1)?.graph ?? whole);
+  const DRAWN = [
+    { value: 'net', label: 'Net', title: 'Its nodes and every wire between them' },
+    { value: 'grid', label: 'Grid', title: 'A line a part, read across' },
+  ] as const;
+  type Drawn = (typeof DRAWN)[number]['value'];
+  let drawn = $state<Drawn>(keptText('device.flow') === 'grid' ? 'grid' : 'net');
+  const draw = (v: Drawn) => {
+    drawn = v;
+    keepText('device.flow', v);
+  };
   /** Whether the parts that play another's instrument are drawn too. */
   let all = $state(false);
   // (what is known is read every second or so: laid and drawn anew only where that says something else)
@@ -146,20 +159,24 @@
   {#if brings?.glance}<brings.glance {page} {at} {column} />{/if}
 {/snippet}
 
-{#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
 {#if net}
-  {#if trail.length}
-    <nav aria-label="Where in {page.title}">
-      <button type="button" class="ghost small" onclick={() => into(0)}>{page.title}</button>
-      {#each trail as t, i (t.id)}
-        <span aria-hidden="true">›</span>
-        {#if i < trail.length - 1}<button type="button" class="ghost small" onclick={() => into(i + 1)}>{t.title}</button>{:else}<span aria-current="location">
-            {t.title}
-          </span>{/if}
-      {/each}
-    </nav>
-  {/if}
-  <NetGraph {net} {view} label="Inside {trail.at(-1)?.title ?? page.title}" />
+  <div class="over">
+    {#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
+    <Segmented small label="How it is drawn" options={DRAWN} value={drawn} onchange={draw} />
+    {#if trail.length}
+      <nav aria-label="Where in {page.title}">
+        <button type="button" class="ghost small" onclick={() => into(0)}>{page.title}</button>
+        {#each trail as t, i (t.id)}
+          <span aria-hidden="true">›</span>
+          {#if i < trail.length - 1}<button type="button" class="ghost small" onclick={() => into(i + 1)}>{t.title}</button>{:else}<span aria-current="location">
+              {t.title}
+            </span>{/if}
+        {/each}
+      </nav>
+    {/if}
+  </div>
+  {#if drawn === 'grid'}<Grid {net} {view} label="Inside {trail.at(-1)?.title ?? page.title}" />
+  {:else}<NetGraph {net} {view} label="Inside {trail.at(-1)?.title ?? page.title}" />{/if}
 {/if}
 {#if panel && node && chosen}
   <section class="node-face" aria-label="{title}’s face" data-node-face={chosen.row === undefined ? chosen.node : `${chosen.node}/${chosen.row}`}>
@@ -182,12 +199,18 @@
 {/if}
 
 <style>
+  .over {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    margin-bottom: 0.5rem;
+  }
   nav {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
-    margin-bottom: 0.5rem;
     font-size: 0.85rem;
   }
   .node-face {

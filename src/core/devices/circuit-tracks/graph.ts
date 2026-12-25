@@ -39,6 +39,11 @@ const STRIPS: readonly Row[] = [
 ];
 const MAIN: Row = { id: 'main', label: 'Main', out: SOUND };
 
+const BUSES = [
+  { id: 'main', label: 'Main' },
+  { id: 'reverb', label: 'Reverb' },
+  { id: 'delay', label: 'Delay' },
+];
 const effect = (id: string, title: string, parameters: readonly string[]): GraphNode => ({
   id,
   title,
@@ -51,10 +56,10 @@ const effect = (id: string, title: string, parameters: readonly string[]): Graph
 const MIXER: Graph = {
   ports: [...STRIPS, MAIN],
   nodes: [
-    { id: 'channels', title: 'Channels', role: 'mixer', columns: COLUMNS, rows: [...STRIPS, ...['main', 'reverb', 'delay'].map((id) => ({ id, label: id, out: SOUND }))] },
+    { id: 'channels', title: 'Channels', role: 'mixer', columns: COLUMNS, rows: [...STRIPS, ...BUSES.map(({ id, label }) => ({ id, label, out: SOUND }))] },
     effect('reverb', 'Reverb', ['project.reverb.Type', 'project.reverb.Decay', 'project.reverb.Damping']),
     effect('delay', 'Delay', ['project.delay.Time', 'project.delay.Time sync', 'project.delay.Feedback', 'project.delay.Width']),
-    { id: 'sum', title: 'Sum', role: 'mixer', rows: [...['main', 'reverb', 'delay'].map((id) => ({ id, label: id, in: SOUND })), { id: 'mix', label: 'Mix', out: SOUND }] },
+    { id: 'sum', title: 'Sum', role: 'mixer', rows: [...BUSES.map(({ id, label }) => ({ id, label, in: SOUND })), { id: 'mix', label: 'Mix', out: SOUND }] },
     effect('filter', 'Master filter', ['project.master.Frequency', 'project.master.Resonance']),
   ],
   wires: [

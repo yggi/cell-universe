@@ -132,6 +132,41 @@ try {
       .first()
       .click();
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
+    // the same graph as a grid: a line a track, read across; a wire that leaves its line named
+    const drawn = graph.getByRole('group', { name: 'How it is drawn' });
+    await drawn.getByRole('button', { name: 'Grid' }).click();
+    const grid = graph.locator('[data-stage-grid]');
+    await grid.locator('[data-line="Synth 1"]').waitFor({ timeout: 5000 });
+    const lines = await grid.locator('[data-line]').evaluateAll((all) => all.map((x) => x.getAttribute('data-line')));
+    expect(lines.join() === 'MIDI,Clock,Synth 1,Synth 2,MIDI 1,MIDI 2,Drum 1,Drum 2,Drum 3,Drum 4,Project,Main', `a line a track: ${lines.join()}`);
+    const line = async (l) => (await grid.locator(`[data-line="${l}"]`).innerText()).replace(/\s+/g, ' ');
+    expect(/→ MIDI Out .*← Inputs 1 and 2 · 1/.test(await line('MIDI 1')), `where it leaves the device and comes back: ${await line('MIDI 1')}`);
+    expect(/→ Outputs.* This computer/.test(await line('Main')), `its outputs, and what is in them: ${await line('Main')}`);
+    expect((await grid.locator('[data-line="Synth 1"] [data-cell="level"] .bar').count()) === 1, 'its level on its line');
+    await grid.locator('[data-line="Synth 1"] [data-node="mixer"] button').click();
+    await face.getByRole('slider', { name: /reverb/ }).waitFor({ timeout: 5000 });
+    await page.waitForTimeout(200);
+    await shot(page, '1-grid');
+    await grid.getByRole('button', { name: 'Open Mixer' }).click();
+    await grid.locator('[data-line="Reverb"] [data-node="sum"]').waitFor({ timeout: 5000 });
+    await shot(page, '1-grid-mixer');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'the grid scrolls in its own box on a phone');
+    await shot(page, '1-grid-phone');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .getByRole('navigation', { name: /^Where in/ })
+      .getByRole('button')
+      .first()
+      .click();
+    await graph.getByRole('button', { name: /flow large$/ }).click();
+    await page.getByRole('dialog', { name: /flow$/ }).locator('[data-line="Main"]').waitFor({ timeout: 5000 });
+    await shot(page, '1-grid-large');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await drawn.getByRole('button', { name: 'Net' }).click();
+    await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await graph.getByRole('button', { name: /flow large$/ }).click();
     const wide = page.getByRole('dialog', { name: /flow$/ });
     await wide.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
