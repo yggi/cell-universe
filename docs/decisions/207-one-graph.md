@@ -18,7 +18,7 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 6. **The Circuit Tracks is one sequencer with one transport and eight tracks**, four of many notes and four of one sample a step.
    Each has a length and a rate of its own, so its drums are four tracks, though one MIDI channel plays them all by note.
    The first two play the synths: two patches, one engine.
-   (The owner, 2026-12-25, in place of the five tracks he first saw in it.)
+   (The owner, 2026-12-25, in place of the five tracks of step 1.)
 7. **A change is a draft**, a layer below the page that holds the value: the highest open layer that sets it, else the one that placed its node (`layers.ts`, `changed`).
 8. **A router is a feature like any other**: it sends each thing on where it belongs, by its channel, by its note or by a switch.
    A device played over MIDI has one for its channels: all its MIDI jacks in at one row, a row out a part, its channel in a column, the project's own channel among them (the Circuit Tracks' 16).
