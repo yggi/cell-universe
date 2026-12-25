@@ -1,6 +1,6 @@
 # 207 · One graph under setups, devices and plays
 
-**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); step 1 built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
+**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 and 2's net view built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
 
 ## Context
 
@@ -15,30 +15,50 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 3. **Signals are a stack** (`signals.ts`): USB holds MIDI, audio and data; MIDI its channels, transport and clock; a channel notes and controls; stereo two monos. A setup's cable and a stage's wire are two depths of it.
 4. **A port takes one edge**, branch by branch. Several ends after an edge copy it, several before it merge it; sound merges only in a mixer (`graphProblems`).
 5. **A row may be one of another** (`of`): a drum of the drum track, an effect's return into the main mix.
-6. **The Circuit Tracks is one sequencer with one transport and five tracks.** Its drums are one track, each note one of four samples, so its sampler has one row in and four out and its mixer eight rows in.
-   The owner's correction, 2026-12-24, of the eight tracks the proposal had.
+6. **The Circuit Tracks is one sequencer with one transport and eight tracks**, four of many notes and four of one sample a step.
+   Each has a length and a rate of its own, so its drums are four tracks, though one MIDI channel plays them all by note.
+   The first two play the synths: two patches, one engine.
+   (The owner, 2026-12-25, in place of the five tracks he first saw in it.)
 7. **A change is a draft**, a layer below the page that holds the value: the highest open layer that sets it, else the one that placed its node (`layers.ts`, `changed`).
+8. **A router is a feature like any other**: it sends each thing on where it belongs, by its channel, by its note or by a switch.
+   A device played over MIDI has one for its channels: all its MIDI jacks in at one row, a row out a part, its channel in a column, the project's own channel among them (the Circuit Tracks' 16).
+   An input heard from one of two places (an L6max channel, from its jack or from USB) is a router of two rows in and one out, each row saying the switch it passes by (`Row.when`), what isn't heard drawn dim.
+   The owner's idea, 2026-12-25: "let's try to not special-case it".
+9. **A channel without an instrument of its own is another's by another name** (`StageProgram.as`): protocell's play channel 1's.
+   Such an alias is counted at the router's foot ("14 more, as Channel 1") and drawn there when asked, its wire into the instrument it plays; it has no row anywhere else.
+10. **USB holds a MIDI cable a purpose** (`cablesOf`): the one notes are played on, which a MIDI In merges with, and those that set, update or pass on, named by the ports the driver says are the device's.
+11. **The net is laid out from the edges** (`net.ts`): a jack a dashed node at its side, a feature a node, a row a line; effects in turn one node of several steps; a node with a graph opens in place.
+    A device's Flow is drawn so, for every driver, with nothing written for any.
+12. **What a place sets follows one rule** (`panelOf`): a node its parameters, its rows' cells and what is inside it; a row its own; a send, how much of each goes there.
 
-![The Circuit Tracks as a net: jacks, one sequencer of five tracks, two instruments, the mixer](207/circuit-tracks.png)
+![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
-![The same graph as a grid: a line a track, what leaves the line named](207/circuit-tracks-grid.png)
+![protocell: two channels with an instrument, fourteen more as Channel 1](207/protocell.png)
 
-![The LiveTrak L6max by the same view, read from its stage](207/l6max.png)
+![The LiveTrak L6max: a router before channels 7 and 8, its sends the mixer's columns](207/l6max.png)
 
-Drawn from the graphs in `src/` by a sketch outside the app, the first two with made-up values.
+The app on fakes of the three devices, 2026-12-25.
+The grid is not built yet, this a sketch of it with made-up values, its drums still one track:
+
+![A sketch of the same graph as a grid: a line a track, what leaves the line named](207/circuit-tracks-grid.png)
 
 ## Alternatives
 
 - **More fields on the stage**: each device so far needed one, and the views a case for it.
 - **Free wiring in a play**: the structure allows it, a play keeps its places at a "+" (decisions 189 and 193) until its player reads the graph.
+- **An edge with a switch** in place of a router: an edge would need parameters, a panel and a drawing of its own, all of which a node has.
+- **Rows not in use folded** in place of aliases: a channel folded away still sounds when played, by channel 1's instrument, and the fold didn't say so.
+- **A cable's channels as strands**, opened from one line: the router takes them apart, so the cable is one line.
 
 ## Consequences
 
-- One view draws all seven models that declare a stage, with nothing written for any of them; the sketch shows two things the real one needs: a cable's channels drawn as one line until it is opened, and rows not in use folded (protocell has sixteen).
-- Step 1 changes nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage (`src/core/devices/graph.ts`), so the views can move over before the drivers do.
-- A test holds every driver's graph to its stage: each wire joins, each parameter is the driver's own and none is lost, and each part is heard where the stage says.
-- What the stage had no place for now has one: the Circuit Tracks' sidechain, each drum's sample, its effects inside its Mixer.
-- Parts told apart by note on one channel (the EP-133's groups) need a node that takes the channel apart: a port taking one edge shows what a field had hidden.
-- Not in the graph yet: a channel of the L6max taking USB in place of its jack (`instead`), a jack's modes and what passes through a device from jack to jack, a stage a setup fills (this computer's).
+- Step 1 changed nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage (`src/core/devices/graph.ts`), so the views can move over before the drivers do.
+- The layout and the faces a device's stage had of its own are gone (`device-stage.ts`, `deviceFaceOf`); a test holds that every parameter a graph or a stage names is set at some place of it.
+- What the stage had no place for now has one: the Circuit Tracks' sidechain, each drum's sample, pitch, decay, distortion and EQ, its effects inside its Mixer.
+- A wide device is small in the page: the Circuit Tracks' whole graph is drawn at under half its size there, and read in the large sheet or zoomed.
+- The EP-133's groups are a router by note on the one channel its driver knows.
+  By the owner, 2026-12-25, a sample can have a channel of its own, several the same, and one channel, all or none play all the pads, or the pad chosen, by pitch, in keys mode; whether its pads tell their channel is not read yet.
+- The NTS-1 mk2's separate USB cables are not in its driver, so its USB shows one.
+- Not in the graph yet: a jack's modes and what passes through a device from jack to jack, a stage a setup fills (this computer's), a track's steps, length and rate.
 - That MIDI coming in goes to a synth through the Circuit Tracks' sequencer's track, not beside it, is read from the owner's model, not from its guide; not yet checked on hardware.
 - The steps left and what is open are on the tracking issue.

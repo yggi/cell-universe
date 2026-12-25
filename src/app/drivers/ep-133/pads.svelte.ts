@@ -33,14 +33,14 @@ class GroupPads {
   }
 
   knows(page: Pick<DevicePage, 'name'>) {
-    const { held, from } = drums.heldOf(page.name);
+    const { held } = drums.heldOf(page.name);
     return {
       voices: Object.fromEntries(
         Object.keys(held)
           .filter((v) => v.startsWith(VOICE))
           .map((v) => {
             const n = this.of(page, v).length;
-            return [v, { title: n ? `${n} ${n === 1 ? 'pad' : 'pads'} with a sound` : 'No sounds', ...(from ? { sub: from } : {}) }] as const;
+            return [v, n ? `${n} ${n === 1 ? 'pad' : 'pads'} with a sound` : 'No sounds'] as const;
           }),
       ),
     };

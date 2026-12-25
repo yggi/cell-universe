@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, GraphNode, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, NodeAt, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -228,8 +228,10 @@ export interface StageNodes {
   readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors' | 'voices' | 'effects'>;
   /** Whether anything of it runs by a clock now, whoever started it. */
   readonly running?: (page: DevicePage) => boolean;
-  readonly glance?: Component<{ page: DevicePage; node: GraphNode }>;
-  readonly face?: Component<{ page: DevicePage; node: GraphNode }>;
+  /** What it shows in a column of its own at a place (a sequence's steps). */
+  readonly glance?: Component<{ page: DevicePage; at: NodeAt; column: string }>;
+  /** What it adds under what is set at a place. */
+  readonly face?: Component<{ page: DevicePage; at: NodeAt }>;
 }
 
 /** What one provider offers. */

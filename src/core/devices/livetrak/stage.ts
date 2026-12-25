@@ -36,7 +36,9 @@ function channelOf(m: LiveTrak, n: number, controlled: boolean): StagePart {
       kind: 'input',
       stream: streamKey(`input-${n}`, inp('audio', n <= m.mono ? 1 : 2)),
       seen: `${m.manual}: a channel's level, pan and sends`,
-      ...(controlled && feed >= 0 ? { instead: { parameter: feed ? 'usb-3-4' : 'usb-1-2', stream: streamKey('usb', inp('audio', 4)), label: feed ? 'USB 3/4' : 'USB 1/2' } } : {}),
+      ...(controlled && feed >= 0
+        ? { instead: { parameter: feed ? 'usb-3-4' : 'usb-1-2', stream: streamKey('usb', inp('audio', 4)), channel: feed ? 3 : 1, label: feed ? 'USB 3/4' : 'USB 1/2' } }
+        : {}),
       ...(controlled ? { controls: controlsOf(m, n) } : {}),
     },
     strips: [

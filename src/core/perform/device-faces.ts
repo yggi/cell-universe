@@ -1,16 +1,15 @@
 /**
- * What each node of a device's stage sets, as faces (decision 200): the driver's stage names the parameters a part's
- * instrument, its strips, a shared effect and a stage of the whole mix are set by (decision 196), so what can be turned
- * at a node is read from it and never listed beside it. A parameter is drawn as any stage's is (`face.ts`), its value as
+ * What each place of a device's graph sets, as faces (decisions 200 and 207): the graph names the parameters of a node
+ * and of its rows, so what can be turned there is read from it, by one rule for every node, and never listed beside it. A parameter is drawn as any stage's is (`face.ts`), its value as
  * the device's state knows it and what its number means where the driver says. Nothing here is sent. Pure.
  */
 import type { Driver } from '../devices/driver';
-import type { StagePart, StageProgram } from '../devices/stage';
+import type { StageProgram } from '../devices/stage';
 import type { DeviceParameter } from '../devices/state';
 import { deviceKnobs } from './device-knobs';
-import type { DeviceStageKnows } from './device-stage';
+import { programBy, type DeviceStageKnows } from './device-net';
 import type { FaceParam } from './face';
-import type { GraphNode } from './stage-graph';
+import { edgesOf, parametersIn, parameterCells, parametersOfNode, type Graph, type GraphNode, type Row } from '../graph';
 
 /** Some of a node's parameters under a name of their own: a strip's, a part's share of an effect. */
 export interface DeviceFaceGroup {
@@ -92,7 +91,7 @@ export function deviceClockFace(d: Driver, k: DeviceStageKnows): { readonly play
 export function deviceValue(d: Driver, id: string, value: FaceParam['value'], k: DeviceStageKnows): { readonly parameter: DeviceParameter; readonly to: number } | undefined {
   const p = d.parameters?.find((x) => x.id === id);
   if (!p) return undefined;
-  const program = d.stage?.parts.flatMap((x) => (x.plays.kind === 'own' && x.plays.program ? [x.plays.program] : [])).find((x) => x.parameter === id);
+  const program = programBy(d, id);
   if (typeof value === 'string') {
     const choices = program ? programsOf(d, program, k) : p.domain.kind === 'choice' ? spread(p.domain.choices.map((c) => ({ value: c.from, label: c.label }))) : [];
     const to = choices.find((c) => c.label === value)?.value;
@@ -103,19 +102,26 @@ export function deviceValue(d: Driver, id: string, value: FaceParam['value'], k:
   return { parameter: p, to: Math.round(across(Number(value), p.reads ?? p.domain, p.domain)) };
 }
 
-/** What a part's own instrument is set by, its program first: what it is played by where its driver says (a synth's macros), by section. */
-function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceGroup[] {
-  if (p.plays.kind !== 'own') return [];
-  const program = p.plays.program;
-  const first = program ? paramOf(d, program.parameter, 'plays', k, program) : [];
-  const groups: DeviceFaceGroup[] = first.length ? [{ params: first }] : [];
-  if (typeof p.channel !== 'object') return groups;
-  // (what sets its strips, a shared effect or the whole mix is set at their own nodes)
-  const elsewhere = new Set([
-    ...p.strips.flatMap((s) => [s.level, s.pan, s.mute, ...Object.values(s.sends ?? {})]),
-    ...[...(d.stage?.sends ?? []), ...(d.stage?.main ?? [])].flatMap((e) => e.parameters ?? []),
-  ]);
-  const own = deviceKnobs(d.parameters ?? [], p.channel.part, p.label).filter((x) => !elsewhere.has(x.parameter.id) && x.parameter.id !== program?.parameter);
+/** A place in a device's graph: a node, or one of its rows. */
+export interface NodeAt {
+  readonly node: string;
+  readonly row?: string;
+}
+
+/** A parameter's word: its driver's stage's for a control of a processor, else its own name. */
+const short = (d: Driver, id: string) =>
+  d.stage?.parts.flatMap((p) => p.processor?.controls ?? []).find((c) => c.parameter === id)?.label ?? (d.parameters?.find((p) => p.id === id)?.name ?? id).replace(/^.*· /, '');
+/** A column's word before its control: `Level` as `level`, `EQ hi` as it is. */
+const wordOf = (label: string) => (/^.[A-Z]/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
+const some = (params: readonly FaceParam[], label?: string, part?: string): DeviceFaceGroup[] =>
+  params.length ? [{ ...(label ? { label } : {}), ...(part ? { part } : {}), params }] : [];
+
+/** What an instrument's row is played by beside its program (a synth's macros, else all of its sound), by section: what another node shows is set there. */
+function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows): DeviceFaceGroup[] {
+  const part = d.stage?.parts.find((p) => p.id === r.id);
+  const channel = typeof part?.channel === 'object' ? part.channel.part : r.id;
+  const elsewhere = new Set([...parametersIn({ ...g, nodes: g.nodes.filter((x) => x.id !== n.id) }), ...parametersOfNode(n)]);
+  const own = deviceKnobs(d.parameters ?? [], channel, r.label).filter((x) => !elsewhere.has(x.parameter.id));
   const played = own.some((x) => x.parameter.played);
   const sections = new Map<string, FaceParam[]>();
   for (const x of own) {
@@ -129,66 +135,76 @@ function instrumentOf(d: Driver, p: StagePart, k: DeviceStageKnows): DeviceFaceG
           .replace(/(\D)(\d)/g, '$1 $2');
     sections.set(at, [...(sections.get(at) ?? []), ...paramOf(d, x.parameter.id, x.label, k)]);
   }
-  return [...groups, ...[...sections].map(([label, params]) => ({ ...(label ? { label } : {}), params }))];
+  return [...sections].flatMap(([label, params]) => some(params, label));
 }
 
-const short = (d: Driver, id: string) => (d.parameters?.find((p) => p.id === id)?.name ?? id).replace(/^.*· /, '');
+/** What a row is set by: its cells, each by its column's word, and what else is its alone. */
+function rowParams(d: Driver, n: GraphNode, r: Row, k: DeviceStageKnows): FaceParam[] {
+  const cells = (n.columns ?? []).flatMap((c) => {
+    const id = c.is === 'channel' ? undefined : r.cells?.[c.id];
+    const program = id === undefined ? undefined : programBy(d, id);
+    return id === undefined ? [] : paramOf(d, id, program ? 'plays' : wordOf(c.label), k, program);
+  });
+  return [
+    ...cells,
+    ...(r.parameters ?? []).flatMap((id) => {
+      const program = programBy(d, id);
+      return paramOf(d, id, program ? 'plays' : short(d, id), k, program);
+    }),
+  ];
+}
 
-/** What a node of a device's stage sets, and what it is where that is nothing. */
-export function deviceFaceOf(d: Driver, n: Pick<GraphNode, 'id' | 'kind' | 'part' | 'page'>, k: DeviceStageKnows, shown: readonly string[]): DeviceNodeFace {
-  const s = d.stage;
-  const says = (words: string): DeviceNodeFace => ({ groups: [], says: words });
-  if (!s) return says('');
-  const part = s.parts.find((p) => p.id === n.part);
-  const there = s.parts.filter((p) => shown.includes(p.id));
-  const place = Number(/^(?:send|main)-(\d+)$/.exec(n.id)?.[1] ?? NaN);
-  const effect = (ids: readonly string[] | undefined): DeviceFaceGroup[] => {
-    const params = (ids ?? []).flatMap((id) => paramOf(d, id, short(d, id), k));
-    return params.length ? [{ params }] : [];
+/** How much of each row goes out by a row named as one of its node's columns: a mixer's send. */
+const crossing = (d: Driver, n: GraphNode, row: string, k: DeviceStageKnows): DeviceFaceGroup[] =>
+  n.columns?.some((c) => c.id === row)
+    ? some(
+        n.rows.flatMap((r) => (r.cells?.[row] ? paramOf(d, r.cells[row], r.label, k) : [])),
+        'how much of each',
+      )
+    : [];
+
+/** The graph a node stands in, at any depth. */
+function graphWith(g: Graph, node: string): Graph | undefined {
+  return g.nodes.some((n) => n.id === node) ? g : g.nodes.flatMap((n) => (n.graph ? [graphWith(n.graph, node)] : [])).find((x) => x);
+}
+
+/** What a node says of itself where nothing sets it. */
+const SAYS: Partial<Record<NonNullable<GraphNode['role']>, string>> = {
+  mixer: 'Its levels are set on the device: its driver tells no control of them.',
+  sequencer: 'Its driver tells no control of it.',
+};
+
+/**
+ * What is set at a place of a device's graph (decision 207), by one rule: a node's own parameters, then a group for each
+ * of its rows, then what is inside it; a row's, its own alone. An instrument's row brings the sound of its part, and
+ * where a mixer's column goes out by a row, that row, and an effect it feeds, bring how much of each. `folded`: the rows
+ * a node leaves out, by id, unless one is asked for.
+ */
+export function panelOf(d: Driver, whole: Graph, at: NodeAt, k: DeviceStageKnows, folded: ReadonlySet<string> = new Set()): DeviceNodeFace {
+  const g = graphWith(whole, at.node);
+  const found = g?.nodes.find((x) => x.id === at.node);
+  if (!g || !found) return { groups: [] };
+  const n = { ...found, rows: found.rows.filter((r) => r.id === at.row || !(folded.has(r.id) || folded.has(r.of ?? ''))) };
+  const fed = edgesOf(g).filter((e) => e.to.some((x) => x.node === n.id)).flatMap((e) => e.from); // prettier-ignore
+  const own = (r: Row, label?: string): DeviceFaceGroup[] => {
+    const groups = [...some(rowParams(d, n, r, k), label, r.id), ...(n.role === 'instrument' && r.in ? knobsOf(d, whole, n, r, k) : [])];
+    return label && n.role === 'instrument' ? groups.map((x) => ({ ...x, label: x.label && x.label !== label ? `${label} · ${x.label}` : label })) : groups;
   };
-  const orSay = (groups: readonly DeviceFaceGroup[], words: string): DeviceNodeFace => (groups.length ? { groups } : says(words));
-  switch (n.kind) {
-    case 'source':
-      if (part?.plays.kind === 'input') {
-        const params = (part.plays.controls ?? []).flatMap((c) => paramOf(d, c.parameter, c.label, k));
-        return orSay(params.length ? [{ params }] : [], 'Where sound comes in. What is plugged in there is drawn on Setup.');
-      }
-      return says(`Where notes come in. ${s.split ? s.split.says : 'What plays them is chosen by their channel.'}`);
-    case 'arrange':
-      return says(s.split?.says ?? 'Each note goes to the part on its channel.');
-    case 'events':
-      return orSay(
-        part?.processor
-          ? [{ params: [...paramOf(d, part.processor.parameter, 'processor', k), ...(part.processor.controls ?? []).flatMap((c) => paramOf(d, c.parameter, c.label, k))] }]
-          : [],
-        'Its driver tells no control of it.',
-      );
-    case 'instrument':
-      if (part?.plays.kind === 'outside') return says('Played outside this device: it is set on its own page.');
-      return orSay(part ? instrumentOf(d, part, k) : [], (part?.plays.kind === 'own' && part.plays.says) || 'Its driver tells no control of it.');
-    case 'mix':
-      return orSay(
-        there.flatMap((p) =>
-          p.strips.flatMap((t) => {
-            const params = [...(t.level ? paramOf(d, t.level, 'level', k) : []), ...(t.pan ? paramOf(d, t.pan, 'pan', k) : []), ...(t.mute ? paramOf(d, t.mute, 'mute', k) : [])];
-            return params.length ? [{ label: t.label, part: p.id, params }] : [];
-          }),
-        ),
-        s.join?.says ?? 'Its levels are set on the device: its driver tells no control of them.',
-      );
-    case 'main': {
-      if (n.id.startsWith('main-')) {
-        // (by its name: a place of the chain with nothing in it isn't drawn)
-        const at = s.main.find((e) => e.id === n.page) ?? s.main[place];
-        return orSay(effect(at?.parameters), at?.says ?? 'Its driver tells no control of it.');
-      }
-      const e = s.sends?.[place];
-      const sends = there.flatMap((p) => p.strips.flatMap((t) => (e && t.sends?.[e.id] ? paramOf(d, t.sends[e.id]!, t.label, k) : [])));
-      return orSay([...effect(e?.parameters), ...(sends.length ? [{ label: 'how much of each', params: sends }] : [])], 'Its driver tells no control of it.');
-    }
-    case 'output':
-      return says('Where it is heard. What is plugged in there is drawn on Setup.');
-    default:
-      return says('');
-  }
+  const row = at.row === undefined ? undefined : n.rows.find((r) => r.id === at.row);
+  const inside = (x: GraphNode): DeviceFaceGroup[] => x.graph?.nodes.flatMap((y) => [...some((y.parameters ?? []).flatMap((id) => paramOf(d, id, short(d, id), k)), y.title), ...inside(y)]) ?? []; // prettier-ignore
+  // (what a cell of its rows shows is not told twice)
+  const shown = new Set(n.rows.flatMap((r) => parameterCells(n, r).map(([, id]) => id)));
+  const groups = row
+    ? [...own(row), ...crossing(d, n, row.id, k)]
+    : [
+        ...some((n.parameters ?? []).filter((id) => n.role === 'effect' || !shown.has(id)).flatMap((id) => paramOf(d, id, short(d, id), k))),
+        ...(n.role === 'effect' ? [] : n.rows.flatMap((r) => own(r, n.rows.length > 1 ? r.label : undefined))),
+        ...inside(n),
+        ...fed.flatMap((x) => {
+          const from = g.nodes.find((y) => y.id === x.node);
+          return from ? crossing(d, from, x.row, k) : [];
+        }),
+      ];
+  const says = n.says ?? row?.says;
+  return { groups, ...(groups.length ? {} : { says: says ?? (n.role && SAYS[n.role]) ?? 'Its driver tells no control of it.' }) };
 }

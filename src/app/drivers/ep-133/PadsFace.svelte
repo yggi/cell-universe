@@ -1,18 +1,18 @@
 <script lang="ts">
   // What a group of the EP-133's pads holds, under its node in Flow (cell-universe#442): each pad's sound, its level, its
   // pan and how it plays, as the device was last read, to read; read again when asked.
-  import type { DevicePage, GraphNode } from '../../../core';
+  import type { DevicePage, NodeAt } from '../../../core';
   import { drums } from '../drums.svelte';
   import { groupPads } from './pads.svelte';
 
-  let { page, node }: { page: DevicePage; node: GraphNode } = $props();
-  const pads = $derived(node.kind === 'instrument' ? groupPads.of(page, node.part) : []);
+  let { page, at }: { page: DevicePage; at: NodeAt } = $props();
+  const pads = $derived(at.node === 'voices' ? groupPads.of(page, at.row) : []);
   const from = $derived(drums.heldOf(page.name).from);
   const problem = $derived(groupPads.problem[page.name]);
   const reading = $derived(drums.reading === page.name);
 </script>
 
-{#if node.kind === 'instrument'}
+{#if at.node === 'voices'}
   {#if pads.length}
     <table aria-label="Its pads">
       <thead><tr><th>Pad</th><th>Sound</th><th class="n">Level</th><th class="n">Pan</th><th>Plays</th></tr></thead>

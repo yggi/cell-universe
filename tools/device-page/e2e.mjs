@@ -77,44 +77,70 @@ try {
   expect((await scarlett.getAttribute('href'))?.includes('scarlett-2i2-usb'), 'the Scarlett a plate leading to its page');
   expect((await graph.getByRole('link', { name: /This computer/ }).count()) === 1, 'this computer a plate at its USB cable');
 
-  step('its inside (decision 196): five parts, its mixer, its shared effects and its outputs, a MIDI track unpatched');
+  step('its inside (decision 207): one sequencer of eight tracks, its instruments, its mixer, its jacks and what is in them');
   {
     const look = graph.getByRole('group', { name: 'Its graph’s view' });
     await look.getByRole('button', { name: 'Flow' }).click();
     const flow = graph.locator('[data-stage-graph]');
-    await flow.locator('[data-node="mix"]').waitFor({ timeout: 10000 });
+    await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });
     const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\n/g, ' ');
-    const channels = await said('arrange');
+    const tracks = await said('sequencer');
     expect(
-      ['Synth 1', 'Synth 2', 'MIDI 1', 'MIDI 2', 'Drums'].every((p) => channels.includes(p)),
-      `its five parts split by channel: ${channels}`,
+      ['Transport', 'Synth 1', 'Synth 2', 'MIDI 1', 'MIDI 2', 'Drum 1', 'Drum 4'].every((p) => tracks.includes(p)),
+      `one sequencer, its transport and eight tracks: ${tracks}`,
     );
-    expect(/Nothing patched/.test(await said('voice-midi1-0')), `MIDI 1 with no cable in Studio: ${await said('voice-midi1-0')}`);
-    expect(/Master filter/.test(await said('main-0')) && /Outputs/.test(await said('out')), 'its master filter into its outputs');
-    expect(/Reverb/.test(await said('send-0')) && /Delay/.test(await said('send-1')), 'its reverb and delay sent to');
+    expect(
+      /nothing plugged in/.test(await said('in:midi-in')) && /This computer/.test(await said('in:usb')),
+      `what is in its jacks: ${await said('in:midi-in')}, ${await said('in:usb')}`,
+    );
+    expect(/This computer/.test(await said('out:outputs')), `where its outputs go: ${await said('out:outputs')}`);
+    const channels = (await said('channels')).replace(/\s+/g, ' ');
+    expect(
+      /Synth 2 2/.test(channels) && /Drum 3 note 64 10/.test(channels) && /Project mix, effects 16/.test(channels),
+      `each part on its channel, the drums one, the project its own: ${channels}`,
+    );
+    expect((await flow.locator('[data-wire^="in:usb/"]').count()) === 1, 'a cable one line, taken apart by channel');
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xbf, 12, 64]));
-    await flow.locator('[data-node="mix"] [data-row="synth1"] .fader').waitFor({ timeout: 5000 });
+    await flow.locator('[data-node="mixer"] [data-row="synth1"] [data-cell="level"] .bar').waitFor({ timeout: 5000 });
     expect(true, 'Synth 1’s level shown once the device sends it');
     // (its reverb send for Synth 1: CC 88 on the project's channel, in the Programmer's Reference Guide)
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xbf, 88, 96]));
-    await flow.locator('[data-node="mix"] [data-row="synth1"] [data-send="Reverb"] .fader').waitFor({ timeout: 5000 });
-    expect(!(await flow.locator('[data-node="mix"] [data-send="Delay"] .fader').count()), 'its reverb send shown, its delay’s still not read');
+    await flow.locator('[data-node="mixer"] [data-row="synth1"] [data-cell="reverb"] .bar').waitFor({ timeout: 5000 });
+    expect(!(await flow.locator('[data-node="mixer"] [data-cell="delay"] .bar').count()), 'its reverb send shown, its delay’s still not read');
     const seen = await flow.evaluate((g) => {
       const box = g.getBoundingClientRect();
-      const out = g.querySelector('[data-node="out"]').getBoundingClientRect();
+      const out = g.querySelector('[data-node="out:outputs"]').getBoundingClientRect();
       return out.right <= box.right && out.left >= box.left;
     });
     expect(seen, 'drawn whole, to its outputs');
     await shot(page, '1-flow');
+    // a row's own, then what is inside the mixer
+    await flow.locator('[data-node="mixer"] [data-row="synth1"] button').click();
+    const face = page.locator('[data-node-face="mixer/synth1"]');
+    await face.getByRole('slider', { name: /reverb/ }).waitFor({ timeout: 5000 });
+    await shot(page, '1-flow-row');
+    await flow.getByRole('button', { name: 'Open Mixer' }).click();
+    await flow.locator('[data-node="reverb"]').waitFor({ timeout: 5000 });
+    expect(!(await face.count()) && (await flow.locator('[data-node="filter"]').count()) === 1, 'its effects and its master filter inside its mixer');
+    await flow.locator('[data-node="reverb"] .title').click();
+    await page.locator('[data-node-face="reverb"]').getByRole('group', { name: 'how much of each' }).waitFor({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    await shot(page, '1-flow-mixer');
+    await page
+      .getByRole('navigation', { name: /^Where in/ })
+      .getByRole('button')
+      .first()
+      .click();
+    await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await graph.getByRole('button', { name: /flow large$/ }).click();
     const wide = page.getByRole('dialog', { name: /flow$/ });
-    await wide.locator('[data-node="mix"]').waitFor({ timeout: 5000 });
+    await wide.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await page.waitForTimeout(400);
     await shot(page, '1-flow-large');
     await page.keyboard.press('Escape');
     await wide.waitFor({ state: 'hidden', timeout: 5000 });
     await page.reload();
-    await flow.locator('[data-node="mix"]').waitFor({ timeout: 15000 });
+    await flow.locator('[data-node="mixer"]').waitFor({ timeout: 15000 });
     expect(true, 'the view looked at kept');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(600);

@@ -58,12 +58,13 @@ try {
   await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
   const flow = page.locator('[data-stage-graph]');
   const face = page.locator('[data-node-face]');
-  const open = (id) => flow.locator(`[data-node="${id}"] .title`).click();
-  await flow.locator('[data-node="voice-ch1-0"]').waitFor({ timeout: 10000 });
+  const placeAt = (id) => (id.includes('/') ? flow.locator(`[data-node="${id.split('/')[0]}"] [data-row="${id.split('/')[1]}"] .row`) : flow.locator(`[data-node="${id}"] .title`));
+  const open = (id) => placeAt(id).click();
+  await placeAt('voices/ch1').waitFor({ timeout: 10000 });
 
   step('a level turned at the mixer');
   expect((await face.count()) === 0, 'no face before a node is chosen');
-  await open('mix');
+  await open('mixer');
   const level = face.getByRole('group', { name: 'Channel 1', exact: true }).getByRole('slider');
   await level.focus();
   let from = await sentSoFar(page);
@@ -93,7 +94,7 @@ try {
   await shot(page, 'flow-1b-clock');
 
   step('an instrument and its own knob');
-  await open('voice-ch1-0');
+  await open('voices/ch1');
   expect((await face.count()) === 1, 'one face at a time');
   const bright = face.getByRole('slider', { name: /bright/ });
   await bright.waitFor({ timeout: 5000 });
@@ -104,21 +105,15 @@ try {
   expect((await sentSoFar(page)) > from, 'the knob it brought sent');
   await shot(page, 'flow-2-instrument');
 
-  step('the Sequencer before channel 1');
-  await flow.locator('[data-at="events:ch1:0"] button').first().click();
+  step('the Sequencer before channel 1, chosen at its row');
+  await open('processors/ch1');
   // (it stays while the device is read, every second and a half)
   await page.waitForTimeout(4000);
-  expect((await page.locator('dialog.pick[open]').count()) === 1, 'the window still open after four seconds');
-  if (!(await page.locator('dialog.pick[open]').count())) await flow.locator('[data-at="events:ch1:0"] button').first().click();
-  await page
-    .getByRole('button', { name: /Sequencer/ })
-    .or(page.getByRole('option', { name: /Sequencer/ }))
-    .first()
-    .click();
-  const node = flow.locator('[data-node="events-ch1-0"]');
-  await node.waitFor({ timeout: 5000 });
-  await node.getByText('16 steps').waitFor({ timeout: 8000 });
-  await open('events-ch1-0');
+  expect((await face.count()) === 1, 'its face still open after four seconds');
+  await face.getByRole('button', { name: 'Sequencer', exact: true }).click();
+  const node = placeAt('processors/ch1');
+  await node.getByText('Sequencer').waitFor({ timeout: 5000 });
+  await node.getByRole('img', { name: /^16 steps/ }).waitFor({ timeout: 8000 });
   const notes = face.locator('[data-lane="note"]');
   const slider = (n) => face.getByRole('slider', { name: `Step ${n}`, exact: true });
   await notes.waitFor({ timeout: 5000 });
@@ -240,9 +235,26 @@ try {
   await page.setViewportSize({ width: 1440, height: 1100 });
 
   step('taken off');
-  await node.getByRole('button', { name: /Remove|Take/ }).click();
-  await node.waitFor({ state: 'detached', timeout: 5000 });
-  expect((await face.count()) === 0, 'its face with it');
+  await face
+    .getByRole('group', { name: /: processor$/ })
+    .getByRole('button', { name: /^(off|none)$/i })
+    .click();
+  await node.getByRole('img').waitFor({ state: 'detached', timeout: 5000 });
+  expect(!(await node.getByText('Sequencer').count()), 'its row says so');
+
+  step('the channels without an instrument of their own: channel 1 by another name, drawn when asked');
+  const rows = (id) => flow.locator(`[data-node="${id}"] [data-row]`).count();
+  const few = [await rows('channels'), await rows('voices')];
+  await flow.getByRole('button', { name: /more, as Channel 1$/ }).click();
+  await page.waitForTimeout(400);
+  expect((await rows('channels')) === 17 && (await rows('voices')) === few[1], `all sixteen on the router alone: ${few}, then ${await rows('channels')}, ${await rows('voices')}`);
+  expect((await flow.locator('[data-wire="channels/ch4>voices/ch1"]').count()) === 1, 'channel 4 led to channel 1’s instrument');
+  await shot(page, 'flow-5-all');
+  await open('channels/ch4');
+  await face.getByText('plays').first().waitFor({ timeout: 5000 });
+  await flow.getByRole('button', { name: /leave them out$/ }).click();
+  await page.waitForTimeout(400);
+  expect((await rows('channels')) === few[0], 'as few as before');
 } catch (e) {
   fail.push(e.message);
   for (const c of browser.contexts()) for (const p of c.pages()) await shot(p, 'flow-failed');

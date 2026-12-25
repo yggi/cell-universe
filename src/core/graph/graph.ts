@@ -7,14 +7,14 @@
 import { foldList } from '../layers';
 import { meet, overlap, pathsNamed, signalAt, type Path, type Signal } from './signals';
 
-/** The interface a node promises. */
-export type FeatureRole = 'sequencer' | 'instrument' | 'processor' | 'effect' | 'mixer' | 'controller' | 'recorder';
+/** The interface a node promises. A router sends each thing on where it belongs: by its channel, by its note, by a switch. */
+export type FeatureRole = 'sequencer' | 'instrument' | 'processor' | 'effect' | 'mixer' | 'router' | 'controller' | 'recorder';
 
 /** One thing told of every row: what kind of thing it is chooses its control. */
 export interface Column {
   readonly id: string;
   readonly label: string;
-  readonly is: 'level' | 'pan' | 'amount' | 'switch' | 'choice' | 'patch' | 'sample' | 'steps';
+  readonly is: 'level' | 'pan' | 'amount' | 'switch' | 'choice' | 'patch' | 'sample' | 'steps' | 'channel';
 }
 
 /** A line through a node: a port in, a port out, or both. A port may carry several signals (a transport and its clock). */
@@ -25,8 +25,12 @@ export interface Row {
   readonly out?: readonly Signal[];
   /** The row it is one of, by id, here or on the node before: a drum of the one drum track, an effect’s return into the main mix. */
   readonly of?: string;
-  /** The parameter each column shows here, by the column's id. */
+  /** The parameter each column shows here, by the column's id; a channel's, the part of the device's that is on it. */
   readonly cells?: Readonly<Record<string, string>>;
+  /** What else is set on it alone, by parameter. */
+  readonly parameters?: readonly string[];
+  /** The switch it passes by, and which way: one of two things a router hears. */
+  readonly when?: { readonly parameter: string; readonly on: boolean };
   /** What it says where no parameter tells it. */
   readonly says?: string;
 }
@@ -194,7 +198,7 @@ export function graphProblems(g: Graph, parameters?: ReadonlySet<string>): strin
   for (const n of g.nodes) {
     problems.push(...twice(n.rows.map((r) => r.id)).map((id) => `two rows of ${n.id} are ${id}`));
     const columns = new Set(n.columns?.map((c) => c.id));
-    const named = [...(n.parameters ?? []), ...n.rows.flatMap((r) => Object.values(r.cells ?? {}))];
+    const named = parametersOfNode(n);
     for (const r of n.rows) for (const c of Object.keys(r.cells ?? {})) if (!columns.has(c)) problems.push(`${n.id}/${r.id} has no column ${c}`);
     if (parameters) for (const p of named) if (!parameters.has(p)) problems.push(`parameter ${p} of ${n.id} is not its own`);
     if (!n.graph) continue;
@@ -204,10 +208,17 @@ export function graphProblems(g: Graph, parameters?: ReadonlySet<string>): strin
   return problems;
 }
 
-/** Every parameter a graph shows, at any depth. */
-export const parametersIn = (g: Graph): string[] => [
-  ...new Set(g.nodes.flatMap((n) => [...(n.parameters ?? []), ...n.rows.flatMap((r) => Object.values(r.cells ?? {})), ...(n.graph ? parametersIn(n.graph) : [])])),
+/** A row's cells that show a parameter, by column: all but the channel it is on, which no message tells. */
+export const parameterCells = (n: GraphNode, r: Row): [string, string][] => Object.entries(r.cells ?? {}).filter(([c]) => n.columns?.find((x) => x.id === c)?.is !== 'channel');
+
+/** Every parameter a node and its rows name, what is inside it left out. */
+export const parametersOfNode = (n: GraphNode): string[] => [
+  ...(n.parameters ?? []),
+  ...n.rows.flatMap((r) => [...parameterCells(n, r).map(([, id]) => id), ...(r.parameters ?? []), ...(r.when ? [r.when.parameter] : [])]),
 ];
+
+/** Every parameter a graph shows, at any depth. */
+export const parametersIn = (g: Graph): string[] => [...new Set(g.nodes.flatMap((n) => [...parametersOfNode(n), ...(n.graph ? parametersIn(n.graph) : [])]))];
 
 /**
  * Graphs laid over one another, bottom first: a node, a port or a wire above takes the place of the same one below, by

@@ -139,11 +139,11 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
   await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
   const flow = page.locator('[data-stage-graph]');
-  await flow.locator('[data-node="voice-ch3-0"]').waitFor({ timeout: 10000 });
-  const parts = await flow.locator('[data-node="arrange"] [data-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row')));
+  await flow.locator('[data-node="voices"] [data-row="ch3"]').waitFor({ timeout: 10000 });
+  const parts = await flow.locator('[data-node="voices"] [data-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row')));
   expect(parts.join() === 'ch1,ch3,ch10', `channels 1, 3 and 10 its parts, as set above: ${parts.join()}`);
-  expect(!/level not read|by CC 7/.test(await flow.innerText()), 'each level read from its own control (decision 199)');
-  expect(!/as it ships/.test(await flow.innerText()), 'read from it, not assumed');
+  expect(!(await flow.locator('.unread').count()) && !/by CC 7/.test(await flow.innerText()), 'each level read from its own control (decision 199)');
+  expect(!(await flow.locator('.ships[title*="ships"]').count()), 'read from it, not assumed');
   await shot(page, '3-flow');
 
   step('its levels in its remote control, a tab of their own, one turned down');
