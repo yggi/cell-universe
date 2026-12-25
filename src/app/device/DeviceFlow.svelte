@@ -159,9 +159,9 @@
   {#if brings?.glance}<brings.glance {page} {at} {column} />{/if}
 {/snippet}
 
-{#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
 {#if net}
   <div class="over">
+    {#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
     <Segmented small label="How it is drawn" options={DRAWN} value={drawn} onchange={draw} />
     {#if trail.length}
       <nav aria-label="Where in {page.title}">
@@ -203,7 +203,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
+    gap: 0.5rem 1.5rem;
     margin-bottom: 0.5rem;
   }
   nav {
