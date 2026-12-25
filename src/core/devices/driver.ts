@@ -26,6 +26,7 @@ import type { DeviceParameter } from './state';
 import type { MixerSpec } from './mixer';
 import type { EffectPassage, DeviceMix, Recorder } from './flows';
 import type { DeviceStage } from './stage';
+import type { Graph } from '../graph';
 import type { DeviceModel } from './model';
 import type { Identity } from './identity';
 import type { IdentityMatch } from './package';
@@ -364,6 +365,8 @@ export interface Driver {
   readonly mix?: DeviceMix;
   /** Its inside as a stage (decision 196): its sources, parts, strips, shared effects and main chain, from jack to jack. */
   readonly stage?: DeviceStage;
+  /** Its inside as a graph (decision 207), its ports its jacks'; where a driver declares none, it is read from its `stage` (`deviceGraph`). */
+  readonly graph?: Omit<Graph, 'ports'>;
   /** The light it makes from events (decision 164): its LEDs or lit pads, what they show and where that was read; a fact the roles read, nothing sent. */
   readonly light?: { readonly what: string; readonly seen: string };
   /** The effects an audio input passes through to an output (decision 142), each with its send's control. */

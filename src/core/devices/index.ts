@@ -48,6 +48,7 @@ export * from './package';
 export * from './packages';
 export * from './flows';
 export * from './stage';
+export * from './graph';
 export * from './history';
 export * from './documents';
 export * from './releases';

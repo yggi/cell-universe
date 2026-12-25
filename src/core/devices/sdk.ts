@@ -12,6 +12,8 @@ export * from './package';
 export * from './jacks';
 export * from './flows';
 export * from './stage';
+// its inside as a graph, and the signals its rows carry (decision 207)
+export { audio, channel, clock, controls, midi, notes, transport, type Column, type Graph, type GraphNode, type Row } from '../graph';
 export * from './clock';
 export * from './look';
 export * from './tools';
