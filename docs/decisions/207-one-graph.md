@@ -1,6 +1,6 @@
 # 207 · One graph under setups, devices and plays
 
-**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 and 2's net view built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
+**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 and 2 built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
 
 ## Context
 
@@ -29,7 +29,11 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 10. **USB holds a MIDI cable a purpose** (`cablesOf`): the one notes are played on, which a MIDI In merges with, and those that set, update or pass on, named by the ports the driver says are the device's.
 11. **The net is laid out from the edges** (`net.ts`): a jack a dashed node at its side, a feature a node, a row a line; effects in turn one node of several steps; a node with a graph opens in place.
     A device's Flow is drawn so, for every driver, with nothing written for any.
-12. **What a place sets follows one rule** (`panelOf`): a node its parameters, its rows' cells and what is inside it; a row its own; a send, how much of each goes there.
+12. **The grid is the same net read across** (`gridOf`): a feature a column in the order the signals go, a line for the rows that follow from one another, a track from its channel to its sends.
+    A wire to the next place on its line needs no word; every other one is named at its ends, by the jack or the feature it goes to, with what is plugged in there.
+    A track and its strip are one line though the way between them leaves the device.
+    Net and grid show and choose the same places; which one is drawn is this browser's.
+13. **What a place sets follows one rule** (`panelOf`): a node its parameters, its rows' cells and what is inside it; a row its own; a send, how much of each goes there.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
@@ -38,9 +42,10 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 ![The LiveTrak L6max: a router before channels 7 and 8, its sends the mixer's columns](207/l6max.png)
 
 The app on fakes of the three devices, 2026-12-25.
-The grid is not built yet, this a sketch of it with made-up values, its drums still one track:
 
-![A sketch of the same graph as a grid: a line a track, what leaves the line named](207/circuit-tracks-grid.png)
+![The Circuit Tracks as a grid: a line a track, what leaves its line named](207/circuit-tracks-grid.png)
+
+![The LiveTrak L6max as a grid: channels 7 and 8 with the two inputs their switches choose between](207/l6max-grid.png)
 
 ## Alternatives
 
@@ -55,7 +60,7 @@ The grid is not built yet, this a sketch of it with made-up values, its drums st
 - Step 1 changed nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage (`src/core/devices/graph.ts`), so the views can move over before the drivers do.
 - The layout and the faces a device's stage had of its own are gone (`device-stage.ts`, `deviceFaceOf`); a test holds that every parameter a graph or a stage names is set at some place of it.
 - What the stage had no place for now has one: the Circuit Tracks' sidechain, each drum's sample, pitch, decay, distortion and EQ, its effects inside its Mixer.
-- A wide device is small in the page: the Circuit Tracks' whole graph is drawn at under half its size there, and read in the large sheet or zoomed.
+- A wide device's net is small in the page: the Circuit Tracks' is drawn at under half its size there. The grid keeps its size and scrolls, its lines' names staying, so values are read in it.
 - The EP-133's groups are a router by note on the one channel its driver knows.
   By the owner, 2026-12-25, a sample can have a channel of its own, several the same, and one channel, all or none play all the pads, or the pad chosen, by pitch, in keys mode; whether its pads tell their channel is not read yet.
 - The NTS-1 mk2's separate USB cables are not in its driver, so its USB shows one.
