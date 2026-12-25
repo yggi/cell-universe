@@ -24,16 +24,22 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
   page.on('console', (m) => m.type() === 'error' && fail.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-  // (what reaches the output, kept from the frame it is asked: read by a worklet beside it)
+  // (what reaches the output, kept from the frame it is asked: read by a worklet beside it, on the audio's own thread. A
+  // ScriptProcessor drops or repeats 128 frames when the page is busy, which put two plain takes up to 53 ms apart, #474)
   await page.addInitScript(() => {
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
       if (to instanceof AudioDestinationNode && !this.__tap) {
-        const s = to.context.createScriptProcessor(4096, 1, 1);
-        this.__tap = s;
-        s.onaudioprocess = (e) => window.__rec?.push(...e.inputBuffer.getChannelData(0));
-        connect.call(this, s);
-        connect.call(s, to);
+        this.__tap = true;
+        const code = `registerProcessor('e2e-tap', class extends AudioWorkletProcessor {
+          process([input]) { this.port.postMessage(input[0] ? input[0].slice() : new Float32Array(128)); return true; }
+        })`;
+        void to.context.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => {
+          const s = new AudioWorkletNode(to.context, 'e2e-tap');
+          s.port.onmessage = (e) => window.__rec?.push(...e.data);
+          connect.call(this, s);
+          connect.call(s, to);
+        });
       }
       return connect.call(this, to, ...rest);
     };
