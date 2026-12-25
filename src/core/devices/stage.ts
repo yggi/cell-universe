@@ -18,6 +18,8 @@ export interface StageSource {
   readonly label: string;
   readonly sub?: string;
   readonly streams?: readonly string[];
+  /** One of its own that plays by channel, as what comes into a jack does (a pin given a channel). */
+  readonly channels?: true;
 }
 
 /** What a part plays, chosen by a parameter: named by the parameter's own choices, or by `names` where its value counts through them. */
@@ -28,6 +30,8 @@ export interface StageProgram {
   readonly last?: number;
   /** The program that means no instrument of its own: the part isn't there while it is chosen. */
   readonly none?: number;
+  /** The part whose instrument it plays then, by id: the part is that one by another channel. */
+  readonly as?: string;
 }
 
 /** A part's instrument: one of its own, or whatever the setup has between a jack out and a jack back in; or none, its sound what comes into a jack (a mixer's channel, a pedal's input). */
@@ -55,7 +59,12 @@ export type StageVoice =
       readonly stream: string;
       readonly seen: string;
       readonly by?: string;
-      readonly instead?: { readonly parameter: string; readonly stream: string; readonly label: string };
+      readonly instead?: {
+        readonly parameter: string;
+        readonly stream: string;
+        /** The first of the pair of its channels taken, from 1. */ readonly channel: number;
+        readonly label: string;
+      };
       /** What it is set by before its strip (its EQ), each by a word. */
       readonly controls?: readonly { readonly parameter: string; readonly label: string }[];
     };

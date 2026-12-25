@@ -1,20 +1,20 @@
 <script lang="ts">
   // What a channel's node brings to its face in Flow beside its choice (decision 200): its processor's sequence, drawn on
   // and sent as the hand lets go, or its instrument's own knobs, whatever piece of cells it is.
-  import type { DevicePage, GraphNode } from '../../../core';
+  import type { DevicePage, NodeAt } from '../../../core';
   import type { FaceParam } from '../../../core/perform/face';
   import Face from '../../stage/Face.svelte';
   import SequenceFace from '../../stage/SequenceFace.svelte';
   import { devices } from '../../devices.svelte';
   import { stepRecording } from '../../step-recording.svelte';
   import { channelCells } from './channels-cells.svelte';
-  import { channelOfNode } from './stage-nodes';
+  import { channelAt } from './stage-nodes';
 
-  let { page, node }: { page: DevicePage; node: GraphNode } = $props();
-  const channel = $derived(channelOfNode(page, node));
-  const processor = $derived(channel === undefined || node.kind !== 'events' ? undefined : channelCells.processor(page, channel));
+  let { page, at }: { page: DevicePage; at: NodeAt } = $props();
+  const channel = $derived(channelAt(page, at));
+  const processor = $derived(channel === undefined || at.node !== 'processors' ? undefined : channelCells.processor(page, channel));
   const sequence = $derived(processor?.sequence);
-  const playing = $derived(channel === undefined || node.kind !== 'instrument' ? undefined : channelCells.playing(page, channel));
+  const playing = $derived(channel === undefined || at.node !== 'voices' ? undefined : channelCells.playing(page, channel));
   // Its steps written by keys (decision 204): any keyboard's here, the device's own pins and this computer's, and those
   // under the steps. They are not played on into the channel, where they would start its pattern or move it.
   const steps = $derived(channel === undefined ? undefined : `${page.name}#${channel}`);
@@ -52,7 +52,7 @@
       ontake={(got) => channelCells.take(page, channel, got)}
     />
   {:else if processor?.problem}<p class="soft small">Its steps aren’t shown: {processor.problem}.</p>
-  {:else if node.kind === 'events'}<p class="soft small">Reading its sequence…</p>{/if}
+  {:else if at.node === 'processors'}<p class="soft small">Reading its sequence…</p>{/if}
   {#if playing?.knobs.length}
     <Face
       face={{ params: playing.knobs.map(share) }}

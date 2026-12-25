@@ -33,7 +33,7 @@ function clockOf(m: Manifest): StageClock | undefined {
 
 function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
   return {
-    sources: s.sources.map(({ stream, ...x }) => ({ ...x, ...(stream ? { streams: [stream] } : {}) })),
+    sources: s.sources.map(({ stream, ...x }) => ({ ...x, ...(stream ? { streams: [stream] } : { channels: true as const }) })),
     parts: s.parts.map((p) => {
       const engine = m.engines.find((e) => e.id === p.engine);
       return {
@@ -50,7 +50,8 @@ function declaredStage(m: Manifest, s: ManifestStage): DeviceStage {
             parameter: p.program,
             names: engine?.factory ?? [],
             last: m.controls.find((c) => c.id === p.program)?.hi ?? 127,
-            ...(p.none === undefined ? {} : { none: p.none }),
+            // (a channel without one plays channel 1’s: its first part)
+            ...(p.none === undefined ? {} : { none: p.none, as: s.parts[0]!.id }),
           },
         },
         ...(p.processor
@@ -83,7 +84,7 @@ function channelStage(m: Manifest): DeviceStage | undefined {
   return {
     sources: [
       { id: 'usb', label: 'USB MIDI', sub: 'its music port', streams: [streamKey('usb', inp('midi'))] },
-      ...(pins.length ? [{ id: 'pins', label: `Pins ${pins[0]} to ${pins.at(-1)}`, sub: 'each on its channel' }] : []),
+      ...(pins.length ? [{ id: 'pins', label: `Pins ${pins[0]} to ${pins.at(-1)}`, sub: 'each on its channel', channels: true as const }] : []),
     ],
     parts: programs.map(([n, c]) => ({
       id: `ch${n}`,
@@ -95,7 +96,7 @@ function channelStage(m: Manifest): DeviceStage | undefined {
         kind: 'own' as const,
         label: 'An instrument',
         sub: 'cells',
-        program: { parameter: c.id, names: engine.factory, last: c.hi, ...(n === 1 ? {} : { none: AS_CHANNEL_1 }) },
+        program: { parameter: c.id, names: engine.factory, last: c.hi, ...(n === 1 ? {} : { none: AS_CHANNEL_1, as: 'ch1' }) },
       },
       // (CC 7 on channel 1 is the device's volume, on another's its own; neither read back)
       strips: [{ label: `Channel ${n}`, said: n === 1 ? 'full' : 'by CC 7' }],

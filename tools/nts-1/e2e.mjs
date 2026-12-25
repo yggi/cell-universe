@@ -48,23 +48,23 @@ try {
     for (let i = 0; i < 40 && !re.test(await said(id)); i++) await page.waitForTimeout(150);
     return said(id);
   };
-  await flow.locator('[data-node="chain-main"]').waitFor({ timeout: 10000 });
-  const chain = await until('chain-main', /Shimmer/);
+  await flow.locator('[data-node="chain-mod"]').waitFor({ timeout: 10000 });
+  const chain = await until('chain-mod', /Shimmer/);
   expect(/Mod FX CHORUS.*Delay Shimmer.*Reverb HALL.*Master volume/.test(chain), `its effects in turn: ${chain}`);
-  const voice = await until('voice-voice-0', /SAW/);
-  expect(/oscillator SAW/.test(voice), `its voice: ${voice}`);
-  const route = await until('mix', /Input route.*Voice.*Audio In/);
+  const voice = await until('voices', /SAW/);
+  expect(/Voice SAW/.test(voice), `its voice: ${voice}`);
+  const route = await until('mixer', /Input route.*Voice.*Audio In/);
   expect(/Input route.*Voice.*Audio In/.test(route), `where its audio in joins: ${route}`);
   await shot(page, 'nts-1-flow');
 
   step('a type chosen on it said in the user unit’s place');
   await page.evaluate(() => window.__fakes.emit('nts-1-mk2', [0xb0, 89, 45]));
-  const taped = await until('main-1', /TAPE/);
+  const taped = await until('chain-mod', /TAPE/);
   expect(/Delay TAPE/.test(taped), `its delay once TAPE is chosen on it: ${taped}`);
 
   step('a knob turned under a step, sent as its CC and nothing else');
-  await flow.locator('[data-node="main-1"] .title').click();
-  const face = page.locator('[data-node-face="main-1"]');
+  await flow.locator('[data-row="delay"] button').click();
+  const face = page.locator('[data-node-face="delay"]');
   const mix = face.getByRole('slider', { name: /mix/i });
   await mix.waitFor({ timeout: 5000 });
   await mix.focus();

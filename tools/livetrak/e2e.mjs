@@ -332,24 +332,29 @@ try {
   await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
   const flow = graph.locator('[data-stage-graph]');
   const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
-  await flow.locator('[data-node="mix"]').waitFor({ timeout: 10000 });
+  await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });
   await page.evaluate(
     (ops) => ops.forEach((op) => window.__fakes.operate('zoom-livetrak-l6max', op)),
     [set('level-1', 100), set('mute-4', 127), set('efx-1', 90), set('efx-type', 90), set('usb-1-2', 127)],
   );
   await page.waitForTimeout(600);
-  expect(/CH 4 muted.*CH 5 level not read/.test(await said('mix')), `its strips: ${await said('mix')}`);
-  expect(
-    /AUX 1 out · AUX SEND 1/.test(await said('send-0')) && /SUB MIX out · SUB OUT/.test(await said('send-2')),
-    `its sends out: ${await said('send-0')}, ${await said('send-2')}`,
-  );
-  expect(/EFX Delay/.test(await said('send-3')), `its EFX by its type: ${await said('send-3')}`);
-  expect(/USB 1\/2/.test(await said('from-ch-7')), `the computer in INPUT 7's place: ${await said('from-ch-7')}`);
+  const cell = (row, column) => flow.locator(`[data-node="mixer"] [data-row="${row}"] [data-cell="${column}"]`);
+  const told = {
+    level: await cell('ch-1', 'level').locator('.bar').getAttribute('aria-label'),
+    mute: await cell('ch-4', 'mute').innerText(),
+    unread: await cell('ch-5', 'level').innerText(),
+  };
+  expect(/Level \d+%/.test(told.level) && told.mute === 'on' && told.unread === '–', `its strips: ${JSON.stringify(told)}`);
+  const into = async (id) => flow.locator(`[data-wire^="${id}"]`).count();
+  expect((await into('mixer/aux-1>out:aux-1')) === 1 && (await into('mixer/sub-mix>out:sub-out')) === 1, 'its sends out by their jacks');
+  expect(/EFX Delay/.test(await said('efx')), `its EFX by its type: ${await said('efx')}`);
+  const dim = (id) => flow.locator(`[data-wire^="${id}"]`).evaluate((g) => g.classList.contains('unheard'));
+  expect((await dim('in:input-7/')) && !(await dim('in:usb/usb/audio/1-2')) && (await dim('in:usb/usb/audio/3-4')), 'the computer heard in INPUT 7’s place, not in INPUT 8’s');
   await shot(page, '12-flow');
 
   step('a send turned under AUX 2, sent as its CC and nothing else');
-  await flow.locator('[data-node="send-1"] .title').click();
-  const knob = page.locator('[data-node-face="send-1"]').getByRole('slider', { name: 'CH 2' });
+  await flow.locator('[data-node="mixer"] [data-row="aux-2"] button').click();
+  const knob = page.locator('[data-node-face="mixer/aux-2"]').getByRole('slider', { name: 'CH 2' });
   await knob.waitFor({ timeout: 5000 });
   const beforeSend = (await sentSince(0)).length;
   await knob.focus();

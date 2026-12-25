@@ -34,7 +34,7 @@ class NtsUnits {
     const osc = now('osc');
     const titles = { mod: 'Mod FX', delay: 'Delay', reverb: 'Reverb' } as const;
     return {
-      ...(osc ? { voices: { voice: { sub: `oscillator ${osc}` } } } : {}),
+      ...(osc ? { voices: { voice: osc } } : {}),
       effects: Object.fromEntries((['mod', 'delay', 'reverb'] as const).flatMap((e) => (now(e) ? [[e, { title: titles[e], sub: now(e)! }]] : []))),
     };
   }

@@ -1,22 +1,25 @@
 <script lang="ts">
-  // A device's inside (decision 196): its stage as its driver declares it, drawn by the graph a play is drawn by, from
-  // what comes into its jacks to where it is heard; what each part plays and its strips' levels as its state knows them,
-  // and a part played outside it by what the setup has between its jacks, that device's node a link. What it holds is read
-  // once as this is shown, where its driver says how, as its remote control reads it. A node chosen opens its face under
-  // the graph (decision 200): the parameters its stage names there, sent as they are turned, and what its driver adds.
-  import { deviceFaceOf, deviceStageOf, deviceValue, driverOf, graphStages, isHost, stageGraphOf, type ChainPlace, type DevicePage, type GraphNode } from '../../core';
+  // A device's inside (decisions 196 and 207): its graph drawn as a net, from what comes into its jacks to where it is
+  // heard, each cell what its state knows, each jack what the setup has plugged in. What it holds is read once as this is
+  // shown, where its driver says how, as its remote control reads it. A place chosen opens what is set there under the
+  // graph (decision 200), by one rule for every node, sent as it is turned, with what its driver adds; a node with a graph
+  // inside it opens in its place.
+  import { cellOf, deviceNet, deviceGraph, deviceValue, driverOf, heardNow, isHost, panelOf, pluggedIn, type DevicePage, type DeviceStageKnows, type NodeAt } from '../../core';
+  import { netOf, type Graph } from '../../core/graph';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { devices } from '../devices.svelte';
   import { DRIVER_PROVIDERS } from '../drivers';
   import { channelsSet } from '../drivers/channels';
+  import NetGraph from '../graph/NetGraph.svelte';
+  import type { NetView } from '../graph/view';
+  import Icon from '../Icon.svelte';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import Face from '../stage/Face.svelte';
-  import StageGraph from '../stage/graph/StageGraph.svelte';
   import { states } from '../states.svelte';
-  import { targets as declared } from '../targets.svelte';
   import { steady } from '../steady';
+  import { targets as declared } from '../targets.svelte';
   import DeviceClock from './DeviceClock.svelte';
   import { deviceStage } from './node-set.svelte';
   import { untrack } from 'svelte';
@@ -43,7 +46,7 @@
   /** A parameter's value as something told it, not as it is assumed. */
   const known = (id: string) => (held.values[id]?.how === 'assumed' ? undefined : held.values[id]?.value);
   const brings = $derived(DRIVER_PROVIDERS.map((p) => p.stageNodes).find((x) => x?.when(page)));
-  const knows = $derived({
+  const knows: DeviceStageKnows = $derived({
     id: page.name,
     value: known,
     channels: channelsSet(page),
@@ -52,10 +55,30 @@
     title: (n: string) => (isHost(n) ? 'This computer' : setups.title(n)),
     ...brings?.knows?.(page),
   });
-  // (read every second or so: drawn anew only where it says something else)
-  const same = steady<ReturnType<typeof deviceStageOf> | undefined>();
-  const stage = $derived(same(driver && deviceStageOf(driver, knows)));
-  const parts = $derived(stage?.parts.map((p) => p.id) ?? []);
+  const whole = $derived(driver && deviceGraph(driver));
+  /** The nodes gone into, outermost first: what is inside the last is drawn. */
+  let within = $state<readonly string[]>([]);
+  const trail = $derived.by(() => {
+    const out: { readonly id: string; readonly title: string; readonly graph: Graph }[] = [];
+    let g = whole;
+    for (const id of within) {
+      const n = g?.nodes.find((x) => x.id === id);
+      if (!n?.graph) break;
+      out.push({ id, title: n.title, graph: n.graph });
+      g = n.graph;
+    }
+    return out;
+  });
+  const graph = $derived(trail.at(-1)?.graph ?? whole);
+  /** Whether the parts that play another's instrument are drawn too. */
+  let all = $state(false);
+  // (what is known is read every second or so: laid and drawn anew only where that says something else)
+  const same = steady<ReturnType<typeof netOf> | undefined>();
+  const now = $derived(driver && deviceNet(driver, knows));
+  const alias = $derived(new Set(Object.keys(now?.alias ?? {})));
+  const net = $derived(same(graph && now && netOf(graph, { ...now, all })));
+  const parts = $derived((driver?.stage?.parts ?? []).map((p) => p.id));
+  const used = $derived(parts.filter((p) => !alias.has(p)));
   const online = $derived((void devices.found, devices.online(page)));
   $effect(() => {
     const control = driver?.remoteControl;
@@ -71,75 +94,121 @@
   $effect(() => {
     const watch = brings?.watch;
     if (!online || !name || !watch) return;
-    return untrack(() => watch(page, () => parts));
+    return untrack(() => watch(page, () => used));
   });
-  const graph = $derived(stage && stageGraphOf(stage, (at) => at.chain === 'events' && at.part !== undefined && !!knows.processors?.[at.part]?.inside));
-  let open = $state<string>();
+  let chosen = $state.raw<NodeAt>();
+  const node = $derived(graph?.nodes.find((n) => n.id === chosen?.node));
+  const row = $derived(node?.rows.find((r) => r.id === chosen?.row));
+  const panel = $derived(driver && whole && chosen && node && panelOf(driver, whole, chosen, knows, alias));
+  const title = $derived(row ? `${node!.title} · ${row.label}` : node ? (now?.titles[node.id] ?? node.title) : '');
 
   const set = (id: string, value: number | string | boolean) => {
     const to = driver && deviceValue(driver, id, value, knows);
     if (to) deviceStage.set(page, to.parameter, to.to);
   };
-  // a part's place for a processor: a "+" on the wire to its instrument chooses one, its ✕ sets it off
-  const processorOf = (part: string | undefined) => driver?.stage?.parts.find((p) => p.id === part)?.processor;
-  const choicesAt = (at: ChainPlace) => {
-    const p = at.chain === 'events' ? processorOf(at.part) : undefined;
-    const d = driver?.parameters?.find((x) => x.id === p?.parameter)?.domain;
-    if (!p || d?.kind !== 'choice' || stage?.parts.find((x) => x.id === at.part)?.events.length) return [];
-    return d.choices.filter((c) => c.from !== p.none).map((c) => ({ value: c.label, title: c.label }));
+  const isAt = (a: NodeAt | undefined, b: NodeAt) => a?.node === b.node && a.row === b.row;
+  const into = (depth: number) => {
+    within = within.slice(0, depth);
+    chosen = undefined;
   };
-  const insert = (at: ChainPlace, name: string) => {
-    const p = processorOf(at.part);
-    if (p) set(p.parameter, name);
-  };
-  const remove = (n: GraphNode) => {
-    const p = processorOf(n.part);
-    const q = driver?.parameters?.find((x) => x.id === p?.parameter);
-    if (p && q) deviceStage.set(page, q, p.none);
-  };
-  const hrefOf = (name: string) => {
-    const p = session.library?.pages.get(name);
-    return p ? pageHref(p) : undefined;
+  const view: NetView = {
+    cell: (r, column) => {
+      const id = r.cells[column];
+      const c = graph?.nodes.find((n) => n.id === r.of?.node)?.columns?.find((x) => x.id === column);
+      if (!driver || !now || id === undefined || !c) return undefined;
+      const words = now.words[`${r.of!.node}/${r.of!.row}/${column}`];
+      return words === undefined ? cellOf(driver, c, id, knows) : { is: 'words', words };
+    },
+    get own() {
+      return brings?.glance ? own : undefined;
+    },
+    plugged: (n) => {
+      if (!driver || !n.jack || trail.length) return undefined;
+      return pluggedIn(driver, n.jack.id, n.jack.side, knows).map((p) => {
+        const at = p.page === undefined ? undefined : session.library?.pages.get(p.page);
+        return { ...p, ...(at ? { href: pageHref(at) } : {}) };
+      });
+    },
+    get chosen() {
+      return chosen;
+    },
+    choose: (at) => (chosen = isAt(chosen, at) ? undefined : at),
+    aliases: () => (all = !all),
+    enter: (id) => {
+      within = [...trail.map((t) => t.id), id];
+      chosen = undefined;
+    },
+    heard: (when) => !driver || heardNow(driver, when, knows),
   };
 </script>
 
-{#snippet glance(n: GraphNode)}
-  {#if brings?.glance}<brings.glance {page} node={n} />{/if}
-{/snippet}
-{#snippet face(n: GraphNode)}
-  {@const f = driver && deviceFaceOf(driver, n, knows, parts)}
-  <div class="groups" class:strips={n.kind === 'mix'}>
-    {#each f?.groups ?? [] as g, i (i)}
-      <div class="group" role="group" aria-label={g.label ?? n.title} style:--c={g.part ? groupHex(parts.indexOf(g.part)) : undefined}>
-        {#if g.label}<h4>{g.label}</h4>{/if}
-        <Face face={{ params: g.params }} label={g.label ?? n.title} onchange={set} disabled={!online} />
-      </div>
-    {/each}
-  </div>
-  {#if f?.says}<p class="soft small">{f.says}</p>{/if}
-  {#if !online && f?.groups.length}<p class="soft small">Plug in {page.title} to set it.</p>{/if}
-  {#if online && brings?.face}<div class="own"><brings.face {page} node={n} /></div>{/if}
+{#snippet own(at: NodeAt, column: string)}
+  {#if brings?.glance}<brings.glance {page} {at} {column} />{/if}
 {/snippet}
 
 {#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
-{#if graph}<StageGraph
-    {graph}
-    {hrefOf}
-    least={0.46}
-    chosen={graphStages(graph).find((n) => n.id === open)?.part}
-    onselect={() => {}}
-    canOpen={() => true}
-    isOpen={(n) => n.id === open}
-    onopen={(n) => (open = n.id === open ? undefined : n.id)}
-    offers={online ? choicesAt : undefined}
-    oninsert={insert}
-    onremove={online ? remove : undefined}
-    canRemove={(n) => n.kind === 'events'}
-    {glance}
-    {face}
-  />{/if}
+{#if net}
+  {#if trail.length}
+    <nav aria-label="Where in {page.title}">
+      <button type="button" class="ghost small" onclick={() => into(0)}>{page.title}</button>
+      {#each trail as t, i (t.id)}
+        <span aria-hidden="true">›</span>
+        {#if i < trail.length - 1}<button type="button" class="ghost small" onclick={() => into(i + 1)}>{t.title}</button>{:else}<span aria-current="location">
+            {t.title}
+          </span>{/if}
+      {/each}
+    </nav>
+  {/if}
+  <NetGraph {net} {view} label="Inside {trail.at(-1)?.title ?? page.title}" />
+{/if}
+{#if panel && node && chosen}
+  <section class="node-face" aria-label="{title}’s face" data-node-face={chosen.row === undefined ? chosen.node : `${chosen.node}/${chosen.row}`}>
+    <header>
+      <h3>{title}</h3>
+      <button type="button" class="ghost icon" aria-label="Close {title}’s face" onclick={() => (chosen = undefined)}><Icon name="close" /></button>
+    </header>
+    <div class="groups" class:strips={node.role === 'mixer' && !row}>
+      {#each panel.groups as g, i (i)}
+        <div class="group" role="group" aria-label={g.label ?? title} style:--c={g.part && parts.includes(g.part) ? groupHex(parts.indexOf(g.part)) : undefined}>
+          {#if g.label}<h4>{g.label}</h4>{/if}
+          <Face face={{ params: g.params }} label={g.label ?? title} onchange={set} disabled={!online} />
+        </div>
+      {/each}
+    </div>
+    {#if panel.says}<p class="soft small">{panel.says}</p>{/if}
+    {#if !online && panel.groups.length}<p class="soft small">Plug in {page.title} to set it.</p>{/if}
+    {#if online && brings?.face}<div class="own"><brings.face {page} at={chosen} /></div>{/if}
+  </section>
+{/if}
 
 <style>
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .node-face {
+    margin-top: 0.75rem;
+    padding: 0.7rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0.7rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
   .groups {
     display: grid;
     gap: 1rem;

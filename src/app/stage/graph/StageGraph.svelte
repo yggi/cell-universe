@@ -34,14 +34,10 @@
     onmove,
     onturn,
     canMove,
-    canRemove = () => true,
     seamOf,
     busy = new Set(),
-    least = 0.75,
   }: {
     graph: StageGraph;
-    /** How small it is drawn to fit its box, as a share of its own size: less where its whole shape matters over its words. */
-    least?: number | undefined;
     /** The part chosen, by id: its rows lit. */
     chosen?: string | undefined;
     /** A page's address, where it has one. */
@@ -71,8 +67,6 @@
     canMove?: ((n: Node_) => boolean) | undefined;
     /** A row's knob turned: what its stage sets on one part. */
     onturn?: ((n: Node_, part: string, to: number) => void) | undefined;
-    /** Whether a stage or a voice may be taken off; any but the page's own where nothing is said. */
-    canRemove?: ((n: Node_) => boolean) | undefined;
     /** Where a node meets the setup (decision 189, setups and stages step 4): a device's node its place in the setup, an
      * output's or a device stage's its jacks; a link and its words. */
     seamOf?: ((n: Node_) => { readonly href: string; readonly words: string } | undefined) | undefined;
@@ -87,8 +81,9 @@
   const follow = (part: string | null | undefined) => (followed = part ?? null);
   const path = $derived(followed ? pathOf(graph, followed) : undefined);
 
-  /** The box's height at most and at least, in pixels; the graph fitted into it, never past its own size nor below `least`
+  /** The box's height at most and at least, in pixels; the graph fitted into it, never past its own size nor below `LEAST`
    * of it (a wide play then reaches past the box's sides, dragged into view or zoomed out by its controls). */
+  const LEAST = 0.75;
   const TALLEST = 720;
   const LOWEST = 180;
   const PAD = 28;
@@ -110,7 +105,7 @@
     if (n && to) onmove?.(n, to);
     laid++;
   }
-  const mayRemove = (n: Node_) => !!onremove && !n.subject && (!!n.at || n.voice !== undefined) && canRemove(n);
+  const mayRemove = (n: Node_) => !!onremove && !n.subject && (!!n.at || n.voice !== undefined);
   /** What a node's size and its handles come from: its rows, its steps, and where its wires end. */
   const shapeOf = (n: Node_) =>
     JSON.stringify([
@@ -219,7 +214,7 @@
     adding = true;
   }
   let box = $state(0);
-  const zoom = $derived(box ? Math.max(least, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
+  const zoom = $derived(box ? Math.max(LEAST, Math.min(1, (box - 2 * PAD) / graph.width)) : 1);
   const opened = $derived(face && isOpen ? graphStages(graph).find((n) => isOpen(n)) : undefined);
   // (and room under it for its controls)
   const high = $derived(Math.max(LOWEST, Math.min(TALLEST, graph.height * zoom + 2 * PAD + 36)));
@@ -252,7 +247,7 @@
     preventScrolling={false}
   >
     <Controls showLock={false} position="bottom-left" orientation="horizontal" />
-    <Fit {box} width={graph.width} pad={PAD} {least} />
+    <Fit {box} width={graph.width} pad={PAD} least={LEAST} />
   </SvelteFlow>
 </GraphBox>
 {#if adding && addPick}

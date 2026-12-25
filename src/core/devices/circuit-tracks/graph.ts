@@ -1,8 +1,12 @@
-// The Circuit Tracks' inside as a graph (decision 207). One sequencer with one transport and five tracks, which can't
-// run apart; its drum track one track of notes, each note one of four samples (the owner, 2026-12-24), so the sampler
-// has one row in and four out. Its mixer has eight rows, with the reverb, the delay and the master filter inside it.
-// Facts as its stage has them (stage.ts); its sidechain, which that had no place for, beside them. Read, not run.
-import { audio, clock, notes, type Column, type Graph, type GraphNode, type Row } from '../sdk';
+// The Circuit Tracks' inside as a graph (decision 207). One sequencer with one transport and eight tracks (the owner,
+// 2026-12-25): four of many notes, two of them its synths' and two its MIDI tracks', and four of one sample a step, a drum
+// each, each track with a length and a rate of its own. What comes in on MIDI is taken apart by channel: a channel for each of
+// the first four and one for all four drums, by note, settable on the device; the project's own channel sets its mix and
+// its effects. Its mixer has eight rows, with the reverb, the delay and the master filter inside it. Facts as its stage has
+// them (stage.ts); its sidechain, which that had no place for, beside them. Read, not run; how it routes MIDI is only
+// drawn as far as its guides say it.
+import { audio, clock, midi, notes, type Column, type Graph, type GraphNode, type Row } from '../sdk';
+import { CIRCUIT_DRUM_NOTES } from './face';
 
 const SOUND = [audio()];
 const TRACKS = [
@@ -10,9 +14,9 @@ const TRACKS = [
   { id: 'synth2', label: 'Synth 2' },
   { id: 'midi1', label: 'MIDI 1' },
   { id: 'midi2', label: 'MIDI 2' },
-  { id: 'drums', label: 'Drums' },
 ] as const;
 const DRUMS = [1, 2, 3, 4].map((n) => ({ id: `drum${n}`, label: `Drum ${n}` }));
+const DRUM_SOUND = ['pitch', 'decay', 'distortion', 'eq'];
 const sends = (label: string) => ({ reverb: `project.reverb.${label} send`, delay: `project.delay.${label} send` });
 
 const COLUMNS: readonly Column[] = [
@@ -31,7 +35,7 @@ const STRIPS: readonly Row[] = [
   })),
   // (a level, a pan and sends of their own, but the guide names no channel for their controls: `leftOut` in remote.ts)
   ...[1, 2].map((n) => ({ id: `midi${n}`, label: `MIDI ${n} (Input ${n})`, in: SOUND, says: 'set on the device' })),
-  ...DRUMS.map(({ id, label }) => ({ id, label, of: 'drums', in: SOUND, cells: { level: `drums.${id}.level`, pan: `drums.${id}.pan`, ...sends(label) } })),
+  ...DRUMS.map(({ id, label }) => ({ id, label, in: SOUND, cells: { level: `drums.${id}.level`, pan: `drums.${id}.pan`, ...sends(label) } })),
 ];
 const MAIN: Row = { id: 'main', label: 'Main', out: SOUND };
 
@@ -69,11 +73,26 @@ const MIXER: Graph = {
 export const CIRCUIT_TRACKS_GRAPH: Omit<Graph, 'ports'> = {
   nodes: [
     {
+      id: 'channels',
+      title: 'Channels',
+      role: 'router',
+      columns: [{ id: 'channel', label: 'Ch', is: 'channel' }],
+      says: 'Each part’s channel is set on the device, in its Setup view; here it is the one said on this device’s page, or as it ships.',
+      rows: [
+        { id: 'midi', label: 'MIDI', in: [midi()] },
+        { id: 'transport', label: 'Clock', out: [clock] },
+        ...TRACKS.map((t) => ({ ...t, out: [notes], cells: { channel: t.id } })),
+        ...DRUMS.map((d, i) => ({ ...d, out: [notes], cells: { channel: 'drums' }, says: `note ${CIRCUIT_DRUM_NOTES[i]}` })),
+        { id: 'project', label: 'Project', cells: { channel: 'project' }, says: 'mix, effects' },
+      ],
+    },
+    {
       id: 'sequencer',
       title: 'Sequencer',
       role: 'sequencer',
       columns: [{ id: 'steps', label: 'Steps', is: 'steps' }],
-      rows: [{ id: 'transport', label: 'Transport', in: [clock], out: [clock] }, ...TRACKS.map((t) => ({ ...t, in: [notes], out: [notes] }))],
+      says: 'Eight tracks by one transport, each with a length and a rate of its own: four of many notes, and a drum’s one sample a step. Its steps are on its Sequence page.',
+      rows: [{ id: 'transport', label: 'Transport', in: [clock], out: [clock] }, ...[...TRACKS, ...DRUMS].map((t) => ({ ...t, in: [notes], out: [notes] }))],
     },
     {
       id: 'synths',
@@ -87,15 +106,16 @@ export const CIRCUIT_TRACKS_GRAPH: Omit<Graph, 'ports'> = {
       title: 'Sampler',
       role: 'instrument',
       columns: [{ id: 'sample', label: 'Sample', is: 'sample' }],
-      rows: [{ id: 'drums', label: 'Drums', in: [notes] }, ...DRUMS.map((d) => ({ ...d, of: 'drums', out: SOUND, cells: { sample: `drums.${d.id}.patch` } }))],
+      rows: DRUMS.map((d) => ({ ...d, in: [notes], out: SOUND, cells: { sample: `drums.${d.id}.patch` }, parameters: DRUM_SOUND.map((x) => `drums.${d.id}.${x}`) })),
     },
     { id: 'mixer', title: 'Mixer', role: 'mixer', columns: COLUMNS, rows: [...STRIPS, MAIN], graph: MIXER },
   ],
   wires: [
-    '#midi-in, #usb > sequencer',
+    '#midi-in, #usb/midi > channels/midi',
+    'channels > sequencer',
     'sequencer > synths, sampler',
     'sequencer/midi1, sequencer/midi2 > #midi-out',
-    'sequencer/transport > #midi-out, #usb, #sync',
+    'sequencer/transport > #midi-out, #usb/midi, #sync',
     '#inputs/1 > mixer/midi1',
     '#inputs/2 > mixer/midi2',
     'synths, sampler > mixer',

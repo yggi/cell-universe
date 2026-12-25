@@ -82,7 +82,7 @@ export * from './perform/face';
 export * from './perform/groups';
 export * from './perform/stage-graph';
 export * from './perform/stage-model';
-export * from './perform/device-stage';
+export * from './perform/device-net';
 export * from './perform/device-faces';
 export * from './perform/rig';
 export * from './devices';

@@ -88,9 +88,9 @@ try {
       return (await titles()).join(' | ');
     };
     const first = await until(/Ba PEQ/);
-    expect(/INPUT.*Ba PEQ.*Delay.*WarpPhase.*OUTPUT/.test(first) && !/Mixer|Effect \d/.test(first), `its three effects in order: ${first}`);
+    expect(/Ba PEQ.*Delay.*WarpPhase/.test(first) && /INPUT/i.test(first) && /OUTPUT/i.test(first) && !/Mixer|Effect \d/.test(first), `its three effects in order: ${first}`);
     await shot(page, '4-flow');
-    await flow.locator('[data-node="main-1"]').getByText('Delay', { exact: true }).click();
+    await flow.locator('[data-row="effect2"]').getByText('Delay', { exact: true }).click();
     const values = page.getByLabel('Delay’s values');
     await values.waitFor({ timeout: 5000 });
     expect(/Time\s*31 ms/.test(await values.innerText()), `its values read: ${await values.innerText()}`);

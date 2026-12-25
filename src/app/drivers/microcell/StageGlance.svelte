@@ -1,13 +1,13 @@
 <script lang="ts">
   // A channel's processor at a glance on its card in Flow (decision 200): its steps, and the one heard now.
-  import type { DevicePage, GraphNode } from '../../../core';
+  import type { DevicePage, NodeAt } from '../../../core';
   import StepGlance from '../../stage/StepGlance.svelte';
   import { channelCells } from './channels-cells.svelte';
-  import { channelOfNode } from './stage-nodes';
+  import { channelAt } from './stage-nodes';
 
-  let { page, node }: { page: DevicePage; node: GraphNode } = $props();
-  const channel = $derived(channelOfNode(page, node));
+  let { page, at, column }: { page: DevicePage; at: NodeAt; column: string } = $props();
+  const channel = $derived(channelAt(page, at));
   const sequence = $derived(channel === undefined ? undefined : channelCells.processor(page, channel)?.sequence);
 </script>
 
-{#if node.kind === 'events' && sequence}<StepGlance steps={sequence.steps} at={channelCells.step(page, channel!)} />{/if}
+{#if at.node === 'processors' && column === 'steps' && sequence}<StepGlance steps={sequence.steps} at={channelCells.step(page, channel!)} />{/if}
