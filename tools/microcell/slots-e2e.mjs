@@ -25,6 +25,8 @@ await new Promise((resolve) => vite.stdout.on('data', (d) => String(d).includes(
 const browser = await chromium.launch();
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
 const INSTRUMENT = 'instruments/seed/saw-bass';
+/** The first program protocell keeps an instrument in, past its firmware's own: from its manifest as kept, which grows with it. */
+const FIRST = JSON.parse(JSON.parse(readFileSync('src/core/devices/microcell/manifests.json', 'utf8')).manifests.protocell.text).cells.first;
 
 /** A page with a fake protocell added, as `options` make it. */
 async function withProtocell(options) {
@@ -65,21 +67,18 @@ try {
   const page = await withProtocell({ dropPiece: 7, building: 3 });
   const panel = page.getByRole('region', { name: 'Instruments' });
 
-  step('sent from its page: asked, its slot said, kept as program 12 and playing');
+  step('sent from its page: asked, its slot said, kept as its first free program and playing');
   await send(page);
   const dialog = page.getByRole('dialog');
-  await dialog.getByText(/kept there as program 12, an empty slot/).waitFor({ timeout: 10000 });
+  await dialog.getByText(`kept there as program ${FIRST}, an empty slot`).waitFor({ timeout: 10000 });
   await shot(page, '1-asked');
   expect((await sent(page, 0x74)) === 0, 'nothing written before the person says so');
   const at = Date.now();
   await dialog.getByRole('button', { name: 'Send' }).click();
-  await page
-    .getByText(/Saw bass is program 12 of protocell, and plays now/)
-    .first()
-    .waitFor({ timeout: 15000 });
+  await page.getByText(`Saw bass is program ${FIRST} of protocell, and plays now`).first().waitFor({ timeout: 15000 });
   console.log(`  ${Date.now() - at} ms`);
   const chosen = await page.evaluate(() => window.__fakes.log.filter((l) => (l.bytes[0] & 0xf0) === 0xc0).map((l) => [l.to, l.bytes]));
-  expect(JSON.stringify(chosen) === JSON.stringify([['protocell Config', [0xc0, 12]]]), `chosen as program 12 on its configuration port: ${JSON.stringify(chosen)}`);
+  expect(JSON.stringify(chosen) === JSON.stringify([['protocell Config', [0xc0, FIRST]]]), `chosen as program ${FIRST} on its configuration port: ${JSON.stringify(chosen)}`);
 
   step('its own knobs on the device’s page, turned by NRPN on its configuration port');
   await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-slots`);
@@ -107,14 +106,11 @@ try {
 
   step('another in its place, from here: what it held kept in the library first; undone');
   await pickIn(panel.getByRole('button', { name: /An instrument to send/ }), 'Soft pad');
-  await panel.getByLabel('The slot it goes to').selectOption('12');
+  await panel.getByLabel('The slot it goes to').selectOption(String(FIRST));
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await dialog.getByText(/in place of “Saw bass”, which is read back and kept/).waitFor({ timeout: 10000 });
   await dialog.getByRole('button', { name: 'Replace' }).click();
-  await page
-    .getByText(/Soft pad is program 12 of protocell/)
-    .first()
-    .waitFor({ timeout: 15000 });
+  await page.getByText(`Soft pad is program ${FIRST} of protocell`).first().waitFor({ timeout: 15000 });
   await shot(page, '3-replaced');
   const kept = await page.evaluate(async () => {
     const names = [];
