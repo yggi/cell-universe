@@ -109,6 +109,8 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/ChipCell/)
+    // (the setup's graph names it too, in a title no one sees)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: /^Add/ }).first().click();
