@@ -125,6 +125,7 @@ try {
   const was = await slider(3).getAttribute('aria-valuenow');
 
   step('drawn on: asked once, sent whole on letting go, the channel set to it');
+  await notes.scrollIntoViewIfNeeded();
   const box = await notes.boundingBox();
   const at = (n) => box.x + ((n - 0.5) / 16) * box.width;
   await page.mouse.move(at(3), box.y + box.height * 0.8);
