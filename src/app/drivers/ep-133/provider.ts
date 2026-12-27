@@ -1,4 +1,4 @@
-// What the EP-133's driver brings to the app: what each group's pads hold at the nodes of its Flow (cell-universe#442).
+// What the EP-133's driver brings to the app: what each group's pads hold at the nodes of its Stage (cell-universe#442).
 import { EP_133_DRIVER } from '../../../core';
 import type { Provider } from '../../contrib/types';
 import { groupPads } from './pads.svelte';

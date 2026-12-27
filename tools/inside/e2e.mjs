@@ -48,7 +48,7 @@ try {
     ['Channel 2', 'Sequencer'],
   ])
     await pickIn(perform.getByLabel(`${part}: through a processor`), name);
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const graph = perform.locator('[data-stage-graph]');
   const node = (title) => graph.locator('[data-kind="events"]').filter({ hasText: title });
   await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
@@ -93,9 +93,9 @@ try {
 
   step('on every part: each part’s on its row');
   for (const name of ['Arpeggiator', 'Chords', 'Sequencer']) await graph.getByRole('button', { name: `Take ${name} off` }).click();
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await pickIn(perform.getByLabel('Every part: through a processor'), 'Arpeggiator');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const rows = graph.locator('[data-kind="every"] li [data-holds="held"]');
   await rows
     .first()
@@ -106,10 +106,10 @@ try {
 
   step('the keys by hand, over the score’s');
   await graph.getByRole('button', { name: 'Take Arpeggiator off' }).click();
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await perform.getByRole('button', { name: 'Choose Channel 3' }).click();
   await pickIn(perform.getByLabel('Channel 3: through a processor'), 'Arpeggiator');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
   await perform.getByRole('button', { name: 'Stop', exact: true }).click();
   const key = perform.getByRole('group', { name: 'Channel 3’s keys' }).getByRole('button', { name: 'C4', exact: true });
@@ -136,9 +136,9 @@ try {
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
     await page.waitForTimeout(500);
     if (await page.getByText('the shell was closed').count()) fail.push(`stopped ${after} ms after a change: the shell was closed`);
-    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+    await perform.getByRole('button', { name: 'Grid', exact: true }).click();
     await pickIn(perform.getByLabel('Channel 3: through a processor'), 'Arpeggiator');
-    await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+    await perform.getByRole('button', { name: 'Net', exact: true }).click();
     await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
   }
 } catch (e) {

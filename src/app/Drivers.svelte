@@ -28,7 +28,7 @@
       {#snippet status()}<span class="soft small built">{built(d)}</span>{/snippet}
       <p class="soft small">{about(d)}</p>
       {#if d.host}<p class="soft small">{host.map((f) => `${f.label}: ${f.value}`).join(' · ')}</p>{/if}
-      {#if d.ports.length}<p class="soft small">Found by its port: {d.ports.map((p) => p.seen).join('; ')}</p>{/if}
+      {#if d.ports.length}<p class="soft small">Found by its MIDI port: {d.ports.map((p) => p.seen).join('; ')}</p>{/if}
       <ul>
         {#each d.capabilities as c (c.what)}
           <li>

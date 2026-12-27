@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MidiFile } from '../midi/smf';
 import { SEED_CELLS_PROCESSORS } from '../seed';
-import { withStageValues } from './events';
+import { withFeatureValues } from './events';
 import { sequenceOf, sequenceValues, setTo, withSequence, type Sequence } from './sequence';
 import { patternOf, sequencedScore } from './sequencer';
 
@@ -40,14 +40,14 @@ describe('a sequencer of cells by the rules every sequencer keeps', () => {
     );
   });
 
-  it('is kept as the values of the stage it is used on, over its page’s own piece', () => {
+  it('is kept as the values of the feature it is used as, over its page’s own piece', () => {
     const text = seed('sequencer');
     const drawn = sequenceOf(LINE) as Sequence;
     const values = sequenceValues(text, setTo(drawn));
     expect(Object.keys(values).sort()).toEqual(['bar', 'chance', 'clock', 'gate', 'notes', 'ratchet', 'shift', 'velocity']);
     expect(values.notes).toBe('0*&ratchet? 7*&ratchet? ~*&ratchet? 12*&ratchet?'.replace('~*&ratchet?', '~'));
-    expect(sequenceOf(withStageValues(text, { ...values, run: 'gate' }))).toMatchObject({ steps: drawn.steps, rate: 4 });
-    expect((sequenceOf(withStageValues(text, { ...values, shift: -12 })) as Sequence).params.find((p) => p.label === 'transpose')?.value).toBe(-12);
+    expect(sequenceOf(withFeatureValues(text, { ...values, run: 'gate' }))).toMatchObject({ steps: drawn.steps, rate: 4 });
+    expect((sequenceOf(withFeatureValues(text, { ...values, shift: -12 })) as Sequence).params.find((p) => p.label === 'transpose')?.value).toBe(-12);
   });
 
   const file = (notes: [key: number, tick: number, ticks: number][], end: number): MidiFile =>

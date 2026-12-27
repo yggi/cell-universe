@@ -137,10 +137,10 @@ export function latchedText(text: string): boolean {
 
 /**
  * A processor's piece with its values where it is used written into its free()s (decision 186's values, decision 188):
- * each by its name as a stage's face keys it, the last in the text written first so the others' places hold; a braid's
+ * each by its name as a feature's face keys it, the last in the text written first so the others' places hold; a braid's
  * (a sequencer's steps, decision 203) as it is written.
  */
-export function withStageValues(text: string, values: Readonly<Record<string, unknown>> | undefined): string {
+export function withFeatureValues(text: string, values: Readonly<Record<string, unknown>> | undefined): string {
   if (!values || !Object.keys(values).length) return text;
   const compiled = compileSource(text);
   const texts = freeTextsOf(controlsOf(compiled, text), values);

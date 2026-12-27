@@ -1,7 +1,7 @@
 // The controllers played into a play's parts of its score (decision 202), heard while its stage is open or while it
 // plays: each part's struck on the instrument its keys are played on, through its first processor of events, as its keys
 // by hand are. Several parts sound at once, a live shell each, apart from the one the keys under a stage open.
-import { engineOfStage, eventsOfVoicing, isHost, partInputsOf, partVoice, takesChannel, type Performance, type ScorePart, type StageValues, type Voicing } from '../core';
+import { engineOfFeature, eventsOfVoicing, isHost, partInputsOf, partVoice, takesChannel, type Performance, type ScorePart, type FeatureValues, type Voicing } from '../core';
 import { devices } from './devices.svelte';
 import { Hands } from './hands.svelte';
 import { HOST_PAGE } from './host-page';
@@ -31,9 +31,9 @@ export function handsVoiceOf(p: Performance, part: ScorePart, targetOf: (id: str
 }
 
 /** The processor its keys go through: its first that is a page, with the values its card sets. */
-export function handsThrough(v: Voicing): { readonly through?: string; readonly values?: StageValues } {
+export function handsThrough(v: Voicing): { readonly through?: string; readonly values?: FeatureValues } {
   const events = eventsOfVoicing(v);
-  const n = events.findIndex((e) => engineOfStage(e) === undefined);
+  const n = events.findIndex((e) => engineOfFeature(e) === undefined);
   const values = n < 0 ? undefined : v.eventValues?.[n];
   return n < 0 ? {} : { through: events[n]!, ...(values ? { values } : {}) };
 }

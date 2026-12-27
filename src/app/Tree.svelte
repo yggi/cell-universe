@@ -175,7 +175,7 @@
       return tiersHere({ type: 'page', page: p }).map(tier);
     };
     /**
-     * A setup's tiers, each a branch under it (decision 156): Devices with a row a device in it, Routes with Patch and
+     * A setup's tiers, each a branch under it (decision 156): Devices with a row a device in it, Cables with Patch and
      * Clock, Settings with Controls and Modes; each tier is its first sub-page, as a device's are.
      */
     const setupTiers = (p: SetupPage, id: string): Node[] =>

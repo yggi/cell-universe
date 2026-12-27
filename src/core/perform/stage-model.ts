@@ -1,6 +1,6 @@
 /**
  * One stage from a play (decision 189, setups and stages step 2): what a play's live and audio parts, their chains, its
- * mix and its main chain are as the stage's graph takes them, each stage, voice and source with what readiness says of
+ * mix and its main chain are as the stage's graph takes them, each feature, voice and source with what readiness says of
  * it (decision 089's wheel: a page the library lacks, a device not plugged in). The stage's graph draws it; the
  * computer's inner graph and the setup's attention read their lines from it, so a stage is judged one way wherever it
  * is drawn. Pure.
@@ -11,7 +11,7 @@ import type { Route } from '../format/library';
 import type { PlayChain, PlayMix, PlayPart } from '../format/play';
 import type { ReadyLine } from './readiness';
 import { liveColumnsOf } from './live-parts';
-import type { GraphInput, GraphPart, GraphStage, GraphVoice, Ready, StageGraphIn } from './stage-graph';
+import type { GraphInput, GraphPart, GraphFeature, GraphVoice, Ready, StageGraphIn } from './stage-graph';
 
 /** What the stage is told of the world: each page's title and kind where the library has it, and which devices are here. */
 export interface StageKnows {
@@ -32,8 +32,8 @@ export function pageVerdict(page: string, k: StageKnows): Ready & { readonly wor
 
 const ready = (r: Ready): Ready => (r.verdict ? { verdict: r.verdict, ...(r.says ? { says: r.says } : {}) } : {});
 
-/** A processor's page as a stage, judged. */
-export function stageOfPage(name: string, k: StageKnows): GraphStage {
+/** A processor's page as a feature, judged. */
+export function featureOfPage(name: string, k: StageKnows): GraphFeature {
   const v = pageVerdict(name, k);
   return { name, title: v.words, ...ready(v) };
 }
@@ -124,16 +124,16 @@ export function liveStageOf(
             ...(p.from && !isHost(p.from) ? { page: p.from } : {}),
           },
       ...(more.length ? { inputs: more.map((x) => inputOfPage(x.from!, k)) } : {}),
-      events: p.chain.events.map((e) => stageOfPage(e, k)),
+      events: p.chain.events.map((e) => featureOfPage(e, k)),
       voices: voicesOfChain(p.chain, k, opts.routes ?? []),
-      audio: p.chain.audio.map((a) => stageOfPage(a, k)),
+      audio: p.chain.audio.map((a) => featureOfPage(a, k)),
       ...(s ? { strip: { level: s.level ?? 1, ...(s.mute ? { mute: true } : {}), ...(s.solo ? { solo: true } : {}) } } : {}),
     });
   }
-  return { every: [], parts: out, mixed: opts.mixed ?? true, main: (mix?.main ?? []).map((m) => stageOfPage(m, k)), output: opts.output ?? 'outputs' };
+  return { every: [], parts: out, mixed: opts.mixed ?? true, main: (mix?.main ?? []).map((m) => featureOfPage(m, k)), output: opts.output ?? 'outputs' };
 }
 
-/** What readiness says of a stage, a line for each stage, voice or source not clear: a part's under its name, the main chain's under its own. */
+/** What readiness says of a stage, a line for each feature, voice or source not clear: a part's under its name, the main chain's under its own. */
 export function stageLines(g: StageGraphIn): ReadyLine[] {
   const line = (who: string, r: Ready & { readonly title?: string }): ReadyLine[] => (r.verdict ? [{ verdict: r.verdict, says: `${who}: ${r.says ?? r.title ?? ''}` }] : []);
   return [

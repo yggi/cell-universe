@@ -1,7 +1,7 @@
 <script lang="ts">
   // A device's own page below its head (decisions 130 and 177): two parts side by side, its graph and its uses. Its graph
   // is the device in the setup, its jacks and the wires that touch them (`DeviceGraph`), large on a tap as every picture
-  // is (`Expand`), or, where its driver declares its stage, its inside from jack to jack (`DeviceFlow`, decision 196; this computer's, `ComputerStage`). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
+  // is (`Expand`), or, where its driver declares its stage, its inside from jack to jack (`DeviceStage`, decision 196; this computer's, `ComputerStage`). Its uses a table: Use, Edit and Manage down its side (091's groups), its roles along its head
   // (decision 102), each with why it is held (its driver's fact, the person's word, the probe's finding), and where they
   // cross what its providers declare for the role, the safest and the most its own first, then where the app does it
   // elsewhere (its clock in the setups, what this computer hears in Checks). What asks for attention about it lights its
@@ -17,7 +17,7 @@
   import { fresh } from '../attention/moments';
   import { journalWhen } from '../journal/journal.svelte';
   import DeviceGraph from '../setups/DeviceGraph.svelte';
-  import DeviceFlow from './DeviceFlow.svelte';
+  import DeviceStage from './DeviceStage.svelte';
   import { keepText, keptText } from '../kept';
   import ComputerStage from '../setups/ComputerStage.svelte';
   import { setups } from '../setups.svelte';
@@ -90,14 +90,14 @@
   const latest = $derived(attention.under(page.name)[0]);
   let large = $state(false);
   // its graph in two views where its driver declares its inside (decision 196), the one looked at kept in this browser
-  type View = 'setup' | 'flow';
+  type View = 'setup' | 'stage';
   const VIEWS: readonly { value: View; label: string; title: string }[] = [
     { value: 'setup', label: 'Setup', title: 'The device as one thing: its jacks and what is plugged in' },
-    { value: 'flow', label: 'Flow', title: 'Inside the device, from jack to jack: its parts, its mix, its output' },
+    { value: 'stage', label: 'Stage', title: 'Inside the device, from jack to jack: its parts, its mix, its output' },
   ];
   const viewKey = $derived(`device-graph.${page.name}`);
   let looked = $state<Record<string, View>>({});
-  const view = $derived<View>(!driver?.stage ? 'setup' : (looked[viewKey] ?? (keptText(viewKey) === 'flow' ? 'flow' : 'setup')));
+  const view = $derived<View>(!driver?.stage ? 'setup' : (looked[viewKey] ?? (['stage', 'flow'].includes(keptText(viewKey) ?? '') ? 'stage' : 'setup')));
   function look(v: View) {
     looked[viewKey] = v;
     keepText(viewKey, v);
@@ -134,11 +134,11 @@
 
 {#snippet graph()}<DeviceGraph {page} />{/snippet}
 <!-- (this computer's inside is what the setup the app runs on plays through it, decision 184, drawn by the same graph) -->
-{#snippet flow()}
+{#snippet stage()}
   {#if driver?.stage?.filled}
     {@const loaded = (void session.library, setups.loadedPage())}
     <ComputerStage page={loaded} heading={false} />
-  {:else}<DeviceFlow {page} />{/if}
+  {:else}<DeviceStage {page} />{/if}
 {/snippet}
 
 {#snippet head()}
@@ -182,12 +182,12 @@
   </section>
 {/snippet}
 
-{#if view === 'flow'}
+{#if view === 'stage'}
   <!-- (the inside is wide, left to right: the page's width its own, its uses under it) -->
   <div class="stacked">
     <section class="part graph" aria-label="Its graph">
       {@render head()}
-      <Expand bind:open={large} label="{page.title}’s flow" live peek={flow} large={flow} />
+      <Expand bind:open={large} label="{page.title}’s stage" live peek={stage} large={stage} />
     </section>
     {@render usesOf()}
   </div>

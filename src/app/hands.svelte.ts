@@ -17,7 +17,7 @@ import { playClock } from './play-clock';
 import { SequencerRun } from './sequencer-run';
 import { soundsFor } from './cells-sounds';
 import type { AuditionTarget } from './targets.svelte';
-import { eventEngineOf, isItem, parametersOf, type StageValues } from '../core';
+import { eventEngineOf, isItem, parametersOf, type FeatureValues } from '../core';
 import { latchedText } from '../core/cells/events';
 import { processorText } from './auditions.svelte';
 import { pageNamed } from './remotes.svelte';
@@ -74,14 +74,14 @@ export class Hands {
   }
   /** What each page's keys go through, where the person chose it: cells' arpeggiator (`held_arp`), or a processor's page by its name (#272). */
   through = $state<Record<string, string>>({});
-  /** Where a stage's card sets what its keys go through (decision 186's values): those values, by page, over the processor's own. */
-  values: Record<string, StageValues> = {};
+  /** Where a feature's card sets what its keys go through (decision 186's values): those values, by page, over the processor's own. */
+  values: Record<string, FeatureValues> = {};
 
   /**
    * Its keys through an arpeggiator or a processor's page, or (none) note for note, with the values its card sets where it
    * is used: the shell opened anew at the next key.
    */
-  choose(page: string, through: string | undefined, values?: StageValues): void {
+  choose(page: string, through: string | undefined, values?: FeatureValues): void {
     const on = through !== undefined && through === this.through[page] ? this.#open : null;
     const { [page]: _, ...rest } = this.through;
     this.through = through ? { ...rest, [page]: through } : rest;
@@ -92,7 +92,7 @@ export class Hands {
     this.close(page);
   }
 
-  async #resequence(open: Open, through: string, values: StageValues | undefined): Promise<void> {
+  async #resequence(open: Open, through: string, values: FeatureValues | undefined): Promise<void> {
     const page = pageNamed(through);
     const pattern = page && isItem(page) ? patternOf(await processorText(page, values).catch(() => '')) : null;
     if (this.#open !== open) return;
@@ -100,7 +100,7 @@ export class Hands {
     else this.close(open.page);
   }
 
-  #playedBy(values: StageValues | undefined) {
+  #playedBy(values: FeatureValues | undefined) {
     const by = playedByOf(values);
     return !this.#whole && by.run === 'transport' ? { ...by, run: 'gate' as const } : by;
   }

@@ -8,7 +8,7 @@
   import { ChangesBar } from '../ui/changes';
   import { Expand } from '@yggi/cell-ui/ui';
   import { onDestroy, untrack, type Snippet } from 'svelte';
-  import type { StageValues } from '../core/format/play';
+  import type { FeatureValues } from '../core/format/play';
   import { eventsOfVoicing } from '../core/perform/rig';
   import type { RollPick } from '@yggi/cell-ui/widgets';
   import { bpm, isDrumScore, stepAt, readMidi, scorePartsOf, withNote, withNotes, withoutNote, type ItemPage, type NoteToWrite, type Performance, type ScorePart } from '../core';
@@ -50,14 +50,14 @@
     heard?: Uint8Array;
     /** What its stage starts as, where the page it stands on says. */
     seed?: Performance;
-    /** The stage the page it stands on is (an event processor's): its card lit and kept on the stage. */
+    /** The feature the page it stands on is (an event processor's): its card lit and kept on the stage. */
     subject?: string;
     /** Its stage a ministage (decision 190 step 3): a processor's page auditioning it. */
     mini?: boolean;
     /** What its parts' input cells hold, where the page chooses it (the score run through a processor). */
     input?: Snippet<[ScorePart]> | undefined;
     /** Told the values its `subject` is set to on the stage, on the first part it is on, as they change. */
-    onset?: (values: StageValues | undefined) => void;
+    onset?: (values: FeatureValues | undefined) => void;
   } = $props();
 
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
@@ -81,7 +81,7 @@
     return JSON.stringify(v?.eventValues?.[eventsOfVoicing(v).indexOf(subject!)]);
   });
   $effect(() => {
-    const values = setTo === undefined ? undefined : (JSON.parse(setTo) as StageValues);
+    const values = setTo === undefined ? undefined : (JSON.parse(setTo) as FeatureValues);
     untrack(() => onset?.(values));
   });
 

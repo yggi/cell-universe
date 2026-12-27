@@ -12,10 +12,10 @@
   import { PickButton } from '../../ui/pick';
   import { listPick, pageChoice } from '../pick.svelte';
 
-  import type { StageValues } from '../../core/format/play';
+  import type { FeatureValues } from '../../core/format/play';
 
   /** `values`: what a processor is set to there (a group, its parts; decision 193). */
-  let { subject, values }: { subject: PlaySubject; values?: StageValues | undefined } = $props();
+  let { subject, values }: { subject: PlaySubject; values?: FeatureValues | undefined } = $props();
 
   /** The plays there are, by title: each a performance kept of a score. */
   const plays = $derived(

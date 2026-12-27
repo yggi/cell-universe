@@ -175,7 +175,7 @@ try {
   // (every control of cells' a knob or a choice on its face: its latch, rate, gate, order and octaves; on its ministage's
   // front panel, opened as the page opens, decision 190)
   {
-    const face = page.locator('section[aria-label="Front panel"] [data-stage-face]').first();
+    const face = page.locator('section[aria-label="Front panel"] [data-feature-face]').first();
     await face
       .getByRole('slider')
       .first()
@@ -563,7 +563,7 @@ try {
     // (a screen its whole graph fits: six columns, and two more as processors are put on it)
     const screen = page.viewportSize();
     await page.setViewportSize({ width: 2200, height: 1100 });
-    await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+    await perform.getByRole('button', { name: 'Net', exact: true }).click();
     const graph = perform.locator('[data-stage-graph]');
     await graph
       .locator('[data-node="score"]')
@@ -646,7 +646,7 @@ try {
     if ((await audioOrder()).join('|') !== 'Tape echo|Compressor') fail.push(`Channel 1's audio dragged: ${JSON.stringify(await audioOrder())}`);
     await graph.getByRole('button', { name: 'Tape echo’s controls' }).click();
     await faceOf(`audio-${one}-0`)
-      .locator('.stage-face')
+      .locator('.feature-face')
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the tape echo’s face does not open under the graph'));
     if ((await perform.locator('[data-node-face]').count()) !== 1) fail.push('more than one face under the graph');
@@ -663,7 +663,7 @@ try {
     for (const t of ['Tape echo', 'Compressor']) await graph.getByRole('button', { name: `Take ${t} off` }).click();
     if (await graph.locator('[data-kind="audio"]').count()) fail.push('a processor taken off by its ✕ is still on the graph');
     await graph.locator(`[data-node="arrange"] li[data-row="${ids[0]}"] button`).click();
-    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+    await perform.getByRole('button', { name: 'Grid', exact: true }).click();
     if (!(await perform.locator(`.part.chosen[data-part="${ids[0]}"]`).count())) fail.push('a part chosen on the graph is not the table’s');
     await perform.locator('.master').scrollIntoViewIfNeeded();
     await shot(page, '6h-rack-wide');
@@ -1052,7 +1052,7 @@ try {
     // (the filter on the lane in its place, its six knobs on its card's face)
     await pickIn(perform.getByLabel(/: its sound through a processor$/).first(), 'Filter');
     await perform.getByRole('button', { name: /^Filter’s controls on / }).click();
-    const filterFace = perform.locator('[data-audio="processors/seed/filter"] [data-stage-face]').getByRole('slider');
+    const filterFace = perform.locator('[data-audio="processors/seed/filter"] [data-feature-face]').getByRole('slider');
     await filterFace
       .first()
       .waitFor({ timeout: 10000 })
@@ -1085,7 +1085,7 @@ try {
       await pickIn(lane.getByLabel('Audio 1: its sound through a processor'), 'Tape echo');
       // (its echo's controls set here, kept on the play, moved as it plays; decision 186's values)
       await lane.getByRole('button', { name: 'Tape echo’s controls on Audio 1’s sound' }).click();
-      const face = perform.locator('[data-stage-face="audio:Audio 1"]');
+      const face = perform.locator('[data-feature-face="audio:Audio 1"]');
       const knob = face.getByRole('slider').first();
       await knob.waitFor({ timeout: 10000 }).catch(() => fail.push('the tape echo’s controls not opened on the audio part'));
       if (await knob.count()) await turnTo(knob, 0.7);
@@ -1322,7 +1322,7 @@ try {
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
   // its audition on its Use › Setup (decisions 160 and 181): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/setup`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/voices`);
   const play = page.locator('section[aria-label="Play it"]');
   await play.waitFor({ timeout: 10000 });
   // its voices by the device (decision 068): the synths, its drums and the MIDI tracks
@@ -1623,7 +1623,7 @@ try {
       .click({ timeout: 15000 })
       .catch(() => fail.push('the chain’s setup offers no run'));
     // the chains are its patch's, on Edit › Patch (decision 152)
-    await page.evaluate(() => (location.hash = '#/setups/setups/chain/~routes/patch'));
+    await page.evaluate(() => (location.hash = '#/setups/setups/chain/~cables/patch'));
     const into = page.locator('[data-chains]');
     await into.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain into cells runs'));
     const words = (await into.textContent().catch(() => '')) ?? '';
@@ -1636,7 +1636,7 @@ try {
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the computer’s stage draws no graph'));
-    const stages = await computer
+    const features = await computer
       .locator('[data-node]')
       .evaluateAll((all) =>
         all.map(
@@ -1644,7 +1644,7 @@ try {
         ),
       )
       .catch(() => []);
-    if (stages.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mixer') fail.push(`the computer's stage: ${JSON.stringify(stages)}`);
+    if (features.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mixer') fail.push(`the computer's stage: ${JSON.stringify(features)}`);
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1662,9 +1662,9 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
-    // the computer's device page opens into the same row, its Flow (decision 196)
+    // the computer's device page opens into the same row, its Stage (decision 196)
     await page.goto(`http://localhost:${port}/#/devices/computer`);
-    await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click({ timeout: 10000 });
+    await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click({ timeout: 10000 });
     await page
       .locator('[data-computer-stage] [data-node="events-live:Circuit Tracks-0"]')
       .waitFor({ timeout: 10000 })
@@ -1705,7 +1705,7 @@ try {
       .first()
       .click({ timeout: 15000 })
       .catch(() => fail.push('the arpeggio’s setup offers no run'));
-    await page.evaluate(() => (location.hash = '#/setups/setups/arpeggio-out/~routes/patch'));
+    await page.evaluate(() => (location.hash = '#/setups/setups/arpeggio-out/~cables/patch'));
     const running = page.locator('[data-chains]');
     await running.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain through the arpeggiator runs'));
     const words = (await running.textContent().catch(() => '')) ?? '';
@@ -1796,7 +1796,7 @@ try {
       .first()
       .click({ timeout: 15000 })
       .catch(() => fail.push('the chords’ setup offers no run'));
-    await page.evaluate(() => (location.hash = '#/setups/setups/chords/~routes/patch'));
+    await page.evaluate(() => (location.hash = '#/setups/setups/chords/~cables/patch'));
     const running = page.locator('[data-chains]');
     await running.waitFor({ timeout: 10000 }).catch(() => fail.push('no chain through the autochord runs'));
     const words = (await running.textContent().catch(() => '')) ?? '';
@@ -1819,7 +1819,7 @@ try {
 
   step('an audition kept (decision 184, #350 step 8): Synth 2 over the bassline with drums kept in Chords, a play of its own and the keys among the setup’s parts');
   {
-    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/setup`);
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/voices`);
     const play = page.locator('section[aria-label="Play it"]');
     await play.waitFor({ timeout: 10000 });
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
@@ -1867,7 +1867,7 @@ try {
 
   step('a setup’s live stage (decision 185 step 8): Chords’ keys a lane, another processor put on it and kept on the setup, an event part added and taken off');
   {
-    await page.goto(`http://localhost:${port}/#/setups/setups/chords/~routes/patch`);
+    await page.goto(`http://localhost:${port}/#/setups/setups/chords/~cables/patch`);
     const read = (path) =>
       page.evaluate(async (path) => {
         let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
@@ -2104,7 +2104,7 @@ try {
       .waitFor({ timeout: 30000 })
       .catch(() => fail.push('the tree’s ▶ does not play the chords as saved'));
     // (and said on the current setup's stage while it plays, a tree of its own, no stage of it open: #466 item 1)
-    await page.evaluate(() => (location.hash = '#/setups/now/~routes/patch'));
+    await page.evaluate(() => (location.hash = '#/setups/now/~cables/patch'));
     const saved = page.locator(`[data-computer-stage] [data-stage-now="${at}#saved"]`);
     await saved.waitFor({ timeout: 10000 }).catch(() => fail.push('the tree’s ▶ is not said on the current setup’s stage'));
     if (!(await page.locator('[data-computer-stage] [data-stage-graph] [data-kind="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords as saved');
@@ -2117,7 +2117,7 @@ try {
       .locator('header.bar [aria-label="Playing"]')
       .waitFor({ timeout: 30000 })
       .catch(() => fail.push('the chords not played from their stage'));
-    await page.evaluate(() => (location.hash = '#/setups/now/~routes/patch'));
+    await page.evaluate(() => (location.hash = '#/setups/now/~cables/patch'));
     const now = page.locator('[data-computer-stage]');
     await now
       .locator('[data-stage-now]')

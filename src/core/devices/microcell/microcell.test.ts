@@ -323,7 +323,7 @@ describe('Companion, reached over DIN (decision 170)', () => {
     expect(COMPANION_DRIVER.siblings ?? []).toEqual([]);
     expect(COMPANION_DRIVER.updates).toBeUndefined();
     expect(COMPANION_DRIVER.remoteControl).toBeUndefined();
-    expect(COMPANION_DRIVER.firmware?.features).not.toContain('updates');
+    expect(COMPANION_DRIVER.firmware?.layers).not.toContain('updates');
     expect(COMPANION_DRIVER.through?.map((t) => [t.from, t.to])).toEqual([['midi-in.midi.in', 'midi-out.midi.out']]);
     expect(discover(portsOf(modelOf(COMPANION_DRIVER)!))[0]!.driver.id).toBe('midi-device');
   });

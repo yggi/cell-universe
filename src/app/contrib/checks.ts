@@ -85,7 +85,7 @@ const devicesOnline: Check = {
     evaluate: {},
     capture: {
       label: 'Save as a setup',
-      blocked: (s) => (s.page ? `It is ${s.page.title}'s page: its devices and routes.` : !s.setup.devices.length ? 'Nothing is plugged in.' : undefined),
+      blocked: (s) => (s.page ? `It is ${s.page.title}'s page: its devices and cables.` : !s.setup.devices.length ? 'Nothing is plugged in.' : undefined),
       run: async (s) => {
         const name = await setups.save(checks.title.trim() || 'Probed', s.setup);
         if (name) route.go('checks', name);

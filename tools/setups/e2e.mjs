@@ -53,7 +53,7 @@ try {
   await shot(page, '0-setups');
   await page.goto(`http://localhost:${port}/#/setups/now`);
   const nowTiers = await page.locator('nav.parts a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
-  expect(nowTiers.join('|') === 'Overview|Devices|Routes|Settings', `the current setup's tiers: ${nowTiers.join(' | ')}`);
+  expect(nowTiers.join('|') === 'Overview|Devices|Cables|Settings', `the current setup's tiers: ${nowTiers.join(' | ')}`);
   await page.getByRole('button', { name: 'Check all' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Check all' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
@@ -77,26 +77,26 @@ try {
   await keepNow(page, port, 'Studio');
   await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
   const tiers = await page.locator('nav.parts a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
-  expect(tiers.join('|') === 'Overview|Devices|Routes|Settings', `its tiers (decision 156): ${tiers.join(' | ')}`);
+  expect(tiers.join('|') === 'Overview|Devices|Cables|Settings', `its tiers (decision 156): ${tiers.join(' | ')}`);
   const tier = async (t) => {
     await page.evaluate((t) => (location.hash = `#/setups/setups/studio/~${t}`), t);
     await page.waitForTimeout(400);
   };
 
   step('its Overview as a Table: a device a row, the Circuit Tracks unfolded onto its routes and settings');
-  await page.getByRole('button', { name: 'Table' }).click();
+  await page.getByRole('button', { name: 'Grid' }).click();
   await page.locator('.device article.cell-ui-fold').first().waitFor({ timeout: 5000 });
   const rowsShown = await page.locator('.device article.cell-ui-fold .t').allInnerTexts();
   expect(rowsShown.length === 2 && rowsShown.includes('Circuit Tracks') && rowsShown.includes('Scarlett 2i2 USB'), `a row a device: ${rowsShown.join(' | ')}`);
   expect((await page.locator('.svelte-flow__node').count()) === 0, 'no graph while the Table is shown');
   await page.locator('.device[data-device="devices/circuit-tracks"] button.toggle').click();
   const details = await page.locator('.device[data-device="devices/circuit-tracks"] .details').innerText();
-  expect(/routes/i.test(details) && /USB/.test(details) && /settings/i.test(details), `its routes and settings unfolded: ${details}`);
+  expect(/cables/i.test(details) && /USB/.test(details) && /settings/i.test(details), `its routes and settings unfolded: ${details}`);
   await shot(page, '1a-table');
   // kept for the setup across a visit
   await page.reload();
   await page.locator('.device article.cell-ui-fold').first().waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: 'Flow' }).click();
+  await page.getByRole('button', { name: 'Net' }).click();
   await page.locator('.svelte-flow__node').first().waitFor({ timeout: 10000 });
 
   step('Devices › the Circuit Tracks: its routes and settings in the setup, its own page a link');
@@ -130,11 +130,11 @@ try {
 
   step('Routes: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');
   await tier('routes');
-  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
-  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
+  await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
   const offered = await page.locator('form.add select[aria-label="Its input"] option').allInnerTexts();
   expect(offered.join('|') === 'Inputs', `the Scarlett's free inputs offered: ${offered.join(' | ')}`);
-  await page.getByRole('button', { name: 'Add a route' }).click();
+  await page.getByRole('button', { name: 'Add a cable' }).click();
   const routeRow = (key) => page.locator('table tbody tr').filter({ has: page.locator(`[data-wire="${key}"]`) });
   const CABLE = 'audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in';
   const route = routeRow(CABLE);
@@ -298,8 +298,8 @@ try {
   step('a route that must not be heard, on Devices: written as `absent`');
   await page.evaluate(() => (location.hash = '#/setups/setups/phones/~devices'));
   const absent = page.getByRole('region', { name: 'What must be absent' });
-  await choose(absent.getByLabel('Route that must not be heard, from'), 'Circuit Tracks');
-  await choose(absent.getByLabel('Route that must not be heard, to'), 'Circuit Tracks');
+  await choose(absent.getByLabel('Cable that must not be heard, from'), 'Circuit Tracks');
+  await choose(absent.getByLabel('Cable that must not be heard, to'), 'Circuit Tracks');
   await absent.getByRole('button', { name: 'Must not be heard', exact: true }).click();
   await written('its absence', (t) => t.includes('absent:') && t.includes('signal: audio'));
   await absent.getByText('not heard').first().waitFor({ timeout: 5000 });

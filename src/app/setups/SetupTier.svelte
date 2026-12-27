@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup's tier open (decision 156): Devices (who is in it), a device in it, Routes, Patch, Clock, Settings, Controls
+  // A setup's tier open (decision 156): Devices (who is in it), a device in it, Cables, Patch, Clock, Settings, Controls
   // or Modes, each the table or block decision 152 built, filling what is left under the head and the row of tiers.
   import type { SetupPage } from '../../core';
   import SetupBlock from '../blocks/SetupBlock.svelte';
@@ -12,7 +12,7 @@
   import SetupControls from './SetupControls.svelte';
   import SetupDeviceDetails from './SetupDeviceDetails.svelte';
   import SetupDevices from './SetupDevices.svelte';
-  import SetupRoutes from './SetupRoutes.svelte';
+  import SetupCables from './SetupCables.svelte';
   import SetupRanges from './SetupRanges.svelte';
   import SetupSettings from './SetupSettings.svelte';
   import { driverOf, type DevicePage } from '../../core';
@@ -39,9 +39,9 @@
       <SetupDeviceDetails {page} device={device.name} />
     {:else}<p class="soft">{sub} is no device of the library.</p>{/if}
   {:else if tier === 'devices'}<SetupDevices {page} />
-  {:else if tier === 'routes' && sub === 'patch'}<PatchBlock setup={page} page={kept} />
-  {:else if tier === 'routes' && sub === 'clock'}<SetupBlock setup={page} page={kept} part="clock" />
-  {:else if tier === 'routes'}<SetupRoutes {page} />
+  {:else if tier === 'cables' && sub === 'patch'}<PatchBlock setup={page} page={kept} />
+  {:else if tier === 'cables' && sub === 'clock'}<SetupBlock setup={page} page={kept} part="clock" />
+  {:else if tier === 'cables'}<SetupCables {page} />
   {:else if tier === 'settings' && sub === 'controls'}<SetupControls {page} />
   {:else if tier === 'settings' && sub === 'ranges'}<SetupRanges {page} />
   {:else if tier === 'settings' && sub === 'modes'}<SetupBlock setup={page} {page} part="modes" />

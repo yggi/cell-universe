@@ -57,7 +57,7 @@ export const bodies: Provider = {
             label: 'Used in',
             value: first.title,
             href: pageHref(first),
-            says: mine.length > 1 ? `and ${mine.length - 1} more` : `${first.routes.filter((r) => r.from === s.page.name || r.to === s.page.name).length} routes`,
+            says: mine.length > 1 ? `and ${mine.length - 1} more` : `${first.routes.filter((r) => r.from === s.page.name || r.to === s.page.name).length} cables`,
           },
         ];
       },

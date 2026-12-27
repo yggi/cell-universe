@@ -9,7 +9,7 @@
     [p.inputs && (p.inputs > 1 ? `${p.inputs} in` : 'in'), p.outputs && (p.outputs > 1 ? `${p.outputs} out` : 'out')].filter(Boolean).join(' · ');
 </script>
 
-<Section title="Its own ports" count={ports.length} level={3}>
+<Section title="Its own MIDI ports" count={ports.length} level={3}>
   {#if ports.length}
     <ul class="rows" aria-label="Its own MIDI ports">
       {#each ports as p (p.name)}<li><b>{p.name}</b><span class="soft">{ways(p)}</span></li>{/each}

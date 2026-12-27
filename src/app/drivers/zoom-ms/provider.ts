@@ -1,4 +1,4 @@
-// What the MultiStomp's driver brings to the app: the patch it plays at the nodes of its Flow (cell-universe#442).
+// What the MultiStomp's driver brings to the app: the patch it plays at the nodes of its Stage (cell-universe#442).
 import { MS_70CDR_DRIVER } from '../../../core';
 import type { Provider } from '../../contrib/types';
 import { msPatches } from './patch.svelte';

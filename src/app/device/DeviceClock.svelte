@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's own clock over its Flow (its stage's `clock`): started and stopped as a play is, its tempo and where it
+  // A device's own clock over its Stage (its stage's `clock`): started and stopped as a play is, its tempo and where it
   // comes from beside it. Stopping lets go every key held too: a sequence a key holds would start it again. While it
   // follows another's clock, that one starts it.
   import { deviceClockFace, type DeviceStageKnows, type Driver } from '../../core';

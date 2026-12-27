@@ -167,12 +167,12 @@ try {
   await group.waitFor({ timeout: 20000 }).catch(() => fail.push('the group is gone after a reload'));
   if (!(await group.locator('[data-audio="processors/seed/filter"]').count())) fail.push('its Filter is gone after a reload');
   await page.setViewportSize({ width: 2400, height: 1100 });
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = perform.locator('[data-node="bus-group:Low end"]');
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no group on the graph'));
   if ((await node.locator('[data-row]').count()) !== 2) fail.push('the graph’s group has not two rows');
   await shot(page, 'group-graph');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });
   await page.waitForTimeout(500);
   await shot(page, 'group-narrow');

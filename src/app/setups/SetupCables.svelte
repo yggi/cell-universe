@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A setup's routes as a table (decisions 152 and 156, Routes): one row a route, its state (heard, declared, failed,
+  // A setup's routes as a table (decisions 152 and 156, its Cables): one row a route, its state (heard, declared, failed,
   // missing, or found by a check and not on the page), its kind, its ends in their own words and its channels (127); a
   // device's USB cable one row. Grouped by kind or by the pair it joins. Add offers only the jacks no cable takes;
   // a found route added in a tap; Check, Works, Doesn't and Remove as the one column's rows had them.
@@ -128,7 +128,7 @@
         {/if}
         {#if w.route && !setups.from(page, 'routes', SETUP_KEYS.routes(w.route))}<button
             class="ghost mark"
-            title="Take this route off the setup"
+            title="Take this cable off the setup"
             aria-label="Remove"
             onclick={() => setups.removeRoute(page, w.route!)}
           >
@@ -149,7 +149,7 @@
       ]}
       bind:value={by}
       onchange={(v) => keepText('setup-routes-by', v)}
-      label="Group the routes"
+      label="Group the cables"
       small
     />
     <span class="soft small">{rows.length} rows · {rows.filter((r) => r.kind === 'usb').length} a device's USB cable, derived</span>
@@ -159,9 +159,9 @@
     rows={flat}
     key={(r) => r.key}
     {cell}
-    label="{page.title}'s routes"
+    label="{page.title}'s cables"
     group={(r) => r.head}
-    empty="No routes yet: add how the devices are cabled below."
+    empty="No cables yet: add how the devices are cabled below."
     compact
   />
   {#if said.length}
@@ -172,28 +172,28 @@
           <span class="soft">{setups.title(r.from)} → {setups.title(r.to)}:</span>
           {#if setups.findings[r.key]}<span class="finding">{setups.findings[r.key]}</span>
           {:else if check}<span title={check.at}>{check.detail}</span>{/if}
-          {#if hearsNothing(r)}<span class="soft">Nothing hears it here: add a route from {setups.title(r.wire.to)} on to an audio interface.</span>{/if}
+          {#if hearsNothing(r)}<span class="soft">Nothing hears it here: add a cable from {setups.title(r.wire.to)} on to an audio interface.</span>{/if}
         </li>
       {/each}
     </ul>
   {/if}
 
   <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
-    <strong>Add a route</strong>
-    <select bind:value={signal} aria-label="What the route carries">
+    <strong>Add a cable</strong>
+    <select bind:value={signal} aria-label="What the cable carries">
       {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
     </select>
-    <PickList scope="from" label="Route from" none="from…" value={from} choices={memberChoices} onchoose={(v) => (from = v)} />
+    <PickList scope="from" label="Cable from" none="from…" value={from} choices={memberChoices} onchoose={(v) => (from = v)} />
     <select bind:value={out} aria-label="Its output" disabled={!outs.length}>
       {#each outs as o (o.words)}<option value={o.words}>{o.words}</option>{:else}<option value="">{from ? 'no free output' : 'its output'}</option>{/each}
     </select>
     <span>→</span>
-    <PickList scope="to" label="Route to" none="to…" value={to} choices={memberChoices} onchoose={(v) => (to = v)} />
+    <PickList scope="to" label="Cable to" none="to…" value={to} choices={memberChoices} onchoose={(v) => (to = v)} />
     <select bind:value={into} aria-label="Its input" disabled={!ins.length}>
       {#each ins as o (o.words)}<option value={o.words}>{o.words}</option>{:else}<option value="">{to ? 'no free input' : 'its input'}</option>{/each}
     </select>
-    <button class="primary" disabled={session.busy || !from || !to || from === to}>Add a route</button>
-    <span class="soft small">only the jacks no cable takes are offered; a route can also be drawn on the graph</span>
+    <button class="primary" disabled={session.busy || !from || !to || from === to}>Add a cable</button>
+    <span class="soft small">only the free jacks are offered; a cable can also be drawn on the graph</span>
   </form>
 </div>
 

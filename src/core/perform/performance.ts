@@ -6,8 +6,8 @@
  */
 import { linkedPage, linkTo } from '../format/library';
 import {
-  STAGE_MOST,
-  engineStage,
+  FEATURES_MOST,
+  engineFeature,
   mixOf,
   mixYaml,
   LAYERS_MOST,
@@ -16,15 +16,15 @@ import {
   outputsYaml,
   partsOf,
   partYaml,
-  stagesOf,
-  stagesYaml,
+  chainFeaturesOf,
+  featuresYaml,
   TRANSPOSE_PAGE,
   type PlayChain,
   type PlayInstrument,
   type PlayMix,
   type PlayPart,
-  type StageValues,
-  type Stages,
+  type FeatureValues,
+  type ChainFeatures,
 } from '../format/play';
 import type { YamlValue } from '../format/yaml';
 import { settledSplits } from './voice-split';
@@ -53,12 +53,12 @@ export interface Voicing {
   readonly through?: string;
   /** Every event processor of its chain, in order, where it has more than one (decision 183); `through` is the first. */
   readonly events?: readonly string[];
-  /** Each of its event stages' values where it is used, by place among `events` (or `through`'s alone), decision 186. */
-  readonly eventValues?: readonly (StageValues | undefined)[];
+  /** Each of its event features' values where it is used, by place among `events` (or `through`'s alone), decision 186. */
+  readonly eventValues?: readonly (FeatureValues | undefined)[];
   /** Its chain's audio processors (decision 184), kept as written until a play plays them. */
   readonly audio?: readonly string[];
-  /** Each of its audio stages' values where it is used, by place (decision 186). */
-  readonly audioValues?: readonly (StageValues | undefined)[];
+  /** Each of its audio features' values where it is used, by place (decision 186). */
+  readonly audioValues?: readonly (FeatureValues | undefined)[];
   /** Which part of its part's split it takes, from 0, where the part's notes are split over its voices (`Performance.splits`). */
   readonly zone?: number;
   /** How many of its event processors come before that split, where some of its own come after; absent, all of them. */
@@ -106,42 +106,42 @@ export interface Performance {
   /** Its parts' names in the mix where they have their own, by `track:channel`. */
   readonly names?: Readonly<Record<string, string>>;
   /** What splits a part's notes over its voices, by part (decision 193 step 5): an Arrange's values; absent, each voice gets them all. */
-  readonly splits?: Readonly<Record<string, StageValues>>;
-  /** Its own event stages, after its transposition, run on each of its parts before the part's own (decision 186). */
+  readonly splits?: Readonly<Record<string, FeatureValues>>;
+  /** Its own event features, after its transposition, run on each of its parts before the part's own (decision 186). */
   readonly events?: readonly string[];
-  readonly eventValues?: readonly (StageValues | undefined)[];
+  readonly eventValues?: readonly (FeatureValues | undefined)[];
   /** Where its audio goes: `computer`, or devices' pages (decision 186); absent, this computer's chosen output. */
   readonly outputs?: readonly string[];
 }
 
 /**
- * The transposition as a stage (decisions 186 and 188): cells' Transpose, the seed's page, its `shift` the semitones;
+ * The transposition as a feature (decisions 186 and 188): cells' Transpose, the seed's page, its `shift` the semitones;
  * played here as it plays (decision 160's modes) where it is plain, a part of drums kept on its keys.
  */
-export const TRANSPOSE_STAGE = TRANSPOSE_PAGE;
+export const TRANSPOSE_FEATURE = TRANSPOSE_PAGE;
 /** The transposition as version 9 named it: an engine of this computer's. */
-const TRANSPOSE_ENGINE_STAGE = engineStage('transpose');
-/** Whether a stage is a plain transposition, drums kept on their keys: what a performance's `transpose` and a voicing's are. */
-const plainTranspose = (stage: string | undefined, values: StageValues | undefined): boolean =>
-  (stage === TRANSPOSE_STAGE || stage === TRANSPOSE_ENGINE_STAGE) &&
+const TRANSPOSE_ENGINE_FEATURE = engineFeature('transpose');
+/** Whether a feature is a plain transposition, drums kept on their keys: what a performance's `transpose` and a voicing's are. */
+const plainTranspose = (feature: string | undefined, values: FeatureValues | undefined): boolean =>
+  (feature === TRANSPOSE_FEATURE || feature === TRANSPOSE_ENGINE_FEATURE) &&
   (values?.drums ?? 'keep') === 'keep' &&
   Object.keys(values ?? {}).every((k) => k === 'shift' || k === 'semitones' || k === 'drums');
-const semitonesOf = (values: StageValues | undefined): number => clampInt(values?.shift ?? values?.semitones, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
-/** A transposition as its stage's values: the Transpose's `shift`. */
-export const transposeValues = (semitones: number): StageValues => ({ shift: semitones });
+const semitonesOf = (values: FeatureValues | undefined): number => clampInt(values?.shift ?? values?.semitones, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0);
+/** A transposition as its feature's values: the Transpose's `shift`. */
+export const transposeValues = (semitones: number): FeatureValues => ({ shift: semitones });
 
-/** Stages and their values, the values left out where none has any. */
-const withValues = (stages: readonly string[], values: readonly (StageValues | undefined)[]): { stages: string[]; values?: (StageValues | undefined)[] } => ({
-  stages: [...stages],
-  ...(values.some((x) => x) ? { values: stages.map((_, i) => values[i]) } : {}),
+/** ChainFeatures and their values, the values left out where none has any. */
+const withValues = (features: readonly string[], values: readonly (FeatureValues | undefined)[]): { features: string[]; values?: (FeatureValues | undefined)[] } => ({
+  features: [...features],
+  ...(values.some((x) => x) ? { values: features.map((_, i) => values[i]) } : {}),
 });
 
-/** A play's own stages as a performance holds them: a plain transposition first its `transpose`, the rest its `events`. */
-function ownStages(st: Stages, legacy: number): { transpose: number; events?: readonly string[]; eventValues?: readonly (StageValues | undefined)[] } {
-  const first = plainTranspose(st.stages[0], st.values?.[0]);
+/** A play's own features as a performance holds them: a plain transposition first its `transpose`, the rest its `events`. */
+function ownFeatures(st: ChainFeatures, legacy: number): { transpose: number; events?: readonly string[]; eventValues?: readonly (FeatureValues | undefined)[] } {
+  const first = plainTranspose(st.features[0], st.values?.[0]);
   const transpose = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, legacy + (first ? semitonesOf(st.values?.[0]) : 0)));
-  const rest = withValues(st.stages.slice(first ? 1 : 0), (st.values ?? []).slice(first ? 1 : 0));
-  return { transpose, ...(rest.stages.length ? { events: rest.stages } : {}), ...(rest.values ? { eventValues: rest.values } : {}) };
+  const rest = withValues(st.features.slice(first ? 1 : 0), (st.values ?? []).slice(first ? 1 : 0));
+  return { transpose, ...(rest.features.length ? { events: rest.features } : {}), ...(rest.values ? { eventValues: rest.values } : {}) };
 }
 
 /** A voicing moved by so many semitones more, within the range. */
@@ -151,10 +151,10 @@ export function shiftedBy(v: Voicing, by: number): Voicing {
   return transpose ? { ...rest, transpose } : rest;
 }
 
-/** A performance's own stages as a play writes them: its transposition first, then its events. */
-export function playStages(p: Performance): { stages: string[]; values?: (StageValues | undefined)[] } {
+/** A performance's own features as a play writes them: its transposition first, then its events. */
+export function playFeatures(p: Performance): { features: string[]; values?: (FeatureValues | undefined)[] } {
   const own = p.events ?? [];
-  return withValues([...(p.transpose ? [TRANSPOSE_STAGE] : []), ...own], [...(p.transpose ? [transposeValues(p.transpose)] : []), ...own.map((_, i) => p.eventValues?.[i])]);
+  return withValues([...(p.transpose ? [TRANSPOSE_FEATURE] : []), ...own], [...(p.transpose ? [transposeValues(p.transpose)] : []), ...own.map((_, i) => p.eventValues?.[i])]);
 }
 
 /** The engine a performance's page names. */
@@ -230,13 +230,13 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
     const by = typeof through === 'string' ? linkedPage(through) : undefined;
     // (every processor of its chain, where it has several and the first is its `through`: decision 185, step 4)
     const all = by && Array.isArray(events) ? events.flatMap((e) => (typeof e === 'string' && linkedPage(e) ? [linkedPage(e)!] : [])) : [];
-    const set = stagesOf(stages, linkedPage);
+    const set = chainFeaturesOf(stages, linkedPage);
     voicings.push({
       part,
       to,
       ...(t ? { transpose: t } : {}),
-      ...(set.stages.length
-        ? { through: set.stages[0]!, ...(set.stages.length > 1 ? { events: set.stages } : {}), ...(set.values ? { eventValues: set.values } : {}) }
+      ...(set.features.length
+        ? { through: set.features[0]!, ...(set.features.length > 1 ? { events: set.features } : {}), ...(set.values ? { eventValues: set.values } : {}) }
         : { ...(by ? { through: by } : {}), ...(all.length > 1 && all[0] === by ? { events: all } : {}) }),
       ...(typeof zone === 'number' && Number.isInteger(zone) && zone >= 0 && zone < LAYERS_MOST ? { zone } : {}),
       ...(k ? { knobs: k } : {}),
@@ -246,7 +246,7 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
   }
   return settledSplits({
     voicings,
-    ...(isValues(p.splits) ? { splits: Object.fromEntries(Object.entries(p.splits).filter((x): x is [string, StageValues] => isValues(x[1]))) } : {}),
+    ...(isValues(p.splits) ? { splits: Object.fromEntries(Object.entries(p.splits).filter((x): x is [string, FeatureValues] => isValues(x[1]))) } : {}),
     transpose: clampInt(p.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0),
     tempo: clamp(p.tempo, 0.25, 4, 1),
     swing: clamp(p.swing, 0.5, 0.75, 0.5),
@@ -258,7 +258,7 @@ export function performanceOf(meta: Readonly<Record<string, unknown>>, chainPage
   });
 }
 
-const isValues = (v: unknown): v is StageValues => !!v && typeof v === 'object' && !Array.isArray(v);
+const isValues = (v: unknown): v is FeatureValues => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A voicing's target as a play's instrument: `browser` this computer, `<page>#<voice>` a device's voice, else a page. */
 function instrumentOfVoicing(v: Voicing): PlayInstrument {
@@ -278,15 +278,15 @@ function instrumentOfVoicing(v: Voicing): PlayInstrument {
  */
 export function chainOfVoicing(v: Voicing): PlayChain {
   const named = v.events?.length && v.events[0] === v.through ? [...v.events] : v.through ? [v.through] : [];
-  const room = !!v.transpose && named.length < STAGE_MOST;
-  const events = withValues([...named, ...(room ? [TRANSPOSE_STAGE] : [])], [...named.map((_, i) => v.eventValues?.[i]), ...(room ? [transposeValues(v.transpose!)] : [])]);
+  const room = !!v.transpose && named.length < FEATURES_MOST;
+  const events = withValues([...named, ...(room ? [TRANSPOSE_FEATURE] : [])], [...named.map((_, i) => v.eventValues?.[i]), ...(room ? [transposeValues(v.transpose!)] : [])]);
   const instrument = instrumentOfVoicing(room ? { ...v, transpose: 0 } : v);
   const audio = withValues([...(v.audio ?? [])], v.audioValues ?? []);
   return {
-    events: events.stages,
+    events: events.features,
     ...(events.values ? { eventValues: events.values } : {}),
     instrument,
-    audio: audio.stages,
+    audio: audio.features,
     ...(audio.values ? { audioValues: audio.values } : {}),
     ...(v.layerLevel !== undefined && v.layerLevel !== 1 ? { level: v.layerLevel } : {}),
   };
@@ -296,18 +296,18 @@ export function chainOfVoicing(v: Voicing): PlayChain {
 const sweepsYaml = (w: Readonly<Record<string, Sweep>>): YamlValue => Object.fromEntries(Object.entries(w).map(([k, x]) => [k, { step: x.step, values: x.values.map(shareOf) }]));
 
 /** A part split over its voices as a chain: the processors before the split its own, a layer a zone, two voices on one zone layers in turn. */
-function splitChain(vs: readonly Voicing[], split: StageValues): PlayChain {
+function splitChain(vs: readonly Voicing[], split: FeatureValues): PlayChain {
   const first = chainOfVoicing({ ...vs[0]!, transpose: 0 });
   const after = vs[0]!.splitAfter ?? first.events.length;
   const outer = withValues(first.events.slice(0, after), first.eventValues?.slice(0, after) ?? []);
   const layer = (v: Voicing): PlayChain => {
     const { eventValues, ...c } = chainOfVoicing(v);
     const own = withValues(c.events.slice(after), eventValues?.slice(after) ?? []);
-    return { ...c, events: own.stages, ...(own.values ? { eventValues: own.values } : {}) };
+    return { ...c, events: own.features, ...(own.values ? { eventValues: own.values } : {}) };
   };
   const zones = [...new Set(vs.map((v) => v.zone ?? 0))].sort((a, b) => a - b);
   const layers = zones.map((z) => vs.filter((v) => (v.zone ?? 0) === z).map(layer)).map((all): PlayChain => (all.length === 1 ? all[0]! : { events: [], layers: all, audio: [] }));
-  return { events: outer.stages, ...(outer.values ? { eventValues: outer.values } : {}), split, layers, audio: [] };
+  return { events: outer.features, ...(outer.values ? { eventValues: outer.values } : {}), split, layers, audio: [] };
 }
 
 /** A performance's parts as a play writes them: a part a voice, a part on several voices its layers in order. */
@@ -330,7 +330,7 @@ export function performanceParts(p: Performance): PlayPart[] {
 
 /** A performance's page (decision 184): a play, its source the score it performs. */
 export function performanceFrontmatter(title: string, added: string, score: string, p: Performance, tags: readonly string[] = []): { [key: string]: YamlValue } {
-  const own = playStages(p);
+  const own = playFeatures(p);
   return {
     kind: 'play',
     title,
@@ -342,7 +342,7 @@ export function performanceFrontmatter(title: string, added: string, score: stri
     tempo: Math.round(p.tempo * 100) / 100,
     swing: Math.round(p.swing * 100) / 100,
     loop: p.loop,
-    ...(own.stages.length ? { events: stagesYaml(own.stages, own.values) } : {}),
+    ...(own.features.length ? { events: featuresYaml(own.features, own.values) } : {}),
     parts: performanceParts(p).map(partYaml),
     ...(mixSays(p.mix) ? { mix: mixYaml(p.mix) } : {}),
     ...(p.outputs?.length ? { outputs: outputsYaml(p.outputs) } : {}),
@@ -363,8 +363,8 @@ export function performanceParameters(p: Performance): { [key: string]: YamlValu
       ...(v.transpose ? { transpose: v.transpose } : {}),
       ...(v.through ? { through: linkTo(v.through) } : {}),
       ...(v.events && v.events.length > 1 ? { events: v.events.map(linkTo) } : {}),
-      // (each stage with its values, a group with its parts: what `through` and `events` alone would drop)
-      ...(v.eventValues?.some((x) => x) ? { stages: stagesYaml(v.events ?? [v.through!], v.eventValues) } : {}),
+      // (each feature with its values, a group with its parts: what `through` and `events` alone would drop)
+      ...(v.eventValues?.some((x) => x) ? { stages: featuresYaml(v.events ?? [v.through!], v.eventValues) } : {}),
       ...(v.zone !== undefined ? { zone: v.zone } : {}),
       ...(v.knobs && Object.keys(v.knobs).length ? { knobs: Object.fromEntries(Object.entries(v.knobs).map(([k, x]) => [k, shareOf(x)])) } : {}),
       ...(v.chosen && Object.keys(v.chosen).length ? { chosen: { ...v.chosen } } : {}),
@@ -389,7 +389,7 @@ export function voicingsOfChain(
   c: PlayChain,
   before: readonly string[],
   sweeps: Readonly<Record<string, Sweep>> | undefined,
-  beforeValues: readonly (StageValues | undefined)[] = [],
+  beforeValues: readonly (FeatureValues | undefined)[] = [],
   level = 1,
   /** How many of `before` come before the part's notes are split over its layers, where they are. */
   splitAfter?: number,
@@ -405,7 +405,7 @@ export function voicingsOfChain(
   // (a transposition before the split stays there: it moves what the split goes by)
   const last = all.length > (splitAfter ?? 0) && plainTranspose(all.at(-1), allValues.at(-1));
   const kept = withValues(last ? all.slice(0, -1) : all, last ? allValues.slice(0, -1) : allValues);
-  const events = kept.stages;
+  const events = kept.features;
   const t = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, (i.transpose ?? 0) + (last ? semitonesOf(allValues.at(-1)) : 0)));
   const audio = withValues(c.audio, c.audioValues ?? []);
   return [
@@ -433,7 +433,7 @@ function playPerformance(meta: Readonly<Record<string, unknown>>, chainPage?: (p
   const voicings: Voicing[] = [];
   const others: PlayPart[] = [];
   const names: Record<string, string> = {};
-  const splits: Record<string, StageValues> = {};
+  const splits: Record<string, FeatureValues> = {};
   for (const p of parts) {
     if (p.part === undefined || p.score !== undefined || !p.chain) {
       others.push(p);
@@ -446,8 +446,8 @@ function playPerformance(meta: Readonly<Record<string, unknown>>, chainPage?: (p
     voicingsOfChain(p.part, p.chain, [], p.chain.instrument ? sweepsOf(p.sweeps) : undefined).forEach((v) => voicings.push(v));
   }
   const mix = mixOf(meta.mix, linkedPage);
-  // (its own stages, a plain transposition first its `transpose`, with version 8's key; decision 186)
-  const own = ownStages(stagesOf(meta.events, linkedPage), clampInt(meta.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0));
+  // (its own features, a plain transposition first its `transpose`, with version 8's key; decision 186)
+  const own = ownFeatures(chainFeaturesOf(meta.events, linkedPage), clampInt(meta.transpose, -TRANSPOSE_RANGE, TRANSPOSE_RANGE, 0));
   const outputs = outputsOf(meta.outputs, linkedPage);
   return settledSplits({
     voicings,

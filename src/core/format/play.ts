@@ -11,29 +11,29 @@ import type { YamlValue } from './yaml';
 const HOST = 'computer';
 
 /** At most, a chain's event processors and its audio processors, a setup's main chain's (decisions 180, 183). */
-export const STAGE_MOST = 3;
+export const FEATURES_MOST = 3;
 /** The most effects a play's parts share (decision 197), and the most characters the name of one, or of a group, has. */
 export const EFFECTS_MOST = 4;
 export const CHAIN_NAME_MOST = 40;
 
 /**
- * A stage named by an engine of this computer's rather than a page (decision 186): `engine:transpose`. A chain's stages
+ * A feature named by an engine of this computer's rather than a page (decision 186): `engine:transpose`. A chain's features
  * are each a page's name or such a reference; what each is set to where it is used is its values, beside it.
  */
-export const ENGINE_STAGE = 'engine:';
-/** A stage of an engine, by the engine's id. */
-export const engineStage = (id: string): string => `${ENGINE_STAGE}${id}`;
-/** The engine a stage names, where it names one rather than a page. */
-export const engineOfStage = (stage: string): string | undefined => (stage.startsWith(ENGINE_STAGE) ? stage.slice(ENGINE_STAGE.length) : undefined);
+export const ENGINE_FEATURE = 'engine:';
+/** A feature of an engine, by the engine's id. */
+export const engineFeature = (id: string): string => `${ENGINE_FEATURE}${id}`;
+/** The engine a feature names, where it names one rather than a page. */
+export const engineOfFeature = (feature: string): string | undefined => (feature.startsWith(ENGINE_FEATURE) ? feature.slice(ENGINE_FEATURE.length) : undefined);
 
-/** A stage's values where it is used (decision 186): each by its parameter's name, over its page's or its engine's own. */
-export type StageValues = Readonly<Record<string, YamlValue>>;
+/** A feature's values where it is used (decision 186): each by its parameter's name, over its page's or its engine's own. */
+export type FeatureValues = Readonly<Record<string, YamlValue>>;
 
-/** A list of stages as read: each a page's name or an engine's stage, and what each is set to here, where it is. */
-export interface Stages {
-  readonly stages: readonly string[];
-  /** By place among `stages`; absent where none has values of its own. */
-  readonly values?: readonly (StageValues | undefined)[];
+/** A list of features as read: each a page's name or an engine's feature, and what each is set to here, where it is. */
+export interface ChainFeatures {
+  readonly features: readonly string[];
+  /** By place among `features`; absent where none has values of its own. */
+  readonly values?: readonly (FeatureValues | undefined)[];
 }
 /** Layers in an instrument's place, at least and at most, and how deep they nest. */
 export const LAYERS_LEAST = 2;
@@ -53,15 +53,15 @@ export interface PlayInstrument {
 /** Events, then an instrument or layers, then audio; a page of kind `chain` where it is named by a link (`page`). */
 export interface PlayChain {
   readonly events: readonly string[];
-  /** Each event stage's values where it is used, by its place (decision 186). */
-  readonly eventValues?: readonly (StageValues | undefined)[];
+  /** Each event feature's values where it is used, by its place (decision 186). */
+  readonly eventValues?: readonly (FeatureValues | undefined)[];
   readonly instrument?: PlayInstrument;
   readonly layers?: readonly PlayChain[];
   /** Who of its layers gets which notes (decision 193 step 5): by key, drum or velocity; absent, every layer gets them all. */
-  readonly split?: StageValues;
+  readonly split?: FeatureValues;
   readonly audio: readonly string[];
-  /** Each audio stage's values where it is used, by its place (decision 186). */
-  readonly audioValues?: readonly (StageValues | undefined)[];
+  /** Each audio feature's values where it is used, by its place (decision 186). */
+  readonly audioValues?: readonly (FeatureValues | undefined)[];
   /** A layer's level in its stack, 0 to 1; absent, 1 (decision 186). */
   readonly level?: number;
   /** The chain's page, where the part names one by a link rather than writing it inline. */
@@ -76,7 +76,7 @@ export type PlayAudioIn = { readonly recording: string } | { readonly input: rea
 
 /**
  * A named slot where sound is made: a score's part, a live one from a device or this computer, both (a score's part
- * with a controller played into it, decision 186), or an audio part, whose chain is audio stages alone.
+ * with a controller played into it, decision 186), or an audio part, whose chain is audio features alone.
  */
 export interface PlayPart {
   readonly part?: string;
@@ -114,7 +114,7 @@ export interface MixGroup {
   readonly mute?: boolean;
   readonly solo?: boolean;
   readonly audio: readonly string[];
-  readonly audioValues?: readonly (StageValues | undefined)[];
+  readonly audioValues?: readonly (FeatureValues | undefined)[];
 }
 
 /**
@@ -125,7 +125,7 @@ export interface MixEffect {
   /** Its name, no other effect's: what a strip's `sends` call it by. */
   readonly name: string;
   readonly audio: readonly string[];
-  readonly audioValues?: readonly (StageValues | undefined)[];
+  readonly audioValues?: readonly (FeatureValues | undefined)[];
   readonly level?: number;
   readonly pan?: number;
   readonly mute?: boolean;
@@ -134,8 +134,8 @@ export interface MixEffect {
 export interface PlayMix {
   readonly strips: readonly Strip[];
   readonly main: readonly string[];
-  /** Each main stage's values where it is used, by its place (decision 186). */
-  readonly mainValues?: readonly (StageValues | undefined)[];
+  /** Each main feature's values where it is used, by its place (decision 186). */
+  readonly mainValues?: readonly (FeatureValues | undefined)[];
   /** Its parts mixed in groups of their own (decision 193 step 5); absent, none. */
   readonly groups?: readonly MixGroup[];
   /** The effects its parts share by sends (decision 197); absent, none. */
@@ -164,8 +164,8 @@ export function channelOf(v: unknown): number | readonly number[] | undefined {
 const linkTo = (page: string) => `[[${page}]]`;
 
 /**
- * A stage's place on the front panel (decision 190 step 6, format 11): written `panel: true` beside its `values`, carried
- * among its values under this key, which no free()'s name can be (a name is a word), so wherever a stage's values go its
+ * A feature's place on the front panel (decision 190 step 6, format 11): written `panel: true` beside its `values`, carried
+ * among its values under this key, which no free()'s name can be (a name is a word), so wherever a feature's values go its
  * toggle goes too, and a piece's free()s never see it.
  */
 export const PANEL_KEY = '#panel';
@@ -181,26 +181,26 @@ const JOIN = 'merge';
 const SOUND_SPLIT = 'crossover';
 const SOUND_JOIN = 'mixer';
 
-/** Whether a stage's values put it on the front panel. */
-export const onPanel = (values: StageValues | undefined): boolean => values?.[PANEL_KEY] === true;
+/** Whether a feature's values put it on the front panel. */
+export const onPanel = (values: FeatureValues | undefined): boolean => values?.[PANEL_KEY] === true;
 
-/** A stage's values without its front panel's toggle: what its piece and its face are set to. */
-export const withoutPanel = (values: StageValues | undefined): StageValues | undefined => without(values, PANEL_KEY);
+/** A feature's values without its front panel's toggle: what its piece and its face are set to. */
+export const withoutPanel = (values: FeatureValues | undefined): FeatureValues | undefined => without(values, PANEL_KEY);
 
-function without(values: StageValues | undefined, key: string): StageValues | undefined {
+function without(values: FeatureValues | undefined, key: string): FeatureValues | undefined {
   if (!values || !(key in values)) return values;
   const { [key]: _, ...rest } = values;
   return Object.keys(rest).length ? rest : undefined;
 }
 
-/** A stage's values with its front panel's toggle set; none where nothing is left. */
-export function withPanel(values: StageValues | undefined, on: boolean): StageValues | undefined {
+/** A feature's values with its front panel's toggle set; none where nothing is left. */
+export function withPanel(values: FeatureValues | undefined, on: boolean): FeatureValues | undefined {
   const rest = withoutPanel(values);
   return on ? { ...(rest ?? {}), [PANEL_KEY]: true } : rest;
 }
 
-/** A stage's values as written: a map of names to values; none, undefined. */
-function valuesOf(v: unknown): StageValues | undefined {
+/** A feature's values as written: a map of names to values; none, undefined. */
+function valuesOf(v: unknown): FeatureValues | undefined {
   if (!isMap(v)) return undefined;
   const out = Object.fromEntries(Object.entries(v).filter(([k]) => NAME.test(k)));
   return Object.keys(out).length ? out : undefined;
@@ -208,11 +208,11 @@ function valuesOf(v: unknown): StageValues | undefined {
 
 /**
  * A group as written (decision 193 step 4, format 12), as its Arrange's values: `split` (the engine `arrange` and what it is
- * set to), `parts`, 2 to 8, each its `events`, and `join` (the engine `merge` and what it is set to). A part's stages may be
+ * set to), `parts`, 2 to 8, each its `events`, and `join` (the engine `merge` and what it is set to). A part's features may be
  * groups again, `LAYERS_DEEP` deep. A group of sound (step 6) splits by `crossover` and joins by `mixer`, its parts each
  * their `audio` and their strip. Undefined where it can't be read.
  */
-function groupStage(x: Map_, linked: Linked, depth: number): StageValues | undefined {
+function groupFeature(x: Map_, linked: Linked, depth: number): FeatureValues | undefined {
   if (!isMap(x.split) || !Array.isArray(x.parts) || depth >= LAYERS_DEEP) return undefined;
   const sound = x.split.engine === SOUND_SPLIT;
   if (!sound && x.split.engine !== SPLIT) return undefined;
@@ -220,8 +220,8 @@ function groupStage(x: Map_, linked: Linked, depth: number): StageValues | undef
     .filter(isMap)
     .slice(0, LAYERS_MOST)
     .map((p): YamlValue => {
-      const st = stagesOf(sound ? p.audio : p.events, linked, depth + 1);
-      return { ...(sound ? stripSet(p) : {}), ...(st.stages.length ? { [sound ? 'audio' : 'events']: stagesYaml(st.stages, st.values) } : {}) };
+      const st = chainFeaturesOf(sound ? p.audio : p.events, linked, depth + 1);
+      return { ...(sound ? stripSet(p) : {}), ...(st.features.length ? { [sound ? 'audio' : 'events']: featuresYaml(st.features, st.values) } : {}) };
     });
   if (parts.length < LAYERS_LEAST) return undefined;
   const join = isMap(x.join) ? valuesOf(x.join.values) : undefined;
@@ -229,33 +229,33 @@ function groupStage(x: Map_, linked: Linked, depth: number): StageValues | undef
 }
 
 /**
- * Stages as written (decision 186): each a link to a processor's page, a map naming a `page` (a link) or an `engine`
+ * ChainFeatures as written (decision 186): each a link to a processor's page, a map naming a `page` (a link) or an `engine`
  * (an engine of this computer's, a word) with the `values` it is set to here, or a group (`split`, `parts` and `join`,
- * format 12); at most `STAGE_MOST`, those that can't be read passed by.
+ * format 12); at most `FEATURES_MOST`, those that can't be read passed by.
  */
-export function stagesOf(v: unknown, linked: Linked, depth = 0): Stages {
-  const stages: string[] = [];
-  const values: (StageValues | undefined)[] = [];
+export function chainFeaturesOf(v: unknown, linked: Linked, depth = 0): ChainFeatures {
+  const features: string[] = [];
+  const values: (FeatureValues | undefined)[] = [];
   for (const x of Array.isArray(v) ? v : []) {
-    if (stages.length >= STAGE_MOST) break;
+    if (features.length >= FEATURES_MOST) break;
     const page = typeof x === 'string' ? linked(x) : isMap(x) && typeof x.page === 'string' ? linked(x.page) : undefined;
-    const group = isMap(x) && page === undefined ? groupStage(x, linked, depth) : undefined;
+    const group = isMap(x) && page === undefined ? groupFeature(x, linked, depth) : undefined;
     const engine = group
-      ? engineStage((x as { readonly split: { readonly engine: string } }).split.engine)
+      ? engineFeature((x as { readonly split: { readonly engine: string } }).split.engine)
       : isMap(x) && page === undefined && typeof x.engine === 'string' && WORD.test(x.engine)
-        ? engineStage(x.engine)
+        ? engineFeature(x.engine)
         : undefined;
-    const stage = page ?? engine;
-    if (stage === undefined) continue;
-    stages.push(stage);
+    const feature = page ?? engine;
+    if (feature === undefined) continue;
+    features.push(feature);
     values.push(isMap(x) ? withPanel(group ?? valuesOf(x.values), x.panel === true) : undefined);
   }
-  return { stages, ...(values.some((x) => x) ? { values } : {}) };
+  return { features, ...(values.some((x) => x) ? { values } : {}) };
 }
 
-/** A stage as a page writes it: its link where it has no values of its own, else a map; a group its split, its parts and its join. */
-export function stageYaml(stage: string, values?: StageValues): YamlValue {
-  const engine = engineOfStage(stage);
+/** A feature as a page writes it: its link where it has no values of its own, else a map; a group its split, its parts and its join. */
+export function featureYaml(feature: string, values?: FeatureValues): YamlValue {
+  const engine = engineOfFeature(feature);
   const group = values?.[GROUP_KEY];
   const own = without(withoutPanel(values), GROUP_KEY);
   const panel = onPanel(values);
@@ -266,12 +266,12 @@ export function stageYaml(stage: string, values?: StageValues): YamlValue {
       join: { engine: engine === SPLIT ? JOIN : SOUND_JOIN, ...(isMap(group.join) && Object.keys(group.join).length ? { values: group.join } : {}) },
       ...(panel ? { panel: true } : {}),
     };
-  if (engine === undefined && !own && !panel) return linkTo(stage);
-  return { ...(engine !== undefined ? { engine } : { page: linkTo(stage) }), ...(own ? { values: { ...own } } : {}), ...(panel ? { panel: true } : {}) };
+  if (engine === undefined && !own && !panel) return linkTo(feature);
+  return { ...(engine !== undefined ? { engine } : { page: linkTo(feature) }), ...(own ? { values: { ...own } } : {}), ...(panel ? { panel: true } : {}) };
 }
 
-/** Stages as a page writes them. */
-export const stagesYaml = (stages: readonly string[], values?: readonly (StageValues | undefined)[]): YamlValue[] => stages.map((x, i) => stageYaml(x, values?.[i]));
+/** ChainFeatures as a page writes them. */
+export const featuresYaml = (features: readonly string[], values?: readonly (FeatureValues | undefined)[]): YamlValue[] => features.map((x, i) => featureYaml(x, values?.[i]));
 
 /** An audio part's input as written (decision 186): `recording` a link, `input` 1 and up or a list, `after` a part's name. */
 export function audioInOf(v: unknown, linked: Linked): PlayAudioIn | undefined {
@@ -329,7 +329,7 @@ function instrumentOf(v: unknown, linked: Linked): PlayInstrument | undefined {
 
 /**
  * A chain as written, inline (a map) or a link to a page of kind `chain` (`chainPage` gives that page's frontmatter, where
- * it can be had): its stages each kept to their most, layers to theirs and to `LAYERS_DEEP` deep, a loop of chain pages
+ * it can be had): its features each kept to their most, layers to theirs and to `LAYERS_DEEP` deep, a loop of chain pages
  * cut where it returns. Undefined where it has neither an instrument nor layers.
  */
 export function chainOf(
@@ -349,9 +349,9 @@ export function chainOf(
     return c ? { ...c, page } : undefined;
   }
   if (!isMap(v)) return undefined;
-  const audio = stagesOf(v.audio, linked);
-  // (an audio part's chain: its audio stages alone, decision 186)
-  if (audioOnly) return { events: [], audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) };
+  const audio = chainFeaturesOf(v.audio, linked);
+  // (an audio part's chain: its audio features alone, decision 186)
+  if (audioOnly) return { events: [], audio: audio.features, ...(audio.values ? { audioValues: audio.values } : {}) };
   const instrument = instrumentOf(v.instrument, linked);
   const layers = instrument
     ? undefined
@@ -360,16 +360,16 @@ export function chainOf(
         .filter((l): l is PlayChain => l !== undefined)
         .slice(0, LAYERS_MOST);
   if (!instrument && (!layers || layers.length < LAYERS_LEAST)) return undefined;
-  const events = stagesOf(v.events, linked);
+  const events = chainFeaturesOf(v.events, linked);
   // (what splits its notes over its layers, decision 193 step 5: an Arrange with no parts of its own, the layers are them)
   const split = layers && isMap(v.split) && v.split.engine === SPLIT ? valuesOf(v.split.values) : undefined;
   const level = depth > 0 && typeof v.level === 'number' && Number.isFinite(v.level) ? share(v.level) : undefined;
   return {
-    events: events.stages,
+    events: events.features,
     ...(events.values ? { eventValues: events.values } : {}),
     ...(instrument ? { instrument } : { layers: layers! }),
     ...(split ? { split } : {}),
-    audio: audio.stages,
+    audio: audio.features,
     ...(audio.values ? { audioValues: audio.values } : {}),
     ...(level !== undefined && level !== 1 ? { level } : {}),
   };
@@ -382,7 +382,7 @@ export function partsOf(v: unknown, linked: Linked, chainPage?: (page: string) =
     if (!isMap(p)) continue;
     const part = typeof p.part === 'string' && PART.test(p.part) ? p.part : undefined;
     const from = p.from === HOST ? HOST : typeof p.from === 'string' ? linked(p.from) : undefined;
-    // (an audio part: no events, its chain audio stages alone; a score's part and a live source may share a part, decision 186)
+    // (an audio part: no events, its chain audio features alone; a score's part and a live source may share a part, decision 186)
     const audio = part === undefined && from === undefined ? audioInOf(p.audio, linked) : undefined;
     if (part === undefined && from === undefined && audio === undefined) continue;
     const chain = p.chain === undefined ? undefined : chainOf(p.chain, linked, chainPage, 0, [], audio !== undefined);
@@ -464,24 +464,24 @@ export function mixOf(v: unknown, linked: Linked): PlayMix | undefined {
   const groups = soundGroups(
     (Array.isArray(v.groups) ? v.groups : []).flatMap((g): MixGroup[] => {
       if (!isMap(g) || typeof g.name !== 'string' || !g.name.trim() || !Array.isArray(g.parts)) return [];
-      const audio = stagesOf(g.audio, linked);
+      const audio = chainFeaturesOf(g.audio, linked);
       const parts = g.parts.filter((x): x is string => typeof x === 'string' && !!x);
-      return [{ name: g.name.trim(), parts, ...stripSet(g), audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) }];
+      return [{ name: g.name.trim(), parts, ...stripSet(g), audio: audio.features, ...(audio.values ? { audioValues: audio.values } : {}) }];
     }),
   );
   const effects = soundEffects(
     (Array.isArray(v.effects) ? v.effects : []).flatMap((e): MixEffect[] => {
       if (!isMap(e) || typeof e.name !== 'string' || !e.name.trim()) return [];
-      const audio = stagesOf(e.audio, linked);
+      const audio = chainFeaturesOf(e.audio, linked);
       const { solo: _, ...set } = stripSet(e);
-      return [{ name: e.name.trim(), ...set, audio: audio.stages, ...(audio.values ? { audioValues: audio.values } : {}) }];
+      return [{ name: e.name.trim(), ...set, audio: audio.features, ...(audio.values ? { audioValues: audio.values } : {}) }];
     }),
   );
-  const main = stagesOf(v.main, linked);
-  return strips.length || groups.length || effects.length || main.stages.length
+  const main = chainFeaturesOf(v.main, linked);
+  return strips.length || groups.length || effects.length || main.features.length
     ? {
         strips: soundSends(strips, effects),
-        main: main.stages,
+        main: main.features,
         ...(main.values ? { mainValues: main.values } : {}),
         ...(groups.length ? { groups } : {}),
         ...(effects.length ? { effects } : {}),
@@ -511,10 +511,10 @@ export function instrumentYaml(i: PlayInstrument): { [key: string]: YamlValue } 
 export function chainYaml(c: PlayChain, whole = false): YamlValue {
   if (c.page && !whole) return linkTo(c.page);
   return {
-    ...(c.events.length ? { events: stagesYaml(c.events, c.eventValues) } : {}),
+    ...(c.events.length ? { events: featuresYaml(c.events, c.eventValues) } : {}),
     ...(c.layers?.length && c.split ? { split: { engine: SPLIT, values: { ...c.split } } } : {}),
     ...(c.instrument ? { instrument: instrumentYaml(c.instrument) } : c.layers?.length ? { layers: c.layers.map((l) => chainYaml(l)) } : {}),
-    ...(c.audio.length ? { audio: stagesYaml(c.audio, c.audioValues) } : {}),
+    ...(c.audio.length ? { audio: featuresYaml(c.audio, c.audioValues) } : {}),
     ...(c.level !== undefined && c.level !== 1 ? { level: c.level } : {}),
   };
 }
@@ -541,12 +541,12 @@ export function mixYaml(m: PlayMix): { [key: string]: YamlValue } {
             name,
             parts: [...parts],
             ...set,
-            ...(audio.length ? { audio: stagesYaml(audio, audioValues) } : {}),
+            ...(audio.length ? { audio: featuresYaml(audio, audioValues) } : {}),
           })),
         }
       : {}),
-    ...(m.effects?.length ? { effects: m.effects.map(({ name, audio, audioValues, ...set }) => ({ name, audio: stagesYaml(audio, audioValues), ...set })) } : {}),
-    ...(m.main.length ? { main: stagesYaml(m.main, m.mainValues) } : {}),
+    ...(m.effects?.length ? { effects: m.effects.map(({ name, audio, audioValues, ...set }) => ({ name, audio: featuresYaml(audio, audioValues), ...set })) } : {}),
+    ...(m.main.length ? { main: featuresYaml(m.main, m.mainValues) } : {}),
   };
 }
 
@@ -572,8 +572,8 @@ export function crossingsOf(parts: readonly PlayPart[]): Crossing[] {
   const walk = (from: string, taken: number | readonly number[], c: PlayChain) => {
     let at = from;
     let ch = taken;
-    // (an engine's stage is no page a wire reaches: the chain runs it where it is, decision 186)
-    for (const e of c.events.filter((x) => engineOfStage(x) === undefined)) {
+    // (an engine's feature is no page a wire reaches: the chain runs it where it is, decision 186)
+    for (const e of c.events.filter((x) => engineOfFeature(x) === undefined)) {
       add({ from: at, to: e, channel: at === from ? ch : 0 });
       at = e;
       ch = 0;
@@ -604,7 +604,7 @@ export function partsOfCrossings(
     const out: { events: string[]; ends: Crossing[] }[] = [];
     for (const r of patch.filter((x) => x.from === at)) {
       reached.add(r);
-      if (isProcessor(r.to) && !seen.includes(r.to) && seen.length < STAGE_MOST) {
+      if (isProcessor(r.to) && !seen.includes(r.to) && seen.length < FEATURES_MOST) {
         for (const f of follow(r.to, [...seen, r.to])) out.push({ events: [r.to, ...f.events], ends: [r, ...f.ends] });
       } else out.push({ events: [], ends: [r] });
     }
@@ -674,13 +674,13 @@ export function playOfV7(fm: Map_, linked: Linked): { [key: string]: YamlValue }
   };
 }
 
-/** A transposition of version 8 as a stage of version 9 (decision 186). */
+/** A transposition of version 8 as a feature of version 9 (decision 186). */
 const transposeYaml = (semitones: number): Map_ => ({ engine: 'transpose', values: { semitones } });
 const semis = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-48, Math.min(48, Math.round(v))) : 0);
 
 /**
  * A chain of version 8 as version 9 writes it (decision 186): an instrument's `transpose` the last of its chain's event
- * stages where there is room, kept on the instrument where there is none; layers alike. A link to a chain's page is
+ * features where there is room, kept on the instrument where there is none; layers alike. A link to a chain's page is
  * left as it is (the page is migrated itself).
  */
 export function chainV9(v: YamlValue): YamlValue {
@@ -689,7 +689,7 @@ export function chainV9(v: YamlValue): YamlValue {
   if (Array.isArray(v.layers)) out.layers = v.layers.map(chainV9);
   const i = v.instrument;
   const events = Array.isArray(v.events) ? v.events : [];
-  if (isMap(i) && semis(i.transpose) && events.length < STAGE_MOST) {
+  if (isMap(i) && semis(i.transpose) && events.length < FEATURES_MOST) {
     const { transpose, ...rest } = i;
     out.instrument = rest;
     out.events = [...events, transposeYaml(semis(transpose))];
@@ -699,14 +699,14 @@ export function chainV9(v: YamlValue): YamlValue {
 
 /**
  * A page of version 8 as version 9 writes it, or undefined where nothing changes: a play's `transpose` the first of its
- * own event stages, run on each part (decision 186); every chain of a play's, a setup's and a chain's page by `chainV9`.
+ * own event features, run on each part (decision 186); every chain of a play's, a setup's and a chain's page by `chainV9`.
  */
 export function pageV9(fm: Map_): { [key: string]: YamlValue } | undefined {
   const next: { [key: string]: YamlValue } = {};
   const kind = fm.kind;
   for (const [k, x] of Object.entries(fm)) {
     if (kind === 'play' && k === 'transpose') {
-      if (semis(x)) next.events = [transposeYaml(semis(x)), ...(Array.isArray(fm.events) ? fm.events : [])].slice(0, STAGE_MOST);
+      if (semis(x)) next.events = [transposeYaml(semis(x)), ...(Array.isArray(fm.events) ? fm.events : [])].slice(0, FEATURES_MOST);
       continue;
     }
     if (kind === 'play' && k === 'events' && next.events !== undefined) continue;
@@ -718,8 +718,8 @@ export function pageV9(fm: Map_): { [key: string]: YamlValue } | undefined {
   return JSON.stringify(whole) === JSON.stringify(fm) ? undefined : whole;
 }
 
-/** A stage of version 9 as version 10 writes it (decision 188): the transposition, an engine's, cells' Transpose's page, its semitones its `shift`. */
-function stageV10(x: YamlValue): YamlValue {
+/** A feature of version 9 as version 10 writes it (decision 188): the transposition, an engine's, cells' Transpose's page, its semitones its `shift`. */
+function featureV10(x: YamlValue): YamlValue {
   if (!isMap(x) || x.engine !== 'transpose') return x;
   const values = isMap(x.values) ? x.values : {};
   const shift = semis(values.semitones);
@@ -727,27 +727,27 @@ function stageV10(x: YamlValue): YamlValue {
   const next = { ...(shift ? { shift } : {}), ...rest };
   return { page: linkTo(TRANSPOSE_PAGE), ...(Object.keys(next).length ? { values: next } : {}) };
 }
-/** The seed's page of cells' Transpose (decision 188), what a transposition is a stage of. */
+/** The seed's page of cells' Transpose (decision 188), what a transposition is a feature of. */
 export const TRANSPOSE_PAGE = 'processors/seed/transpose';
 
-/** A chain of version 9 as version 10 writes it: its event stages by `stageV10`, layers alike. */
+/** A chain of version 9 as version 10 writes it: its event features by `featureV10`, layers alike. */
 function chainV10(v: YamlValue): YamlValue {
   if (!isMap(v)) return v;
   const out: { [key: string]: YamlValue } = { ...v };
   if (Array.isArray(v.layers)) out.layers = v.layers.map(chainV10);
-  if (Array.isArray(v.events)) out.events = v.events.map(stageV10);
+  if (Array.isArray(v.events)) out.events = v.events.map(featureV10);
   return out;
 }
 
 /**
  * A page of version 9 as version 10 writes it, or undefined where nothing changes (decision 188): every transposition
- * cells' Transpose, in a play's own stages and every chain of a play's, a setup's and a chain's page.
+ * cells' Transpose, in a play's own features and every chain of a play's, a setup's and a chain's page.
  */
 export function pageV10(fm: Map_): { [key: string]: YamlValue } | undefined {
   const kind = fm.kind;
   const next: { [key: string]: YamlValue } = {};
   for (const [k, x] of Object.entries(fm)) {
-    if (kind === 'play' && k === 'events' && Array.isArray(x)) next.events = x.map(stageV10);
+    if (kind === 'play' && k === 'events' && Array.isArray(x)) next.events = x.map(featureV10);
     else if ((kind === 'play' || kind === 'setup') && k === 'parts' && Array.isArray(x))
       next.parts = x.map((p) => (isMap(p) && p.chain !== undefined ? { ...p, chain: chainV10(p.chain) } : p));
     else next[k] = x;

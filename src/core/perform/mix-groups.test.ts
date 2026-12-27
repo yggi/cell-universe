@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROSSOVER_STAGE, newSoundGroup, soundGroupValues, withBand, withBandEdge, type SoundGroup } from '../audio/crossover';
+import { CROSSOVER_FEATURE, newSoundGroup, soundGroupValues, withBand, withBandEdge, type SoundGroup } from '../audio/crossover';
 import type { MixGroup } from '../format/play';
 import { stageColumns } from './groups';
 import { mixed, silentIn, withStrip } from './mix';
@@ -116,7 +116,7 @@ describe('parts mixed in groups (decision 193 step 5)', () => {
     for (const c of now) expect(c.colour).toBe(was.find((x) => x.id === c.id)!.colour);
   });
   it('has a Crossover’s parts in the shape of a mix, not where its edges stand', () => {
-    const main = (g: SoundGroup) => mixShape(withMix(play, { main: [CROSSOVER_STAGE], mainValues: [soundGroupValues(g)] }));
+    const main = (g: SoundGroup) => mixShape(withMix(play, { main: [CROSSOVER_FEATURE], mainValues: [soundGroupValues(g)] }));
     const g = newSoundGroup();
     expect(main(withBandEdge(g, 0, 900))).toBe(main(g));
     expect(main(withBand(g))).not.toBe(main(g));

@@ -61,7 +61,7 @@
   <h3 class="label">Must be absent</h3>
   {#if absent.length}
     <Table columns={COLUMNS} rows={absent} key={absenceKey} {cell} label="What {page.title} says must be absent" />
-  {:else}<p class="soft small">Nothing yet: a device that must not be plugged in, or a route that must not be heard, stands against this setup when it is there.</p>{/if}
+  {:else}<p class="soft small">Nothing yet: a device that must not be plugged in, or a cable that must not be heard, stands against this setup when it is there.</p>{/if}
   <form class="row" onsubmit={(e) => (e.preventDefault(), device && add({ device }), (device = ''))}>
     <PickList
       scope="absent"
@@ -74,11 +74,11 @@
     <button disabled={!device || session.busy}>Must be away</button>
   </form>
   <form class="row" onsubmit={(e) => (e.preventDefault(), from && to && add({ route: { from, to, signal } }))}>
-    <select bind:value={signal} aria-label="What the route must not carry">
+    <select bind:value={signal} aria-label="What the cable must not carry">
       {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
     </select>
-    <PickList scope="from" label="Route that must not be heard, from" none="from…" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
-    <PickList scope="to" label="Route that must not be heard, to" none="to…" value={to} choices={endChoices} onchoose={(v) => (to = v)} />
+    <PickList scope="from" label="Cable that must not be heard, from" none="from…" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
+    <PickList scope="to" label="Cable that must not be heard, to" none="to…" value={to} choices={endChoices} onchoose={(v) => (to = v)} />
     <button disabled={!from || !to || session.busy}>Must not be heard</button>
   </form>
 </section>

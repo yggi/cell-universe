@@ -42,9 +42,9 @@ export const COLUMN_LIST: readonly Column[] = [
   },
   {
     id: 'routes',
-    label: 'Routes',
+    label: 'Cables',
     value: (p) => (p.kind === 'setup' ? p.routes.length : undefined),
-    brief: (p) => (p.kind === 'setup' ? plural(p.routes.length, 'route') : undefined),
+    brief: (p) => (p.kind === 'setup' ? plural(p.routes.length, 'cable') : undefined),
     num: true,
     for: ['setup'],
     order: 6,

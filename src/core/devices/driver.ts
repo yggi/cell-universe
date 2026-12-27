@@ -263,7 +263,7 @@ export interface Driver {
   readonly fallback?: boolean;
   /** How it looks, its face's parts tied to its parameters, for its icon (`look.ts`); the generic box where absent. */
   readonly look?: DeviceLook;
-  /** The tools its page has past its remote control (decision 146), each its features' gift; the app maps each to its view. */
+  /** The tools its page has past its remote control (decision 146), each its layers' gift; the app maps each to its view. */
   readonly tools?: readonly DeviceTool[];
   /** The maker's documents its facts come from (`documents.ts`): listed on its page, kept on the person's click. */
   readonly documents?: readonly DeviceDocument[];
@@ -284,8 +284,8 @@ export interface Driver {
   readonly family?: string;
   /** The identity it answers the Universal Device Inquiry with (decision 126): a port the generic driver read as this is this driver's. */
   readonly identity?: IdentityMatch;
-  /** The firmware it was folded from (decision 077): the release, its chain from the root and the features it has. */
-  readonly firmware?: { readonly id: string; readonly line: string; readonly version: string; readonly chain: readonly string[]; readonly features: readonly string[] };
+  /** The firmware it was folded from (decision 077): the release, its chain from the root and the layers it has. */
+  readonly firmware?: { readonly id: string; readonly line: string; readonly version: string; readonly chain: readonly string[]; readonly layers: readonly string[] };
   /**
    * A protocol it speaks over its link beyond a request and its reply (`ep133-sysex`), whose session the host opens as
    * the link's `session`; absent: requests are all it needs.

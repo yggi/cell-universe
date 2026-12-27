@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { stagesOf, stagesYaml, GROUP_KEY, onPanel } from '../format/play';
+import { chainFeaturesOf, featuresYaml, GROUP_KEY, onPanel } from '../format/play';
 import { linkedPage, linkTo } from '../format/library';
 import type { MidiNote } from '../midi/smf';
 import { performanceFrontmatter, performanceOf, performanceParameters, plainPerformance } from '../perform/performance';
 import { addInSlot } from '../perform/use-in-play';
 import { rigOf } from '../perform/rig';
 import {
-  ARRANGE_STAGE,
+  ARRANGE_FEATURE,
   arrangeNotes,
   edgesFor,
   groupBy,
@@ -22,7 +22,7 @@ import {
   withEdge,
   withoutPart,
   withPart,
-  withPartStages,
+  withPartFeatures,
 } from './arrange';
 import { MERGE_EVENTS, overNotes } from './processors';
 
@@ -30,7 +30,7 @@ const note = (key: number, tick: number, ticks = 10, velocity = 100): MidiNote =
 const plain = (ns: readonly MidiNote[]) => ns.map((n) => [n.key, n.tick, n.ticks, n.velocity]);
 const LINKED = (t: string) => linkedPage(t);
 
-/** A chain's stage as a page writes a group. */
+/** A chain's feature as a page writes a group. */
 const WRITTEN = {
   split: { engine: 'arrange', values: { by: 'range', at: [60] } },
   parts: [{}, { events: ['[[processors/arp]]', { engine: 'merge', values: { atOnce: 'newest' } }] }],
@@ -108,38 +108,40 @@ describe('Merge', () => {
 
 describe('a group on a chain (format 12)', () => {
   it('is read from `split`, `parts` and `join`, and written back as it was', () => {
-    const st = stagesOf([WRITTEN, '[[processors/seq]]'], LINKED);
-    expect(st.stages).toEqual([ARRANGE_STAGE, 'processors/seq']);
+    const st = chainFeaturesOf([WRITTEN, '[[processors/seq]]'], LINKED);
+    expect(st.features).toEqual([ARRANGE_FEATURE, 'processors/seq']);
     const g = groupOf(st.values![0]);
-    expect(g.parts.map((p) => p.stages)).toEqual([[], ['processors/arp', 'engine:merge']]);
+    expect(g.parts.map((p) => p.features)).toEqual([[], ['processors/arp', 'engine:merge']]);
     expect(pagesOfGroup(g)).toEqual(['processors/arp']);
-    expect(stagesYaml(st.stages, st.values)).toEqual([WRITTEN, '[[processors/seq]]']);
+    expect(featuresYaml(st.features, st.values)).toEqual([WRITTEN, '[[processors/seq]]']);
     expect(groupValues(g, st.values![0])).toEqual(st.values![0]);
   });
   it('keeps its place on the front panel beside its parts, and holds a group in a part', () => {
-    const st = stagesOf([{ ...WRITTEN, parts: [{ events: [WRITTEN] }, {}], panel: true }], LINKED);
+    const st = chainFeaturesOf([{ ...WRITTEN, parts: [{ events: [WRITTEN] }, {}], panel: true }], LINKED);
     expect(onPanel(st.values![0])).toBe(true);
     expect(pagesOfGroup(groupOf(st.values![0]))).toEqual(['processors/arp']);
-    expect(stagesYaml(st.stages, st.values)).toEqual([{ ...WRITTEN, parts: [{ events: [WRITTEN] }, {}], panel: true }]);
+    expect(featuresYaml(st.features, st.values)).toEqual([{ ...WRITTEN, parts: [{ events: [WRITTEN] }, {}], panel: true }]);
   });
   it('is passed by where it can’t be read: one part, another split, too deep', () => {
-    expect(stagesOf([{ ...WRITTEN, parts: [{}] }], LINKED).stages).toEqual([]);
-    expect(stagesOf([{ ...WRITTEN, split: { engine: 'stems' } }], LINKED).stages).toEqual([]);
+    expect(chainFeaturesOf([{ ...WRITTEN, parts: [{}] }], LINKED).features).toEqual([]);
+    expect(chainFeaturesOf([{ ...WRITTEN, split: { engine: 'stems' } }], LINKED).features).toEqual([]);
     let deep: (typeof WRITTEN)['parts'][number] | object = {};
     for (let i = 0; i < 6; i++) deep = { events: [{ ...WRITTEN, parts: [deep, {}] }] };
     const count = (x: unknown): number => (JSON.stringify(x).match(/"split"/g) ?? []).length;
-    expect(count(stagesYaml(stagesOf((deep as { events: unknown }).events, LINKED).stages, stagesOf((deep as { events: unknown }).events, LINKED).values))).toBe(4);
+    expect(count(featuresYaml(chainFeaturesOf((deep as { events: unknown }).events, LINKED).features, chainFeaturesOf((deep as { events: unknown }).events, LINKED).values))).toBe(
+      4,
+    );
   });
   it('stands on a page of its own as its parameters, parts and join', () => {
-    const g = withPartStages(newGroup(), 1, ['processors/arp']);
+    const g = withPartFeatures(newGroup(), 1, ['processors/arp']);
     expect(groupOfPage(JSON.parse(JSON.stringify(groupPage(g))))).toEqual(g);
   });
 
   const play = addInSlot(
     { ...plainPerformance([{ part: '0:0', to: 'instruments/a' }]) },
     'events:0:0',
-    ARRANGE_STAGE,
-    groupValues(withPartStages(newGroup(), 1, ['processors/arp', 'gone'])),
+    ARRANGE_FEATURE,
+    groupValues(withPartFeatures(newGroup(), 1, ['processors/arp', 'gone'])),
   );
   it('goes with a play as it is kept, and as this browser keeps the last one', () => {
     const back = performanceOf(performanceFrontmatter('t', '2026-12-22', 'scores/x', play));
@@ -148,18 +150,18 @@ describe('a group on a chain (format 12)', () => {
     expect(JSON.stringify(performanceFrontmatter('t', '', 's', play))).not.toContain(GROUP_KEY);
   });
   it('is checked by the rig to its last part: a page not here left out and said, a group’s page run as one', () => {
-    const page = groupValues(withPartStages(newGroup(), 0, ['processors/arp', 'processors/self']));
+    const page = groupValues(withPartFeatures(newGroup(), 0, ['processors/arp', 'processors/self']));
     const knows = {
       title: (n: string) => (n === 'gone' ? undefined : linkTo(n)),
       isEvents: () => true,
       group: (n: string) => (n === 'processors/self' ? page : undefined),
     };
     const rig = rigOf(play, knows);
-    expect(groupOf(rig.lanes[0]!.values[0]).parts.map((p) => p.stages)).toEqual([[], ['processors/arp']]);
+    expect(groupOf(rig.lanes[0]!.values[0]).parts.map((p) => p.features)).toEqual([[], ['processors/arp']]);
     expect(rig.problems).toEqual(['gone is not in the library: 0:0 plays without it']);
     const own = rigOf({ ...play, voicings: [{ part: '0:0', to: 'instruments/a', through: 'processors/self' }] }, knows);
-    expect(own.lanes[0]!.events).toEqual([ARRANGE_STAGE]);
-    expect(groupOf(own.lanes[0]!.values[0]).parts[0]!.stages).toEqual(['processors/arp']);
+    expect(own.lanes[0]!.events).toEqual([ARRANGE_FEATURE]);
+    expect(groupOf(own.lanes[0]!.values[0]).parts[0]!.features).toEqual(['processors/arp']);
     expect(own.problems[0]).toContain('is a part of itself');
   });
 });

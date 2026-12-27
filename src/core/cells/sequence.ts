@@ -201,7 +201,7 @@ export function withSequence(text: string, set: SequenceSet): string {
   return 'problem' in r ? text : withHeld(text, r.compiled, heldBy(r, set));
 }
 
-/** The same as the values of a stage where the piece is used (decision 186), each by its control's name. */
+/** The same as the values of a feature where the piece is used (decision 186), each by its control's name. */
 export function sequenceValues(text: string, set: SequenceSet): Readonly<Record<string, number | string>> {
   const r = read(text);
   if ('problem' in r) return {};

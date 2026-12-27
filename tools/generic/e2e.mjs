@@ -142,7 +142,7 @@ try {
   const firmware = page.locator('dd.firmware');
   await firmware.getByText('korg-nts-1-mk2@unread', { exact: true }).waitFor({ timeout: 10000 });
   expect(/assumed/.test(await firmware.innerText()), 'its release assumed');
-  expect(/Its features: midi@1\.0 → korg-nts-1-mk2@unread/.test((await firmware.getAttribute('title')) ?? ''), 'its chain from MIDI 1.0 on its firmware');
+  expect(/Its layers: midi@1\.0 → korg-nts-1-mk2@unread/.test((await firmware.getAttribute('title')) ?? ''), 'its chain from MIDI 1.0 on its firmware');
 
   step('what it runs said, kept on its page as firmware:, and undone (decision 077)');
   await firmware.getByRole('button', { name: 'Say…' }).click();

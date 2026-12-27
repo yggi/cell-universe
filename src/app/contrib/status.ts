@@ -315,7 +315,7 @@ function adorned(l: Lamp): Lamp {
         icon: 'setup',
         group: 'edit',
         actions: [
-          go('Its routes', setups.loadedPage() ? tierHref(setups.loadedPage()!, 'routes') : hrefOf('setups', 'now', 'routes'), 'plug'),
+          go('Its cables', setups.loadedPage() ? tierHref(setups.loadedPage()!, 'cables') : hrefOf('setups', 'now', 'cables'), 'plug'),
           go('Every setup', hrefOf('setups'), 'list'),
           go('Checks', hrefOf('checks'), 'flag'),
         ],

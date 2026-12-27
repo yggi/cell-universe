@@ -17,7 +17,7 @@ const { nodes, wires } = graphOf(setup, (n) => pages.get(n), driverOf);
 const node = (id: string) => nodes.find((n) => n.id === id)!;
 const usbOf = (id: string) => wires.filter((w) => w.via === 'usb' && (w.from === id || w.to === id));
 
-describe("a setup's Flow view (cell-universe#282)", () => {
+describe("a setup's Net (cell-universe#282)", () => {
   it('names what a USB cable carries, from its jacks: MIDI both ways, audio by channels each way, the clock where it goes', () => {
     expect(usbWords(usbStreams(node('devices/ct'), usbOf('devices/ct'), false))).toBe('MIDI ⇄');
     expect(usbWords(usbStreams(node('devices/ct'), usbOf('devices/ct'), true))).toBe('MIDI ⇄ · clock');

@@ -1,4 +1,4 @@
-// The patch a MultiStomp plays now, as its Flow shows it (cell-universe#442): read from its edit buffer while Flow is
+// The patch a MultiStomp plays now, as its Stage shows it (cell-universe#442): read from its edit buffer while its Stage is
 // open, again when a patch is recalled, on the pedal or from here. What is turned on the pedal meanwhile isn't heard:
 // it sends that in editor mode alone, which a read leaves (decision 126). Held for this visit; nothing is written.
 import { SvelteMap } from 'svelte/reactivity';

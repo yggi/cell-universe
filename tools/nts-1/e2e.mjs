@@ -1,5 +1,5 @@
-// The NTS-1 mkII's Flow end to end (cell-universe#442), run by hand, not by verify: it needs Chromium and takes about
-// 15 s. Its driver's model on Web MIDI, a user unit as its delay; added as a page, its Flow draws its voice and its audio
+// The NTS-1 mkII's Stage end to end (cell-universe#442), run by hand, not by verify: it needs Chromium and takes about
+// 15 s. Its driver's model on Web MIDI, a user unit as its delay; added as a page, its Stage draws its voice and its audio
 // in into its effects in turn, each saying the type its program's dump tells; a type chosen on it takes the user unit's
 // place; a knob turned under a step is sent as its CC, and nothing but the inquiry, the dump's request and that is sent.
 // SHOTS=<dir> keeps pictures.
@@ -38,10 +38,10 @@ try {
   if (!name) throw new Error('no page for the NTS-1');
   await page.goto(`http://localhost:${port}/${name}`);
 
-  step('its Flow: its voice and its audio in, then its effects in turn, each by the type it is on');
+  step('its Stage: its voice and its audio in, then its effects in turn, each by the type it is on');
   const graph = page.getByRole('region', { name: 'Its graph' });
   await graph.waitFor({ timeout: 15000 });
-  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
   const flow = graph.locator('[data-stage-graph]');
   const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
   const until = async (id, re) => {

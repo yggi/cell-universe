@@ -1,17 +1,17 @@
-// A device as a stage of audio (decision 185, the owner's ask of 2026-12-20): a pedal or a rack between two processors
+// A device as a feature of audio (decision 185, the owner's ask of 2026-12-20): a pedal or a rack between two processors
 // of a chain, its send played out of the audio interface this computer plays on, on the channels its setup's routes
 // name, its return taken back from that interface's input (./../core/setups/sends.ts). What comes back late by its round
-// trip is measured once as the stage starts, with a click, and the chain says so, so the other lanes wait for it as
+// trip is measured once as the feature starts, with a click, and the chain says so, so the other lanes wait for it as
 // they wait for a processor of cells. Its program, where its values set one, is recalled as its driver says (decision
 // 004: a patch number, never a patch written).
-import { driverOf, programMessages, programsOf, sendReturnOf, type DevicePage, type Route, type StageValues } from '../core';
+import { driverOf, programMessages, programsOf, sendReturnOf, type DevicePage, type Route, type FeatureValues } from '../core';
 import { openInput } from '../web/local/audio';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
 import { output } from './output.svelte';
 import { pageNamed } from './remotes.svelte';
 
-/** A device stage as a chain plays it: what its sound goes into, what comes back, how late. */
+/** A device feature as a chain plays it: what its sound goes into, what comes back, how late. */
 export interface PlayedHardware {
   /** Where the sound before it is played: out of the interface on the send's channels. */
   readonly head: AudioNode;
@@ -26,9 +26,9 @@ const ROUND_TRIP_MOST_MS = 1000;
 const CLICK_BACK = 0.02;
 
 /** Whether a page is a device a chain may send through: a device of the library, its audio in and out through a setup. */
-export const isDeviceStage = (name: string): boolean => pageNamed(name)?.kind === 'device';
+export const isDeviceFeature = (name: string): boolean => pageNamed(name)?.kind === 'device';
 
-/** Where a device stage goes and comes back from, through the setup's routes; why not. */
+/** Where a device feature goes and comes back from, through the setup's routes; why not. */
 export function hardwareRouteOf(name: string, routes: readonly Route[]): ReturnType<typeof sendReturnOf> {
   const page = pageNamed(name) as DevicePage | undefined;
   if (!page) return { why: `${name} is not in the library.` };
@@ -39,13 +39,13 @@ export function hardwareRouteOf(name: string, routes: readonly Route[]): ReturnT
 }
 
 /** Its program recalled where its values set one (`program`, 0 and up), on the part its driver names, as the person allows. */
-async function recallProgram(page: DevicePage, values: StageValues | undefined): Promise<void> {
+async function recallProgram(page: DevicePage, values: FeatureValues | undefined): Promise<void> {
   const program = values?.program;
   if (typeof program !== 'number' || !Number.isInteger(program)) return;
   const select = programsOf(driverOf(page.driver)?.parameters ?? [], channelsSet(page))[0];
   if (!select) return;
   const messages = programMessages(select, program);
-  if (!(await devices.allows(page, messages, 'person', `${page.title}, a stage of the play, recalls its program ${program} as it starts.`))) return;
+  if (!(await devices.allows(page, messages, 'person', `${page.title}, a feature of the play, recalls its program ${program} as it starts.`))) return;
   for (const m of messages) devices.play(page, m, undefined, 'person', true);
 }
 
@@ -53,10 +53,10 @@ async function recallProgram(page: DevicePage, values: StageValues | undefined):
 const at = (xs: readonly number[]) => [xs[0]! - 1, (xs[1] ?? xs[0]!) - 1] as const;
 
 /**
- * A device stage played into `into` (what comes back is played there): sent out of the interface its routes name, which
- * this computer then plays on while the stage runs, taken back from its input, its round trip measured; why not.
+ * A device feature played into `into` (what comes back is played there): sent out of the interface its routes name, which
+ * this computer then plays on while the feature runs, taken back from its input, its round trip measured; why not.
  */
-export async function playHardware(context: AudioContext, name: string, routes: readonly Route[], into: AudioNode, values?: StageValues): Promise<PlayedHardware> {
+export async function playHardware(context: AudioContext, name: string, routes: readonly Route[], into: AudioNode, values?: FeatureValues): Promise<PlayedHardware> {
   const page = pageNamed(name) as DevicePage | undefined;
   const route = hardwareRouteOf(name, routes);
   if (!page || 'why' in route) throw new Error(`${page?.title ?? name} is passed by: ${'why' in route ? route.why : 'not in the library'}.`);

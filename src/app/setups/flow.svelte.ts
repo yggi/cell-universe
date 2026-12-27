@@ -1,4 +1,4 @@
-// What a setup's Flow view reads of the app beyond its page (cell-universe#282): what passes on each device's USB now
+// What a setup's Net reads of the app beyond its page (cell-universe#282): what passes on each device's USB now
 // (the MIDI tab's traffic, decision 096), each open input's meters (the background recorder's, decision 110), what each
 // part holds (074, 153), what the setup still needs set by hand (153), the soundcheck run last (097), the voices a
 // performance plays on (141, 154). It only reads: nothing here sends or keeps anything.

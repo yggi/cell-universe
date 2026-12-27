@@ -2,11 +2,11 @@
 // the library tagged `audition`: a score plays as it is; an event processor plays over the first audition score tagged
 // `chords`. The seed brings five; a person's own page joins by its tag. The seed itself is added here too.
 import {
-  ARRANGE_STAGE,
+  ARRANGE_FEATURE,
   arrangeNotes,
   CELLS_ENGINE,
   engineCells,
-  engineOfStage,
+  engineOfFeature,
   eventEngineOf,
   isSoundEngine,
   groupOf,
@@ -21,13 +21,13 @@ import {
   parametersOf,
   readMidi,
   seedToAdd,
-  TRANSPOSE_STAGE,
+  TRANSPOSE_FEATURE,
   writeMidi,
   type ItemPage,
   type MidiFile,
-  type StageValues,
+  type FeatureValues,
 } from '../core';
-import { withStageValues } from '../core/cells/events';
+import { withFeatureValues } from '../core/cells/events';
 import { patternOf, sequencedScore } from '../core/cells/sequencer';
 import { instrumentText } from '../core/cells/through';
 import { eventsOf } from '../web/cells/client';
@@ -130,12 +130,12 @@ export async function midiOf(page: ItemPage): Promise<MidiFile> {
 }
 
 /** The cells piece an event processor page plays: its own block, or its engine's written from its parameters (decision 066). */
-export async function processorText(processor: ItemPage, here?: StageValues): Promise<string> {
+export async function processorText(processor: ItemPage, here?: FeatureValues): Promise<string> {
   if (isCellsProcessor(processor)) {
     // (its values where it is used written into its free()s, decision 188)
     const md = await cells.textOf(processor);
     const text = here ? instrumentText(md) : undefined;
-    return text ? '```cells\n' + withStageValues(text, here) + '\n```\n' : md;
+    return text ? '```cells\n' + withFeatureValues(text, here) + '\n```\n' : md;
   }
   const engine = eventEngineOf(processor.engine);
   const piece = engine && engineCells(engine, processor.meta, here);
@@ -148,11 +148,11 @@ export async function processorText(processor: ItemPage, here?: StageValues): Pr
  * A score run through an event processor page, in cells' worker: its cells block, or its engine's piece (decision 066);
  * `here` its values where it is used, over its page's (decision 186).
  */
-export async function processed(processor: ItemPage, input: MidiFile, here?: StageValues): Promise<MidiFile> {
+export async function processed(processor: ItemPage, input: MidiFile, here?: FeatureValues): Promise<MidiFile> {
   // one that runs here, note for note (decision 183): the score's notes played through it as keys would be
   const engine = isCellsProcessor(processor) ? undefined : eventEngineOf(processor.engine);
   // (a group on a page of its own, decision 193: its parts through their processors, made one)
-  if (engine?.id === 'arrange') return throughStages(input, [ARRANGE_STAGE], [groupValues(groupOfPage(processor.meta))], false);
+  if (engine?.id === 'arrange') return throughFeatures(input, [ARRANGE_FEATURE], [groupValues(groupOfPage(processor.meta))], false);
   if (engine?.id === 'merge') return { ...input, notes: mergeNotes([input.notes], mergeRulesOf(parametersOf(engine, processor.meta, here))) };
   const live = engine?.live;
   if (live && !engine.piece) return { ...input, notes: overNotes(() => live(parametersOf(engine, processor.meta, here)), input.notes) };
@@ -166,10 +166,10 @@ export async function processed(processor: ItemPage, input: MidiFile, here?: Sta
 }
 
 /**
- * A score run through a stage named by an engine of this computer's (decision 186): as a page of that engine with no
+ * A score run through a feature named by an engine of this computer's (decision 186): as a page of that engine with no
  * parameters of its own would run it, its values those it is set to where it is used.
  */
-export async function processedBy(engineId: string, input: MidiFile, here?: StageValues): Promise<MidiFile> {
+export async function processedBy(engineId: string, input: MidiFile, here?: FeatureValues): Promise<MidiFile> {
   const engine = eventEngineOf(engineId);
   if (!engine) throw new Error(`No engine ${engineId} here.`);
   const values = parametersOf(engine, {}, here);
@@ -187,19 +187,19 @@ export const movedBy = (f: MidiFile, by: number): MidiFile =>
   by ? { ...f, notes: f.notes.map((n) => (n.channel === 9 ? n : { ...n, key: Math.max(0, Math.min(127, n.key + by)) })) } : f;
 
 /**
- * A part's notes through a chain's stages in turn (decision 185), each with its values where it is used, over what the one
- * before gave. A group (decision 193) splits them, runs each of its parts through its own stages alike, and makes them one.
- * `drums`: the notes are a part's of drums, which a stage that keeps drums on their keys passes by (decision 186).
+ * A part's notes through a chain's features in turn (decision 185), each with its values where it is used, over what the one
+ * before gave. A group (decision 193) splits them, runs each of its parts through its own features alike, and makes them one.
+ * `drums`: the notes are a part's of drums, which a feature that keeps drums on their keys passes by (decision 186).
  */
-export async function throughStages(input: MidiFile, stages: readonly string[], values: readonly (StageValues | undefined)[], drums: boolean): Promise<MidiFile> {
+export async function throughFeatures(input: MidiFile, features: readonly string[], values: readonly (FeatureValues | undefined)[], drums: boolean): Promise<MidiFile> {
   let own = input;
-  for (const [n, e] of stages.entries()) {
+  for (const [n, e] of features.entries()) {
     // (nothing left to run: a part of a group no note landed in)
     if (!own.notes.length) return own;
     const here = values[n];
-    if (e === ARRANGE_STAGE) {
+    if (e === ARRANGE_FEATURE) {
       const g = groupOf(here);
-      const parts = await Promise.all(arrangeNotes(g, own.notes).map((notes, i) => throughStages({ ...own, notes }, g.parts[i]!.stages, g.parts[i]!.values ?? [], drums)));
+      const parts = await Promise.all(arrangeNotes(g, own.notes).map((notes, i) => throughFeatures({ ...own, notes }, g.parts[i]!.features, g.parts[i]!.values ?? [], drums)));
       own = {
         ...own,
         notes: mergeNotes(
@@ -209,12 +209,12 @@ export async function throughStages(input: MidiFile, stages: readonly string[], 
       };
       continue;
     }
-    const engineId = engineOfStage(e);
+    const engineId = engineOfFeature(e);
     const engine = engineId !== undefined ? eventEngineOf(engineId) : undefined;
     if (drums && engine && keepsDrums(engine, parametersOf(engine, {}, here))) continue;
     // (cells' Transpose played here, as a plain one is: its shift each note's, a part of drums kept on its keys unless it
     // moves them, decision 188)
-    if (e === TRANSPOSE_STAGE) {
+    if (e === TRANSPOSE_FEATURE) {
       if (!drums || here?.drums === 'move') own = movedBy(own, typeof here?.shift === 'number' ? Math.round(here.shift) : 0);
       continue;
     }

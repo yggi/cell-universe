@@ -19,7 +19,7 @@ import {
   type ItemPage,
   type LiveProcessor,
   type PatchRoute,
-  type StageValues,
+  type FeatureValues,
 } from '../core';
 import { cellsTarget, processorText } from './auditions.svelte';
 import { instrumentText } from '../core/cells/through';
@@ -94,17 +94,17 @@ export const isCellsEnd = (name: string): boolean => {
 /** How a chain of a play is set where it is used: its part's name, its processor's values, and the channel it plays a device on. */
 export interface ChainSetting {
   readonly part: string;
-  readonly values?: StageValues;
+  readonly values?: FeatureValues;
   /** 1 to 16. */
   readonly channel?: number;
 }
 
 /** A sequencer of cells before a device, the chains of one part's inputs its keys together. */
 interface Sequenced extends KeysOut {
-  set(values: StageValues | undefined, pattern: Pattern): void;
+  set(values: FeatureValues | undefined, pattern: Pattern): void;
   place(): number | undefined;
 }
-function sequencedOut(part: string, pattern: Pattern, values: StageValues | undefined, send: (data: readonly number[], at: number) => void, on?: number): Sequenced {
+function sequencedOut(part: string, pattern: Pattern, values: FeatureValues | undefined, send: (data: readonly number[], at: number) => void, on?: number): Sequenced {
   // (on its part's own channel, else its last key's; each note let go where it was struck)
   let channel = on === undefined ? 0 : on - 1;
   const struckOn = new Map<number, number>();
@@ -245,7 +245,7 @@ export class Chains {
 
   #sequencers: ReadonlyMap<string, Sequenced> = new Map();
   /** A part's sequencer set anew as it plays: its steps drawn on, a switch turned, its keys held on. */
-  async resequence(part: string, processor: string, values: StageValues | undefined): Promise<void> {
+  async resequence(part: string, processor: string, values: FeatureValues | undefined): Promise<void> {
     const run = this.#sequencers.get(part);
     const page = pageOf(processor);
     if (!run || !page || !isItem(page)) return;

@@ -1,5 +1,5 @@
 /**
- * What a setup's Flow view draws beyond its nodes and wires (cell-universe#282): what each USB cable carries, named;
+ * What a setup's Net draws beyond its nodes and wires (cell-universe#282): what each USB cable carries, named;
  * what passes inside a device from its jacks in to its jacks out (its `through`, its mix, its effects, its recorder,
  * decisions 053 and 142); the settings the setup gives each device (its loads in order, its jacks' modes, the controls
  * bound, decisions 055, 074 and 129); what each part holds now (decisions 074 and 153); and which wires are lit, from

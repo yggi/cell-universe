@@ -227,7 +227,7 @@ try {
   await delta.waitFor({ timeout: 5000 });
   const changes = await delta.locator('tr').allInnerTexts();
   expect(
-    changes.some((r) => /A new setup/.test(r) && /Probed/.test(r)) && changes.some((r) => /^2 routes/.test(r)) && changes.some((r) => /Circuit Tracks heard on/.test(r)),
+    changes.some((r) => /A new setup/.test(r) && /Probed/.test(r)) && changes.some((r) => /^2 cables/.test(r)) && changes.some((r) => /Circuit Tracks heard on/.test(r)),
     `the capture's changes shown first:\n${changes.join('\n')}`,
   );
   await shot(page, '4-before-capture');
@@ -263,7 +263,7 @@ try {
     .first()
     .innerText();
   expect(
-    /2 devices/.test(online) && /its page/.test(online) && /2 routes/.test(wired) && /its page/.test(wired),
+    /2 devices/.test(online) && /its page/.test(online) && /2 cables/.test(wired) && /its page/.test(wired),
     `the setup's page as the devices' and wires' capture: ${online} | ${wired}`,
   );
   await shot(page, '5-captures');

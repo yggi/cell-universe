@@ -1,13 +1,14 @@
 /**
  * The generic driver (decision 081): any MIDI device no driver knows yet, found by its port, added as a page and offered
- * what MIDI 1.0 itself allows, before a driver of its own is written. Its features are the root firmware line, `midi@1.0`
+ * what MIDI 1.0 itself allows, before a driver of its own is written. Its layers are the root firmware line, `midi@1.0`
  * (decision 077): every vendor's stock line is based on it, so a device's own driver starts as its hardware on this
  * line and grows by deltas. Nothing here is kept by a device: notes played, what it sends heard, and on Read alone the
  * MIDI 1.0 Universal Device Inquiry, which asks and changes nothing. Pure.
  */
 import type { Panel } from '@yggi/webmidi/panels';
 import type { DeviceState, Driver, Link, Probing } from './driver';
-import { foldFirmware, type Feature, type Firmware, type Hardware } from './firmware';
+import { foldFirmware, type Firmware, type Hardware } from './firmware';
+import type { Layer } from './layers';
 import { identityFacts, INQUIRY, isIdentityReply, readIdentity, type Identity } from './identity';
 import { channelsOf, type RemoteControl } from './remote-control';
 import { MIDI_PROGRAM } from './programs';
@@ -71,7 +72,7 @@ const PROBED_BY_DEFAULT: Probing = { byDefault: true, why: 'nothing documents it
  * The device probe on demand (decision 158): what a driver of its own puts in place of MIDI 1.0's `probed`, in its stock
  * line's `replaces`, so the probe stays a tool under Manage, never a default operation, Evaluate all included.
  */
-export const PROBED_ON_DEMAND: Feature = {
+export const PROBED_ON_DEMAND: Layer = {
   id: 'probed',
   capability: {
     what: 'Probed on demand: a tool under Manage, not a default check',
@@ -110,7 +111,7 @@ export const GENERIC_CONTROL: RemoteControl = {
   sources: ['MIDI 1.0 Detailed Specification (the MIDI Association)'],
 };
 
-const MIDI_FEATURES: readonly Feature[] = [
+const MIDI_LAYERS: readonly Layer[] = [
   {
     id: 'identity',
     capability: {
@@ -159,7 +160,7 @@ const MIDI_FEATURES: readonly Feature[] = [
 ];
 
 /** The root line: what MIDI 1.0 lets any device be asked and played, every stock line's base (decision 077). */
-export const MIDI_1_0: Firmware = { id: 'midi@1.0', line: 'midi', version: '1.0', seen: 'MIDI 1.0 Detailed Specification', adds: MIDI_FEATURES };
+export const MIDI_1_0: Firmware = { id: 'midi@1.0', line: 'midi', version: '1.0', seen: 'MIDI 1.0 Detailed Specification', adds: MIDI_LAYERS };
 
 /** Any MIDI port no driver claims; Linux's own loopback is none. */
 export const GENERIC_HARDWARE: Hardware = {

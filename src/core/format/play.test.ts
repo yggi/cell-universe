@@ -6,7 +6,7 @@ import {
   chainOf,
   chainYaml,
   crossingsOf,
-  engineOfStage,
+  engineOfFeature,
   mixOf,
   mixYaml,
   outputsOf,
@@ -16,8 +16,8 @@ import {
   partYaml,
   onPanel,
   PANEL_KEY,
-  stagesOf,
-  stagesYaml,
+  chainFeaturesOf,
+  featuresYaml,
   withPanel,
   type PlayPart,
 } from './play';
@@ -31,7 +31,7 @@ const fm = (text: string) => {
 };
 
 describe('a chain (decision 184)', () => {
-  it('reads events, an instrument and audio, each stage kept to three', () => {
+  it('reads events, an instrument and audio, each feature kept to three', () => {
     const c = chainOf(
       {
         events: ['[[processors/a]]', '[[processors/b]]', '[[processors/c]]', '[[processors/d]]', 'no link'],
@@ -81,7 +81,7 @@ describe('a chain (decision 184)', () => {
     // (a score's part with a controller played into it, decision 186)
     expect(parts[2]).toEqual({ part: '0:2', from: 'computer' });
     expect(partYaml(parts[2]!)).toEqual({ part: '0:2', from: 'computer' });
-    // (an audio part's chain is its audio stages alone)
+    // (an audio part's chain is its audio features alone)
     expect(parts[3]).toEqual({ audio: { recording: 'recordings/take' }, name: 'Take', chain: { events: [], audio: ['processors/echo'] } });
     expect(partYaml(parts[3]!)).toEqual({ audio: { recording: '[[recordings/take]]' }, name: 'Take', chain: { audio: ['[[processors/echo]]'] } });
     expect(partYaml(parts[4]!)).toEqual({ audio: { input: [1, 2] } });
@@ -202,7 +202,7 @@ describe('version 7 to 8 (decision 184)', () => {
     expect(Object.keys(files).sort()).toEqual(['processors/performances/s.md', 'setups/s.md', 'universe.md']);
     const play = fm(files['processors/performances/s.md']!);
     expect(play).toMatchObject({ kind: 'play', title: 'S, live', source: '[[scores/s]]', tempo: 1.5, loop: true });
-    // (then version 9's: its transposition the first of its own stages, decision 186; version 10's: cells' Transpose, decision 188)
+    // (then version 9's: its transposition the first of its own features, decision 186; version 10's: cells' Transpose, decision 188)
     expect(play.transpose).toBeUndefined();
     expect(play.events).toEqual([{ page: '[[processors/seed/transpose]]', values: { shift: 2 } }]);
     expect(play.engine).toBeUndefined();
@@ -247,7 +247,7 @@ describe('version 8 to 9 (decision 186)', () => {
     'scores/s.md': writePage({ frontmatter: { kind: 'score', title: 'S', transpose: 4 }, body: '' }),
   };
 
-  it('moves every transposition into a stage where there is room, and plays as before', () => {
+  it('moves every transposition into a feature where there is room, and plays as before', () => {
     const before = readLibrary(v8);
     const files = Object.fromEntries(migrateLibrary(v8).map((f) => [f.path, f.data]));
     expect(Object.keys(files).sort()).toEqual(['chains/up.md', 'processors/performances/s.md', 'universe.md']);
@@ -259,7 +259,7 @@ describe('version 8 to 9 (decision 186)', () => {
     expect(play.parts).toEqual([
       { part: '0:1', chain: { events: ['[[processors/chord]]', t(12)], instrument: { to: 'computer' } } },
       { part: '0:2', chain: { layers: [{ instrument: { to: 'computer' }, events: [t(7)] }, { instrument: { to: '[[instruments/pad]]' } }] } },
-      // (no room for a fourth stage: kept on the instrument, as version 8 wrote it)
+      // (no room for a fourth feature: kept on the instrument, as version 8 wrote it)
       { part: '0:3', chain: { events: ['[[processors/a]]', '[[processors/b]]', '[[processors/c]]'], instrument: { to: 'computer', transpose: 5 } } },
     ]);
     expect(fm(files['chains/up.md']!)).toEqual({ kind: 'chain', title: 'Up', instrument: { to: 'computer' }, events: [t(12)] });
@@ -270,17 +270,17 @@ describe('version 8 to 9 (decision 186)', () => {
   });
 });
 
-describe('stages with their own values (decision 186)', () => {
+describe('features with their own values (decision 186)', () => {
   it('keeps a value named in several words, as a piece whose cell has several controls names them', () => {
     const values = { 'in lpf': 300, 'arp choice 2': 2, drive: 0.4 };
-    const read = readYaml(writeYaml({ audio: stagesYaml(['processors/filter'], [values]) }));
+    const read = readYaml(writeYaml({ audio: featuresYaml(['processors/filter'], [values]) }));
     if (!('node' in read)) throw new Error('not read');
-    expect(stagesOf((yamlValue(read.node) as { audio: YamlValue }).audio, linkedPage).values).toEqual([values]);
+    expect(chainFeaturesOf((yamlValue(read.node) as { audio: YamlValue }).audio, linkedPage).values).toEqual([values]);
     // (what carries a toggle or a group is none of a page's to write)
-    expect(stagesOf([{ page: '[[processors/filter]]', values: { '#panel': true } }], linkedPage).values).toBeUndefined();
+    expect(chainFeaturesOf([{ page: '[[processors/filter]]', values: { '#panel': true } }], linkedPage).values).toBeUndefined();
   });
   it('names a page or an engine, each with what it is set to where it is used, at most three', () => {
-    const st = stagesOf(
+    const st = chainFeaturesOf(
       [
         '[[processors/arp]]',
         { page: '[[processors/arp]]', values: { octaves: 2, '2 much': 1 } },
@@ -290,18 +290,18 @@ describe('stages with their own values (decision 186)', () => {
       ],
       linkedPage,
     );
-    expect(st).toEqual({ stages: ['processors/arp', 'processors/arp', 'engine:transpose'], values: [undefined, { octaves: 2 }, { semitones: -12 }] });
-    expect(stagesYaml(st.stages, st.values)).toEqual([
+    expect(st).toEqual({ features: ['processors/arp', 'processors/arp', 'engine:transpose'], values: [undefined, { octaves: 2 }, { semitones: -12 }] });
+    expect(featuresYaml(st.features, st.values)).toEqual([
       '[[processors/arp]]',
       { page: '[[processors/arp]]', values: { octaves: 2 } },
       { engine: 'transpose', values: { semitones: -12 } },
     ]);
-    expect(stagesOf(['[[processors/arp]]'], linkedPage)).toEqual({ stages: ['processors/arp'] });
-    expect(engineOfStage('engine:transpose')).toBe('transpose');
-    expect(engineOfStage('processors/arp')).toBeUndefined();
+    expect(chainFeaturesOf(['[[processors/arp]]'], linkedPage)).toEqual({ features: ['processors/arp'] });
+    expect(engineOfFeature('engine:transpose')).toBe('transpose');
+    expect(engineOfFeature('processors/arp')).toBeUndefined();
   });
 
-  it('keeps a chain’s stages’ values, a layer’s level, a main chain’s values and a play’s outputs', () => {
+  it('keeps a chain’s features’ values, a layer’s level, a main chain’s values and a play’s outputs', () => {
     const c = chainOf(
       {
         events: [{ engine: 'transpose', values: { semitones: 7 } }],
@@ -359,13 +359,13 @@ describe('version 9 to 10 (decision 188)', () => {
   });
 });
 
-describe('a stage on the front panel (decision 190 step 6, format 11)', () => {
+describe('a feature on the front panel (decision 190 step 6, format 11)', () => {
   const linked = (v: string) => linkedPage(v);
   it('reads `panel: true` beside its values, and writes it back so', () => {
-    const st = stagesOf(['[[processors/a]]', { page: '[[processors/b]]', panel: true }, { page: '[[processors/c]]', values: { rate: 2 }, panel: true }], linked);
+    const st = chainFeaturesOf(['[[processors/a]]', { page: '[[processors/b]]', panel: true }, { page: '[[processors/c]]', values: { rate: 2 }, panel: true }], linked);
     expect(st.values?.map(onPanel)).toEqual([false, true, true]);
     expect(st.values?.[2]).toEqual({ rate: 2, [PANEL_KEY]: true });
-    expect(stagesYaml(st.stages, st.values)).toEqual([
+    expect(featuresYaml(st.features, st.values)).toEqual([
       '[[processors/a]]',
       { page: '[[processors/b]]', panel: true },
       { page: '[[processors/c]]', values: { rate: 2 }, panel: true },

@@ -5,11 +5,11 @@
 // what fits better is said by ranking, never by hiding (the owner's ask of 2026-12-21).
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from '../perform/performance';
-import { ARRANGE_STAGE, MERGE_STAGE } from '../events/arrange';
+import { ARRANGE_FEATURE, MERGE_FEATURE } from '../events/arrange';
 import { audioPartsOf } from '../perform/audio-parts';
 import { mixEffectsOf } from '../perform/mix-effects';
 import { mixGroupsOf } from '../perform/mix-groups';
-import { EFFECTS_MOST, STAGE_MOST } from '../format/play';
+import { EFFECTS_MOST, FEATURES_MOST } from '../format/play';
 import { liveInputsOf, livePartsOf, partInputsOf } from '../perform/live-parts';
 import { eventsOfPart } from '../perform/rig';
 import { CANDIDATE_KINDS, type Candidate, type CandidateKind } from './candidates';
@@ -98,7 +98,7 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
         kinds: ['events'] as const,
         ...about(x),
         has: eventsOfPart(p, x.id),
-        ...(x.drums ? { only: [ARRANGE_STAGE, MERGE_STAGE] } : {}),
+        ...(x.drums ? { only: [ARRANGE_FEATURE, MERGE_FEATURE] } : {}),
       })),
     ...voiced.flatMap((x) => {
       const on = p.voicings.find((v) => v.part === x.id)?.audio ?? [];
@@ -108,12 +108,12 @@ export function playScope(p: Performance, parts: readonly ScorePart[], tags: Rea
       const on = x.chain?.events ?? [];
       return full(on) ? [] : [{ id: `events-of:${x.name}`, label: `${x.name} › Events`, kinds: ['events'] as const, has: on }];
     }),
-    ...audioPartsOf(p).flatMap((a) => (full(a.stages) ? [] : [{ id: `audio-of:${a.name}`, label: `${a.name} › Audio`, kinds: ['audio'] as const, has: a.stages }])),
+    ...audioPartsOf(p).flatMap((a) => (full(a.features) ? [] : [{ id: `audio-of:${a.name}`, label: `${a.name} › Audio`, kinds: ['audio'] as const, has: a.features }])),
     ...mixGroupsOf(p).flatMap((g) =>
-      g.audio.length >= STAGE_MOST ? [] : [{ id: `audio:group:${g.name}`, label: `${g.name} › Audio`, kinds: ['audio'] as const, words: ['bus', 'group'], has: g.audio }],
+      g.audio.length >= FEATURES_MOST ? [] : [{ id: `audio:group:${g.name}`, label: `${g.name} › Audio`, kinds: ['audio'] as const, words: ['bus', 'group'], has: g.audio }],
     ),
     ...mixEffectsOf(p).flatMap((e) =>
-      e.audio.length >= STAGE_MOST ? [] : [{ id: `audio:effect:${e.name}`, label: `${e.name} › Audio`, kinds: ['audio'] as const, words: ['send', 'shared'], has: e.audio }],
+      e.audio.length >= FEATURES_MOST ? [] : [{ id: `audio:effect:${e.name}`, label: `${e.name} › Audio`, kinds: ['audio'] as const, words: ['send', 'shared'], has: e.audio }],
     ),
     ...(mixEffectsOf(p).length < EFFECTS_MOST ? [{ id: 'effect', label: 'A shared effect', kinds: ['audio'] as const, words: ['echo', 'reverb', 'delay'] }] : []),
     ...(full(p.mix?.main ?? []) ? [] : [{ id: 'audio:main', label: 'Master › Audio', kinds: ['audio'] as const, has: p.mix?.main ?? [] }]),

@@ -157,7 +157,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
   id: 'novation-circuit-tracks@1.2',
   line: 'novation-circuit-tracks',
   version: '1.2',
-  seen: 'novationmusic.com, "Circuit Tracks 1.2 Firmware update"; its features Novation\'s Programmer\'s Reference Guide v3, read',
+  seen: 'novationmusic.com, "Circuit Tracks 1.2 Firmware update"; its layers Novation\'s Programmer\'s Reference Guide v3, read',
   base: MIDI_1_0,
   // the guide documents no identity reply, so no Universal Device Inquiry is sent
   removes: ['identity'],

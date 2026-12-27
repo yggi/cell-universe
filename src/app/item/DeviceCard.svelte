@@ -48,7 +48,7 @@
       {#if d.audio}<dt>Audio</dt>
         <dd><span class="chip cell-ui-chip">{d.audio}</span></dd>{/if}
       {#if d.firmware}<dt>Firmware</dt>
-        <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its features: {d.firmware}">
+        <dd class="firmware" title="What it can do is its hardware and the firmware it runs (decision 077). Its layers: {d.firmware}">
           {#if d.runs}<span class="mono">{d.runs.release}</span> <span class="soft">{d.runs.how}</span>{#if d.runs.note}<span class="warn small"> · {d.runs.note}</span>{/if}
             <button class="ghost small" onclick={() => askFirmware(page, d.releases)}>Say…</button>
           {:else}<span class="mono">{d.firmware}</span> <span class="soft">assumed</span>{/if}

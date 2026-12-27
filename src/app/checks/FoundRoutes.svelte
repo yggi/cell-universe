@@ -34,7 +34,7 @@
         <li>
           <span class="sig">audio</span>
           <span class="what">{words(r)}</span>
-          {#if scope.page}<button class="ghost" title="Add this route to {scope.page.title}" onclick={() => checks.add(scope, [r])}>Add</button>{/if}
+          {#if scope.page}<button class="ghost" title="Add this cable to {scope.page.title}" onclick={() => checks.add(scope, [r])}>Add</button>{/if}
           <button class="ghost" title="Not so: leave it out" onclick={() => checks.dismiss(scope, [r])}>×</button>
         </li>
       {/each}

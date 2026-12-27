@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A channel's processor at a glance on its card in Flow (decision 200): its steps, and the one heard now.
+  // A channel's processor at a glance on its card on its Stage (decision 200): its steps, and the one heard now.
   import type { DevicePage, NodeAt } from '../../../core';
   import StepGlance from '../../stage/StepGlance.svelte';
   import { channelCells } from './channels-cells.svelte';

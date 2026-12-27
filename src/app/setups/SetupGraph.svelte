@@ -170,7 +170,7 @@
       const inner = page ? setups.inner(page) : undefined;
       const chained = (inner?.rows ?? []).map((r) => ({
         kind: rowVerdict(r) === 'warn' ? 'chain warned' : 'chain',
-        words: r.stages
+        words: r.features
           .filter((x) => x.kind !== 'strip')
           .map((x) => x.words)
           .join(' → '),
@@ -186,7 +186,7 @@
       return {
         lines: [...f.shown],
         more: f.more,
-        href: page ? tierHref(page, 'routes/patch') : hrefOf('devices', n.id),
+        href: page ? tierHref(page, 'cables/patch') : hrefOf('devices', n.id),
         title: chained.length ? 'What this computer plays: a chain a line, each whole on its page' : 'Its patch: what this computer passes on, and on which channel',
         width: chained.length ? NODE_WIDE : NODE_WIDTH,
       };

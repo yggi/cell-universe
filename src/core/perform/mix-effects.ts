@@ -3,7 +3,7 @@
  * strip says how much of it goes there, tapped after the strip; what the effect plays comes back into the mixer beside the
  * parts. An effect is one while it has a processor. Pure.
  */
-import { CHAIN_NAME_MOST, EFFECTS_MOST, type MixEffect, type StageValues, type Strip } from '../format/play';
+import { CHAIN_NAME_MOST, EFFECTS_MOST, type MixEffect, type FeatureValues, type Strip } from '../format/play';
 import { withMix } from './mix-groups';
 import { stripName, withStrip } from './mix';
 import type { Performance } from './performance';
@@ -30,20 +30,20 @@ function nameOf(page: string): string {
 }
 
 /** A new effect of one processor, named by it; no part sends to it yet. As it was where there is no room. */
-export function withEffect(p: Performance, stage: string, values?: StageValues): Performance {
+export function withEffect(p: Performance, feature: string, values?: FeatureValues): Performance {
   const all = mixEffectsOf(p);
   if (all.length >= EFFECTS_MOST) return p;
-  const base = nameOf(stage);
+  const base = nameOf(feature);
   let name = base;
   for (let n = 2; all.some((e) => e.name === name); n++) name = `${base} ${n}`;
-  return withMix(p, { effects: [...all, { name, audio: [stage], ...(values ? { audioValues: [values] } : {}) }] });
+  return withMix(p, { effects: [...all, { name, audio: [feature], ...(values ? { audioValues: [values] } : {}) }] });
 }
 
 /** An effect taken away, and every part's send to it. */
 export const withoutEffect = (p: Performance, name: string): Performance => withMix(p, { effects: mixEffectsOf(p).filter((e) => e.name !== name) });
 
-/** An effect's processors set anew, their values kept where a stage stays, or as given; none left, it is taken away. */
-export const withEffectAudio = (p: Performance, name: string, audio: readonly string[], values?: readonly (StageValues | undefined)[]): Performance =>
+/** An effect's processors set anew, their values kept where a feature stays, or as given; none left, it is taken away. */
+export const withEffectAudio = (p: Performance, name: string, audio: readonly string[], values?: readonly (FeatureValues | undefined)[]): Performance =>
   withMix(p, {
     effects: mixEffectsOf(p).flatMap((e): MixEffect[] => {
       if (e.name !== name) return [e];

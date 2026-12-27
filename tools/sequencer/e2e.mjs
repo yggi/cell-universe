@@ -76,7 +76,7 @@ try {
     .getByRole('button', { name: `Choose ${names[lead]}` })
     .click();
   await pickIn(column(lead).getByRole('button', { name: `${names[lead]}: through a processor` }), 'Sequencer');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
   const face = page.locator('[data-node-face]');
   await face.locator('.sequence').waitFor({ timeout: 10000 });
@@ -178,7 +178,7 @@ try {
   step('played with the transport on protocell, kept over a reload');
   await page.reload();
   await perform.waitFor({ timeout: 20000 });
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
   await face.locator('.sequence').waitFor({ timeout: 10000 });
   const again = await notesDrawn();
@@ -196,7 +196,7 @@ try {
 
   step('its keys by hand on an instrument of cells: started by the first, each step pressed at its time, stopped with the last');
   await choose('Trigger');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await pickMatching(column(lead).locator('.ons .voice-pick').first(), /^FM piano/);
   await column(lead)
     .getByRole('button', { name: `Choose ${names[lead]}` })
@@ -215,7 +215,7 @@ try {
   expect(onGrid, `its steps off the grid: ${times.map((t) => t?.toFixed(3))}`);
 
   step('its keys written into its steps while it stands: a chord on the step chosen, the next one then, toggled off, a step cleared');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await page.waitForTimeout(500);
   if (!(await face.count())) await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
   await face.getByRole('button', { name: 'Clear', exact: true }).click();
@@ -250,7 +250,7 @@ try {
     await face.getByLabel('Keys toggle notes').uncheck();
     await face.getByRole('button', { name: 'Record', exact: true }).click();
     expect(!(await face.locator('.numbers').count()), 'still recording');
-    await perform.getByRole('button', { name: 'Table', exact: true }).click();
+    await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   }
 
   step('a live part from protocell’s pins through a Sequencer, back into protocell: playing with no key held, moved by one at the bar');
@@ -261,7 +261,7 @@ try {
   await live.waitFor({ timeout: 5000 });
   await pickMatching(live.locator('.ons .voice-pick').first(), /Melody/);
   await pickIn(live.getByRole('button', { name: 'Live 1: through a processor' }), 'Sequencer');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
   await pickIn(face.getByLabel(/steps from a score$/), 'Bassline');
   await choose('Transport');

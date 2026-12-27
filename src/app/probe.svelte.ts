@@ -477,7 +477,7 @@ class Probe {
     const ways = routes.map((r) => `${setups.title(r.from)} → ${setups.title(r.to)}`).join(', ');
     return [
       ...(setup ? [] : [{ key: 'setup', label: 'A new setup', from: '—', to: title ?? 'Probed' }]),
-      ...(routes.length ? [{ key: 'routes', label: routes.length === 1 ? 'A route' : `${routes.length} routes`, from: '—', to: ways }] : []),
+      ...(routes.length ? [{ key: 'routes', label: routes.length === 1 ? 'A cable' : `${routes.length} cables`, from: '—', to: ways }] : []),
       ...rows,
     ];
   }
@@ -503,7 +503,7 @@ class Probe {
           write.push({ path: `${setup.name}.md`, data: r.text });
         }
         name = setup.name;
-        return { say: `Kept ${setup.title}'s routing${routes.length ? `, and added ${routes.length} route${routes.length === 1 ? '' : 's'}` : ''}.`, write };
+        return { say: `Kept ${setup.title}'s routing${routes.length ? `, and added ${routes.length} cable${routes.length === 1 ? '' : 's'}` : ''}.`, write };
       }
       const now: SetupShape = setups.current();
       const t = title ?? 'Probed';

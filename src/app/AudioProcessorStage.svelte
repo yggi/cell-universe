@@ -7,7 +7,7 @@
   // changed there is kept on the page once the hand rests, with an Undo.
   import { untrack } from 'svelte';
   import {
-    CROSSOVER_STAGE,
+    CROSSOVER_FEATURE,
     audioPartsOf,
     isSoundEngine,
     plainPerformance,
@@ -41,10 +41,10 @@
   );
   const file = silentScore();
   const group = $derived(isSoundEngine(page.engine) ? soundGroupOfPage(page.engine, page.meta) : undefined);
-  const stage = $derived(group ? CROSSOVER_STAGE : page.name);
+  const feature = $derived(group ? CROSSOVER_FEATURE : page.name);
   const seed = $derived(
     withAudioParts({ ...plainPerformance([]), loop: true }, [
-      { name: LANE, audio: first ? { recording: first.name } : { input: [1, 2] }, stages: [stage], ...(group ? { values: [soundGroupValues(group)] } : {}) },
+      { name: LANE, audio: first ? { recording: first.name } : { input: [1, 2] }, features: [feature], ...(group ? { values: [soundGroupValues(group)] } : {}) },
     ]),
   );
 
@@ -53,7 +53,7 @@
   const written = (g: SoundGroup) => JSON.stringify(soundGroupPage(g));
   const staged = $derived.by((): SoundGroup | undefined => {
     const lane = group && performance ? audioPartsOf(performance).find((a) => a.name === LANE) : undefined;
-    const at = lane?.stages.indexOf(CROSSOVER_STAGE) ?? -1;
+    const at = lane?.features.indexOf(CROSSOVER_FEATURE) ?? -1;
     return at < 0 ? undefined : soundGroupOf(lane!.values?.[at]);
   });
   /** How long what is changed rests before it is kept, in ms. */
@@ -117,10 +117,10 @@
     <p class="soft">A processor of audio written in cells, over <code>&amp;in</code>: a recording or this computer's input played through it, its controls on its card.</p>
   {/if}
   {#key `${page.name} ${again}`}
-    <Stage {file} key="audio-processor:{page.name}" title={page.title} {seed} keys={false} subject={stage} bind:performance />
+    <Stage {file} key="audio-processor:{page.name}" title={page.title} {seed} keys={false} subject={feature} bind:performance />
   {/key}
   <!-- it put into a play that exists, on a part's sound or the master (decision 190 step 5) -->
-  <p class="use"><UseInPlay subject={{ kind: 'audio', name: stage }} values={group && soundGroupValues(group)} /></p>
+  <p class="use"><UseInPlay subject={{ kind: 'audio', name: feature }} values={group && soundGroupValues(group)} /></p>
 </section>
 
 <style>

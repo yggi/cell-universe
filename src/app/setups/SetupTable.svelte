@@ -36,7 +36,7 @@
         bind:open={() => open[d.name] ?? false, (v) => (open = { ...open, [d.name]: v })}
       >
         {#snippet picture()}<DeviceIcon driver={d.driver} online={d.online} height={24} />{/snippet}
-        {#snippet facts()}{mine.routes.length ? plural(mine.routes.length, 'route') : 'no routes'}{#if bad}, <span class="bad">{bad} failed</span>{/if}{#if mine.settings.length}
+        {#snippet facts()}{mine.routes.length ? plural(mine.routes.length, 'cable') : 'no cables'}{#if bad}, <span class="bad">{bad} failed</span>{/if}{#if mine.settings.length}
             · {plural(mine.settings.length, 'setting')}{/if}{/snippet}
         {#snippet status()}<Pill tone={d.online ? 'on' : 'look'}>{STANDS[d.standing]}</Pill>{/snippet}
         <SetupDeviceDetails {page} device={d.name} compact />

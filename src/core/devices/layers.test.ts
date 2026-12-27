@@ -60,7 +60,7 @@ describe('a driver is its hardware plus a stack of layers', () => {
     ]);
   });
 
-  it('folds a firmware release as a stack of its features', () => {
+  it('folds a firmware release as a stack of its layers', () => {
     const v1: Firmware = { id: 'stock@1', line: 'stock', version: '1', seen: 'a test', adds: [{ id: 'a', gives: { clock } }] };
     const v2: Firmware = { id: 'stock@2', line: 'stock', version: '2', seen: 'a test', base: v1, adds: [{ id: 'b', gives: { clock: other } }] };
     expect(() => foldFirmware(hardware, v2)).toThrow(/clock is given by a and b/);

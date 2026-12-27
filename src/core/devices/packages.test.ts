@@ -95,7 +95,7 @@ describe('every driver of a package (decision 144)', () => {
 });
 
 describe('a driver’s tools (decision 146)', () => {
-  it('are gathered from every feature, the remote control first where it has one', () => {
+  it('are gathered from every layer, the remote control first where it has one', () => {
     const ct = DRIVERS.find((d) => d.id === 'circuit-tracks')!;
     expect(toolsOf(ct).map((t) => t.id)).toEqual([REMOTE_TOOL.id, 'patches', 'patch-editor']);
     const l6max = DRIVERS.find((d) => d.id === 'zoom-livetrak-l6max')!;

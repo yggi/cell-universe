@@ -98,7 +98,7 @@ try {
   for (let i = 0; i < 150 && (await page.getByRole('button', { name: 'Add to the library' }).count()) >= offered; i++) await page.waitForTimeout(100);
 
   step('this computer leads the current setup, the Circuit Tracks following');
-  await page.goto(`http://localhost:${port}/#/setups/now/~routes/clock`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~cables/clock`);
   const leads = page.getByRole('button', { name: 'Who leads the clock' }).first();
   await leads.waitFor({ timeout: 15000 });
   await choose(leads, 'This computer');
@@ -188,7 +188,7 @@ try {
   check(again.at(-1)?.b[0] === 0xfc, 'and Stop again');
 
   step("the current setup's patch: what the Circuit Tracks plays passed back to it on channel 2 (decision 095)");
-  await page.goto(`http://localhost:${port}/#/setups/now/~routes/patch`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~cables/patch`);
   const jack = page.getByRole('button', { name: /^Circuit Tracks to Circuit Tracks/ }).first();
   await jack.waitFor({ timeout: 15000 });
   await jack.click();
@@ -273,7 +273,7 @@ try {
       for (const m of fresh) if (m.b[0] === 0xf8) window.__fakes.emit('circuit-tracks', [0xf8]);
     }, 5);
   });
-  await page.goto(`http://localhost:${port}/#/setups/now/~routes/clock`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~cables/clock`);
   const hear = page.getByRole('button', { name: 'Hear it back' }).first();
   await hear.click();
   const back = page.getByText(/\d+ of 96 clocks came back/).first();
@@ -382,7 +382,7 @@ try {
     `the page keeps the clock's leader (${text?.match(/clock:[\s\S]*?(?=\n\S|$)/)?.[0] ?? 'none'})`,
   );
   // its clock on Edit › Clock, its matrix on Edit › Patch (decision 152)
-  await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~routes/clock`);
+  await page.goto(`http://localhost:${port}/#/setups/setups/clocked/~cables/clock`);
   const pageLeads = page.getByRole('button', { name: 'Who leads the clock' }).first();
   await pageLeads.waitFor({ timeout: 10000 });
   check((await chosenOf(pageLeads)) === 'Circuit Tracks', `the setup's page reads its leader back (${await chosenOf(pageLeads)})`);
@@ -406,7 +406,7 @@ try {
     'said on with It is, nothing sent',
   );
   await shot(page, '4-by-hand');
-  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~routes/patch'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/clocked/~cables/patch'));
 
   step('the Circuit Tracks taken out of the saved setup from its matrix, with all that names it, and put back (decision 106)');
   await page

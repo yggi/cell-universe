@@ -48,9 +48,9 @@ try {
   await keepNow(page, port, 'Studio');
   // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
   await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
-  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
-  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
-  await page.getByRole('button', { name: 'Add a route' }).click();
+  await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
+  await page.getByRole('button', { name: 'Add a cable' }).click();
   await page.locator('[data-wire="audio:cable:devices/circuit-tracks>computer:outputs.audio.out>devices/scarlett-2i2-usb#inputs.audio.in"]').waitFor({ timeout: 10000 });
 
   step("the setup's Soundcheck: Synth 1, heard on the Scarlett as routed");

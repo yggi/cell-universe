@@ -86,7 +86,7 @@
   </Section>
 
   {#if setup}
-    <Section title="Routes in {setup.title}" count={routes.length} level={3}>
+    <Section title="Cables in {setup.title}" count={routes.length} level={3}>
       {#each routes as r, i (i)}
         {@const e = ends(r)}
         {@const there = session.library?.pages.get(e.other)}
@@ -99,7 +99,7 @@
           {#if r.channels}<span class="soft num">{channels(r.channels)}</span>{/if}
         </p>
       {:else}
-        <p class="soft">No {signal === 'midi' ? 'MIDI' : 'audio'} route of it in {setup.title}. <a href={pageHref(setup)}>Route it there</a></p>
+        <p class="soft">No {signal === 'midi' ? 'MIDI' : 'audio'} cable of it in {setup.title}. <a href={pageHref(setup)}>Add it there</a></p>
       {/each}
     </Section>
   {:else}

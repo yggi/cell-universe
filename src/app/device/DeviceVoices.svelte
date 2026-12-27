@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Use › Setup (decision 181, #339 step 3): its voices played in full, a tab each (a Circuit Tracks' Synth 1,
+  // A device's Use › Voices (decision 181, #339 step 3): its voices played in full, a tab each (a Circuit Tracks' Synth 1,
   // Synth 2, Drums, MIDI 1 and 2), the chosen one's keys or pads and its auto-play (decision 160), and that voice's knobs
   // beside them (decision 117): what its driver documents of the voice's part and what the person learned on its channel.
   import type { DevicePage } from '../../core';
