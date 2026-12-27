@@ -1,9 +1,9 @@
 // Setups end to end (decision 048), run by hand, not by verify: it needs Chromium and takes about 25 s. Web MIDI is
 // stubbed with the Circuit Tracks' model and the audio devices with the soundcard's as a "Scarlett 2i2 USB" whose input
 // sounds while the Circuit Tracks sounds on its outputs and their cable is in (tools/fakes/devices.mjs, decision 112). Both are
-// added as pages; the current setup is checked and saved; on its page's Routes (decision 156) a route from the
+// added as pages; the current setup is checked and saved; on its page's Cables (decision 156) a route from the
 // Circuit Tracks to the Scarlett is declared from the free jacks offered and checked, then checked again with the cable
-// pulled, and the failure is narrowed in words; its Devices and Settings are read, its Overview as a Table and a device in it. SHOTS=<dir> keeps pictures.
+// pulled, and the failure is narrowed in words; its Devices and Settings are read, its Overview as its Grid and a device in it. SHOTS=<dir> keeps pictures.
 //   node tools/setups/e2e.mjs            (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
@@ -57,7 +57,7 @@ try {
   await page.getByRole('button', { name: 'Check all' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Check all' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
-  await page.goto(`http://localhost:${port}/#/setups/now/~routes`);
+  await page.goto(`http://localhost:${port}/#/setups/now/~routes`); // (its address before decision 208, led to Cables)
   await page.locator('[data-wire]').first().waitFor({ timeout: 10000 });
   const usb = await page.locator('[data-wire]').evaluateAll((xs) => xs.map((x) => `${x.dataset.state} ${x.dataset.wire}`));
   // a device's USB cable one row (decision 152), heard where the probe got both its MIDI wires through
@@ -83,7 +83,7 @@ try {
     await page.waitForTimeout(400);
   };
 
-  step('its Overview as a Table: a device a row, the Circuit Tracks unfolded onto its routes and settings');
+  step('its Overview as its Grid: a device a row, the Circuit Tracks unfolded onto its routes and settings');
   await page.getByRole('button', { name: 'Grid' }).click();
   await page.locator('.device article.cell-ui-fold').first().waitFor({ timeout: 5000 });
   const rowsShown = await page.locator('.device article.cell-ui-fold .t').allInnerTexts();
@@ -105,11 +105,11 @@ try {
   const crumbs = await page.locator('header').first().innerText();
   expect(/Circuit Tracks/.test(await page.locator('.tier .who').innerText()), 'the device named at its head');
   expect((await page.locator('.tier table').count()) >= 1, `its routes as a table: ${crumbs}`);
-  // the tree: the setup's Devices, Routes and Settings, a device in it a row, chosen
+  // the tree: the setup's Devices, Cables and Settings, a device in it a row, chosen
   const kids = await page
     .locator('.treeview [role=treeitem]')
     .evaluateAll((rs) => rs.map((r) => `${r.dataset.id}${r.getAttribute('aria-selected') === 'true' ? '*' : ''}`).filter((id) => id.includes('setups/studio')));
-  const tiersInTree = ['devices', 'routes', 'settings'].every((t) => kids.some((k) => k.endsWith(`setups/studio/${t}`)));
+  const tiersInTree = ['devices', 'cables', 'settings'].every((t) => kids.some((k) => k.endsWith(`setups/studio/${t}`)));
   expect(tiersInTree && kids.some((k) => k.endsWith('/devices/devices/circuit-tracks*')), `its tiers in the tree, the device chosen: ${kids.join(' | ')}`);
 
   // decision 152's addresses go where they went
@@ -128,8 +128,8 @@ try {
   expect(loads.length === 3 && loads.every((l) => /Circuit Tracks/.test(l) && /loads nothing/.test(l)), `a row a synth and the project: ${loads.join(' | ')}`);
   await shot(page, '1c-settings');
 
-  step('Routes: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');
-  await tier('routes');
+  step('Cables: a route from the Circuit Tracks to the Scarlett declared from the jacks offered');
+  await tier('cables');
   await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
   await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
   const offered = await page.locator('form.add select[aria-label="Its input"] option').allInnerTexts();
@@ -185,7 +185,7 @@ try {
 
   step('the cable pulled: checked again on Routes, the failure in words');
   await page.evaluate(() => window.__fakes.plug('soundcard', 'circuit-tracks', false));
-  await tier('routes');
+  await tier('cables');
   await route.getByRole('button', { name: 'Play and listen' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Checking…'), null, { timeout: 15000 });
   const said = await page.locator(`[data-finding="${CABLE}"]`).innerText();
@@ -248,7 +248,7 @@ try {
   expect(moded.includes('jack: midi-thru') && moded.includes('device: "[[devices/circuit-tracks]]"'), `the mode written:\n${moded}`);
 
   step("the headphones route takes its left channel into both of the Scarlett's inputs: written as `channels`, said on the wire (cell-universe#204)");
-  await tier('routes');
+  await tier('cables');
   const phones = routeRow(PHONES);
   await phones.waitFor({ timeout: 10000 });
   await phones.getByLabel('Which channels it takes').selectOption({ label: 'L → L R, the same on each' });
@@ -290,7 +290,7 @@ try {
   await keepNow(page, port, 'Phones');
   await choose(page.getByLabel('The setup Phones is a layer on'), 'Studio');
   await written('its base', (t) => t.includes('base: "[[setups/studio]]"'));
-  await page.evaluate(() => (location.hash = '#/setups/setups/phones/~routes'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/phones/~cables'));
   await page.locator('a.from', { hasText: 'from Studio' }).first().waitFor({ timeout: 10000 });
   expect((await page.locator('a.from', { hasText: 'from Studio' }).count()) >= 2, "Studio's routes said to come from it");
   await shot(page, '6-layer-routes');

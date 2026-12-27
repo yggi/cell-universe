@@ -52,7 +52,7 @@ export function channelPlan(
   const problem = outside.length
     ? `it takes channel ${outside.join(' and ')}`
     : o.length !== i.length && o.length > 1 && i.length > 1
-      ? `${o.length} channels into ${i.length}: say which go where in two routes`
+      ? `${o.length} channels into ${i.length}: say which go where in two cables`
       : undefined;
   const plain = how === 'pairs' && o.length === outN && i.length === inN && o.every((c, k) => c === i[k]);
   const side = (cs: readonly number[], names: readonly string[], joined: boolean) => cs.map((c) => name(names, c)).join(joined ? '+' : ' ');

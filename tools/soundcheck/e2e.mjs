@@ -47,7 +47,7 @@ try {
   step('a setup saved, a route from the Circuit Tracks to the Scarlett declared');
   await keepNow(page, port, 'Studio');
   // on the page's Edit › Routes (decision 152), its input one of the Scarlett's free jacks
-  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~cables'));
   await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
   await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
   await page.getByRole('button', { name: 'Add a cable' }).click();

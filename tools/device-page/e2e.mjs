@@ -44,10 +44,10 @@ try {
 
   step('Studio kept, a route from its outputs to the Scarlett, loaded');
   await keepNow(page, port, 'Studio');
-  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
-  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
-  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
-  await page.getByRole('button', { name: 'Add a route' }).click();
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~cables'));
+  await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
+  await page.getByRole('button', { name: 'Add a cable' }).click();
   await page.waitForTimeout(800);
   // loaded: its devices expected, from its row in the tree (decision 096)
   const studio = page
@@ -320,7 +320,7 @@ try {
     await views.waitFor({ timeout: 10000 });
     expect((await views.getByRole('button', { name: 'Remote' }).getAttribute('aria-pressed')) === 'true', 'Remote first');
     await views.getByRole('button', { name: 'Voices' }).click();
-    await page.waitForURL(/~control\/remote\/setup$/, { timeout: 5000 });
+    await page.waitForURL(/~control\/remote\/voices$/, { timeout: 5000 });
     const play = page.getByRole('region', { name: 'Play it' });
     await play.waitFor({ timeout: 10000 });
     const voices = (await play.getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents()).map((v) => v.trim());
@@ -348,7 +348,7 @@ try {
     await shot(page, '6-setup');
     await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
     await play.waitFor({ timeout: 10000 });
-    expect(true, 'Use opens in Setup again: the view kept for the device');
+    expect(true, 'Use opens in Voices again: the view kept for the device');
   }
 
   step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");

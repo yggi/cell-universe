@@ -32,7 +32,7 @@ describe('a route’s channels (cell-universe#204)', () => {
 
   it('says what can’t be: a channel the jack hasn’t, or several into several of another count', () => {
     expect(channelPlan(monoOut, numbered, { in: [3] })?.problem).toBe('it takes channel in 3 of 2');
-    expect(channelPlan(outp('audio', 3), stereoIn, undefined)?.problem).toBe('3 channels into 2: say which go where in two routes');
+    expect(channelPlan(outp('audio', 3), stereoIn, undefined)?.problem).toBe('3 channels into 2: say which go where in two cables');
     expect(channelPlan(undefined, undefined, undefined)).toBeUndefined();
   });
 

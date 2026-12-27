@@ -517,13 +517,13 @@
 
   {#if whole && page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
-      <PickList scope="from" label="Route from" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
+      <PickList scope="from" label="Cable from" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
       <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" list="{listId}-outs" />
       <datalist id="{listId}-outs">
         {#each outs as o, i (i)}<option value={o}></option>{/each}
       </datalist>
       <span>→</span>
-      <PickList scope="to" label="Route to" value={to} none="to…" choices={endChoices} onchoose={(v) => (to = v)} />
+      <PickList scope="to" label="Cable to" value={to} none="to…" choices={endChoices} onchoose={(v) => (to = v)} />
       <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" list="{listId}-ins" />
       <datalist id="{listId}-ins">
         {#each ins as o, i (i)}<option value={o}></option>{/each}

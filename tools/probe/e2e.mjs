@@ -154,7 +154,7 @@ try {
   const row = (name) => page.locator('tr[data-key]').filter({ hasText: name }).first();
   const tab = async (name) => (await page.getByRole('group', { name: 'What the checks do' }).getByRole('button', { name, exact: true }).click(), await opened());
   await opened();
-  await row('Audio routes').click();
+  await row('Audio paths').click();
   await detail.getByText(/Plays Circuit Tracks/).waitFor({ timeout: 10000 });
   expect((await detail.innerText()).includes('listens on LiveTrak L6max'), 'listens on the L6max');
   expect(await detail.getByText(/Set LiveTrak L6max's levels and sends/).isVisible(), 'the mixer offered');
@@ -172,7 +172,7 @@ try {
   );
 
   step('probed: the room said safe, every phase run');
-  await row('Audio routes').click();
+  await row('Audio paths').click();
   await detail.getByRole('button', { name: 'Probe', exact: true }).click();
   const dialog = page.locator('dialog.dialog');
   await dialog.getByText(/Master, monitor and phones down/).waitFor({ timeout: 5000 });
@@ -195,7 +195,7 @@ try {
     JSON.stringify(proposed) === JSON.stringify(['Circuit Tracks → LiveTrak L6max (input-1)', 'LiveTrak L6max (aux-1) → Circuit Tracks']),
     `the routes it found: ${proposed.join(' | ')}`,
   );
-  const verdict = await row('Audio routes').locator('.cell-ui-dot').getAttribute('class');
+  const verdict = await row('Audio paths').locator('.cell-ui-dot').getAttribute('class');
   expect(/warn/.test(verdict ?? ''), `its row's dot warns of the loop: ${verdict}`);
   const last = await page.evaluate(async () => {
     const { L6MAX_CONTROLS } = await import('/src/core/index.ts');
@@ -220,7 +220,7 @@ try {
   await page.goto(`http://localhost:${port}/#/checks`);
   await opened();
   await tab('Capture');
-  await row('Audio routes').click();
+  await row('Audio paths').click();
   await detail.getByLabel("The setup's title").fill('Probed');
   // what it would change shown before it is kept (decision 111): a new setup, its two routes, where each device is heard
   const delta = detail.getByRole('table', { name: 'What a capture changes' });
@@ -249,8 +249,8 @@ try {
   );
   await page.locator('.tiers article.cell-ui-fold').first().waitFor({ timeout: 10000 });
   await opened();
-  await row('Audio routes').waitFor({ timeout: 10000 });
-  const kept = await row('Audio routes').innerText();
+  await row('Audio paths').waitFor({ timeout: 10000 });
+  const kept = await row('Audio paths').innerText();
   expect(/heard/.test(kept) && /Probed · routing/.test(kept), `the capture in the table, on its page: ${kept}`);
   const online = await page
     .locator('tr[data-key]')
@@ -270,7 +270,7 @@ try {
 
   step('verified against the capture');
   await tab('Verify');
-  await row('Audio routes').click();
+  await row('Audio paths').click();
   await detail.getByRole('button', { name: 'Verify', exact: true }).click();
   await dialog.getByRole('button', { name: 'Probe', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('is where it was'), null, { timeout: 60000 });

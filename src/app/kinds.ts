@@ -85,7 +85,7 @@ export const KIND: { readonly [K in PageKind]: KindShown } = {
     group: 'transform',
     view: 'processors',
     table: false,
-    about: 'Events in, audio out, in three stages: event processors, an instrument or layers of chains, audio processors.',
+    about: 'Events in, audio out, in three steps: event processors, an instrument or layers of chains, audio processors.',
   },
   play: {
     code: 'PLY',

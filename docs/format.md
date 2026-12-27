@@ -1,6 +1,6 @@
 # The library's format, version 14
 
-How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with stages set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md), and effects its parts share, [decision 197](decisions/197-sends-in-plays.md).
+How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with features set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md), and effects its parts share, [decision 197](decisions/197-sends-in-plays.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
 
 ## A library is a folder of pages
@@ -76,7 +76,7 @@ A page's `kind` is one of twelve: five **items**, by what flows in and out, two 
 | `device`     | a piece of hardware                           | `driver`                        |
 | `repository` | a place outside the library that holds pages  | `adapter`                       |
 | `setup`      | devices, and the routes between them          | `devices`                       |
-| `chain`      | events → audio, in three stages               | its `instrument`                |
+| `chain`      | events → audio, in three steps                | its `instrument`                |
 | `play`       | parts → audio, through chains and a mix       | `source`, `setup`               |
 
 A page with no `kind` and a ` ```cells ` block is a **cells page**, read as a score: a **fragment** when its frontmatter has an `id`, else a **piece** (cells decisions 047 and 082); a person may tell it it is an instrument or a processor.
@@ -251,11 +251,11 @@ patch:
 
 ### `chain`
 
-Events, then an instrument, then audio, each stage optional but the instrument.
+Events, then an instrument, then audio, each step optional but the instrument.
 A chain is written whole where it is used (a map, **inline**), or as a page of kind `chain` named by a link; the keys are the same.
 
-A **stage** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults (a name one word, or several where a piece's cell has several controls, `in lpf`); and from version 11 `panel: true` where its controls stand on the front panel ([decision 190](decisions/190-the-stage-as-a-rack-and-a-ministage.md)), drawn there in the order the notes go through the play and numbered as slots a controller learned turns.
-A stage of `events` may also be a **group** (version 12, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md)): notes split into parts, each through stages of its own, and made one again.
+A **feature** (each of `events` and `audio`, a mix's `main`, a play's own `events`) is a link to a processor's page, or, from version 9, a map ([decision 186](decisions/186-format-9-stages-with-their-own-values.md)): `page` (that link) or `engine` (an engine of this computer's by its id, `transpose`, `arpeggiator`, `step-sequencer`, `autochord`, with no page), and `values`, what its parameters are set to where it is used, by name, over its page's `parameters` and its engine's defaults (a name one word, or several where a piece's cell has several controls, `in lpf`); and from version 11 `panel: true` where its controls stand on the front panel ([decision 190](decisions/190-the-stage-as-a-rack-and-a-ministage.md)), drawn there in the order the notes go through the play and numbered as slots a controller learned turns.
+A feature of `events` may also be a **group** (version 12, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md)): notes split into parts, each through features of its own, and made one again.
 
 ```yaml
 events:
@@ -271,10 +271,10 @@ events:
 | Key     | Value                                                                                                                                                                                                                                                                                                                                              |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `split` | `engine: arrange` and its `values`: `by`, one of `range` (by key), `velocity`, `drum` or `copy` (every note to every part); `at`, for `range` and `velocity` where each part but the first begins, rising, one fewer than the parts; `drums`, for `drum` the keys each part but the last takes, a list each. A note no part names goes to the last |
-| `parts` | 2 to 8 maps, each its `events`, up to 3 stages, a group among them again at most 4 deep; an empty map passes its notes as they are                                                                                                                                                                                                                 |
+| `parts` | 2 to 8 maps, each its `events`, up to 3 features, a group among them again at most 4 deep; an empty map passes its notes as they are                                                                                                                                                                                                               |
 | `join`  | `engine: merge` and its `values`: `same`, `once` (a key parts strike together is struck once; struck again while it sounds, it starts anew) or `both`; `atOnce`, `all` or `newest` (one note at a time, the highest of those struck together)                                                                                                      |
 
-A stage of `audio`, a mix's `main` or a group of parts' `audio` may be a group of sound, split by a Crossover and made one by a Mixer:
+A feature of `audio`, a mix's `main` or a group of parts' `audio` may be a group of sound, split by a Crossover and made one by a Mixer:
 
 ```yaml
 audio:
@@ -287,14 +287,14 @@ audio:
 ```
 
 Its `by` is `frequency` (2 to 4 bands), `sides` (a middle and sides), `channels` (a left and a right), the two of them 2 parts, or `copy` (2 to 8, the whole sound to each); `at`, for `frequency` alone, where each band but the first begins, in Hz, 40 to 16000, rising, a third of an octave apart at least.
-Each of its parts is a map of its `audio`, up to 3 stages, a group among them again at most 4 deep, and its strip on the Mixer, `level`, `pan`, `mute` and `solo`, as a mix's.
+Each of its parts is a map of its `audio`, up to 3 features, a group among them again at most 4 deep, and its strip on the Mixer, `level`, `pan`, `mute` and `solo`, as a mix's.
 
-A group that can't be read, with one part or another split, is passed by as any stage is.
+A group that can't be read, with one part or another split, is passed by as any feature is.
 Merge stands on its own too, `engine: merge`, over the one part that reaches it.
 A processor's page of engine `arrange` is a group to start from: its split's values its `parameters`, its `parts` and `join` beside them; put in a play from the pick window it is copied into the chain, linked from a chain it plays as its page has it.
 A group of sound has pages the same way, `stream: audio`: of engine `crossover`, its split's values its `parameters`, its `parts` and `join` beside them, or of engine `mixer`, its `parts` alone, each a copy of the sound. In a chain both are a Crossover, a Mixer's `by: copy`.
 
-The transposition is such a stage, `engine: transpose` with `semitones` (−48 to 48) and `drums` (`keep`, a part of drums left on its keys, or `move`): no key of its own anywhere.
+The transposition is such a feature, `engine: transpose` with `semitones` (−48 to 48) and `drums` (`keep`, a part of drums left on its keys, or `move`): no key of its own anywhere.
 
 | Key          | Value                                                                                                                                                                                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -312,11 +312,11 @@ An **instrument** is a map:
 | `to`        | a link to an instrument's page (an instrument of cells, a synth's patch), a link to a device, or `computer`, this computer's own synth (version 7's `browser`) |
 | `voice`     | a device's: the voice its driver names (`synth2`, [decision 068](decisions/068-where-notes-are-heard-by-device.md)); absent, the notes go out on `channel`     |
 | `channel`   | a device's without a voice: 1 to 16, 0 as played, or a list to send each on; absent, as played (version 7's crossing's `channel`)                              |
-| `transpose` | version 8's: semitones of its own, drums kept on their keys; version 9 writes it as its chain's last event stage, here only where the chain has no room        |
+| `transpose` | version 8's: semitones of its own, drums kept on their keys; version 9 writes it as its chain's last event feature, here only where the chain has no room      |
 | `knobs`     | optional: an instrument of cells' or a device's voice's knobs, each a share from 0 to 1 by name (decisions 105 and 117)                                        |
 | `chosen`    | optional: a device's voice's choices, each a choice as the device labels it by name, a number where the label is one (decision 119)                            |
 
-A fourth processor in a stage, a ninth layer, a fifth level of layers, a loop of chain pages, and a processor of cells followed by one that runs here are problems: said, and the chain plays without what they name.
+A fourth processor in a step, a ninth layer, a fifth level of layers, a loop of chain pages, and a processor of cells followed by one that runs here are problems: said, and the chain plays without what they name.
 
 ```yaml
 kind: chain
@@ -333,15 +333,15 @@ instrument:
 A named slot where events become sound: a score's part, or a live one.
 A play's and a setup's `parts` are lists of maps:
 
-| Key      | Value                                                                                                                                                                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `part`   | a score's part, its track's notes on a channel (`track:channel`, decision 069); and, or                                                                                                                                                       |
-| `from`   | a live one's source: a link to a device whose MIDI comes in, or `computer`, what is played on this computer's keys and pads (decision 182); both, a controller played into a score's part (version 9); or                                     |
-| `audio`  | an audio part's input (version 9), a map: `recording` (a link to a recording), `input` (this computer's audio input, 1 and up, or a pair) or `after` (another part's name: its audio before its strip); its chain is its `audio` stages alone |
-| `score`  | optional, a play's score parts: a link to the score the part is of, where it isn't the play's `source` (an accompaniment's)                                                                                                                   |
-| `name`   | optional: its name in the mix, unique in its page; absent, its `part`, or its `from`'s page name, or `computer`                                                                                                                               |
-| `chain`  | what fills it: a link to a chain, or a chain inline                                                                                                                                                                                           |
-| `sweeps` | optional, a score part's: its instrument's knobs moved over time, each by name a `step` (`64n`) and `values`, a share a step (decision 124); on layers passed by                                                                              |
+| Key      | Value                                                                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`   | a score's part, its track's notes on a channel (`track:channel`, decision 069); and, or                                                                                                                                                         |
+| `from`   | a live one's source: a link to a device whose MIDI comes in, or `computer`, what is played on this computer's keys and pads (decision 182); both, a controller played into a score's part (version 9); or                                       |
+| `audio`  | an audio part's input (version 9), a map: `recording` (a link to a recording), `input` (this computer's audio input, 1 and up, or a pair) or `after` (another part's name: its audio before its strip); its chain is its `audio` features alone |
+| `score`  | optional, a play's score parts: a link to the score the part is of, where it isn't the play's `source` (an accompaniment's)                                                                                                                     |
+| `name`   | optional: its name in the mix, unique in its page; absent, its `part`, or its `from`'s page name, or `computer`                                                                                                                                 |
+| `chain`  | what fills it: a link to a chain, or a chain inline                                                                                                                                                                                             |
+| `sweeps` | optional, a score part's: its instrument's knobs moved over time, each by name a `step` (`64n`) and `values`, a share a step (decision 124); on layers passed by                                                                                |
 
 A part with no `chain` is silent, unless it has both a `part` and a `from`: then it is a controller played into the part of that name, on the chain that part's other entry gives it, any number of them ([decision 202](decisions/202-inputs-of-a-part.md)); two parts may share a source, each a strip.
 A live part whose chain is another's and whose name is that one's with ` + 2`, ` + 3` and so on is a further input of it, shown with it as one part.
@@ -353,9 +353,9 @@ Where chains end, a map; a play's holds its parts' strips, a setup's its parts' 
 | Key       | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `strips`  | optional: a list, each a map: `part` (a part's name), `level` (0 to 1, 1 as played), `pan` (-1 to 1, 0 the middle), `mute` and `solo` (true or false); and from version 13, in a play, `sends`, a map of how much of the part goes to each shared effect, by the effect's name, 0 to 1 (a name no effect has is passed by); a part with none as played; where a chain's audio stays in hardware, its level and pan are not applied (the strip says so) and `mute` and `solo` hold back its notes |
-| `groups`  | optional, version 12's, a play's: its parts mixed among themselves first (a drum bus), a list, each a map: `name`, no other group's nor part's; `parts`, 2 to 8 names of parts or of other groups, each in one group alone, at most 4 deep; `level`, `pan`, `mute` and `solo`, its own strip; `audio`, up to 3 stages between its parts and that strip; one that isn't so is passed by, its parts back in the mix                                                                                |
-| `effects` | optional, version 13's, a play's: up to 4 effects its parts share ([decision 197](decisions/197-sends-in-plays.md)), a list, each a map: `name`, up to 40 characters, no other effect's; `audio`, 1 to 3 stages, what the parts send it goes through; `level`, `pan` and `mute`, how it comes back into the mix; one with no stage is passed by                                                                                                                                                  |
-| `main`    | a setup's and, from version 9, a play's: up to 3 stages of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                                                                                                                                                                                 |
+| `groups`  | optional, version 12's, a play's: its parts mixed among themselves first (a drum bus), a list, each a map: `name`, no other group's nor part's; `parts`, 2 to 8 names of parts or of other groups, each in one group alone, at most 4 deep; `level`, `pan`, `mute` and `solo`, its own strip; `audio`, up to 3 features between its parts and that strip; one that isn't so is passed by, its parts back in the mix                                                                              |
+| `effects` | optional, version 13's, a play's: up to 4 effects its parts share ([decision 197](decisions/197-sends-in-plays.md)), a list, each a map: `name`, up to 40 characters, no other effect's; `audio`, 1 to 3 features, what the parts send it goes through; `level`, `pan` and `mute`, how it comes back into the mix; one with no feature is passed by                                                                                                                                              |
+| `main`    | a setup's and, from version 9, a play's: up to 3 features of audio, in order, on everything this computer plays before its outputs                                                                                                                                                                                                                                                                                                                                                               |
 
 ```yaml
 mix:
@@ -387,7 +387,7 @@ A performance is a play whose parts are a score's; an audition is one whose inst
 | `parts`     | its parts                                                                                                                                           |
 | `mix`       | optional: its strips                                                                                                                                |
 | `setup`     | optional: a link to the setup it is played with (decision 129); any where absent                                                                    |
-| `events`    | optional, version 9's: up to 3 stages of events after the score, before it is split: each part's notes through them, then its own chain's           |
+| `events`    | optional, version 9's: up to 3 features of events after the score, before it is split: each part's notes through them, then its own chain's         |
 | `transpose` | version 8's: semitones, the whole play's, drums kept on their keys, -48 to 48; version 9 writes it as the first of `events`                         |
 | `tempo`     | 1 as written, 0.25 to 4: the score's face, which its transport sets                                                                                 |
 | `swing`     | 0.5 straight, to 0.75: the score's face, as `tempo`                                                                                                 |
@@ -467,18 +467,18 @@ Version 12 adds a group among a chain's events; a reader of version 11 passes a 
 ## From version 10
 
 From version 10 to 11 the library page alone changes too: no page of version 10 does.
-Version 11 adds a stage's `panel: true` and a setup control's `slot`; a reader of version 10 writes a play or a setup whole from what it reads, so it would drop both, which is why it is a version.
+Version 11 adds a feature's `panel: true` and a setup control's `slot`; a reader of version 10 writes a play or a setup whole from what it reads, so it would drop both, which is why it is a version.
 
 ## From version 9
 
 `migrateLibrary` writes a library of version 9 as version 10 (decision 188):
 
-- **A page of the arpeggiator or the step sequencer** (`kind: processor`, `engine: arpeggiator` or `step-sequencer`) is written in place as a page of cells, `engine: cells`, `stream: events`, its piece cells' own Arpeggiator or Sequencer set to its parameters, each a `free()` its stages may set; what it plays is the same, note for note. Its name, title, tags and prose stay, so every link to it holds. The autochord's pages stay as they are: cells' Chords plays from a score, not yet from the keys held.
-- **A transposition** (`engine: transpose`, its `semitones`, in a play's, a setup's or a chain's `events`) becomes a stage of the seed's Transpose page, `page: "[[processors/seed/transpose]]"`, its `values` `shift` (and `drums: move` where it moved them).
-- A stage of audio may name a device's page: its sound sent out of the audio interface it is patched to and back in, its `values` its `program` (decision 004: the one thing its driver may send it).
+- **A page of the arpeggiator or the step sequencer** (`kind: processor`, `engine: arpeggiator` or `step-sequencer`) is written in place as a page of cells, `engine: cells`, `stream: events`, its piece cells' own Arpeggiator or Sequencer set to its parameters, each a `free()` its features may set; what it plays is the same, note for note. Its name, title, tags and prose stay, so every link to it holds. The autochord's pages stay as they are: cells' Chords plays from a score, not yet from the keys held.
+- **A transposition** (`engine: transpose`, its `semitones`, in a play's, a setup's or a chain's `events`) becomes a feature of the seed's Transpose page, `page: "[[processors/seed/transpose]]"`, its `values` `shift` (and `drums: move` where it moved them).
+- A feature of audio may name a device's page: its sound sent out of the audio interface it is patched to and back in, its `values` its `program` (decision 004: the one thing its driver may send it).
 - Nothing else is touched; a library of version 8 or before is written as version 9 first, then as 10.
 
-Version 10 reads version 9's pages as they are; version 9 knows no Transpose page nor a device as a stage of audio, which is why it is a version.
+Version 10 reads version 9's pages as they are; version 9 knows no Transpose page nor a device as a feature of audio, which is why it is a version.
 
 ## From version 8
 
@@ -488,7 +488,7 @@ Version 10 reads version 9's pages as they are; version 9 knows no Transpose pag
 - **An instrument's `transpose`**, in a play's, a setup's or a chain's page, becomes the last of its chain's `events` where the chain has fewer than 3; where it has 3, it stays on the instrument, which version 9 still reads.
 - Nothing else is touched; a library of version 7 or before is written as version 8 first, then as 9.
 
-Version 9 reads version 8's pages as they are; version 8 passes a stage written as a map by, so a page the app writes in version 9 plays without its values there, which is why it is a version.
+Version 9 reads version 8's pages as they are; version 8 passes a feature written as a map by, so a page the app writes in version 9 plays without its values there, which is why it is a version.
 
 ## From version 7
 

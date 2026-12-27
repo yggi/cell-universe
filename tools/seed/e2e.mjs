@@ -577,7 +577,7 @@ try {
     if (voices2 !== 2) fail.push(`Channel 2 on ${voices2} nodes in the graph, not 2`);
     if (await graph.locator(`[data-wire][data-part="${ids[2]}"]`).count()) fail.push('Channel 3, off, is wired on the graph');
     if (!(await perform.locator('.parts').isHidden())) fail.push('the table is still shown beside the graph');
-    if ((await page.evaluate(() => localStorage.getItem('cell-universe.lens.stage'))) !== 'graph') fail.push('the graph is not kept as the stage’s lens');
+    if ((await page.evaluate(() => localStorage.getItem('cell-universe.lens.stage'))) !== 'net') fail.push('the net is not kept as the stage’s lens');
     // as it plays (decision 189 step 2): the parts heard lit, their meters moving; a part pointed at followed, the rest faded
     if (!(await graph.locator('[data-wire][data-lit]').count())) fail.push('no wire is lit on the graph as the band plays');
     await page

@@ -297,7 +297,7 @@ try {
   await shot(page, '10-limit-off-for-now');
 
   step("a feedback loop in Show's routes, AUX SEND 1 through this computer back into INPUT 3: CH 3's send to AUX 1 held at 0, derived");
-  await page.evaluate(() => (location.hash = '#/setups/setups/show/~routes'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~cables'));
   const routes = page.locator('form.add');
   const route = async (from, out, to, into) => {
     await routes.getByLabel('What the cable carries').selectOption('audio');
@@ -312,7 +312,7 @@ try {
   await route('this computer', undefined, 'LiveTrak L6max', 'INPUT 3');
   await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings/ranges'));
   const ranges = page.getByRole('table', { name: "Show's ranges" });
-  await ranges.getByText('from its routes').waitFor({ timeout: 5000 });
+  await ranges.getByText('from its cables').waitFor({ timeout: 5000 });
   const beforeLoop = (await sentSince(0)).length;
   await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('aux-1-3', 100));
   await page
