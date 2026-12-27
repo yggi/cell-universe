@@ -21,7 +21,7 @@ export const CELLS: Adapter = {
 };
 
 /** The tag of cells whose files this app is built with: they are here with no network. */
-export const CELLS_TAG = 'v0.41.0';
+export const CELLS_TAG = 'v0.42.0';
 
 /** What package.json installs: the tag, or a commit past it where a change the app needs is untagged yet. Now the tag itself. */
 export const CELLS_PIN = CELLS_TAG;
@@ -57,7 +57,7 @@ export interface RemotePageText {
 }
 
 /** The folders whose fragments a person may take as instruments and as processors (decision 003). */
-const KIND_OF_FOLDER: { readonly [folder: string]: 'instrument' | 'processor' } = { instruments: 'instrument', modules: 'processor' };
+const KIND_OF_FOLDER: { readonly [folder: string]: 'instrument' | 'processor' } = { instruments: 'instrument', modules: 'processor', processors: 'processor' };
 
 /** The paths a repository's listing names that are cells' pages: its examples and its fragments, Markdown. */
 export const isCellsPath = (path: string): boolean => /^(examples\/[^/]+|fragments\/[^/]+\/[^/]+)\.md$/.test(path);

@@ -22,6 +22,13 @@ describe('a sequencer of cells as steps', () => {
       ['transpose', -24],
     ]);
   });
+  it('counts its steps a beat whatever its meter’s swing', () => {
+    const swing = read(SEQUENCER).params.find((p) => p.label === 'swing')!;
+    for (const at of [0.5, 0.6, 0.75]) expect(read(withSequence(SEQUENCER, { params: { [swing.name]: at } })).rate).toBe(4);
+    const still = SEQUENCER.replace(/ swing=16n:free\([^)]*\)/, '');
+    expect(still).not.toBe(SEQUENCER);
+    expect(read(still).rate).toBe(4);
+  });
   it('writes a step’s five and its controls, the rest of the piece as it was, and is encoded as before', () => {
     const was = read(SEQUENCER);
     const steps = was.steps.map((s, i) => (i === 3 ? { notes: [-5], velocity: 0.8, gate: 0.25, chance: 0.4, repeats: 3 } : i === 0 ? { ...s, notes: [] } : s));
