@@ -157,9 +157,9 @@ describe('the cells repository at the pinned tag (decision 040)', () => {
   it('lists every example and every fragment as a page, every folder as a crate, a bank as a bundle of its parts', () => {
     expect(problems).toEqual([]);
     const count = (kind: string) => pages.filter((p) => p.page.kind === kind).length;
-    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(106);
-    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(261);
-    expect(count('crate')).toBe(25);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/examples/') && !p.made && p.page.name.split('/').length === 4)).toHaveLength(107);
+    expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/') && p.page.kind !== 'crate')).toHaveLength(273);
+    expect(count('crate')).toBe(26);
     expect(count('bundle')).toBe(1);
     const bank = named('banks/kinderlied')!.page;
     expect(bank.kind === 'bundle' && bank.slots.parts).toHaveLength(6);
@@ -172,6 +172,7 @@ describe('the cells repository at the pinned tag (decision 040)', () => {
     expect(pages.filter((p) => p.page.name.startsWith('repositories/cells/fragments/instruments/') && p.page.kind !== 'crate').every((p) => p.page.kind === 'instrument')).toBe(
       true,
     );
+    expect(named('fragments/processors/02-harmonizer')!.page).toMatchObject({ kind: 'processor', tags: ['processor'] });
     expect(named('fragments/bass')!.page).toMatchObject({ kind: 'crate', members: expect.arrayContaining(['repositories/cells/fragments/bass/01-root-bass']) });
   });
 

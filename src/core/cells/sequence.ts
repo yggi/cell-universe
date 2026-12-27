@@ -1,7 +1,7 @@
 /**
  * The sequence of a sequencer written in cells, read as steps and written back: cells' own Sequencer holds a step's note,
  * velocity, gate, chance and ratchet each in a braid left free (its decision 143, `docs/language/processors.md`
- * @ v0.40.1), a device its core, whose cells have lost their names. So each braid is known by what the compiled piece
+ * @ v0.42.0), a device its core, whose cells have lost their names. So each braid is known by what the compiled piece
  * does with it (the line whose length, chance and strikes other lines give is the notes), never by its name, and is
  * rewritten in its place by cells (`withHeld`). A piece written otherwise has no steps to show, and why is said. Pure.
  */
@@ -82,6 +82,25 @@ function notesOf(c: Cell, controls: readonly Control[]): Notes | undefined {
   return values.length ? { control, values, long } : undefined;
 }
 
+/**
+ * A line's steps a beat: what it, and each line it steps by, writes on its way to its meter. Not the piece's own `rate`,
+ * which counts from the line's clock: under a meter with a swing, moved or not, that clock is `bar:pulse*4` and the rate 1.
+ */
+function rateOf(line: Cell, { cells }: Compiled): number {
+  let rate = 1;
+  const seen = new Set<string>();
+  for (let c: Cell | undefined = line; c && !seen.has(c.name);) {
+    seen.add(c.name);
+    const step: Cell['step'] = c.step;
+    // (a line at a rate of its own: its clock is itself)
+    if (!step) return c === line ? line.rate : rate;
+    for (const { op, n } of step.chain) rate = op === '×' ? rate * n : rate / n;
+    if (step.tap) return rate;
+    c = cells.get(step.driver);
+  }
+  return rate;
+}
+
 function read(text: string): Read | { readonly problem: string } {
   const compiled = compileSource(text);
   if (!compiled.ok) return { problem: 'cells can’t read it' };
@@ -108,7 +127,7 @@ function read(text: string): Read | { readonly problem: string } {
     ...(chance ? { chance } : {}),
     ...(ratchet ? { ratchet: { ...ratchet, name: strikes[0]! } } : {}),
     ...(level ? { velocity: level } : {}),
-    rate: line.rate,
+    rate: rateOf(line, compiled),
   };
 }
 
