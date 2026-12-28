@@ -79,7 +79,9 @@ try {
     .first()
     .waitFor({ timeout: 10000 });
   await detail.getByText(/^bass$/).waitFor({ timeout: 10000 });
-  await detail.locator('ol.near li').first().waitFor({ timeout: 10000 });
+  // the list stands as it was until cells has filed the layer anew (and names a fragment `bass`, so the line above can't
+  // tell): waited for till it is the new one, and read as it stands if it never is
+  await page.waitForFunction(() => document.querySelector('section.detail ol.near li')?.textContent.trim().startsWith('root_bass'), undefined, { timeout: 10000 }).catch(() => {});
   const near = (await detail.locator('ol.near li').allTextContents()).map((n) => n.trim());
   console.log(`its neighbours: ${near.slice(0, 3).join(' · ')}`);
   if (!near[0]?.startsWith('root_bass')) fail.push(`root_bass isn't my_bass's nearest: ${near.join(', ')}`);
