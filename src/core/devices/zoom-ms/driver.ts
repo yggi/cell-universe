@@ -24,7 +24,7 @@ import { COMMUNITY, MANUAL, MS_70CDR_JACKS, WIKI } from './jacks';
 import { ms70cdrModel } from './model';
 import { msEffectName, readMsPatch, type MsPatch } from './patch';
 import { currentProgramRequest, MS_70CDR_CONTROL, MS_PEDAL } from './remote';
-import { MS_70CDR_STAGE } from './stage';
+import { MS_70CDR_GRAPH } from './graph';
 
 /** Zoom's manufacturer id (MIDI Association), and each original model's byte in its identity reply, by the community. */
 export const ZOOM = 0x52;
@@ -182,7 +182,7 @@ export const MS_70CDR_STOCK: Firmware = {
     },
     {
       id: 'inside',
-      gives: { stage: MS_70CDR_STAGE },
+      gives: { graph: MS_70CDR_GRAPH },
     },
     {
       id: 'patch-edit',

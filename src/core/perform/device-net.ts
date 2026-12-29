@@ -5,10 +5,10 @@
  */
 import { channelsFor, type Driver } from '../devices/driver';
 import { streamKey } from '../devices/jacks';
-import type { StageProgram } from '../devices/stage';
-import { valueWords } from '../devices/state';
+import { deviceGraph, fixedChannel } from '../devices/graph';
+import { valueWords, type DeviceParameter } from '../devices/state';
 import { isHost } from '../format/library';
-import type { Column, NetOptions, Row } from '../graph';
+import type { Column, GraphNode, NetOptions, Row } from '../graph';
 import type { Wire } from '../setups/setup';
 
 /** What is known of the device and of the setup it stands in. */
@@ -35,18 +35,12 @@ export interface DeviceStageKnows {
 }
 
 /** Which program a parameter's value chooses, and its name; `assumed` where only what it ships with is known. */
-export function programNow(d: Driver, p: StageProgram, k: DeviceStageKnows): { readonly program: number; readonly name: string; readonly assumed: boolean } | undefined {
-  const parameter = d.parameters?.find((x) => x.id === p.parameter);
-  const known = k.value(p.parameter);
-  const value = known ?? parameter?.initial;
-  if (!parameter || value === undefined) return undefined;
-  const assumed = known === undefined;
-  if (p.last !== undefined && parameter.domain.kind === 'range') {
-    const program = Math.round((value / parameter.domain.hi) * p.last);
-    return { program, name: p.names?.[program] ?? k.programs?.[p.parameter]?.[program] ?? `slot ${program}`, assumed };
-  }
-  const label = parameter.domain.kind === 'choice' ? [...parameter.domain.choices].reverse().find((c) => c.from <= value)?.label : undefined;
-  return { program: value, name: label ?? String(value), assumed };
+export function programNow(p: DeviceParameter, k: DeviceStageKnows): { readonly program: number; readonly name: string; readonly assumed: boolean } | undefined {
+  const known = k.value(p.id);
+  const value = known ?? p.initial;
+  if (!p.programs || p.domain.kind !== 'range' || value === undefined) return undefined;
+  const program = Math.round((value / p.domain.hi) * p.programs.last);
+  return { program, name: p.programs.names?.[program] ?? k.programs?.[p.id]?.[program] ?? `slot ${program}`, assumed: known === undefined };
 }
 
 /** Where a parameter stands in its range, 0 to 1; undefined where it isn't known. */
@@ -62,10 +56,6 @@ function isOn(d: Driver, parameter: string | undefined, k: DeviceStageKnows): bo
   return domain?.kind === 'switch' && (k.value(parameter!) ?? 0) >= domain.on;
 }
 
-/** The program a parameter chooses, where a part is played by one. */
-export const programBy = (d: Driver, parameter: string): StageProgram | undefined =>
-  d.stage?.parts.flatMap((p) => (p.plays.kind === 'own' && p.plays.program ? [p.plays.program] : [])).find((x) => x.parameter === parameter);
-
 /** What a cell shows: how far up it stands (`centre`, from the middle), a word on it (`ships`, only as it ships), a switch; or that nothing told it. */
 export type NetCell =
   | { readonly is: 'bar'; readonly share: number; readonly centre?: true }
@@ -73,10 +63,9 @@ export type NetCell =
   | { readonly is: 'switch'; readonly on: boolean }
   | { readonly is: 'unread' };
 
-/** The channel a part is on: always the same one, the one its page says, or the one it ships on. */
-function channelCell(d: Driver, part: string, k: DeviceStageKnows): NetCell {
-  const fixed = d.stage?.parts.find((p) => p.id === part)?.channel;
-  const channel = typeof fixed === 'number' ? fixed : channelsFor(d, k.channels)[part];
+/** The channel a cell names: always the same one, or a part's, as its page says or as it ships. */
+function channelCell(d: Driver, cell: string, k: DeviceStageKnows): NetCell {
+  const channel = fixedChannel(cell) ?? channelsFor(d, k.channels)[cell];
   return channel === undefined ? { is: 'unread' } : { is: 'words', words: String(channel) };
 }
 
@@ -86,8 +75,7 @@ export function cellOf(d: Driver, column: Pick<Column, 'is'>, parameter: string,
   const p = d.parameters?.find((x) => x.id === parameter);
   if (!p) return { is: 'unread' };
   const known = k.value(parameter);
-  const program = programBy(d, parameter);
-  const now = program && programNow(d, program, k);
+  const now = programNow(p, k);
   if (now) return { is: 'words', words: now.name, ...(now.assumed ? { ships: true as const } : {}) };
   if (p.domain.kind === 'switch') return known === undefined ? { is: 'unread' } : { is: 'switch', on: known >= p.domain.on };
   if (p.domain.kind === 'range' && column.is !== 'patch' && column.is !== 'sample' && column.is !== 'choice') {
@@ -106,17 +94,21 @@ export function deviceNet(
   /** What a cell says in place of its parameter's own word, by `node/row/column`: a user unit's name, a piece's. */
   readonly words: Readonly<Record<string, string>>;
 } {
-  const parts = d.stage?.parts ?? [];
-  const alias = parts.flatMap((p) => {
-    const program = p.plays.kind === 'own' ? p.plays.program : undefined;
-    return program?.as !== undefined && programNow(d, program, k)?.program === program.none ? [[p.id, program.as] as const] : [];
-  });
+  const nodes = deviceGraph(d)?.nodes ?? [];
+  const instruments = nodes.filter((n) => n.role === 'instrument');
+  /** The parameter that chooses what an instrument's row plays, where one does. */
+  const programOf = (n: GraphNode, r: Row) => d.parameters?.find((p) => p.id === r.cells?.[n.columns?.find((c) => c.is === 'patch')?.id ?? '']);
+  const alias = instruments.flatMap((n) =>
+    n.rows.flatMap((r) => {
+      const p = programOf(n, r);
+      return p?.programs?.as !== undefined && programNow(p, k)?.program === p.programs.none ? [[r.id, p.programs.as] as const] : [];
+    }),
+  );
   const words: Record<string, string> = {};
   const notes: Record<string, string> = {};
   const titles: Record<string, string> = {};
   for (const [part, said] of Object.entries(k.voices ?? {})) {
-    const p = parts.find((x) => x.id === part);
-    if (p?.plays.kind === 'own' && p.plays.program) words[`voices/${part}/program`] = said;
+    if (instruments.some((n) => n.rows.some((r) => r.id === part && programOf(n, r)))) words[`voices/${part}/program`] = said;
     else notes[`voices/${part}`] = said;
   }
   for (const [part, p] of Object.entries(k.processors ?? {})) if (p.title) words[`processors/${part}/processor`] = p.title;
@@ -124,7 +116,7 @@ export function deviceNet(
     if (e === 'none') continue;
     titles[id] = e.title;
     if (!e.sub) continue;
-    if (d.stage?.main.concat(d.stage.sends ?? []).find((x) => x.id === id)?.type) words[`${id}/audio/type`] = e.sub;
+    if (nodes.find((n) => n.id === id)?.columns?.some((c) => c.id === 'type')) words[`${id}/audio/type`] = e.sub;
     else notes[`${id}/audio`] = e.sub;
   }
   return {

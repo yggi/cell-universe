@@ -13,6 +13,7 @@ Its page drew only the outside, its jacks and what is plugged into them, and sai
 1. **A device's page has two graphs, Setup and Flow.** Setup is the device as one node among the others, as before; Flow is its inside. The page keeps which one it shows, in this browser.
 2. **A driver declares its stage as data** (`Driver.stage`, `src/core/devices/stage.ts`): its sources, its parts with a channel, what each plays and its strips, the effects the strips send to, what the whole mix passes, and the jacks it leaves by.
    A device without one has only its Setup.
+   (Since [207](207-one-graph.md) it declares its inside as a graph, `Driver.graph`, and `DeviceStage` with the fields named below is gone.)
 3. **The two graphs meet at the jacks' streams**: a stage names the same keys (`inputs.audio.in`) a setup's wires do.
    A part played outside the device names the jack its notes leave by and the one it is heard back on, and the setup says what stands between them: "Nothing patched" until something does.
 4. **What a control holds is named by its parameter's id**, so the picture shows what the device was read to hold.

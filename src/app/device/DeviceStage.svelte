@@ -4,7 +4,21 @@
   // shown, where its driver says how, as its remote control reads it. A place chosen opens what is set there under the
   // graph (decision 200), by one rule for every node, sent as it is turned, with what its driver adds; a node with a graph
   // inside it opens in its place.
-  import { cellOf, deviceNet, deviceGraph, deviceValue, driverOf, heardNow, isHost, panelOf, pluggedIn, type DevicePage, type DeviceStageKnows, type NodeAt } from '../../core';
+  import {
+    cellOf,
+    deviceNet,
+    deviceGraph,
+    deviceValue,
+    driverOf,
+    heardNow,
+    isHost,
+    panelOf,
+    pluggedIn,
+    soundingParts,
+    type DevicePage,
+    type DeviceStageKnows,
+    type NodeAt,
+  } from '../../core';
   import { netOf, type Graph } from '../../core/graph';
   import { groupHex } from '@yggi/cell-ui/dsp';
   import { Segmented } from '@yggi/cell-ui/ui';
@@ -90,7 +104,7 @@
   const now = $derived(driver && deviceNet(driver, knows));
   const alias = $derived(new Set(Object.keys(now?.alias ?? {})));
   const net = $derived(same(graph && now && netOf(graph, { ...now, all })));
-  const parts = $derived((driver?.stage?.parts ?? []).map((p) => p.id));
+  const parts = $derived(whole ? soundingParts(whole) : []);
   const used = $derived(parts.filter((p) => !alias.has(p)));
   const online = $derived((void devices.found, devices.online(page)));
   $effect(() => {

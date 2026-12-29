@@ -1,12 +1,78 @@
 /**
- * A device's inside as a graph (decision 207): the ports its jacks are, each open to what its driver says it carries, and
- * its features between them. A driver declares that graph itself (`Driver.graph`), or it is read from the stage it
- * declares (decision 196), so every device has one while the drivers move over one by one. Pure.
+ * A device's inside as a graph (decision 207), declared by its driver as data (`Driver.graph`): its features and the
+ * wires between them, down to what its jacks carry, which are the graph's ports and put there from the driver's `jacks`.
+ * What a control holds is named by its parameter's id. What else the app knows of the device's sound (its mix, what
+ * passes through it, its effects) is read from the graph, never declared beside it (decision 198). Pure.
  */
-import { audio, channel, clock, data, midi, network, notes, usb, type Column, type Graph, type GraphNode, type Row, type Signal, type Wire } from '../graph';
-import { midiPartsOf, playsBy, type Driver } from './driver';
-import { streamKey, type Direction, type JackStream } from './jacks';
-import type { DeviceStage, StageEffect, StagePart, StageStrip } from './stage';
+import { audio, channel, clock, data, edgesOf, follow, graphProblems, midi, network, usb, type Graph, type GraphNode, type Row, type Signal } from '../graph';
+import { nrpnNumber } from '../midi/controls';
+import { channelsFor, controlsOn, midiPartsOf, playsBy, type Driver } from './driver';
+import type { ControlRef, DeviceMix, EffectPassage } from './flows';
+import { streamKey, type Direction, type JackStream, type Through } from './jacks';
+
+/** Where a place of a graph was read, and what only its source knows of it. */
+export interface PlaceRead {
+  readonly seen: string;
+  /** Of an input: the effect it is documented to reach an output by, where nothing more is said of it. */
+  readonly by?: string;
+  /** Of an effect: the jacks it comes back into the mix of, where that is not all of them. */
+  readonly to?: readonly string[];
+}
+
+/** What a driver declares of its device's inside. */
+export interface DeviceGraph extends Omit<Graph, 'ports'> {
+  /** Where it was read. */
+  readonly seen: string;
+  /**
+   * Its places with a source of their own: an input's jack (`#inputs`), whose sound is then known to pass to every output
+   * it reaches; the mixer; an effect that comes back into the mix, then known as a passage of its own.
+   */
+  readonly read?: Readonly<Record<string, PlaceRead>>;
+}
+
+/** What sound goes in and out of a row as. */
+export const SOUND: readonly Signal[] = [audio()];
+
+/** Something the sound passes, by the parameters that set it: `type`, the one that chooses what it is; `now`, a word on what it is; `says`, what its face says where nothing sets it. */
+export const effectNode = (
+  id: string,
+  title: string,
+  parameters: readonly string[],
+  more: { readonly type?: string; readonly now?: string; readonly says?: string } = {},
+): GraphNode => ({
+  id,
+  title,
+  role: 'effect',
+  ...(more.type ? { columns: [{ id: 'type', label: 'Type', is: 'choice' }] } : {}),
+  rows: [{ id: 'audio', label: 'Audio', in: SOUND, out: SOUND, ...(more.type ? { cells: { type: more.type } } : {}), ...(more.now ? { says: more.now } : {}) }],
+  ...(parameters.length ? { parameters } : {}),
+  ...(more.says ? { says: more.says } : {}),
+});
+
+/** What takes the MIDI coming in apart: a row a part, the channel it is on in its cell (a part's id, or the channel's number where it is always the same). */
+export const channelRouter = (rows: readonly Row[], more: Partial<Pick<GraphNode, 'title' | 'says'>> = {}): GraphNode => ({
+  id: 'channels',
+  title: 'Channels',
+  role: 'router',
+  columns: [{ id: 'channel', label: 'Ch', is: 'channel' }],
+  ...more,
+  rows: [{ id: 'midi', label: 'MIDI', in: [midi()] }, ...rows],
+});
+
+/** What a row's cell says of the channel it is on: the device's part on it, or its number. */
+const channelCells = (g: Pick<Graph, 'nodes'>): [string, string][] =>
+  g.nodes.flatMap((n) => {
+    const c = n.columns?.find((x) => x.is === 'channel');
+    return c ? n.rows.flatMap((r) => (r.cells?.[c.id] === undefined ? [] : [[r.id, r.cells[c.id]!] as [string, string]])) : [];
+  });
+/** A channel cell that is the channel's own number. */
+export const fixedChannel = (cell: string): number | undefined => (/^\d+$/.test(cell) ? Number(cell) : undefined);
+const ownChannels = (g: Driver['graph']) => (g && g !== 'setup' ? channelCells(g).flatMap(([row, cell]) => (fixedChannel(cell) === undefined ? [] : [row])) : []);
+/** The device's part a row is played as: the one its channel is set for, else the row's own. */
+export function partOfRow(g: Pick<Graph, 'nodes'>, row: string): string {
+  const cell = channelCells(g).find(([id]) => id === row)?.[1];
+  return cell === undefined || fixedChannel(cell) !== undefined ? row : cell;
+}
 
 /** Many channels of sound as the stereo pairs they are used in, each of two (`1-2`). */
 const pairs = (channels: number, id: string): Signal => ({
@@ -22,7 +88,7 @@ function signalOf(d: Driver, jack: string, s: JackStream): Signal {
   if (s.signal === 'audio') return !s.names && (s.channels ?? 2) > 2 && s.channels! % 2 === 0 ? pairs(s.channels!, id) : audio(s.names ?? s.channels ?? 2, id);
   if (s.signal === 'midi') {
     const clocked = (s.direction === 'in' ? d.clock?.takes : d.clock?.sends)?.jacks.includes(jack);
-    const channels = new Set([...midiPartsOf(d).map((p) => p.id), ...(d.stage?.parts ?? []).filter((p) => typeof p.channel === 'number').map((p) => p.id)]);
+    const channels = new Set([...midiPartsOf(d).map((p) => p.id), ...ownChannels(d.graph)]);
     return midi([...[...channels].map(channel), ...(clocked ? [clock] : [])], id);
   }
   return s.signal === 'clock' ? clock : s.signal === 'network' ? network : data;
@@ -48,246 +114,97 @@ export function jackPorts(d: Driver): Row[] {
   });
 }
 
-/** A jack's stream as a wire names it: `inputs.audio.in` is `#inputs/audio`, on a USB jack `#usb/usb/midi`. */
-function portOf(d: Driver, key: string): string {
-  for (const j of d.jacks ?? []) for (const m of j.modes) for (const s of m.streams) if (streamKey(j.id, s) === key) return `#${j.id}/${j.usb ? 'usb/' : ''}${s.id ?? s.signal}`;
-  return `#${key}`;
-}
+/** A device's inside, its jacks its ports; none where its driver declares none, or a setup fills it (this computer's, decision 184). */
+export const deviceGraph = (d: Driver): Graph | undefined => (d.graph && d.graph !== 'setup' ? { nodes: d.graph.nodes, wires: d.graph.wires, ports: jackPorts(d) } : undefined);
 
-const SOUND = [audio()];
-const inputControls = (p: StagePart) => (p.plays.kind === 'input' ? (p.plays.controls ?? []) : []);
-/** What an input's channel may take in its jack's place, and the switch that says so. */
-const chosen = (p: StagePart) => (p.plays.kind === 'input' ? p.plays.instead : undefined);
-const clockControls = (s: DeviceStage) => (s.clock ? [s.clock.play, s.clock.source, ...s.clock.controls.map((c) => c.parameter)].filter((x) => x !== undefined) : []);
-const effectNode = (e: StageEffect): GraphNode => ({
-  id: e.id,
-  title: e.label,
-  role: 'effect',
-  // (what it is now beside its name: a delay's type)
-  ...(e.type ? { columns: [{ id: 'type', label: 'Type', is: 'choice' }] } : {}),
-  rows: [{ id: 'audio', label: 'Audio', in: SOUND, out: SOUND, ...(e.type ? { cells: { type: e.type } } : {}), ...(e.sub ? { says: e.sub } : {}) }],
-  ...(e.parameters ? { parameters: e.parameters } : {}),
-  ...(e.says ? { says: e.says } : {}),
-});
+/** The parts of a device that sound in it: the rows of its instruments that take notes. */
+export const soundingParts = (g: Pick<Graph, 'nodes'>): string[] => g.nodes.flatMap((n) => (n.role === 'instrument' ? n.rows.flatMap((r) => (r.in ? [r.id] : [])) : []));
 
-/** A stage's strips as rows of its mixer, one for each: a part's own id where it has one strip. */
-const stripRows = (p: StagePart): { readonly id: string; readonly strip: StageStrip }[] =>
-  p.strips.map((strip, i) => ({ id: p.strips.length > 1 ? `${p.id}${i + 1}` : p.id, strip }));
-
-/** The graph a driver's stage says; undefined where it has none or a setup fills it. */
-export function graphOfStage(d: Driver): Graph | undefined {
-  const s = d.stage;
-  if (!s || s.filled) return undefined;
-  const wires: Wire[] = [];
-  const wire = (from: readonly string[], to: readonly string[]) => from.length && to.length && wires.push(`${from.join(', ')} > ${to.join(', ')}`);
-  const own = s.sources.filter((x) => !x.streams);
-  const played = s.parts.filter((p) => p.channel !== undefined);
-  const nodes: GraphNode[] = [];
-  const channelOf = (p: StagePart) => (typeof p.channel === 'object' ? p.channel.part : p.id);
-  // what comes in is taken apart by channel, and by note where parts share one: each row what plays on it
-  const streams = [...new Set(s.sources.flatMap((x) => (played.some((p) => p.from.includes(x.id)) ? (x.streams ?? []) : [])))];
-  // (a part others are another name of needs no note of it: the net counts them)
-  const main = new Set(played.flatMap((p) => (p.plays.kind === 'own' && p.plays.program?.as !== undefined ? [p.plays.program.as] : [])));
-  const byChannel = own.filter((x) => x.channels);
-  if (streams.length)
-    nodes.push({
-      id: 'channels',
-      title: s.split?.title ?? 'Channels',
-      role: 'router',
-      columns: [{ id: 'channel', label: 'Ch', is: 'channel' }],
-      ...(s.split ? { says: s.split.says } : {}),
-      rows: [
-        { id: 'midi', label: 'MIDI', in: [midi()] },
-        ...played.map((p) => {
-          const program = p.plays.kind === 'own' && p.plays.program?.as !== undefined ? p.plays.program.parameter : undefined;
-          return {
-            id: p.id,
-            label: p.label,
-            out: [notes],
-            cells: { channel: channelOf(p) },
-            ...(p.note && !main.has(p.id) ? { says: p.note } : {}),
-            ...(program ? { parameters: [program] } : {}),
-          };
-        }),
-      ],
-    });
-  wire([...streams.map((k) => portOf(d, k)), ...byChannel.map((x) => `${x.id}/midi`)], ['channels/midi']);
-  nodes.push(
-    ...own.map((x): GraphNode => ({
-      id: x.id,
-      title: x.label,
-      role: 'sequencer',
-      rows: x.channels
-        ? [{ id: 'midi', label: 'MIDI', out: [midi()], ...(x.sub ? { says: x.sub } : {}) }]
-        : played.filter((p) => p.from.includes(x.id)).map((p) => ({ id: p.id, label: p.label, out: [notes] })),
-    })),
-  );
-  if (s.clock)
-    nodes.push({ id: 'clock', title: 'Clock', role: 'sequencer', parameters: [...new Set(clockControls(s))], rows: [{ id: 'transport', label: 'Transport', out: [clock] }] });
-  const reach = (p: StagePart) => [
-    ...own.filter((x) => !x.channels && p.from.includes(x.id)).map((x) => `${x.id}/${p.id}`),
-    ...(s.sources.some((x) => (x.streams || x.channels) && p.from.includes(x.id)) ? [`channels/${p.id}`] : []),
+/** What is wrong with a driver's graph, in words; empty where it stands or there is none. */
+export function deviceGraphProblems(d: Driver): string[] {
+  const g = deviceGraph(d);
+  if (!g || !d.graph || d.graph === 'setup') return [];
+  const parts = new Set((d.remoteControl?.parts ?? d.parts ?? []).map((p) => p.id));
+  const own = new Set((d.parameters ?? []).map((p) => p.id));
+  return [
+    ...(g.nodes.length ? [] : ['nothing is in it']),
+    ...graphProblems(g, own),
+    ...channelCells(g).flatMap(([row, cell]) => (fixedChannel(cell) !== undefined || parts.has(cell) ? [] : [`${row} is on the channel of ${cell}, which is no part of it`])),
+    ...Object.entries(d.graph.read ?? {}).flatMap(([at, { by, to }]) =>
+      [at, ...(by ? [by] : []), ...(to ?? [])]
+        .filter((x) => !(x.startsWith('#') ? g.ports.some((p) => `#${p.id}` === x) : g.nodes.some((n) => n.id === x)))
+        .map((x) => `${x} was read and is not in it`),
+    ),
   ];
-  const voices = played.filter((p) => p.plays.kind === 'own');
-  const said = voices.flatMap((p) => (p.plays.kind === 'own' && p.plays.says ? [p.plays.says] : []))[0];
-  const processed = played.filter((p) => p.processor);
-  if (processed.length)
-    nodes.push({
-      id: 'processors',
-      title: 'Processors',
-      role: 'processor',
-      columns: [
-        { id: 'processor', label: 'Processor', is: 'choice' },
-        { id: 'steps', label: 'Steps', is: 'steps' },
-      ],
-      rows: processed.map((p) => ({
-        id: p.id,
-        label: p.label,
-        in: [notes],
-        out: [notes],
-        cells: { processor: p.processor!.parameter },
-        ...(p.processor!.controls ? { parameters: p.processor!.controls.map((c) => c.parameter) } : {}),
-      })),
-    });
-  if (voices.length)
-    nodes.push({
-      id: 'voices',
-      title: 'Voices',
-      role: 'instrument',
-      columns: [{ id: 'program', label: 'Program', is: 'patch' }],
-      ...(said ? { says: said } : {}),
-      rows: voices.flatMap((p): Row[] => {
-        const program = p.plays.kind === 'own' ? p.plays.program?.parameter : undefined;
-        const row = { id: p.id, label: p.label, in: [notes], ...(program ? { cells: { program } } : {}) };
-        const each = stripRows(p);
-        return each.length > 1 ? [row, ...each.map((x) => ({ id: x.id, label: x.strip.label, of: p.id, out: SOUND }))] : [{ ...row, out: SOUND }];
-      }),
-    });
-  for (const p of played) {
-    const at = p.plays.kind === 'outside' ? `${portOf(d, p.plays.out)}/${channelOf(p)}/notes` : `voices/${p.id}`;
-    if (p.processor) wire([`processors/${p.id}`], [at]);
-    wire(reach(p), [p.processor ? `processors/${p.id}` : at]);
-  }
-
-  const strips = s.parts.flatMap((p) => stripRows(p).map((x) => ({ ...x, p })));
-  let mixed: string[] = [];
-  if (strips.length) {
-    const has = (k: 'level' | 'pan' | 'mute') => strips.some((x) => x.strip[k]);
-    const columns: Column[] = [
-      { id: 'level', label: 'Level', is: 'level' },
-      ...(has('pan') ? [{ id: 'pan', label: 'Pan', is: 'pan' } as const] : []),
-      ...(has('mute') ? [{ id: 'mute', label: 'Mute', is: 'switch' } as const] : []),
-      ...(s.sends ?? []).map((e) => ({ id: e.id, label: e.label, is: 'amount' }) as const),
-      // (what an input is set by before its strip, its EQ: a column a word)
-      ...[...new Set(s.parts.flatMap((p) => inputControls(p).map((c) => c.label)))].map((label) => ({ id: label, label, is: 'amount' }) as const),
-    ];
-    nodes.push({
-      id: 'mixer',
-      title: s.join?.title ?? 'Mixer',
-      role: 'mixer',
-      columns,
-      ...(s.join ? { says: s.join.says } : {}),
-      rows: [
-        ...strips.map(({ id, strip: t, p }): Row => {
-          const told = { level: t.level, pan: t.pan, mute: t.mute, ...t.sends, ...Object.fromEntries(inputControls(p).map((c) => [c.label, c.parameter])) };
-          const cells = Object.fromEntries(Object.entries(told).filter((x): x is [string, string] => x[1] !== undefined));
-          return {
-            id,
-            label: t.label,
-            in: SOUND,
-            ...(id === p.id ? {} : { of: p.id }),
-            ...(Object.keys(cells).length ? { cells } : {}),
-            ...(t.said ? { says: t.said } : {}),
-            ...(chosen(p) ? { chooses: chosen(p)!.parameter } : {}),
-          };
-        }),
-        { id: 'main', label: 'Main', out: SOUND },
-        ...(s.sends ?? []).map((e) => ({ id: e.id, label: e.label, out: SOUND })),
-        // (what comes back is in the mix alone, not in what is sent)
-        ...(s.sends ?? []).filter((e) => e.returns).map((e) => ({ id: `${e.id}-return`, label: `${e.label} return`, of: 'main', in: SOUND })),
-      ],
-    });
-    mixed = ['mixer/main'];
-  }
-  for (const p of s.parts) {
-    const rows = stripRows(p).map((x) => `mixer/${x.id}`);
-    if (p.plays.kind === 'own') stripRows(p).forEach((x, i) => wire([`voices/${x.id}`], [rows[i]!]));
-    else {
-      const from = p.plays.kind === 'outside' ? `${portOf(d, p.plays.back)}${channelStep(d, p.plays.back, p.plays.channel)}` : portOf(d, p.plays.stream);
-      const instead = chosen(p);
-      if (instead && rows.length) {
-        // (one of two, by a switch: a router of its own)
-        const { parameter } = instead;
-        const id = `${p.id}-in`;
-        nodes.push({
-          id,
-          title: `${p.label} in`,
-          role: 'router',
-          parameters: [parameter],
-          rows: [
-            {
-              id: 'jack',
-              label: (d.jacks ?? []).find((j) => p.plays.kind === 'input' && p.plays.stream.startsWith(`${j.id}.`))?.label ?? 'Its jack',
-              in: SOUND,
-              when: { parameter, on: false },
-            },
-            { id: 'instead', label: instead.label, in: SOUND, when: { parameter, on: true } },
-            { id: 'out', label: p.label, out: SOUND },
-          ],
-        });
-        wire([from], [`${id}/jack`]);
-        wire([`${portOf(d, instead.stream)}/${pairAt(instead.channel)}`], [`${id}/instead`]);
-        wire([`${id}/out`], rows);
-        continue;
-      }
-      if (rows.length) wire([from], rows);
-      else mixed = [from];
-    }
-  }
-  for (const e of s.sends ?? []) {
-    if (e.to)
-      wire(
-        [`mixer/${e.id}`],
-        e.to.map((k) => portOf(d, k)),
-      );
-    else {
-      nodes.push(effectNode(e));
-      wire([`mixer/${e.id}`], [`${e.id}/audio`]);
-      if (e.returns) wire([`${e.id}/audio`], [`mixer/${e.id}-return`]);
-    }
-  }
-  for (const e of s.main) {
-    nodes.push(effectNode(e));
-    wire(mixed, [`${e.id}/audio`]);
-    mixed = [`${e.id}/audio`];
-  }
-  wire(mixed, s.to.map((k) => portOf(d, k))); // prettier-ignore
-  return { ports: jackPorts(d), nodes, wires };
 }
 
-/** One channel of a jack's sound, by its name: the Circuit Tracks' Input 2. */
-function channelStep(d: Driver, key: string, n: number): string {
-  const stream = (d.jacks ?? []).flatMap((j) => j.modes.flatMap((m) => m.streams.map((s) => [streamKey(j.id, s), s] as const))).find(([k]) => k === key)?.[1];
-  return `/${stream?.names?.[n - 1] ?? n}`;
+/** The control a parameter is, as its driver names it: the one of its part's channel and its number; none where the driver names none. */
+function controlOfParameter(d: Driver, id: string | undefined): ControlRef | undefined {
+  const address = d.parameters?.find((p) => p.id === id)?.address;
+  if (address?.kind !== 'cc' && address?.kind !== 'nrpn') return undefined;
+  const channels = channelsFor(d);
+  const number = address.kind === 'cc' ? address.number : nrpnNumber(address.msb, address.lsb);
+  const c = controlsOn(d, channels).find((x) => x.kind === address.kind && x.number === number && x.channel === channels[address.part]);
+  return c?.part === undefined ? undefined : { part: c.part, name: c.name };
 }
 
-/** Every parameter a stage names, for a test that its graph names them all. */
-export const parametersOfStage = (s: DeviceStage): string[] => [
-  ...new Set(
-    [
-      ...clockControls(s),
-      ...s.parts.flatMap((p) => [
-        ...inputControls(p).map((c) => c.parameter),
-        chosen(p)?.parameter,
-        ...(p.plays.kind === 'own' ? [p.plays.program?.parameter] : []),
-        p.processor?.parameter,
-        ...(p.processor?.controls ?? []).map((c) => c.parameter),
-        ...p.strips.flatMap((t) => [t.level, t.pan, t.mute, ...Object.values(t.sends ?? {})]),
-      ]),
-      ...[...(s.sends ?? []), ...s.main].flatMap((e) => [...(e.parameters ?? []), e.type]),
-    ].filter((x): x is string => x !== undefined),
-  ),
-];
+/** The stream of sound a jack carries on a side, as a port says it (`#inputs`). */
+const soundOf = (d: Driver, port: string, direction: Direction): string[] => {
+  const j = (d.jacks ?? []).find((x) => `#${x.id}` === port);
+  const s = j?.modes.flatMap((m) => m.streams).find((x) => x.signal === 'audio' && x.direction === direction);
+  return j && s ? [streamKey(j.id, s)] : [];
+};
 
-/** A device's inside: the graph its driver declares, else the one its stage says. */
-export const deviceGraph = (d: Driver): Graph | undefined => (d.graph ? { ...d.graph, ports: jackPorts(d) } : graphOfStage(d));
+/**
+ * What a driver's graph says of it (decision 198), as the facts the rest reads: its mix (decision 142), a track a row of
+ * its mixer, where a control of its own sets any; what comes into each input it was read of, to every output it reaches,
+ * or by the one effect it is documented to; and an effect that comes back into its mix, by each input's own send. None
+ * where the graph doesn't show it, which leaves what passes through unknown.
+ */
+export function graphReadings(d: Driver): { readonly mix?: DeviceMix; readonly through?: readonly Through[]; readonly effects?: readonly EffectPassage[] } {
+  const g = deviceGraph(d);
+  if (!g || !d.graph || d.graph === 'setup') return {};
+  const { read = {}, seen } = d.graph;
+  const outs = (at: Parameters<typeof follow>[1]) => follow(g, at).flatMap((x) => soundOf(d, x, 'out'));
+  const voices = new Set(midiPartsOf(d).map((p) => p.id));
+  const mixer = g.nodes.find((n) => n.role === 'mixer');
+  const strips = (mixer?.rows ?? []).filter((r) => r.in && !mixer!.rows.some((x) => x.id === r.of && x.out));
+  const heard = mixer ? outs({ node: mixer.id, row: 'main' }) : [];
+  const edges = edgesOf(g);
+  const from = strips.map((r): { readonly voice?: string; readonly stream?: string; readonly channel?: number } => {
+    // (the first thing before it that makes sound or lets it in: an input by a switch, its jack before what may take its place)
+    const at = follow(g, { node: mixer!.id, row: r.id }, false).find((x) => x.startsWith('#') || g.nodes.some((n) => n.role === 'instrument' && x.startsWith(`${n.id}/`)));
+    if (at?.startsWith('#')) {
+      const path = edges.find((e) => e.to.some((x) => x.node === mixer!.id && x.row === r.id))?.from.find((x) => `#${x.row}` === at)?.path;
+      const branch = path?.[1] === undefined ? -1 : (g.ports.find((p) => `#${p.id}` === at)?.in?.find((s) => s.id === path[0])?.holds ?? []).findIndex((s) => s.id === path[1]);
+      return { stream: soundOf(d, at, 'in')[0]!, ...(branch < 0 ? {} : { channel: branch }) };
+    }
+    const part = partOfRow(g, r.id);
+    return at && voices.has(part) ? { voice: part } : {};
+  });
+  const tracks = strips.map((r, i) => {
+    const level = controlOfParameter(d, r.cells?.['level']);
+    const pan = controlOfParameter(d, r.cells?.['pan']);
+    return { label: r.label, ...from[i], ...(level ? { level } : {}), ...(pan ? { pan } : {}) };
+  });
+  const through: Through[] = [];
+  const effects: EffectPassage[] = [];
+  for (const [at, x] of Object.entries(read)) {
+    const label = g.nodes.find((n) => n.id === (x.by ?? at))?.title ?? at;
+    if (at.startsWith('#') && x.by) effects.push({ id: x.by, label, from: soundOf(d, at, 'in'), to: heard, seen: x.seen });
+    else if (at.startsWith('#')) through.push(...soundOf(d, at, 'in').flatMap((k) => outs({ row: at.slice(1) }).map((to) => ({ from: k, to, seen: x.seen }))));
+    else if (at !== mixer?.id) {
+      const sent = strips.flatMap((r, i) => {
+        const send = controlOfParameter(d, r.cells?.[at]);
+        return from[i]!.stream !== undefined && send ? [[from[i]!.stream!, send] as const] : [];
+      });
+      if (sent.length)
+        effects.push({ id: at, label, from: sent.map(([k]) => k), to: x.to?.flatMap((p) => soundOf(d, p, 'out')) ?? heard, sends: Object.fromEntries(sent), seen: x.seen });
+    }
+  }
+  return {
+    ...(tracks.some((t) => 'level' in t || 'pan' in t) ? { mix: { tracks, to: heard, seen: (mixer && read[mixer.id]?.seen) ?? seen } } : {}),
+    ...(through.length ? { through } : {}),
+    ...(effects.length ? { effects } : {}),
+  };
+}

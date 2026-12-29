@@ -6,6 +6,7 @@
  * Pure.
  */
 import type { ControlPart, DeviceParameter, ParameterDomain } from '../sdk';
+import { insideControls } from './graph';
 import type { Manifest, ManifestControl } from './manifest';
 import { MICROCELL_DOC } from './protocol';
 
@@ -39,6 +40,7 @@ export const fromWire = (c: ManifestControl, w: number): number => {
 /** Every control with an NRPN, as a parameter; a restart-only one set in its web UI alone, a menu here. */
 export function chromaParameters(m: Manifest): readonly DeviceParameter[] {
   const part = (scope: string) => (m.engines.some((e) => e.id === scope) ? scope : 'device');
+  const inside = insideControls(m);
   const controls = m.controls
     .filter((c) => c.nrpn !== undefined)
     .map((c): DeviceParameter => {
@@ -53,6 +55,7 @@ export function chromaParameters(m: Manifest): readonly DeviceParameter[] {
           : { kind: 'nrpn', part: part(c.scope), msb: c.nrpn! >> 7, lsb: c.nrpn! & 0x7f, fine: true },
         initial: toWire(c, c.def),
         ...(c.type === 'int' || c.type === 'float' ? { reads: { lo: c.lo, hi: c.hi, ...(c.unit ? { unit: c.unit } : {}), ...(c.type === 'int' ? { step: 1 } : {}) } } : {}),
+        ...inside.get(c.id),
         seen,
       };
     });

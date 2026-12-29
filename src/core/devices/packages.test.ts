@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DRIVER_PACKAGES, DRIVERS } from './packages';
 import { flowControls, RECORDS_INTO_LIBRARY } from './flows';
 import { streamKey } from './jacks';
-import { stageProblems } from './stage';
+import { deviceGraphProblems } from './graph';
 import { modelOf } from './model';
 import type { Driver } from './driver';
 import { faceProblems } from './device-face';
@@ -54,9 +54,11 @@ describe('every driver of a package (decision 144)', () => {
     if (d.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY) expect(d.jacks?.some((j) => j.id === d.recorder!.onto)).toBe(true);
   });
 
-  it.each(drivers)('%s, where it declares its stage, names only its own streams, parts and parameters (decision 196)', (_, d) => {
-    expect(stageProblems(d)).toEqual([]);
-    if (d.stage) expect(d.stage.seen).toBeTruthy();
+  it.each(drivers)('%s, where it declares its inside, a graph that stands, of its own jacks, parts and parameters (decision 207)', (_, d) => {
+    expect(deviceGraphProblems(d)).toEqual([]);
+    if (d.graph && d.graph !== 'setup') expect(d.graph.seen).toBeTruthy();
+    for (const id of d.transport ? [d.transport.play, d.transport.silence, d.transport.source, ...d.transport.controls.map((c) => c.parameter)] : [])
+      expect(id === undefined || d.parameters?.some((p) => p.id === id), id).toBe(true);
   });
 
   it.each(drivers)('%s brings a model that is made, on ports of its own, or none', (_, d) => {

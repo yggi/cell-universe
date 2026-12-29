@@ -70,7 +70,7 @@ import {
 import { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
 import { CELLS_DOC } from './cells';
 import { pinsOf } from './inputs';
-import { manifestStage } from './stage';
+import { manifestGraph, manifestTransport } from './graph';
 import { chromaParameters, chromaParts } from './parameters';
 import { layoutControl, microcellControl, MUSIC_PORT, type MicrocellNotes } from './remote';
 import { CMD, fnv1a, isReply, manifestTextAs, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, readHello, readManifestText, request } from './protocol';
@@ -140,7 +140,8 @@ interface MicrocellSpec {
 }
 
 function microcellDriver(spec: MicrocellSpec): Driver {
-  const stage = manifestStage(spec.manifest);
+  const graph = manifestGraph(spec.manifest);
+  const transport = graph && manifestTransport(spec.manifest);
   const line = `microcell-${spec.device}`;
   const din = spec.reach === 'din';
   const updates = spec.updates !== false;
@@ -487,8 +488,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
           ] satisfies Layer[])
         : []),
       // its LEDs, rendering what it plays (decision 164): a fact the roles read, nothing sent
-      // its channels' instruments into its mix, as a stage (decision 196)
-      ...(stage ? [{ id: 'stage', gives: { stage } }] : []),
+      // its channels' instruments into its mix (decision 199), and the clock they play by
+      ...(graph ? [{ id: 'inside', gives: { graph, ...(transport ? { transport } : {}) } }] : []),
       ...(spec.light ? [{ id: 'light', gives: { light: spec.light } }] : []),
       ...(updates
         ? ([

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's own clock over its Stage (its stage's `clock`): started and stopped as a play is, its tempo and where it
+  // A device's own clock over its Stage (its driver's `transport`): started and stopped as a play is, its tempo and where it
   // comes from beside it. Stopping lets go every key held too: a sequence a key holds would start it again. While it
   // follows another's clock, that one starts it.
   import { deviceClockFace, type DeviceStageKnows, type Driver } from '../../core';
@@ -21,7 +21,7 @@
     disabled: boolean;
     onset: (parameter: string, value: FaceParam['value']) => void;
   } = $props();
-  const clock = $derived(driver.stage?.clock);
+  const clock = $derived(driver.transport);
   const face = $derived(deviceClockFace(driver, knows));
   const on = $derived(running || !!face?.playing);
   function press() {

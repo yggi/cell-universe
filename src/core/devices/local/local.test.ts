@@ -15,7 +15,8 @@ import {
   outputRouting,
   playsFromUsb,
   SAMPLES_ENGINE,
-  stageProblems,
+  deviceGraph,
+  deviceGraphProblems,
   unmet,
   driverRoles,
   foundByPorts,
@@ -104,11 +105,8 @@ describe('this computer as a package (decision 149)', () => {
     expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(13);
   });
 
-  it('has a stage a setup fills, naming nothing of its own (decision 196)', () => {
-    const s = LOCAL_DRIVER.stage!;
-    expect([s.filled, s.parts, s.main]).toEqual(['setup', [], []]);
-    expect(stageProblems({ ...LOCAL_DRIVER, stage: { ...s, main: [{ id: 'echo', label: 'Echo' }] } })).toEqual(['its stage is filled by a setup and names some of its own']);
-    expect(stageProblems({ ...LOCAL_DRIVER, stage: { ...s, filled: undefined } as never })).toEqual(['its stage has nothing in it']);
+  it('has an inside a setup fills, none of its own (decision 196)', () => {
+    expect([LOCAL_DRIVER.graph, deviceGraph(LOCAL_DRIVER), deviceGraphProblems(LOCAL_DRIVER)]).toEqual(['setup', undefined, []]);
   });
 
   it('gives its pages as facts any driver may give, not as the app’s exceptions (decision 167)', () => {

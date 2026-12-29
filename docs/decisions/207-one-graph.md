@@ -1,6 +1,6 @@
 # 207 · One graph under setups, devices and plays
 
-**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 and 2 built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
+**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 to 3 built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
 
 ## Context
 
@@ -24,7 +24,7 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
    A device played over MIDI has one for its channels: all its MIDI jacks in at one row, a row out a part, its channel in a column, the project's own channel among them (the Circuit Tracks' 16).
    An input heard from one of two places (an L6max channel, from its jack or from USB) is a router of two rows in and one out, each row saying the switch it passes by (`Row.when`), what isn't heard drawn dim.
    The owner's idea, 2026-12-25: "let's try to not special-case it".
-9. **A channel without an instrument of its own is another's by another name** (`StageProgram.as`): protocell's play channel 1's.
+9. **A channel without an instrument of its own is another's by another name** (`ProgramValues.as`, on the parameter that chooses its program): protocell's play channel 1's.
    Such an alias is counted at the router's foot ("14 more, as Channel 1") and drawn there when asked, its wire into the instrument it plays; it has no row anywhere else.
 10. **USB holds a MIDI cable a purpose** (`cablesOf`): the one notes are played on, which a MIDI In merges with, and those that set, update or pass on, named by the ports the driver says are the device's.
 11. **The net is laid out from the edges** (`net.ts`): a jack a dashed node at its side, a feature a node, a row a line; effects in turn one node of several steps; a node with a graph opens in place.
@@ -34,6 +34,14 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     A track and its strip are one line though the way between them leaves the device.
     Net and grid show and choose the same places; which one is drawn is this browser's.
 13. **What a place sets follows one rule** (`panelOf`): a node its parameters, its rows' cells and what is inside it; a row its own; a send, how much of each goes there.
+14. **A driver declares its graph itself** (`Driver.graph`, a file `graph.ts` in its package): its nodes and wires, where it was read (`seen`), and its places with a source of their own (`read`).
+    An input's jack named in `read` is known to pass to every output the graph takes it to, or by the one effect documented (`by`); an input not named there stays unknown.
+    The mix, what passes through and the effects are read from it (`graphReadings`, decision 198).
+    The fixed shape of decision 196 (`DeviceStage`) is gone.
+15. **What is no wire is a fact of its own.**
+    Which programs a parameter's values choose, and its word beside others, are the parameter's (`programs`, `word`).
+    The clock a device can be run by is its driver's `transport`.
+    An inside that a setup fills is `graph: 'setup'`, this computer's.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
@@ -57,8 +65,9 @@ The app on fakes of the three devices, 2026-12-25.
 
 ## Consequences
 
-- Step 1 changed nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage (`src/core/devices/graph.ts`), so the views can move over before the drivers do.
-- The layout and the faces a device's stage had of its own are gone (`device-stage.ts`, `deviceFaceOf`); a test holds that every parameter a graph or a stage names is set at some place of it.
+- Step 1 changed nothing on screen: the core, the Circuit Tracks' graph beside its stage, and every other driver's read from its stage, so the views could move over before the drivers did.
+- Moving the drivers over (step 3, 2026-12-29) changed nothing on screen either: every node, row, line of the grid, panel, clock and value drawn, and every mix, passage, effect and role read, was compared before and after for every driver, once with nothing known of the device and once with a value for every parameter, and is the same.
+- The layout and the faces a device's stage had of its own are gone (`device-stage.ts`, `deviceFaceOf`); a test holds that every parameter a graph names is set at some place of it.
 - What the stage had no place for now has one: the Circuit Tracks' sidechain, each drum's sample, pitch, decay, distortion and EQ, its effects inside its Mixer.
 - A wide device's net is small in the page: the Circuit Tracks' is drawn at under half its size there. The grid keeps its size and scrolls, its lines' names staying, so values are read in it.
 - The EP-133's groups are a router by note on the one channel its driver knows.

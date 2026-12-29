@@ -31,7 +31,7 @@ describe('a cell of a device’s net', () => {
   it('says the channel a part is on, as it ships or as its page has it', () => {
     expect(cellOf(CT, { is: 'channel' }, 'drums', knows())).toEqual({ is: 'words', words: '10' });
     expect(cellOf(CT, { is: 'channel' }, 'drums', knows({}, { channels: { drums: 7 } }))).toEqual({ is: 'words', words: '7' });
-    expect(cellOf(PROTOCELL, { is: 'channel' }, 'ch3', knows())).toEqual({ is: 'words', words: '3' });
+    expect(cellOf(PROTOCELL, { is: 'channel' }, '3', knows())).toEqual({ is: 'words', words: '3' });
   });
 });
 
