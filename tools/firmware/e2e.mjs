@@ -103,6 +103,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/LiveTrak L6max/)
+    .filter({ visible: true }) // (its icon's <title> says its name too, never visible, and may come first)
     .first()
     .waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: /^Add/ }).first().click();

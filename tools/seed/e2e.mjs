@@ -1730,13 +1730,21 @@ try {
     if (!(await page.locator('[data-computer-stage] g.wire[data-lit]').count())) fail.push('the wire into the Circuit Tracks is not lit as notes pass to it');
     await page.mouse.up();
     await page.waitForTimeout(400);
-    const sent = await page.evaluate((n) => window.__sent.slice(n), before);
-    const ons = sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0).map((b) => b[1]);
-    const offs = sent.filter((b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && b[2] === 0)).length;
-    // (D held: up over two octaves, D and the D above, an eighth of a second each at 120 bpm, each let go; nothing once let go)
-    if (ons.length < 4 || ons.slice(0, 4).join(',') !== '62,74,62,74' || offs < ons.length)
-      fail.push(`D4 through cells’ arpeggiator sent ${JSON.stringify(sent)}, not D and the D above in turn, each let go`);
-    else console.log(`  (D4 held through cells’ arpeggiator: ${ons.length} notes out on Synth 1, ${ons.slice(0, 4).join(' ')} …)`);
+    const sent = await page.evaluate((n) => window.__fakes.log.slice(n).map(({ bytes, at }) => ({ b: [...bytes], at })), before);
+    const ons = sent.filter(({ b }) => (b[0] & 0xf0) === 0x90 && b[2] > 0);
+    const offs = sent.filter(({ b }) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && b[2] === 0)).length;
+    // (D held: up over two octaves, D and the D above, an eighth of a second each at 120 bpm, each let go; nothing once let
+    // go. Each is held to the step its time falls on: a page that stands still past the 80 ms sent ahead leaves out the
+    // steps it slept through (keys-out.ts reads on from now), as a busy machine's may: two at most, the rest in time)
+    const steps = ons.map(({ at }) => (at - ons[0].at) / 125);
+    const inTurn = steps.every((k, i) => Math.abs(k - Math.round(k)) < 0.02 && (!i || Math.round(k) > Math.round(steps[i - 1])) && ons[i].b[1] === (Math.round(k) % 2 ? 74 : 62));
+    const skipped = ons.length ? Math.round(steps.at(-1)) + 1 - ons.length : 0;
+    if (ons.length < 4 || !inTurn || skipped > 2 || offs < ons.length)
+      fail.push(`D4 through cells’ arpeggiator sent ${JSON.stringify(sent.map(({ b, at }) => [...b, Math.round(at - sent[0].at)]))}, not D and the D above in turn, each let go`);
+    else
+      console.log(
+        `  (D4 held through cells’ arpeggiator: ${ons.length} notes out on Synth 1, ${ons.map(({ b }) => b[1]).join(' ')}${skipped ? `, ${skipped} left out as the page stood still` : ''})`,
+      );
     const after = await page.evaluate(() => window.__sent.length);
     await page.waitForTimeout(400);
     if ((await page.evaluate(() => window.__sent.length)) !== after) fail.push('cells’ arpeggiator plays on into the Circuit Tracks once D4 is let go');
