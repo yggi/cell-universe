@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What an effect of a MultiStomp's patch holds, under its node in Flow (cell-universe#442): its values as the pedal
+  // What an effect of a MultiStomp's patch holds, under its node on its Stage (cell-universe#442): its values as the pedal
   // shows them, to read; why there are none, where its patch couldn't be read.
   import { msEffectName, msValues, type DevicePage, type NodeAt } from '../../../core';
   import { msPatches } from './patch.svelte';

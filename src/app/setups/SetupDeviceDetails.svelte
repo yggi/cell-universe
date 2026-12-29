@@ -1,6 +1,6 @@
 <script lang="ts">
   // One device's share of a setup (decision 156): the routes that touch it and what it loads, in the order they are
-  // applied, then the controls bound from it. Drawn folded under its row of the Overview's Table and on its own sub-page
+  // applied, then the controls bound from it. Drawn folded under its row of the Overview's Grid and on its own sub-page
   // (Devices › the device) alike, so the row's details are what its page shows (rule 7).
   import { loadWords, ofDevice, routeRows, ROUTE_KIND_WORDS, settingRows, type RouteRow, type RouteState, type SettingRow, type SetupPage } from '../../core';
   import { Dot, Table, type Tone } from '@yggi/cell-ui/ui';
@@ -48,10 +48,10 @@
 {/snippet}
 
 <div class="details" class:compact>
-  <h3 class="label">Routes</h3>
+  <h3 class="label">Cables</h3>
   {#if mine.routes.length}
-    <Table columns={ROUTES} rows={mine.routes} key={(r) => r.key} cell={routeCell} label="Its routes in {page.title}" compact />
-  {:else}<p class="soft">No route of {page.title} touches it. <a href={tierHref(page, 'routes')}>Routes</a></p>{/if}
+    <Table columns={ROUTES} rows={mine.routes} key={(r) => r.key} cell={routeCell} label="Its cables in {page.title}" compact />
+  {:else}<p class="soft">No cable of {page.title} touches it. <a href={tierHref(page, 'cables')}>Cables</a></p>{/if}
   <h3 class="label">Settings, in the order they are applied</h3>
   {#if mine.settings.length}
     <Table columns={SETTINGS} rows={mine.settings} key={(s) => s.key} cell={settingCell} label="Its settings in {page.title}" compact />

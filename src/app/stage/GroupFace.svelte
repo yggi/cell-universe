@@ -2,13 +2,13 @@
   // A group of notes on its card (decision 193 step 4): Arrange, which splits them, a line for each part with processors of
   // its own, and Merge, which makes them one again. A part may hold a group in turn, drawn by this same face inside it.
   import {
-    ARRANGE_STAGE,
+    ARRANGE_FEATURE,
     KEY_NAMES,
-    MERGE_STAGE,
-    TRANSPOSE_STAGE,
+    MERGE_FEATURE,
+    TRANSPOSE_FEATURE,
     TRANSPOSE_STEPS,
     drumWords,
-    engineOfStage,
+    engineOfFeature,
     eventEngineOf,
     groupOf,
     groupOfPage,
@@ -18,13 +18,13 @@
     newGroup,
     takesWords,
     withPart,
-    withPartStages,
+    withPartFeatures,
     withoutPart,
     type EventGroup,
     type ItemPage,
-    type StageValues,
+    type FeatureValues,
   } from '../../core';
-  import { LAYERS_DEEP, LAYERS_MOST, STAGE_MOST } from '../../core/format/play';
+  import { LAYERS_DEEP, LAYERS_MOST, FEATURES_MOST } from '../../core/format/play';
   import { freeFace, freeKeyOf, freeValue } from '../../core/perform/face';
   import type { Control } from '@yggi/cells/edit';
   import { groupHex } from '@yggi/cell-ui/dsp';
@@ -72,8 +72,8 @@
   let controls = $state.raw<Readonly<Record<string, readonly Control[]>>>({});
   const asked = new Set<string>();
   $effect(() => {
-    for (const name of group.parts.flatMap((p) => p.stages))
-      if (engineOfStage(name) === undefined && name !== TRANSPOSE_STAGE && !asked.has(name)) {
+    for (const name of group.parts.flatMap((p) => p.features))
+      if (engineOfFeature(name) === undefined && name !== TRANSPOSE_FEATURE && !asked.has(name)) {
         asked.add(name);
         void eventControls(name).then((c) => (controls = { ...controls, [name]: c }));
       }
@@ -82,23 +82,23 @@
   let opened = $state<string | null>(null);
 
   const titleOf = (name: string) => {
-    const engine = engineOfStage(name);
+    const engine = engineOfFeature(name);
     return engine !== undefined ? (eventEngineOf(engine)?.label ?? engine) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
   };
-  const faceOf = (name: string, here: StageValues | undefined) => ({
+  const faceOf = (name: string, here: FeatureValues | undefined) => ({
     params: freeFace(controls[name]!, (c) => {
       const v = here?.[freeKeyOf(c, controls[name]!)];
       return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
     }),
   });
-  function setValues(part: number, n: number, values: StageValues | undefined) {
-    const { stages, values: was } = group.parts[part]!;
+  function setValues(part: number, n: number, values: FeatureValues | undefined) {
+    const { features, values: was } = group.parts[part]!;
     onchange(
-      withPartStages(
+      withPartFeatures(
         group,
         part,
-        stages,
-        stages.map((_, i) => (i === n ? values : was?.[i])),
+        features,
+        features.map((_, i) => (i === n ? values : was?.[i])),
       ),
     );
   }
@@ -108,14 +108,14 @@
     if (c) setValues(part, n, { ...group.parts[part]!.values?.[n], [freeKeyOf(c, all)]: c.choices?.length && typeof x === 'string' ? x : Number(x) });
   }
   function takeOff(part: number, n: number) {
-    const { stages, values } = group.parts[part]!;
+    const { features, values } = group.parts[part]!;
     opened = null;
     onchange(
-      withPartStages(
+      withPartFeatures(
         group,
         part,
-        stages.filter((_, i) => i !== n),
-        stages.map((_, i) => values?.[i]).filter((_, i) => i !== n),
+        features.filter((_, i) => i !== n),
+        features.map((_, i) => values?.[i]).filter((_, i) => i !== n),
       ),
     );
   }
@@ -124,24 +124,24 @@
   // moves or joins them, since a processor of cells reads the chords a part plays
   const pick = $derived(
     listPick('group-part', 'A processor for this part', [
-      ...(depth + 1 < LAYERS_DEEP ? [{ value: ARRANGE_STAGE, title: 'Arrange', about: 'Split into parts again', kind: 'events' as const, source: 'computer' as const }] : []),
-      { value: MERGE_STAGE, title: 'Merge', about: 'One note at a time, or a key struck once', kind: 'events' as const, source: 'computer' as const },
-      { value: TRANSPOSE_STAGE, title: 'Transpose', about: 'Its notes moved by semitones', kind: 'events' as const, source: 'computer' as const },
+      ...(depth + 1 < LAYERS_DEEP ? [{ value: ARRANGE_FEATURE, title: 'Arrange', about: 'Split into parts again', kind: 'events' as const, source: 'computer' as const }] : []),
+      { value: MERGE_FEATURE, title: 'Merge', about: 'One note at a time, or a key struck once', kind: 'events' as const, source: 'computer' as const },
+      { value: TRANSPOSE_FEATURE, title: 'Transpose', about: 'Its notes moved by semitones', kind: 'events' as const, source: 'computer' as const },
       ...(drums
         ? []
         : everyPage()
-            .filter((x): x is ItemPage => isEventProcessor(x as ItemPage) && x.name !== TRANSPOSE_STAGE)
+            .filter((x): x is ItemPage => isEventProcessor(x as ItemPage) && x.name !== TRANSPOSE_FEATURE)
             .sort((a, b) => a.title.localeCompare(b.title))
             .map((x) => pageChoice(x, 'events'))),
     ]),
   );
   function add(part: number, row: PickRow) {
     const id = pick.valueOf(row);
-    const { stages, values } = group.parts[part]!;
+    const { features, values } = group.parts[part]!;
     const page = pageNamed(id) as ItemPage | undefined;
-    const held = page?.engine === 'arrange' ? groupOfPage(page.meta) : id === ARRANGE_STAGE ? newGroup(drums) : undefined;
-    const here = held ? groupValues(held) : id === TRANSPOSE_STAGE && drums ? { shift: 0, drums: 'move' } : undefined;
-    onchange(withPartStages(group, part, [...stages, held ? ARRANGE_STAGE : id], [...stages.map((_, i) => values?.[i]), here]));
+    const held = page?.engine === 'arrange' ? groupOfPage(page.meta) : id === ARRANGE_FEATURE ? newGroup(drums) : undefined;
+    const here = held ? groupValues(held) : id === TRANSPOSE_FEATURE && drums ? { shift: 0, drums: 'move' } : undefined;
+    onchange(withPartFeatures(group, part, [...features, held ? ARRANGE_FEATURE : id], [...features.map((_, i) => values?.[i]), here]));
   }
 </script>
 
@@ -156,12 +156,12 @@
             <button type="button" class="ghost icon" aria-label="Take part {i + 1} off {label}" onclick={() => onchange(withoutPart(group, i))}><Icon name="close" /></button>
           {/if}
         </span>
-        {#each p.stages as name, n (n)}
+        {#each p.features as name, n (n)}
           {@const here = p.values?.[n]}
-          {@const page = engineOfStage(name) === undefined ? pageNamed(name) : undefined}
+          {@const page = engineOfFeature(name) === undefined ? pageNamed(name) : undefined}
           {@const id = `${i}:${n}`}
-          <span class="card group-stage" data-event={name}>
-            <a href={page && name !== TRANSPOSE_STAGE ? pageHref(page) : undefined}>{titleOf(name)}</a>
+          <span class="card group-feature" data-event={name}>
+            <a href={page && name !== TRANSPOSE_FEATURE ? pageHref(page) : undefined}>{titleOf(name)}</a>
             {#if controls[name]?.length}
               <button
                 type="button"
@@ -174,13 +174,13 @@
               </button>
             {/if}
             <button type="button" class="ghost icon" aria-label="Take {titleOf(name)} off part {i + 1} of {label}" onclick={() => takeOff(i, n)}><Icon name="close" /></button>
-            {#if name === ARRANGE_STAGE}
+            {#if name === ARRANGE_FEATURE}
               <div class="inner">
                 <Self group={groupOf(here)} label="{label}, part {i + 1}" {drums} {range} {struck} depth={depth + 1} onchange={(g) => setValues(i, n, groupValues(g, here))} />
               </div>
-            {:else if name === MERGE_STAGE}
+            {:else if name === MERGE_FEATURE}
               <div class="inner"><MergeFace rules={mergeRulesOf(here)} label="Merge on part {i + 1} of {label}" onchange={(r) => setValues(i, n, { ...here, ...r })} /></div>
-            {:else if name === TRANSPOSE_STAGE}
+            {:else if name === TRANSPOSE_FEATURE}
               <div class="inner">
                 <Transpose
                   compact
@@ -196,7 +196,7 @@
             {/if}
           </span>
         {/each}
-        {#if p.stages.length < STAGE_MOST}
+        {#if p.features.length < FEATURES_MOST}
           <PickButton
             chosen="+ processor"
             label="{label}: part {i + 1} through a processor"
@@ -257,7 +257,7 @@
     font-size: 0.85em;
     color: var(--soft);
   }
-  .group-stage {
+  .group-feature {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

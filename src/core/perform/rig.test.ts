@@ -54,7 +54,7 @@ describe('a play’s rig', () => {
     expect(back.voicings.map(eventsOfVoicing)).toEqual(q.voicings.map(eventsOfVoicing));
   });
 
-  it('runs the play’s own stages first on each part, an engine’s by its id, each with its values (decision 186)', () => {
+  it('runs the play’s own features first on each part, an engine’s by its id, each with its values (decision 186)', () => {
     const p = {
       ...plain([
         { part: '0:1', to: 'browser', through: 'processors/arp', eventValues: [{ octaves: 2 }] },
@@ -67,7 +67,7 @@ describe('a play’s rig', () => {
     expect(r.lanes.map((l) => l.events)).toEqual([['engine:transpose', 'processors/arp'], ['engine:transpose']]);
     expect(r.lanes[0]!.values).toEqual([{ semitones: 5 }, { octaves: 2 }]);
     expect(r.problems).toEqual(['No engine nothing here: 0:1 plays without it', 'No engine nothing here: 0:2 plays without it']);
-    // (a stage's values go with it as the part's processors are set anew)
+    // (a feature's values go with it as the part's processors are set anew)
     const q = withEvents(
       plain([{ part: '0:1', to: 'browser', through: 'processors/chord', events: ['processors/chord', 'processors/arp'], eventValues: [undefined, { octaves: 2 }] }]),
       '0:1',

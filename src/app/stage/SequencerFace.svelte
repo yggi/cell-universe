@@ -1,9 +1,9 @@
 <script lang="ts">
   // A sequencer of cells on a play's stage (decision 203): the same face as a device's, its steps and controls kept as
-  // the values of the stage it is used on, over its page's own piece, and the two switches of how it is played.
-  import { withStageValues } from '../../core/cells/events';
+  // the values of the feature it is used as, over its page's own piece, and the two switches of how it is played.
+  import { withFeatureValues } from '../../core/cells/events';
   import { drawnOn, sequenceOf, sequenceValues, setTo, stepAt, takenBy, type Drawn, type Sequence } from '../../core/cells/sequence';
-  import type { StageValues } from '../../core';
+  import type { FeatureValues } from '../../core';
   import type { FaceParam } from '../../core/perform/face';
   import { PLAYED_BY, RUNS, TRANSPOSES, playedByOf } from '../../core/perform/play-rules';
   import type { ComponentProps } from 'svelte';
@@ -19,16 +19,16 @@
   }: {
     /** Its page's piece. */
     text: string;
-    values: StageValues | undefined;
+    values: FeatureValues | undefined;
     label: string;
     /** How many ticks into its pattern it is heard now. */
     place: () => number | undefined;
     /** How keys are written into its steps where it is used (decision 204), where they may be. */
     record?: ComponentProps<typeof SequenceFace>['record'];
-    onset: (values: StageValues) => void;
+    onset: (values: FeatureValues) => void;
   } = $props();
 
-  const kept = $derived(sequenceOf(withStageValues(text, values)));
+  const kept = $derived(sequenceOf(withFeatureValues(text, values)));
   // (what is drawn shown at once, kept once the hand lets go; what is kept anew takes its place)
   let drawn = $state.raw<{ readonly on: unknown; readonly sequence: Sequence } | null>(null);
   const sequence = $derived('problem' in kept ? null : drawn?.on === kept ? drawn.sequence : kept);

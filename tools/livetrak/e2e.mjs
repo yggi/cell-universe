@@ -4,7 +4,7 @@
 // and mutes move and a program change as a scene is switched, and the page follows them, sending nothing; then a heard
 // control set at once, an unheard one asked first, what is heard kept as a preset page and sent from it, and scene B
 // recalled after asking (decision 056); then Show's limits held: a fader pushed past its range, and a feedback loop's
-// send derived from its routes (decision 169); and its Flow, its channels, sends, effect and mix as heard, a send turned at
+// send derived from its routes (decision 169); and its Stage, its channels, sends, effect and mix as heard, a send turned at
 // its node (decision 200).
 // SHOTS=<dir> keeps pictures.
 //   node tools/livetrak/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -297,22 +297,22 @@ try {
   await shot(page, '10-limit-off-for-now');
 
   step("a feedback loop in Show's routes, AUX SEND 1 through this computer back into INPUT 3: CH 3's send to AUX 1 held at 0, derived");
-  await page.evaluate(() => (location.hash = '#/setups/setups/show/~routes'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/show/~cables'));
   const routes = page.locator('form.add');
   const route = async (from, out, to, into) => {
-    await routes.getByLabel('What the route carries').selectOption('audio');
-    await choose(routes.getByLabel('Route from'), from);
+    await routes.getByLabel('What the cable carries').selectOption('audio');
+    await choose(routes.getByLabel('Cable from'), from);
     if (out) await routes.getByLabel('Its output').selectOption({ label: out });
-    await choose(routes.getByLabel('Route to'), to);
+    await choose(routes.getByLabel('Cable to'), to);
     if (into) await routes.getByLabel('Its input').selectOption({ label: into });
-    await routes.getByRole('button', { name: 'Add a route' }).click();
+    await routes.getByRole('button', { name: 'Add a cable' }).click();
     await page.waitForTimeout(500);
   };
   await route('LiveTrak L6max', 'AUX SEND 1', 'this computer', undefined);
   await route('this computer', undefined, 'LiveTrak L6max', 'INPUT 3');
   await page.evaluate(() => (location.hash = '#/setups/setups/show/~settings/ranges'));
   const ranges = page.getByRole('table', { name: "Show's ranges" });
-  await ranges.getByText('from its routes').waitFor({ timeout: 5000 });
+  await ranges.getByText('from its cables').waitFor({ timeout: 5000 });
   const beforeLoop = (await sentSince(0)).length;
   await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('aux-1-3', 100));
   await page
@@ -325,11 +325,11 @@ try {
   expect(out.some((m) => m[2] === 51 && m[3] === 0) && send === 0, `the loop's send held at 0: ${JSON.stringify(out)}, ${send}`);
   await shot(page, '11-feedback-held');
 
-  step('its Flow: its channels as heard, its AUX and SUB MIX out by their jacks, its EFX by its type back into the master (cell-universe#442)');
+  step('its Stage: its channels as heard, its AUX and SUB MIX out by their jacks, its EFX by its type back into the master (cell-universe#442)');
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
   const graph = page.getByRole('region', { name: 'Its graph' });
   await graph.waitFor({ timeout: 15000 });
-  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
   const flow = graph.locator('[data-stage-graph]');
   const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
   await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });

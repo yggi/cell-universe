@@ -111,7 +111,7 @@ try {
   await shot(page, '1-table');
 
   step('on the graph: the keys and the pins as nodes, wired into their parts');
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = (id) => page.locator(`.svelte-flow__node[data-id="${id}"]`);
   await node('input-devices/protocell').waitFor({ timeout: 5000 });
   expect((await node('input-#keys').count()) === 1, 'the keys’ node');
@@ -121,7 +121,7 @@ try {
   await face.waitFor({ timeout: 5000 });
   expect(/protocell/.test((await face.textContent()) ?? ''), 'its face says what it plays');
   await shot(page, '3-face');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
 
   step('there after a reload, and taken off');
   await page.reload();
@@ -166,10 +166,10 @@ try {
     .getByRole('button', { name: /^(Stop|Pause)$/ })
     .first()
     .click();
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await node('input-devices/protocell').waitFor({ timeout: 5000 });
   await shot(page, '5-live-graph');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await pickIn(livePlus, names[other]);
   await live.waitFor({ state: 'detached', timeout: 5000 });
   expect((await chips(other)).join() === 'score,keys,computer,devices/protocell', `the part on the live part’s instrument, played by its controllers: ${await chips(other)}`);

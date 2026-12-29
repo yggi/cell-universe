@@ -1,6 +1,6 @@
 /**
  * The Korg NTS-1 digital kit mkII (decision 081): its hardware, found by its port's name, on Korg's stock line based on
- * MIDI 1.0 (decision 077), its own features read from Korg's MIDI implementation 1.00 (cell-universe#107): its keys and
+ * MIDI 1.0 (decision 077), its own layers read from Korg's MIDI implementation 1.00 (cell-universe#107): its keys and
  * every CC it documents as a remote control and parameters, and its identity reply's version read as the release it
  * runs, and the program it plays by its current program's dump request. Nothing else is sent: no NRPN, no SysEx but
  * the inquiry and that request, no write. Its port's name was seen on the owner's unit

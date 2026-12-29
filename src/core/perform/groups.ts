@@ -1,5 +1,5 @@
 /**
- * A play as one tree of groups (decision 193): a group is a split, its parts and a join, and stands wherever a stage or
+ * A play as one tree of groups (decision 193): a group is a split, its parts and a join, and stands wherever a feature or
  * an instrument does. The play itself is the outermost one: its score arranged into parts, each through its chain, the
  * mixer joining them; a part on several voices holds another, its notes copied to each voice and mixed again. The stage's
  * graph and its table read their parts from this tree, so both are laid out one way. Nothing of it is kept: it is read
@@ -8,14 +8,14 @@
 import { groupHex } from '@yggi/cell-ui/dsp';
 import type { MixGroup } from '../format/play';
 import { groupedOrder } from './mix-groups';
-import type { ChainPlace, GraphGroup, GraphPart, GraphStage, GraphVoice, StageGraphIn } from './stage-graph';
+import type { ChainPlace, GraphGroup, GraphPart, GraphFeature, GraphVoice, StageGraphIn } from './stage-graph';
 
 /** How a group's notes come to its parts: each part's own (`part`), all of them to every part (`copy`), or as its rule tells them apart (`rule`). */
 export type SplitBy = 'part' | 'copy' | 'rule';
 
-/** What a chain passes, in order: a stage on its notes or its sound, a voice that turns one into the other, or a group. */
+/** What a chain passes, in order: a feature on its notes or its sound, a voice that turns one into the other, or a group. */
 export type ChainStep =
-  | { readonly kind: 'stage'; readonly signal: 'events' | 'audio'; readonly stage: GraphStage; readonly at: ChainPlace }
+  | { readonly kind: 'feature'; readonly signal: 'events' | 'audio'; readonly feature: GraphFeature; readonly at: ChainPlace }
   | { readonly kind: 'voice'; readonly voice: GraphVoice }
   | { readonly kind: 'group'; readonly group: PlayGroup };
 
@@ -44,8 +44,8 @@ export interface PlayTree {
   readonly after: readonly ChainStep[];
 }
 
-const staged = (stages: readonly GraphStage[], signal: 'events' | 'audio', chain: ChainPlace['chain'], part?: string): ChainStep[] =>
-  stages.map((stage, index) => ({ kind: 'stage', signal, stage, at: { chain, ...(part !== undefined ? { part } : {}), index } }));
+const staged = (features: readonly GraphFeature[], signal: 'events' | 'audio', chain: ChainPlace['chain'], part?: string): ChainStep[] =>
+  features.map((feature, index) => ({ kind: 'feature', signal, feature, at: { chain, ...(part !== undefined ? { part } : {}), index } }));
 
 /** A part's voices: the one it plays on, or a group of them, its notes copied to each. */
 function voiced(p: GraphPart): ChainStep[] {
@@ -85,8 +85,8 @@ export function treeOf(g: StageGraphIn): PlayTree {
   };
 }
 
-/** The stages of a chain on its notes, or on its sound, each with its place. */
-export const stagesIn = (steps: readonly ChainStep[], signal: 'events' | 'audio') => steps.flatMap((s) => (s.kind === 'stage' && s.signal === signal ? [s] : []));
+/** The features of a chain on its notes, or on its sound, each with its place. */
+export const featuresIn = (steps: readonly ChainStep[], signal: 'events' | 'audio') => steps.flatMap((s) => (s.kind === 'feature' && s.signal === signal ? [s] : []));
 
 /** The play's own parts in a group, in order, those of the groups within it too. */
 export const partsIn = (g: PlayGroup): GroupPart[] => g.parts.flatMap((p) => (p.part ? [p] : p.steps.flatMap((s) => (s.kind === 'group' ? partsIn(s.group) : []))));

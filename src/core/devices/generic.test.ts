@@ -14,7 +14,7 @@ import {
   MIDI_1_0,
   NTS_1_MK2_DRIVER,
   voicesOf,
-  type Feature,
+  type Layer,
   type Firmware,
   type Link,
   CIRCUIT_TRACKS_DRIVER,
@@ -41,28 +41,28 @@ function fake(answer: (sent: Uint8Array) => Uint8Array | null): Link & { sent: n
   };
 }
 
-const feature = (id: string, engine = id): Feature => ({ id, capability: { what: id, tier: 'read', standing: 'done', via: 'a test' }, gives: { engines: [engine] } });
+const layer = (id: string, engine = id): Layer => ({ id, capability: { what: id, tier: 'read', standing: 'done', via: 'a test' }, gives: { engines: [engine] } });
 
 describe('a device is its hardware plus the firmware it runs (decision 077)', () => {
   const hardware = { id: 'box', name: 'Box', maker: 'Maker', recovery: 'none', ports: [] };
-  const v1: Firmware = { id: 'stock@1', line: 'stock', version: '1', seen: 'a test', adds: [feature('a'), feature('b'), feature('c')] };
-  const v2: Firmware = { id: 'stock@2', line: 'stock', version: '2', seen: 'a test', base: v1, removes: ['c'], adds: [feature('d')] };
+  const v1: Firmware = { id: 'stock@1', line: 'stock', version: '1', seen: 'a test', adds: [layer('a'), layer('b'), layer('c')] };
+  const v2: Firmware = { id: 'stock@2', line: 'stock', version: '2', seen: 'a test', base: v1, removes: ['c'], adds: [layer('d')] };
 
   it('folds a chain: v1 brings a, b and c; v2 takes c away and adds d; a unit on v2 has a, b and d', () => {
     const driver = foldFirmware(hardware, v2);
-    expect(driver.firmware).toEqual({ id: 'stock@2', line: 'stock', version: '2', chain: ['stock@1', 'stock@2'], features: ['a', 'b', 'd'] });
+    expect(driver.firmware).toEqual({ id: 'stock@2', line: 'stock', version: '2', chain: ['stock@1', 'stock@2'], layers: ['a', 'b', 'd'] });
     expect(driver.capabilities.map((c) => c.what)).toEqual(['a', 'b', 'd']);
-    // engines gathered from every feature it has, each once (`MERGE`)
+    // engines gathered from every layer it has, each once (`MERGE`)
     expect(driver.engines).toEqual(['a', 'b', 'd']);
     expect(driver.id).toBe('box');
   });
 
-  it('replaces a feature by its id, and refuses a delta naming what its base lacks', () => {
-    const v3: Firmware = { id: 'hack@1', line: 'hack', version: '1', seen: 'a test', base: v2, replaces: [feature('a', 'hacked')] };
-    expect(foldFirmware(hardware, v3).firmware?.features).toEqual(['a', 'b', 'd']);
+  it('replaces a layer by its id, and refuses a delta naming what its base lacks', () => {
+    const v3: Firmware = { id: 'hack@1', line: 'hack', version: '1', seen: 'a test', base: v2, replaces: [layer('a', 'hacked')] };
+    expect(foldFirmware(hardware, v3).firmware?.layers).toEqual(['a', 'b', 'd']);
     expect(chainOf(v3).map((f) => f.id)).toEqual(['stock@1', 'stock@2', 'hack@1']);
     expect(() => foldFirmware(hardware, { ...v3, id: 'bad', removes: ['z'] })).toThrow(/removes z/);
-    expect(() => foldFirmware(hardware, { ...v3, id: 'bad', adds: [feature('a')] })).toThrow(/adds a/);
+    expect(() => foldFirmware(hardware, { ...v3, id: 'bad', adds: [layer('a')] })).toThrow(/adds a/);
   });
 });
 
@@ -102,7 +102,7 @@ describe('the generic driver: a MIDI device no driver knows yet (decision 081)',
 
   it('is midi@1.0: asked who it is on Read, played by notes on one channel set on its page', () => {
     expect(GENERIC_MIDI_DRIVER.firmware?.chain).toEqual(['midi@1.0']);
-    expect(GENERIC_MIDI_DRIVER.firmware?.features).toEqual(['identity', 'notes', 'probed', 'listened']);
+    expect(GENERIC_MIDI_DRIVER.firmware?.layers).toEqual(['identity', 'notes', 'probed', 'listened']);
     // nothing documents it, so the device probe is a default operation (decision 158)
     expect(GENERIC_MIDI_DRIVER.probing?.byDefault).toBe(true);
     expect(GENERIC_MIDI_DRIVER.probe).toBeUndefined();
@@ -199,7 +199,7 @@ describe('the NTS-1 digital kit mkII on Korg’s line (decision 081, cell-univer
 
 describe('the drivers written before the fold are hardware on stock lines (decision 077, cell-universe#86 step 1)', () => {
   it('each on MIDI 1.0, taking away or replacing what its maker doesn’t document as MIDI 1.0 has it', () => {
-    const lines = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => [d.id, d.firmware?.chain, d.firmware?.features.slice(0, 2)]);
+    const lines = [CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => [d.id, d.firmware?.chain, d.firmware?.layers.slice(0, 2)]);
     expect(lines).toEqual([
       ['circuit-tracks', ['midi@1.0', 'novation-circuit-tracks@1.2'], ['notes', 'probed']],
       ['ep-133', ['midi@1.0', 'te-ep-133@unread'], ['identity', 'notes']],
@@ -211,7 +211,7 @@ describe('the drivers written before the fold are hardware on stock lines (decis
     // Novation and Zoom document no identity reply, so their Read never sends the inquiry; the L6s are played no notes
     expect(CIRCUIT_TRACKS_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
     expect([LIVETRAK_L6_DRIVER.read, LIVETRAK_L6MAX_DRIVER.read, LIVETRAK_L6MAX_DRIVER.remoteControl]).toEqual([undefined, undefined, undefined]);
-    // what each feature gives kept: the parameters gathered from its features in their order
+    // what each layer gives kept: the parameters gathered from its layers in their order
     expect(CIRCUIT_TRACKS_DRIVER.parameters).toEqual([...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS]);
     expect(EP_133_DRIVER.parameters).toEqual([...EP133_PARAMETERS, ...EP133_CLOCK_PARAMETERS]);
   });

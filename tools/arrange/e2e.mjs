@@ -107,12 +107,12 @@ try {
   await group.waitFor({ timeout: 20000 }).catch(() => fail.push('the group is gone after a reload'));
   if (!(await group.locator('[data-event="processors/seed/arpeggiator"]').count())) fail.push('its part’s Arpeggiator is gone after a reload');
   await page.setViewportSize({ width: 2200, height: 1100 });
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = perform.locator('[data-node^="events-"]').filter({ hasText: 'Arrange' });
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no Arrange on the graph'));
   if (!(await node.textContent())?.includes('by key · into 2')) fail.push(`the graph's Arrange says ${await node.textContent()}`);
   await shot(page, 'arrange-graph');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   step('kept as a play: written as a split, its parts and a join, read back on its page');

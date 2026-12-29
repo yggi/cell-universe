@@ -44,7 +44,7 @@
   // a device's tiers (decisions 091, 130, 134 and 147): its own page, then Use, Edit and Manage, a sub-page each
   // (`control/<id>`, `edit/<id>`, `manage/<id>`), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
-  // a setup's page has tiers of its own, Devices, Routes and Settings, its tables its sub-pages (decisions 152 and 156)
+  // a setup's page has tiers of its own, Devices, Cables and Settings, its tables its sub-pages (decisions 152 and 156)
   // (with its bases folded under it, decision 168: its rows its own and its bases', changes landing on its own page)
   const setup = $derived(page.kind === 'setup' ? (void session.library, setups.folded(page).setup) : null);
   const subject = $derived({ type: 'page' as const, page });
@@ -72,8 +72,8 @@
     <PageHead {page} picture={!!tier} />
     <SetupNav page={setup} />
     {#if !tier}
-      <!-- its Overview: its Flow (the graph) or its Table (a device a row), the summary line over either -->
-      {@const table = overview.as(setup.name) === 'table'}
+      <!-- its Overview: its Net (the graph) or its Grid (a device a row), the summary line over either -->
+      {@const table = overview.as(setup.name) === 'grid'}
       <SetupBase page={setup} />
       <SetupLayer page={setup} />
       <SetupBlock {setup} page={setup} part={table ? 'summary' : 'overview'} />
@@ -81,7 +81,7 @@
       <Blocks subject={{ type: 'page', page }} side={null} skip={['setup']} />
       {@render notesOf()}
     {:else if isSetupTier(top ?? '')}
-      <SetupTier page={setup} tier={top as 'devices' | 'routes' | 'settings'} {sub} />
+      <SetupTier page={setup} tier={top as 'devices' | 'cables' | 'settings'} {sub} />
     {:else}
       <p class="soft">{page.title} has no tier {tier}.</p>
     {/if}

@@ -6,8 +6,8 @@ export * from './format/audition';
 export * from './events/arrange';
 export {
   crossingsOf,
-  engineOfStage,
-  engineStage,
+  engineOfFeature,
+  engineFeature,
   onPanel,
   PANEL_KEY,
   withPanel,
@@ -20,7 +20,7 @@ export {
   type PlayInstrument,
   type PlayMix,
   type PlayPart,
-  type StageValues,
+  type FeatureValues,
 } from './format/play';
 export type { YamlValue } from './format/yaml';
 export * from './zip';

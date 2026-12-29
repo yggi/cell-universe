@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { stageColumns, stagesIn, treeOf, voicesIn } from './groups';
+import { stageColumns, featuresIn, treeOf, voicesIn } from './groups';
 import type { GraphPart, StageGraphIn } from './stage-graph';
 
-const stage = (name: string) => ({ name, title: name });
+const feature = (name: string) => ({ name, title: name });
 const voice = (title: string) => ({ title, heard: true });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
   id,
@@ -15,25 +15,25 @@ const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
   ...more,
 });
 const play: StageGraphIn = {
-  every: [stage('transpose')],
-  parts: [part('1', { audio: [stage('echo')] }), part('2', { events: [stage('chords')], voices: [voice('pad'), voice('piano')] })],
+  every: [feature('transpose')],
+  parts: [part('1', { audio: [feature('echo')] }), part('2', { events: [feature('chords')], voices: [voice('pad'), voice('piano')] })],
   mixed: true,
-  main: [stage('compressor')],
+  main: [feature('compressor')],
 };
 
 describe('a play as a tree of groups', () => {
   it('is the group of its parts joined by the mixer, its own processors on each, its main chain', () => {
     const t = treeOf(play);
-    expect(t.each).toMatchObject([{ kind: 'stage', signal: 'events', at: { chain: 'every', index: 0 } }]);
+    expect(t.each).toMatchObject([{ kind: 'feature', signal: 'events', at: { chain: 'every', index: 0 } }]);
     expect(t.group).toMatchObject({ by: 'part', join: 'mixer', parts: [{ id: '1' }, { id: '2' }] });
-    expect(t.after).toMatchObject([{ kind: 'stage', signal: 'audio', at: { chain: 'main', index: 0 } }]);
+    expect(t.after).toMatchObject([{ kind: 'feature', signal: 'audio', at: { chain: 'main', index: 0 } }]);
   });
 
-  it('holds a part’s chain in the order its notes go, each stage with its place', () => {
+  it('holds a part’s chain in the order its notes go, each feature with its place', () => {
     const [one, two] = treeOf(play).group.parts;
-    expect(one!.steps.map((s) => s.kind)).toEqual(['voice', 'stage']);
-    expect(stagesIn(one!.steps, 'audio')).toMatchObject([{ stage: { name: 'echo' }, at: { chain: 'audio', part: '1', index: 0 } }]);
-    expect(stagesIn(two!.steps, 'events')).toMatchObject([{ stage: { name: 'chords' }, at: { chain: 'events', part: '2', index: 0 } }]);
+    expect(one!.steps.map((s) => s.kind)).toEqual(['voice', 'feature']);
+    expect(featuresIn(one!.steps, 'audio')).toMatchObject([{ feature: { name: 'echo' }, at: { chain: 'audio', part: '1', index: 0 } }]);
+    expect(featuresIn(two!.steps, 'events')).toMatchObject([{ feature: { name: 'chords' }, at: { chain: 'events', part: '2', index: 0 } }]);
   });
 
   it('reads a part on several voices as a group of its own, its notes copied to each', () => {

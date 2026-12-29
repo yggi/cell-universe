@@ -4,8 +4,8 @@
  * chain and strip stay as they were as it goes in and out. A group of fewer than two is none: its part goes back to the
  * mix the group stood in. Pure.
  */
-import { CROSSOVER_STAGE, soundGroupOf, splitShape } from '../audio/crossover';
-import { CHAIN_NAME_MOST, LAYERS_DEEP, LAYERS_MOST, mixSays, soundEffects, soundGroups, soundSends, type MixGroup, type PlayMix, type StageValues } from '../format/play';
+import { CROSSOVER_FEATURE, soundGroupOf, splitShape } from '../audio/crossover';
+import { CHAIN_NAME_MOST, LAYERS_DEEP, LAYERS_MOST, mixSays, soundEffects, soundGroups, soundSends, type MixGroup, type PlayMix, type FeatureValues } from '../format/play';
 import type { Performance } from './performance';
 
 export const mixGroupsOf = (p: Performance): readonly MixGroup[] => p.mix?.groups ?? [];
@@ -128,8 +128,8 @@ export const withGroupStrip = (p: Performance, name: string, change: Partial<Pic
     }),
   );
 
-/** A group's processors of audio set anew, their values kept where a stage stays, or as given. */
-export const withGroupAudio = (p: Performance, name: string, audio: readonly string[], values?: readonly (StageValues | undefined)[]): Performance =>
+/** A group's processors of audio set anew, their values kept where a feature stays, or as given. */
+export const withGroupAudio = (p: Performance, name: string, audio: readonly string[], values?: readonly (FeatureValues | undefined)[]): Performance =>
   withGroups(
     p,
     mixGroupsOf(p).map((g): MixGroup => {
@@ -189,6 +189,6 @@ export const mixShape = (p: Performance): string =>
     (p.mix?.effects ?? []).map((e) => [e.name, splits(e.audio, e.audioValues), (p.mix?.strips ?? []).flatMap((s) => (s.sends?.[e.name] ? [s.part] : [])).sort()]),
     splits(p.mix?.main ?? [], p.mix?.mainValues),
   ]);
-/** A chain's stages, a Crossover's parts and their processors with it (step 6). */
-const splits = (stages: readonly string[], values?: readonly (StageValues | undefined)[]) =>
-  stages.map((s, i) => (s === CROSSOVER_STAGE ? [s, splitShape(soundGroupOf(values?.[i]))] : s));
+/** A chain's features, a Crossover's parts and their processors with it (step 6). */
+const splits = (features: readonly string[], values?: readonly (FeatureValues | undefined)[]) =>
+  features.map((s, i) => (s === CROSSOVER_FEATURE ? [s, splitShape(soundGroupOf(values?.[i]))] : s));

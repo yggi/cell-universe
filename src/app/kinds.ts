@@ -69,7 +69,7 @@ export const KIND: { readonly [K in PageKind]: KindShown } = {
     group: 'hold',
     view: 'setups',
     table: false,
-    about: 'What is plugged in and how it is wired: devices, the routes between them, each checked, absent or declared.',
+    about: 'What is plugged in and how it is wired: devices, the cables between them, each checked, absent or declared.',
   },
   repository: {
     code: 'REP',
@@ -85,7 +85,7 @@ export const KIND: { readonly [K in PageKind]: KindShown } = {
     group: 'transform',
     view: 'processors',
     table: false,
-    about: 'Events in, audio out, in three stages: event processors, an instrument or layers of chains, audio processors.',
+    about: 'Events in, audio out, in three steps: event processors, an instrument or layers of chains, audio processors.',
   },
   play: {
     code: 'PLY',

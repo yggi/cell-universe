@@ -38,8 +38,8 @@ export const TIERS: readonly { readonly id: CheckTier; readonly label: string; r
     id: 'wire',
     label: 'Wire',
     modes: {
-      evaluate: 'Every cable, MIDI path, audio route, clock path and chain probed where it should be.',
-      capture: "The routes found written to the setup, the clock's path to its page, each device's channel to its profile.",
+      evaluate: 'Every cable, MIDI path, audio path, clock path and chain probed where it should be.',
+      capture: "The cables found written to the setup, the clock's path to its page, each device's channel to its profile.",
       verify: 'Every wire checked again, each device heard where the map says.',
     },
   },

@@ -76,7 +76,7 @@
       {#each holding as s (s.name)}
         <p class="line">
           <Dot tone={s.name === loaded ? 'live' : 'off'} /><a href={pageHref(s)}>{s.title}</a>
-          <span class="soft">{s.name === loaded ? 'the app runs on it' : `${s.devices.length} devices`} · {s.routes.length} routes</span>
+          <span class="soft">{s.name === loaded ? 'the app runs on it' : `${s.devices.length} devices`} · {s.routes.length} cables</span>
         </p>
       {:else}
         <p class="soft">In no setup yet. <a href={hrefOf('setups')}>Setups</a></p>

@@ -1,6 +1,6 @@
 // What changed on a stage from what its page starts it as (the owner's ask, 2026-12-22): each thing that changed gets
 // a marker where it stands, so a change is seen where it is made and not only in the bar that offers Keep and Revert.
-import type { MixGroup, StageValues } from '../format/play';
+import type { MixGroup, FeatureValues } from '../format/play';
 import { stripOf } from './mix';
 import { mixEffectsOf } from './mix-effects';
 import { mixGroupsOf } from './mix-groups';
@@ -12,8 +12,8 @@ import { eventsOfVoicing } from './rig';
  * `transport` (tempo, swing, loop, the play's transposition),
  * `part:<id>` (its voices other than they were, or it is on or off),
  * `voice:<part>:<to>` (a voice added, or its sound set otherwise),
- * `events:<part>:<name>`, `events:play:<name>`, `audio:<part>:<name>`, `main:<name>` (a stage added or its values moved),
- * `chain:<where>` (a stage taken off the chain at `events:<part>`, `events:play`, `audio:<part>` or `main`),
+ * `events:<part>:<name>`, `events:play:<name>`, `audio:<part>:<name>`, `main:<name>` (a feature added or its values moved),
+ * `chain:<where>` (a feature taken off the chain at `events:<part>`, `events:play`, `audio:<part>` or `main`),
  * `mix:<part>` (its strip moved), `split:<part>` (its notes split over its voices otherwise),
  * `effect:<name>` (an effect the parts share new, or its strip other than it was), `effects` (one taken away),
  * `group:<name>` (a group of parts new, or its strip or its parts other than they were), `groups` (one taken away).
@@ -22,7 +22,7 @@ export function stageChanges(now: Performance, was: Performance): Set<string> {
   const out = new Set<string>();
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   if (now.tempo !== was.tempo || now.swing !== was.swing || now.loop !== was.loop || now.transpose !== was.transpose) out.add('transport');
-  const chain = (where: string, a: readonly string[], av: readonly (StageValues | undefined)[], b: readonly string[], bv: readonly (StageValues | undefined)[]) => {
+  const chain = (where: string, a: readonly string[], av: readonly (FeatureValues | undefined)[], b: readonly string[], bv: readonly (FeatureValues | undefined)[]) => {
     a.forEach((name, i) => {
       const j = b.indexOf(name);
       if (j < 0 || !same(av[i], bv[j])) out.add(`${where}:${name}`);
@@ -141,8 +141,8 @@ export function changesSaid(keys: ReadonlySet<string>, name: { readonly part: (i
     } else if (what === 'events' || what === 'audio') {
       const at = rest[0] === 'play' || rest[0] === 'group' || rest[0] === 'effect' ? 1 : 2;
       const where = rest.slice(0, at).join(':');
-      const stage = rest.slice(at).join(':');
-      out.push({ id, label: partAnd(where, `: ${name.page(stage)}`), detail: what === 'events' ? 'a processor of events' : 'a processor of audio', kind: what });
+      const feature = rest.slice(at).join(':');
+      out.push({ id, label: partAnd(where, `: ${name.page(feature)}`), detail: what === 'events' ? 'a processor of events' : 'a processor of audio', kind: what });
     } else if (what === 'main') out.push({ id, label: `The main chain: ${name.page(tail)}`, kind: 'audio' });
     else if (what === 'chain')
       out.push({

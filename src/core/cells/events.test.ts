@@ -6,7 +6,7 @@ import { EMPTY_LAYER } from '@yggi/cells/repository';
 import { readMidi } from '../midi/smf';
 import { readEntry } from '../format/library';
 import { SEED_CELLS_PROCESSORS } from '../seed';
-import { processorInput, processorPiece, runCellsProcessor, latchedText, withStageValues } from './events';
+import { processorInput, processorPiece, runCellsProcessor, latchedText, withFeatureValues } from './events';
 import { seedFilesOnce } from '../../../tools/seed-files';
 import { controlsOf } from '@yggi/cells/edit';
 import { freeKeyOf } from '../perform/face';
@@ -124,7 +124,7 @@ describe('the seed’s processors in cells (decision 059)', () => {
     const keys = controlsOf(compileSource(text), text).map((c, _, all) => freeKeyOf(c, all));
     expect(keys).toEqual(expect.arrayContaining(['chord voicing', 'chord voicing 2']));
     const first = (values: Record<string, number>) => {
-      const out = runCellsProcessor(midi, withStageValues(text, values), input);
+      const out = runCellsProcessor(midi, withFeatureValues(text, values), input);
       if ('problem' in out) throw new Error(out.problem);
       return out.notes
         .filter((n) => n.tick === out.notes[0]!.tick)
@@ -178,11 +178,11 @@ describe('a processor over a score’s notes (cells#1220)', () => {
 describe('a processor’s values where it is used (decision 186)', () => {
   it('are written into its free()s by name, a choice by its word, the rest kept', () => {
     const arp = SEED_CELLS_PROCESSORS.find((p) => p.slug === 'arpeggiator')!.text;
-    const set = withStageValues(arp, { 'arp choice': 'latch', 'arp choice 2': 'down', 'arp legato': 0.8 });
+    const set = withFeatureValues(arp, { 'arp choice': 'latch', 'arp choice 2': 'down', 'arp legato': 0.8 });
     expect(set).toContain('gaps=free(0, 0..1, "latch gaps")');
     expect(set).toContain('figure(free(1, 0..4, "up down updown played pick"), free(2, 1..4))');
     expect(set).toContain('legato=free(0.8, 0.1..1)');
-    expect(withStageValues(arp, undefined)).toBe(arp);
+    expect(withFeatureValues(arp, undefined)).toBe(arp);
     expect(latchedText(arp)).toBe(false);
     expect(latchedText(set)).toBe(true);
   });

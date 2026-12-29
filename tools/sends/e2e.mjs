@@ -126,13 +126,13 @@ try {
   echo = perform.locator('[data-effect="Space"]');
   await echo.waitFor({ timeout: 20000 }).catch(() => fail.push('the effect is gone after a reload'));
   await page.setViewportSize({ width: 2400, height: 1100 });
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = perform.locator('[data-node="send-0"]');
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no effect on the graph'));
   if (!/Space/.test(await node.innerText()) || !(await perform.locator('[data-node="mix"] [data-send="Space"] .fader').count()))
     fail.push('the graph’s effect has not its name, or the mixer no column of what is sent to it');
   await shot(page, 'sends-graph');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });
   await page.waitForTimeout(500);
   await shot(page, 'sends-narrow');

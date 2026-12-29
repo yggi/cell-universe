@@ -23,10 +23,10 @@ const pair = (xs: readonly number[] | undefined): readonly number[] => (xs?.leng
 export function sendReturnOf(routes: readonly Route[], device: string, title: string, isInterface: (name: string) => boolean): SendReturn | { readonly why: string } {
   const audio = routes.filter((r) => r.signal === 'audio');
   const sends = audio.filter((r) => r.to === device && isInterface(r.from));
-  if (!sends.length) return { why: `no audio route of its setup goes from an interface into ${title}: draw one on its Routes` };
+  if (!sends.length) return { why: `no audio cable of its setup goes from an interface into ${title}: draw one on its Cables` };
   for (const send of sends) {
     const back = audio.find((r) => r.from === device && r.to === send.from);
     if (back) return { via: send.from, out: pair(send.channels?.out), in: pair(back.channels?.in) };
   }
-  return { why: `no audio route of its setup comes back from ${title} into the interface that sends to it` };
+  return { why: `no audio cable of its setup comes back from ${title} into the interface that sends to it` };
 }

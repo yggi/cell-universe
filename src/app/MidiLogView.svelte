@@ -160,8 +160,8 @@
         { value: 'tx', label: 'Out' },
       ]}
     />
-    <select bind:value={filter.port} aria-label="Port">
-      <option value="">Every port</option>
+    <select bind:value={filter.port} aria-label="MIDI port">
+      <option value="">Every MIDI port</option>
       {#each ports as p, i (i)}<option value={p}>{p}</option>{/each}
     </select>
     <select bind:value={filter.kind} aria-label="Kind">

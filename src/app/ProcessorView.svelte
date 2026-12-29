@@ -27,7 +27,7 @@
     type YamlValue,
     type ScorePart,
   } from '../core';
-  import type { StageValues } from '../core/format/play';
+  import type { FeatureValues } from '../core/format/play';
   import { withEvents } from '../core/perform/rig';
   import { defaultPerformance } from './perform.svelte';
   import { fileOf } from './page-file';
@@ -87,7 +87,7 @@
   /** The part whose Input cell chooses the score (its first voiced). */
   const firstPart = $derived(over?.seed.voicings[0]?.part);
   /** What it is set to on the stage below, not kept on its page: what it plays there is what is drawn, counted and saved. */
-  let setTo = $state.raw<{ for: string; values: StageValues } | undefined>();
+  let setTo = $state.raw<{ for: string; values: FeatureValues } | undefined>();
   let problem = $state('');
   /** A processor in cells: what it plays over and the fragment its keys go through, read off its text. */
   let read = $state.raw<{ for: string; over: 'score' | 'notes' | 'keys' | undefined; fragment: string | undefined; voiced: boolean; scoreOnly: boolean } | null>(null);

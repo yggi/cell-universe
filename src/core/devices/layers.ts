@@ -1,7 +1,7 @@
 /**
  * A driver is its hardware plus a stack of layers (decision 149): each layer one thing the device does, what it
  * is in a line (a capability the person sees) and what it gives the driver. A firmware release is one source of layers
- * (decision 077: its features, folded down its chain); this computer's driver is another (`local.ts`). How two layers'
+ * (decision 077: its layers, folded down its chain); this computer's driver is another (`local.ts`). How two layers'
  * gifts combine is said once, field by field (`MERGE`), so a field given twice is a mistake the stack names, never a
  * gift silently lost under a later one. Pure.
  */

@@ -4,7 +4,7 @@
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
   type Actor,
-  type StageValues,
+  type FeatureValues,
   clockPaths,
   isHost,
   endTitle,
@@ -209,7 +209,7 @@ class Setups {
 
   /**
    * The computer's stage in a setup (decision 189, setups and stages step 3): its live parts, its mix and its main chain as
-   * the stage's graph draws them, each stage judged, and what its readiness says; the current setup's from the app's patch.
+   * the stage's graph draws them, each feature judged, and what its readiness says; the current setup's from the app's patch.
    */
   stage(page: SetupPage | undefined, shape: SetupShape = page ?? this.current()) {
     const lib = session.library?.pages;
@@ -280,9 +280,9 @@ class Setups {
   }
 
   /** A setup's main chain changed (decision 184): its processors of audio, in order, on everything this computer plays. */
-  mainChanged(page: SetupPage, main: readonly string[], values?: readonly (StageValues | undefined)[]) {
+  mainChanged(page: SetupPage, main: readonly string[], values?: readonly (FeatureValues | undefined)[]) {
     const strips = page.mix?.strips ?? [];
-    // (the rest of its mix kept as it is; its main stages' values kept with them where given)
+    // (the rest of its mix kept as it is; its main features' values kept with them where given)
     const { mainValues: _, ...rest } = page.mix ?? { strips };
     const mainValues = values?.some((v) => v && Object.keys(v).length) ? values : undefined;
     const mix = strips.length || main.length ? mixYaml({ ...rest, strips, main, ...(mainValues ? { mainValues } : {}) }) : undefined;
@@ -513,13 +513,13 @@ class Setups {
   /** A route added to a setup's page, its ends among its devices, with an Undo. */
   addRoute(page: SetupPage, route: Route) {
     const { rule, say } = this.routeAdded(page, route);
-    return editPage('Adding a route…', page, rule, say);
+    return editPage('Adding a cable…', page, rule, say);
   }
 
   /** Routes added at once, as one change with one Undo (a probe's proposals, decision 099). */
   addRoutes(page: SetupPage, routes: readonly Route[]) {
     const { rule, say } = this.routesAdded(page, routes);
-    return editPage(routes.length === 1 ? 'Adding a route…' : 'Adding routes…', page, rule, say);
+    return editPage(routes.length === 1 ? 'Adding a cable…' : 'Adding cables…', page, rule, say);
   }
 
   /** What adding a route does to a setup's page's text, and says: the person's Undo and an agent's change share it. */
@@ -537,7 +537,7 @@ class Setups {
         const a = withKey(t, 'devices', yaml.devices);
         return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
       },
-      say: one ? `Added a route from ${this.title(one.from)} to ${this.title(one.to)} to ${page.title}.` : `Added ${routes.length} routes to ${page.title}.`,
+      say: one ? `Added a cable from ${this.title(one.from)} to ${this.title(one.to)} to ${page.title}.` : `Added ${routes.length} cables to ${page.title}.`,
     };
   }
 
@@ -692,14 +692,14 @@ class Setups {
     });
     return {
       rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
-      say: `The route from ${this.title(route.from)} to ${this.title(route.to)} takes ${channels ? 'the channels chosen' : 'every channel, each to its own'}.`,
+      say: `The cable from ${this.title(route.from)} to ${this.title(route.to)} takes ${channels ? 'the channels chosen' : 'every channel, each to its own'}.`,
     };
   }
 
   /** A route taken off a setup's page, with an Undo. */
   removeRoute(page: SetupPage, route: Route) {
     const { rule, say } = this.routeRemoved(page, route);
-    return editPage('Removing a route…', page, rule, say);
+    return editPage('Removing a cable…', page, rule, say);
   }
 
   /** What taking a route off does to a setup's page's text, and says. */
@@ -707,7 +707,7 @@ class Setups {
     const routes = page.routes.filter((r) => r !== route);
     return {
       rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
-      say: `Removed the route from ${this.title(route.from)} to ${this.title(route.to)}.`,
+      say: `Removed the cable from ${this.title(route.from)} to ${this.title(route.to)}.`,
     };
   }
 
@@ -756,7 +756,7 @@ class Setups {
    */
   async #signal(wire: Wire, { wires, nodes }: Graph, by: Actor): Promise<void> {
     const path = listenPath(wires, wire, nodes);
-    if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no route from it reaches the computer's audio input.`);
+    if (!path) throw new Error(`Nothing hears ${this.title(wire.to)}: no cable from it reaches the computer's audio input.`);
     // heard where the last wire enters the computer: its own interface's input, or the device's own USB audio
     const last = path[path.length - 1]!;
     const at = this.#page(last.port ?? last.from);

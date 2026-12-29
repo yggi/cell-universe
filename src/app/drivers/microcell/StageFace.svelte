@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a channel's node brings to its face in Flow beside its choice (decision 200): its processor's sequence, drawn on
+  // What a channel's node brings to its face on its Stage beside its choice (decision 200): its processor's sequence, drawn on
   // and sent as the hand lets go, or its instrument's own knobs, whatever piece of cells it is.
   import type { DevicePage, NodeAt } from '../../../core';
   import type { FaceParam } from '../../../core/perform/face';

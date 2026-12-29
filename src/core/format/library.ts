@@ -17,9 +17,9 @@ export const FORMAT = 'cell-universe/14';
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
  * recipe's effect (decision 075), version 6 version 5 with a recipe's curves and gain envelope and a bundle's mix
  * (decision 084), version 7 version 6 with a recipe's channels and their pan (decision 088), version 8 version 7 with
- * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with stages set where used (decision 186),
- * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a stage's place on
- * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's stages (`split`, `parts` and `join`,
+ * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with features set where used (decision 186),
+ * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a feature's place on
+ * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's features (`split`, `parts` and `join`,
  * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201); `migrateLibrary` writes any as version 14.
  */
 export const FORMATS = [
@@ -1401,7 +1401,7 @@ function toVersion8(texts: Readonly<Record<string, string>>): { path: string; da
 }
 
 /**
- * Version 8's pages as version 9 writes them (decision 186): a play's `transpose` the first of its own event stages, an
+ * Version 8's pages as version 9 writes them (decision 186): a play's `transpose` the first of its own event features, an
  * instrument's the last of its chain's, in plays, setups and chains' pages (`pageV9`). Rewritten in place; the files to write.
  */
 function toVersion9(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {

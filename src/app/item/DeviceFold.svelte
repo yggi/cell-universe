@@ -154,7 +154,7 @@
       {#if d.ports[0]}<span class="mono">{d.ports[0].label}</span> {d.ports[0].ways}{:else}{d.where}{/if}
       {#if d.firmware}· firmware <span class="mono">{d.runs?.release ?? d.firmware}</span>
         {d.runs?.how ?? 'assumed'}{#if page && d.releases.length}<button class="ghost small" onclick={() => askFirmware(page, d.releases)}>Say…</button>{/if}{/if}
-      {#if d.can.all}· <span title={d.can.list}>{d.can.done} of {d.can.all} features</span>{/if}
+      {#if d.can.all}· <span title={d.can.list}>{d.can.done} of {d.can.all} capabilities</span>{/if}
     </p>
     {#if problems.length}<p class="warn">{problems.join('; ')}</p>{/if}
   {/if}

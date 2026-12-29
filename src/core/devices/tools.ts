@@ -1,7 +1,7 @@
 /**
  * What a device offers beyond its remote control (decision 146, cell-universe#113): the tools its page has, each by id
  * and words, in the Do group it stands in (Use, Edit or Manage, decision 091), the roles it serves (decision 130) and
- * whether it needs the device there. A driver's feature gives them, so a release that lacks the feature lacks the tool;
+ * whether it needs the device there. A driver's layer gives them, so a release that lacks the layer lacks the tool;
  * the app maps each id to its view, and a part of the device's look may name the tool a tap on it opens. Pure.
  */
 import type { Driver } from './driver';
@@ -52,7 +52,7 @@ export const REMOTE_TOOL: DeviceTool = {
   online: true,
 };
 
-/** A driver's tools: those its features give, the remote control first where it has one. */
+/** A driver's tools: those its layers give, the remote control first where it has one. */
 export function toolsOf(driver: Pick<Driver, 'tools' | 'remoteControl'> | undefined): readonly DeviceTool[] {
   const own = driver?.tools ?? [];
   return driver?.remoteControl && !own.some((t) => t.id === REMOTE_TOOL.id) ? [REMOTE_TOOL, ...own] : own;

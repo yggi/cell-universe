@@ -7,7 +7,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { CARD_SCALE, compileSource } from '@yggi/cells';
 import { controlsOf, type Control } from '@yggi/cells/edit';
 import { analyserTap, type Tap } from '@yggi/cell-ui/web';
-import { CROSSOVER_STAGE, bandGains, isItem, isSoundEngine, sameSplit, soundGroupOf, soundGroupOfPage, type ItemPage, type SoundGroup, type StageValues } from '../core';
+import { CROSSOVER_FEATURE, bandGains, isItem, isSoundEngine, sameSplit, soundGroupOf, soundGroupOfPage, type ItemPage, type SoundGroup, type FeatureValues } from '../core';
 import { LAYERS_DEEP } from '../core/format/play';
 import { freeValuesOf } from '../core/perform/face';
 import { takesInput, AUDIO_INPUT } from '../core/cells/audio';
@@ -17,10 +17,10 @@ import { splitSound } from '../web/crossover';
 import { HANDS_RING, playLive, type LiveAsk, type LivePiece } from '../web/cells/live';
 import { cells } from './cells.svelte';
 import { pageNamed } from './remotes.svelte';
-import { hardwareRouteOf, isDeviceStage, playHardware } from './hardware-stage';
+import { hardwareRouteOf, isDeviceFeature, playHardware } from './hardware-stage';
 import { setups } from './setups.svelte';
 
-/** The audio routes a device's stage is sent and taken back by: the setup the app runs on's. */
+/** The audio routes a device's feature is sent and taken back by: the setup the app runs on's. */
 const chainRoutes = () => setups.loadedPage()?.routes ?? [];
 
 /** The most processors a chain holds. */
@@ -32,12 +32,12 @@ export const LANE_HOLD_MOST = 4;
 export interface PlayedChain {
   readonly head: AudioNode;
   readonly latency: number;
-  /** Its `stage`th processor's control at `index` moved, from now, no compile (cells' decision 127); false where it can't be. */
-  move(stage: number, index: number, value: number): Promise<boolean>;
-  /** Its `stage`th's values set anew, from now: a processor's controls, a Crossover's edges, strips and parts' own; false where it is to be played again. */
-  revalue(stage: number, values: StageValues | undefined): Promise<boolean>;
-  /** What reaches its `stage`th, read as it plays: a Crossover's alone. */
-  tap(stage: number): Tap | undefined;
+  /** Its `feature`th processor's control at `index` moved, from now, no compile (cells' decision 127); false where it can't be. */
+  move(feature: number, index: number, value: number): Promise<boolean>;
+  /** Its `feature`th's values set anew, from now: a processor's controls, a Crossover's edges, strips and parts' own; false where it is to be played again. */
+  revalue(feature: number, values: FeatureValues | undefined): Promise<boolean>;
+  /** What reaches its `feature`th, read as it plays: a Crossover's alone. */
+  tap(feature: number): Tap | undefined;
   close(): void;
 }
 
@@ -57,14 +57,15 @@ export function chainPlaying(where: string, chain: ChainMoves): () => void {
 export const chainPlays = (where: string): boolean => playing.has(where);
 
 /** A control of a processor of audio on a chain of the play that plays moved, from now; false where none plays there. */
-export const moveStage = (where: string, stage: number, index: number, value: number): Promise<boolean> => playing.get(where)?.move(stage, index, value) ?? Promise.resolve(false);
+export const moveFeature = (where: string, feature: number, index: number, value: number): Promise<boolean> =>
+  playing.get(where)?.move(feature, index, value) ?? Promise.resolve(false);
 
-/** A stage of a chain of the play that plays set to other values, from now; false where it is to be played again. */
-export const revalueStage = (where: string, stage: number, values: StageValues | undefined): Promise<boolean> =>
-  playing.get(where)?.revalue(stage, values) ?? Promise.resolve(false);
+/** A feature of a chain of the play that plays set to other values, from now; false where it is to be played again. */
+export const revalueFeature = (where: string, feature: number, values: FeatureValues | undefined): Promise<boolean> =>
+  playing.get(where)?.revalue(feature, values) ?? Promise.resolve(false);
 
 /** What reaches a Crossover on a chain of the play that plays; undefined where none plays there. */
-export const stageTap = (where: string, stage: number): Tap | undefined => playing.get(where)?.tap(stage);
+export const featureTap = (where: string, feature: number): Tap | undefined => playing.get(where)?.tap(feature);
 
 /** A processor of audio's controls: its piece's `free()`s it plays. */
 export const audioControls = (text: string): Control[] => controlsOf(compileSource(text), text).filter((c) => c.played);
@@ -88,43 +89,43 @@ export async function sequencerText(name: string): Promise<string | undefined> {
 }
 
 /**
- * A stage of a chain as it plays: a processor's piece of cells, a device sent through and back (./hardware-stage.ts), or a
- * Crossover, each of its parts' own stages with it (decision 193 step 6).
+ * A feature of a chain as it plays: a processor's piece of cells, a device sent through and back (./hardware-stage.ts), or a
+ * Crossover, each of its parts' own features with it (decision 193 step 6).
  */
-export type ChainStage = { readonly text: string } | { readonly device: string } | { readonly group: SoundGroup; readonly parts: readonly (readonly ChainStage[])[] };
+export type PlayedFeature = { readonly text: string } | { readonly device: string } | { readonly group: SoundGroup; readonly parts: readonly (readonly PlayedFeature[])[] };
 
 /**
- * Each processor's piece over its live input, by page, in order, a device's stage among them where its setup's routes
- * reach it (`stages`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here, a group's own
+ * Each processor's piece over its live input, by page, in order, a device's feature among them where its setup's routes
+ * reach it (`features`; `texts` the pieces alone); why not where one is none. A Crossover is read from its `values` here, a group's own
  * page linked from a chain as it stands there; `depth`, how many groups these are in.
  */
 export async function chainTexts(
   names: readonly string[],
-  values: readonly (StageValues | undefined)[] = [],
+  values: readonly (FeatureValues | undefined)[] = [],
   depth = 0,
-): Promise<{ readonly texts: string[]; readonly stages: ChainStage[] } | { readonly why: string }> {
+): Promise<{ readonly texts: string[]; readonly features: PlayedFeature[] } | { readonly why: string }> {
   const texts: string[] = [];
-  const stages: ChainStage[] = [];
+  const features: PlayedFeature[] = [];
   for (const [i, n] of names.slice(0, CHAIN_MOST).entries()) {
     const own = pageNamed(n);
     const linked = own && isItem(own) && isSoundEngine(own.engine) ? own : undefined;
-    if (n === CROSSOVER_STAGE || linked) {
+    if (n === CROSSOVER_FEATURE || linked) {
       // (a page of a group may name itself, or one that names it)
       if (depth >= LAYERS_DEEP) return { why: `${linked?.title ?? 'A Crossover'} stands in more than ${LAYERS_DEEP} groups.` };
       const split = linked ? soundGroupOfPage(linked.engine, linked.meta) : soundGroupOf(values[i]);
-      const parts: ChainStage[][] = [];
+      const parts: PlayedFeature[][] = [];
       for (const p of split.parts) {
-        const inner = await chainTexts(p.stages, p.values, depth + 1);
+        const inner = await chainTexts(p.features, p.values, depth + 1);
         if ('why' in inner) return inner;
-        parts.push(inner.stages);
+        parts.push(inner.features);
       }
-      stages.push({ group: split, parts });
+      features.push({ group: split, parts });
       continue;
     }
-    if (isDeviceStage(n)) {
+    if (isDeviceFeature(n)) {
       const route = hardwareRouteOf(n, chainRoutes());
       if ('why' in route) return { why: `${pageNamed(n)!.title}: ${route.why}.` };
-      stages.push({ device: n });
+      features.push({ device: n });
       continue;
     }
     const page = pageNamed(n);
@@ -132,9 +133,9 @@ export async function chainTexts(
     const text = instrumentText(await cells.textOf(page as ItemPage));
     if (!text || !takesInput(text)) return { why: `${page.title} plays over no live input: a line like &in s=input(${AUDIO_INPUT}).` };
     texts.push(text);
-    stages.push({ text });
+    features.push({ text });
   }
-  return { texts, stages };
+  return { texts, features };
 }
 
 /** What cells' sound card multiplies all it plays by (cells' `CARD_SCALE`): divided out of a processor, so one that does nothing is as loud as what goes in (#418). */
@@ -148,11 +149,11 @@ const STEREO: GainOptions = { channelCount: 2, channelCountMode: 'explicit' };
 /** Processors of audio played into `into`, the last first: the gain the first plays over is where its sound comes in. */
 export async function playChain(
   context: AudioContext,
-  texts: readonly (string | ChainStage)[],
+  texts: readonly (string | PlayedFeature)[],
   into: AudioNode,
   stopped: () => boolean = () => false,
   /** Each processor's values where it is used (decision 186), by its place: set as it starts. */
-  values: readonly (StageValues | undefined)[] = [],
+  values: readonly (FeatureValues | undefined)[] = [],
 ): Promise<PlayedChain> {
   const pieces: { readonly latency: number; close(): void }[] = [];
   /** By place in the chain, first to last. */
@@ -166,22 +167,22 @@ export async function playChain(
   try {
     for (let i = texts.length - 1; i >= 0; i--) {
       if (stopped()) break;
-      const stage = texts[i]!;
-      if (typeof stage !== 'string' && 'device' in stage) {
+      const feature = texts[i]!;
+      if (typeof feature !== 'string' && 'device' in feature) {
         // a device: sent out of its interface and back (the owner's ask of 2026-12-20), its round trip its latency
-        const played = await playHardware(context, stage.device, chainRoutes(), next, values[i]);
+        const played = await playHardware(context, feature.device, chainRoutes(), next, values[i]);
         pieces.push(played);
         next = played.head;
         continue;
       }
-      if (typeof stage !== 'string' && 'group' in stage) {
-        const played = await playSplit(context, stage, next, stopped);
+      if (typeof feature !== 'string' && 'group' in feature) {
+        const played = await playSplit(context, feature, next, stopped);
         pieces.push(played);
         splits[i] = played;
         next = played.head;
         continue;
       }
-      const text = typeof stage === 'string' ? stage : stage.text;
+      const text = typeof feature === 'string' ? feature : feature.text;
       const comesIn = new GainNode(context, STEREO);
       const goesOut = new GainNode(context, { gain: 1 / CELLS_CARD_SCALE });
       goesOut.connect(next);
@@ -201,24 +202,24 @@ export async function playChain(
   return {
     head: next,
     latency: pieces.reduce((a, p) => a + p.latency, 0),
-    async move(stage, index, value) {
-      stand[stage]?.set(index, value);
-      return !!(await at[stage]?.set(index, value))?.ok;
+    async move(feature, index, value) {
+      stand[feature]?.set(index, value);
+      return !!(await at[feature]?.set(index, value))?.ok;
     },
-    async revalue(stage, now) {
-      const split = splits[stage];
+    async revalue(feature, now) {
+      const split = splits[feature];
       if (split) return split.regroup(soundGroupOf(now));
-      const piece = at[stage];
+      const piece = at[feature];
       if (!piece) return true; // (a device: its program is sent as it starts)
-      const set = new Map(freeValuesOf(controls[stage]!, now).map((m) => [m.index, m.value]));
-      const was = stand[stage]!;
-      stand[stage] = set;
+      const set = new Map(freeValuesOf(controls[feature]!, now).map((m) => [m.index, m.value]));
+      const was = stand[feature]!;
+      stand[feature] = set;
       // (only what moved, one no longer set back where its piece has it)
       const to = (m: ReadonlyMap<number, number>, c: Control) => m.get(c.index) ?? c.value;
-      const moved = await Promise.all(controls[stage]!.filter((c) => to(was, c) !== to(set, c)).map((c) => piece.set(c.index, to(set, c))));
+      const moved = await Promise.all(controls[feature]!.filter((c) => to(was, c) !== to(set, c)).map((c) => piece.set(c.index, to(set, c))));
       return moved.every((m) => m.ok);
     },
-    tap: (stage) => splits[stage]?.tap,
+    tap: (feature) => splits[feature]?.tap,
     close,
   };
 }
@@ -236,8 +237,8 @@ interface PlayedSplit {
 /** How fast a part's strip gets where it is moved, s. */
 const STRIP_GLIDE = 0.015;
 
-async function playSplit(context: AudioContext, stage: Extract<ChainStage, { group: SoundGroup }>, into: AudioNode, stopped: () => boolean): Promise<PlayedSplit> {
-  let group = stage.group;
+async function playSplit(context: AudioContext, feature: Extract<PlayedFeature, { group: SoundGroup }>, into: AudioNode, stopped: () => boolean): Promise<PlayedSplit> {
+  let group = feature.group;
   const split = splitSound(context, group.by, group.at, group.parts.length);
   const strips = group.parts.map(() => ({ hold: context.createDelay(LANE_HOLD_MOST), level: context.createGain(), pan: context.createStereoPanner() }));
   // (stereo in, whatever a part's processors leave: a mono sound panned to the middle would lose 3 dB)
@@ -255,7 +256,7 @@ async function playSplit(context: AudioContext, stage: Extract<ChainStage, { gro
       s.level.gain.value = bandGains(group)[i]!;
       s.pan.pan.value = group.parts[i]!.pan ?? 0;
       s.hold.connect(s.level).connect(s.pan).connect(into);
-      const chain = await playChain(context, stage.parts[i]!, s.hold, stopped, group.parts[i]!.values);
+      const chain = await playChain(context, feature.parts[i]!, s.hold, stopped, group.parts[i]!.values);
       chains.push(chain);
     }
   } catch (e) {
@@ -284,7 +285,7 @@ async function playSplit(context: AudioContext, stage: Extract<ChainStage, { gro
       });
       const moved = await Promise.all(
         g.parts.flatMap((p, i) =>
-          p.stages.map((_, n) => (JSON.stringify(p.values?.[n]) === JSON.stringify(was.parts[i]!.values?.[n]) ? Promise.resolve(true) : chains[i]!.revalue(n, p.values?.[n]))),
+          p.features.map((_, n) => (JSON.stringify(p.values?.[n]) === JSON.stringify(was.parts[i]!.values?.[n]) ? Promise.resolve(true) : chains[i]!.revalue(n, p.values?.[n]))),
         ),
       );
       return moved.every(Boolean);
@@ -397,7 +398,7 @@ export async function laneOf(
   ask: Omit<LiveAsk, 'destination'> & {
     readonly into: AudioNode;
     readonly audio: readonly string[];
-    readonly values?: readonly (StageValues | undefined)[];
+    readonly values?: readonly (FeatureValues | undefined)[];
     /** The seconds what it plays into adds before the mixer (its group's processors, decision 193): held back by as much less. */
     readonly after?: number;
     /** Its level and pan, past its processors. */
@@ -416,7 +417,7 @@ export async function laneOf(
   gate.connect(ask.into);
   const strip = playStrip(context, ask.strip);
   strip.out.connect(hold);
-  const chain = await playChain(context, texts.stages, strip.head, undefined, ask.values);
+  const chain = await playChain(context, texts.features, strip.head, undefined, ask.values);
   const sends = playSends(context, strip.out, ask.sends ?? []);
   let piece: LivePiece;
   try {

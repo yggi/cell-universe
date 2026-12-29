@@ -77,7 +77,7 @@
     group={(r, i) => (i === 0 && r.inSetup ? 'In this setup' : !r.inSetup && (i === 0 || rows[i - 1]!.inSetup) ? 'Not in it' : undefined)}
   />
   <p class="row">
-    <a href={hrefOf('devices')}>Add device…</a><span class="soft small">ticking a row takes it in or out, with an Undo; taken out, its routes, loads and modes go with it</span>
+    <a href={hrefOf('devices')}>Add device…</a><span class="soft small">ticking a row takes it in or out, with an Undo; taken out, its cables, loads and modes go with it</span>
   </p>
   {#if isKept(page)}<SetupAbsent {page} />{/if}
 </div>

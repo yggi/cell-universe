@@ -110,9 +110,9 @@
   {@const offs = each.filter((x) => outKeys.has(`${x.device}:${x.parameter.id}`))}
   {#if c.id === 'device'}{setups.title(r.device)}{#if isDerived(r)}<span
         class="soft"
-        title="A send that comes back into its own mixer through the setup's routes: a feedback loop, held at its lowest"
+        title="A send that comes back into its own mixer through the setup's cables: a feedback loop, held at its lowest"
       >
-        {' · from its routes'}
+        {' · from its cables'}
       </span>{:else}<FromLayer {page} of="ranges" row={keyOf(r)} />{/if}
   {:else if c.id === 'what'}
     {#if r.between}between {pageOf(r.between[0])?.title ?? r.between[0]} and {pageOf(r.between[1])?.title ?? r.between[1]}

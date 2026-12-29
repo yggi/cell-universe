@@ -7,9 +7,9 @@ import {
   accompanied,
   groupOfPage,
   groupValues,
-  isAudioStage,
+  isAudioFeature,
   crossingsOf,
-  engineOfStage,
+  engineOfFeature,
   liveColumnsOf,
   liveEntriesOf,
   isHost,
@@ -74,7 +74,7 @@ import { differenceDb, LIVE_CHUNK, movesTold, type Take, type TakeMove } from '.
 import { readWav, voiceTap, writeWav, type ThroughForm } from '@yggi/cells';
 import { instrumentOf, instrumentText } from '../core/cells/through';
 import { patternOf } from '../core/cells/sequencer';
-import { ARRANGE_STAGE } from '../core/events/arrange';
+import { ARRANGE_FEATURE } from '../core/events/arrange';
 import { TRANSPOSE_PAGE } from '../core/format/play';
 import { panelOfPage, performOf, replayOf, type Sounds } from '../web/cells/client';
 import { playLive, type LivePiece } from '../web/cells/live';
@@ -90,7 +90,7 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, isMidiScore, midiOf, movedBy, processorText, throughStages } from './auditions.svelte';
+import { isEventProcessor, isMidiScore, midiOf, movedBy, processorText, throughFeatures } from './auditions.svelte';
 import { partInputs } from './part-inputs.svelte';
 import { HOST_PAGE } from './host-page';
 import { devices } from './devices.svelte';
@@ -321,18 +321,18 @@ async function voicesOf(file: MidiFile, p: Performance) {
     used.push(target);
     // (through its chain's processors of events in turn, each over what the one before gave, decision 185: what the
     // last gives is what the voice plays; one the rig refused is left out, said once below)
-    // (the play's own stages first, then the part's, each with its values where it is used; a stage that keeps drums on
+    // (the play's own features first, then the part's, each with its values where it is used; a feature that keeps drums on
     // their keys passes a part of drums by, decision 186)
-    // (the play's transposition its first stage, a voice's its last, decision 186)
+    // (the play's transposition its first feature, a voice's its last, decision 186)
     let own = movedBy(partFile(file, part), p.transpose);
     const lane = rig.lanes[at]!;
     const drums = part.drums || target.role === 'drums';
     // (split over its voices, decision 193 step 5: those before the split on all of them, then this voice's own share)
     const cut = lane.splitAfter ?? lane.events.length;
-    own = await throughStages(own, lane.events.slice(0, cut), lane.values.slice(0, cut), drums);
+    own = await throughFeatures(own, lane.events.slice(0, cut), lane.values.slice(0, cut), drums);
     const mine = notesForVoice(p, v, own.notes);
     if (mine !== own.notes) own = { ...own, notes: [...mine] };
-    own = await throughStages(own, lane.events.slice(cut), lane.values.slice(cut), drums);
+    own = await throughFeatures(own, lane.events.slice(cut), lane.values.slice(cut), drums);
     const f = movedBy(own, v.transpose ?? 0);
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
@@ -384,7 +384,7 @@ function livePerformance(file: MidiFile, p: Performance, c: CellsVoicing, title:
     const { knobs, sweeps } = p.voicings[c.of[i]!] ?? {};
     return {
       // (one with processors of audio has its strip past them, on its lane: #416)
-      ...(audioStagesOf(p.voicings[c.of[i]!]).length ? {} : stripFor(p.voicings[c.of[i]!])),
+      ...(audioFeaturesOf(p.voicings[c.of[i]!]).length ? {} : stripFor(p.voicings[c.of[i]!])),
       notes: v.notes,
       instrument: v.instrument,
       drums: v.drums,
@@ -410,7 +410,7 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
 interface Throughs {
   readonly of: ReadonlyMap<number, readonly ThroughForm[]>;
   readonly pages: readonly { readonly name: string; readonly text: string }[];
-  /** What it was made of: a rebuild with other stages or values can't take it. */
+  /** What it was made of: a rebuild with other features or values can't take it. */
   readonly made: string;
 }
 
@@ -427,7 +427,7 @@ const throughMade = (p: Performance): string =>
 
 /**
  * A performance's processors of events written as cells' `through` on its voices' lines (decision 201 step 6, cells
- * decision 148): the play's transposition, the play's own stages, the part's, then the voice's transposition, each
+ * decision 148): the play's transposition, the play's own features, the part's, then the voice's transposition, each
  * processor's text as it is used, handed to cells under an id of its own (`cu_0_1_…`, the voicing's place, its own, its text's).
  * Else why not: a part of drums, a part split over its voices, a group, a processor not written as cells.
  */
@@ -444,27 +444,27 @@ async function throughsOf(file: MidiFile, p: Performance, onCells: readonly numb
     const lane = rig.lanes[vi];
     // (a part on a device or this browser plays its notes through them beside the text, as before)
     if (!lane || !onCells.includes(vi)) continue;
-    const stages: (string | undefined)[] = [];
-    if (p.transpose) stages.push(await shiftOf(p.transpose));
+    const features: (string | undefined)[] = [];
+    if (p.transpose) features.push(await shiftOf(p.transpose));
     if (lane.events.length && (lane.splitAfter !== undefined || p.splits?.[v.part])) return { why: 'a part is split over its voices' };
     for (const [n, e] of lane.events.entries()) {
-      if (e === ARRANGE_STAGE) return { why: 'a part goes through a group' };
-      const engine = engineOfStage(e);
+      if (e === ARRANGE_FEATURE) return { why: 'a part goes through a group' };
+      const engine = engineOfFeature(e);
       if (engine !== undefined) return { why: 'a part goes through a processor run here' };
       const page = pageNamed(e);
       if (!page || !isItem(page)) return { why: 'a part’s processor is not in the library' };
       const md = await processorText(page, lane.values[n]);
       const text = instrumentText(md);
       if (text && patternOf(md)) return { why: 'a part goes through a sequencer of steps' };
-      stages.push(text);
+      features.push(text);
     }
-    if (v.transpose) stages.push(await shiftOf(v.transpose));
-    if (!stages.length) continue;
+    if (v.transpose) features.push(await shiftOf(v.transpose));
+    if (!features.length) continue;
     if (parts.find((x) => x.id === v.part)?.drums) return { why: 'a part of drums goes through a processor' };
-    if (stages.some((x) => x === undefined)) return { why: 'a part’s processor has no text of cells' };
+    if (features.some((x) => x === undefined)) return { why: 'a part’s processor has no text of cells' };
     of.set(
       vi,
-      stages.map((text, n) => {
+      features.map((text, n) => {
         // (named by what it is, so a text written again over other values hands cells another)
         const id = `cu_${vi}_${n}_${textHash(text!)}`;
         pages.push(throughPage(id, text!));
@@ -496,7 +496,7 @@ function scoreText(
   if (through.made !== throughMade(p)) return { why: 'its processors of events changed' };
   if (p.mix?.strips.length) return { why: 'its mix moves a part' };
   if (mixGroupsOf(p).length) return { why: 'its parts are mixed in groups' };
-  if (p.voicings.some((v) => audioStagesOf(v).length)) return { why: 'a part goes through processors of audio' };
+  if (p.voicings.some((v) => audioFeaturesOf(v).length)) return { why: 'a part goes through processors of audio' };
   // (its swing its bar's free(), decision 187: set where the text offers one)
   let text = typeof score === 'string' ? score : score.text;
   if (p.loop) text = endlessText(text);
@@ -1082,7 +1082,7 @@ export interface Performing {
   readonly words: string;
 }
 
-/** The voices the performance playing now plays on, for a setup's Flow view to light (cell-universe#282); none while none plays. */
+/** The voices the performance playing now plays on, for a setup's graph to light (cell-universe#282); none while none plays. */
 export const performing = new (class {
   key = $state<string | null>(null);
   voices = $state.raw<readonly Performing[]>([]);
@@ -1148,11 +1148,11 @@ export function runAlong(p: Performance, by: Chains = along): () => void {
   const columns = liveColumnsOf(liveEntriesOf(p));
   const stop = by.run(crossingsOf(live), (c) => {
     const x = columns.find(({ part, more }) => {
-      const pages = part.chain?.events.filter((e) => engineOfStage(e) === undefined) ?? [];
+      const pages = part.chain?.events.filter((e) => engineOfFeature(e) === undefined) ?? [];
       return [part, ...more].some((y) => y.from === c.from) && part.chain?.instrument?.to === c.to && JSON.stringify(pages) === JSON.stringify(c.through ?? []);
     })?.part;
     if (!x?.chain) return undefined;
-    const last = x.chain.events.reduce((at, e, i) => (engineOfStage(e) === undefined ? i : at), -1);
+    const last = x.chain.events.reduce((at, e, i) => (engineOfFeature(e) === undefined ? i : at), -1);
     const channel = live.find((y) => y.from === x.from && y.chain.instrument.to === c.to)?.chain.instrument.channel;
     const values = x.chain.eventValues?.[last];
     return { part: x.name!, ...(values ? { values } : {}), ...(typeof channel === 'number' && channel ? { channel } : {}) };
@@ -1161,7 +1161,7 @@ export function runAlong(p: Performance, by: Chains = along): () => void {
 }
 
 /** A voicing's processors of audio played after its instrument (decision 185 step 7): those of pages, and a Crossover. */
-const audioStagesOf = (v: Voicing | undefined): string[] => (v?.audio ?? []).filter(isAudioStage);
+const audioFeaturesOf = (v: Voicing | undefined): string[] => (v?.audio ?? []).filter(isAudioFeature);
 
 /** A score's text of cells: its own (decision 154), or a MIDI score's cells player (decision 187). */
 export type ScoreText = string | CellsPlayer;
@@ -1236,7 +1236,7 @@ export async function perform(
       const name = stripName(p, p.voicings[vi]!.part);
       // (a part that sends to an effect too, its voices together: what it sends is taken off its own, decision 197)
       const g = sendsOf(p, name).length ? `part:${name}` : groupOfVoice(vi) && `group:${groupOfVoice(vi)}`;
-      if (audioStagesOf(p.voicings[vi]).length) return void apart.push([i]);
+      if (audioFeaturesOf(p.voicings[vi]).length) return void apart.push([i]);
       if (g === undefined) return;
       const on = sharing.get(g);
       if (on) return void on.push(i);
@@ -1249,7 +1249,7 @@ export async function perform(
     if (past) notify('A group’s processors are heard on its instruments of cells and its audio parts: what a device or this browser plays passes them by.', 'warn');
     if (p.voicings.some((v, vi) => !cellsVoices.of.includes(vi) && sendsOf(p, stripName(p, v.part)).length))
       notify('A shared effect is heard on instruments of cells and audio parts: what a device or this browser plays is not sent to it.', 'warn');
-    const unchained = p.voicings.filter((v, vi) => audioStagesOf(v).length && !cellsVoices.of.includes(vi));
+    const unchained = p.voicings.filter((v, vi) => audioFeaturesOf(v).length && !cellsVoices.of.includes(vi));
     if (unchained.length) notify('A part’s processors of audio are heard after an instrument of cells alone: on a device or this browser it plays without them.', 'warn');
     const liveVoices: CellsVoicing = laneAt.length
       ? { ...cellsVoices, voices: cellsVoices.voices.filter((_, i) => !laneAt.includes(i)), of: cellsVoices.of.filter((_, i) => !laneAt.includes(i)) }
@@ -1271,14 +1271,14 @@ export async function perform(
     if (back) handed.push(back);
     // its own main chain (decision 185 step 7): what it plays on this computer through it, then on as the rest is
     let into: AudioNode = node;
-    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (isAudioStage(a) ? [n] : []));
+    const mainAt = (p.mix?.main ?? []).flatMap((a, n) => (isAudioFeature(a) ? [n] : []));
     const mainNames = mainAt.map((n) => p.mix!.main[n]!);
     if (mainNames.length) {
       const mainValues = mainAt.map((n) => p.mix?.mainValues?.[n]);
       const texts = await chainTexts(mainNames, mainValues);
       if ('why' in texts) notify(`Its main chain is passed by: ${texts.why}`, 'warn');
       else {
-        const played = await playChain(context, texts.stages, node, undefined, mainValues);
+        const played = await playChain(context, texts.features, node, undefined, mainValues);
         const free = chainPlaying('main', played);
         handed.push(() => (free(), played.close()));
         into = played.head;
@@ -1289,7 +1289,7 @@ export async function perform(
     for (const effect of mixEffectsOf(p)) {
       // (one no part sends to isn't started)
       if (!p.mix?.strips.some((s) => s.sends?.[effect.name])) continue;
-      const at = effect.audio.flatMap((a, n) => (isAudioStage(a) ? [n] : []));
+      const at = effect.audio.flatMap((a, n) => (isAudioFeature(a) ? [n] : []));
       const texts = await chainTexts(
         at.map((n) => effect.audio[n]!),
         at.map((n) => effect.audioValues?.[n]),
@@ -1344,9 +1344,9 @@ export async function perform(
           into: to.head,
           after: to.latency,
           sends: sendsInto(stripName(p, v.part)),
-          strip: audioStagesOf(v).length ? stripFor(v) : {},
-          audio: audioStagesOf(v),
-          values: (v.audio ?? []).flatMap((a, n) => (isAudioStage(a) ? [v.audioValues?.[n]] : [])),
+          strip: audioFeaturesOf(v).length ? stripFor(v) : {},
+          audio: audioFeaturesOf(v),
+          values: (v.audio ?? []).flatMap((a, n) => (isAudioFeature(a) ? [v.audioValues?.[n]] : [])),
         });
         lanes.push(lane);
         sending.push({ name: stripName(p, v.part), sends: lane.sends });
@@ -1354,7 +1354,7 @@ export async function perform(
         beside.push({
           piece: lane.piece,
           of,
-          ...(audioStagesOf(v).length ? { strip: lane.strip } : {}),
+          ...(audioFeaturesOf(v).length ? { strip: lane.strip } : {}),
           stems: lineStems(lone, p.voicings.length),
           cell: (w, k) => (of.includes(w) ? knobCellOf(voiceLine(of.indexOf(w)), k) : undefined),
           rebuild: (next) => {
@@ -1362,7 +1362,7 @@ export async function perform(
             return 'problem' in b ? null : b.text;
           },
         });
-        const free = audioStagesOf(v).length ? chainPlaying(`part:${v.part}`, lane.chain) : () => {};
+        const free = audioFeaturesOf(v).length ? chainPlaying(`part:${v.part}`, lane.chain) : () => {};
         handed.push(() => (free(), lane.close()));
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');

@@ -70,7 +70,7 @@ export const setupsProvider: Provider = {
       rank: 'primary',
       hint: 'what is plugged in now, as a setup of its own, to declare how it is cabled',
       when: (s) => s.page.kind === 'setup' && isNow(s.page.name),
-      run: async ({ page }) => void (await editPage('Keeping the setup…', page, (text) => ({ text }), 'declare how its devices are cabled on Routes.')),
+      run: async ({ page }) => void (await editPage('Keeping the setup…', page, (text) => ({ text }), 'declare how its devices are cabled on Cables.')),
     }),
   ],
 };

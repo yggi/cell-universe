@@ -1,7 +1,7 @@
 // An instrument's or a processor's page used in a play that exists (decision 190 step 5): the slots of the play it fits,
 // and the play with it put in one. An instrument takes a part's voice; a processor of events goes on a part's chain or on
 // every part's; a processor of audio on a part's sound or on the main chain. Nothing here reads the library.
-import { EFFECTS_MOST, STAGE_MOST, type StageValues } from '../format/play';
+import { EFFECTS_MOST, FEATURES_MOST, type FeatureValues } from '../format/play';
 import type { ScorePart } from '../midi/parts';
 import type { Performance } from './performance';
 import { audioPartName, audioPartsOf, withAudioParts } from './audio-parts';
@@ -38,10 +38,10 @@ export function slotsFor(subject: PlaySubject, p: Performance, parts: readonly S
     return [...every, ...each];
   }
   const groups = mixGroupsOf(p)
-    .filter((g) => !g.audio.includes(subject.name) && g.audio.length < STAGE_MOST)
+    .filter((g) => !g.audio.includes(subject.name) && g.audio.length < FEATURES_MOST)
     .map((g) => ({ id: `audio:group:${g.name}`, label: `${g.name}, its parts together` }));
   const effects = mixEffectsOf(p)
-    .filter((e) => !e.audio.includes(subject.name) && e.audio.length < STAGE_MOST)
+    .filter((e) => !e.audio.includes(subject.name) && e.audio.length < FEATURES_MOST)
     .map((e) => ({ id: `audio:effect:${e.name}`, label: `${e.name}, shared by the parts` }));
   const shared = mixEffectsOf(p).length < EFFECTS_MOST ? [{ id: 'effect', label: 'A new effect the parts share' }] : [];
   const main = (p.mix?.main ?? []).includes(subject.name) ? [] : [{ id: 'audio:main', label: 'The master, after every part' }];
@@ -89,7 +89,7 @@ export function putInSlot(p: Performance, slot: string, subject: PlaySubject): P
  * (or `input`, this computer's first two inputs) as an audio part, an output. Unchanged where the place takes it not.
  * `values`: what a processor is set to there (a group, its parts; decision 193).
  */
-export function addInSlot(p: Performance, slot: string, id: string, values?: StageValues): Performance {
+export function addInSlot(p: Performance, slot: string, id: string, values?: FeatureValues): Performance {
   const [kind, ...rest] = slot.split(':');
   const at = rest.join(':');
   if (kind === 'voice') {
@@ -99,7 +99,7 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
   if (kind === 'events' || kind === 'audio') {
     const next = putInSlot(p, slot, { kind, name: id });
     if (!values) return next;
-    const set = (stages: readonly string[], was: readonly (StageValues | undefined)[] | undefined) => stages.map((s, i) => (s === id ? values : was?.[i]));
+    const set = (features: readonly string[], was: readonly (FeatureValues | undefined)[] | undefined) => features.map((s, i) => (s === id ? values : was?.[i]));
     if (kind === 'audio') {
       if (at === 'main') return withMix(next, { mainValues: set(next.mix?.main ?? [], next.mix?.mainValues) });
       const g = mixGroupsOf(next).find((x) => `group:${x.name}` === at);
@@ -120,9 +120,12 @@ export function addInSlot(p: Performance, slot: string, id: string, values?: Sta
   if (kind === 'audio-of')
     return withAudioParts(
       p,
-      audioPartsOf(p).map((a) => (a.name === at ? { ...a, stages: [...a.stages, id], ...(values ? { values: [...a.stages.map((_, i) => a.values?.[i]), values] } : {}) } : a)),
+      audioPartsOf(p).map((a) =>
+        a.name === at ? { ...a, features: [...a.features, id], ...(values ? { values: [...a.features.map((_, i) => a.values?.[i]), values] } : {}) } : a,
+      ),
     );
-  if (kind === 'audio-part') return withAudioParts(p, [...audioPartsOf(p), { name: audioPartName(p), audio: id === 'input' ? { input: [1, 2] } : { recording: id }, stages: [] }]);
+  if (kind === 'audio-part')
+    return withAudioParts(p, [...audioPartsOf(p), { name: audioPartName(p), audio: id === 'input' ? { input: [1, 2] } : { recording: id }, features: [] }]);
   if (kind === 'output') return { ...p, outputs: [id] };
   return p;
 }

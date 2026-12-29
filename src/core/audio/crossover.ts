@@ -5,7 +5,7 @@
  * them one again, each part a strip on it. With no processors and its strips as they start, what comes out is what came
  * in, but for copies, which add up.
  *
- * On a chain it is a stage of the engine `crossover`, its parts among its values under `GROUP_KEY`, as Arrange's are
+ * On a chain it is a feature of the engine `crossover`, its parts among its values under `GROUP_KEY`, as Arrange's are
  * (`../events/arrange.ts`); `../format/play.ts` reads and writes it as `split`, `parts` and `join`. What plays it is
  * `../../web/crossover.ts`. Pure.
  */
@@ -13,24 +13,24 @@ import {
   GROUP_KEY,
   LAYERS_LEAST,
   LAYERS_MOST,
-  STAGE_MOST,
-  engineOfStage,
-  engineStage,
-  stagesOf,
-  stagesYaml,
+  FEATURES_MOST,
+  engineOfFeature,
+  engineFeature,
+  chainFeaturesOf,
+  featuresYaml,
   stripSet,
-  type StageValues,
-  type Stages,
+  type FeatureValues,
+  type ChainFeatures,
   type Strip,
 } from '../format/play';
 import type { YamlValue } from '../format/yaml';
 
-export const CROSSOVER_STAGE = engineStage('crossover');
+export const CROSSOVER_FEATURE = engineFeature('crossover');
 /**
- * What a "+" offers a Mixer by, no stage of its own: a Mixer never stands without what splits its sound (decision 193 §4),
+ * What a "+" offers a Mixer by, no feature of its own: a Mixer never stands without what splits its sound (decision 193 §4),
  * so one added is a Crossover that gives a copy to each part, the sound beside itself.
  */
-export const MIXER_PICK = engineStage('mixer');
+export const MIXER_PICK = engineFeature('mixer');
 
 /** What Crossover tells sound apart by. */
 export const CROSSOVER_BY = ['frequency', 'sides', 'channels', 'copy'] as const;
@@ -45,7 +45,7 @@ export const EDGE_HIGH = 16000;
 export const EDGE_APART = 2 ** (1 / 3);
 
 /** One part: its processors of audio in order, with their values, and its strip on the group's Mixer. */
-export type SoundPart = Stages & Omit<Strip, 'part'>;
+export type SoundPart = ChainFeatures & Omit<Strip, 'part'>;
 
 export interface SoundGroup {
   readonly by: CrossoverBy;
@@ -57,8 +57,8 @@ export interface SoundGroup {
 const isMap = (v: unknown): v is { readonly [key: string]: YamlValue } => !!v && typeof v === 'object' && !Array.isArray(v);
 const linkOf = (text: string): string | undefined => /^\[\[([^\]|]+)\]\]$/.exec(text)?.[1];
 
-/** Whether a stage of audio is one that plays: a page's (a processor's, a device's), or a Crossover; any other engine is passed by. */
-export const isAudioStage = (stage: string): boolean => engineOfStage(stage) === undefined || stage === CROSSOVER_STAGE;
+/** Whether a feature of audio is one that plays: a page's (a processor's, a device's), or a Crossover; any other engine is passed by. */
+export const isAudioFeature = (feature: string): boolean => engineOfFeature(feature) === undefined || feature === CROSSOVER_FEATURE;
 
 /**
  * Edges for `parts` bands from those given: within bounds, rising, each a third of an octave above the last at least; those
@@ -88,26 +88,26 @@ export function bandEdges(given: readonly number[], parts: number): number[] {
   return out;
 }
 
-/** A group from its stage's values: two parts at least, whatever they say, and no more than its way of splitting makes. */
-export function soundGroupOf(values: StageValues | undefined): SoundGroup {
+/** A group from its feature's values: two parts at least, whatever they say, and no more than its way of splitting makes. */
+export function soundGroupOf(values: FeatureValues | undefined): SoundGroup {
   const held = values?.[GROUP_KEY];
   const written = isMap(held) && Array.isArray(held.parts) ? held.parts : [];
   const by = CROSSOVER_BY.find((x) => x === values?.by) ?? 'frequency';
-  const parts = written.slice(0, CROSSOVER_MOST[by]).map((p): SoundPart => (isMap(p) ? { ...stagesOf(p.audio, linkOf), ...stripSet(p) } : { stages: [] }));
-  while (parts.length < LAYERS_LEAST) parts.push({ stages: [] });
+  const parts = written.slice(0, CROSSOVER_MOST[by]).map((p): SoundPart => (isMap(p) ? { ...chainFeaturesOf(p.audio, linkOf), ...stripSet(p) } : { features: [] }));
+  while (parts.length < LAYERS_LEAST) parts.push({ features: [] });
   const at = values?.at;
   return { by, at: bandEdges(Array.isArray(at) ? at.filter((x): x is number => typeof x === 'number') : typeof at === 'number' ? [at] : [], parts.length), parts };
 }
 
-/** A group as its stage's values, what a chain keeps: `values`' other keys kept. */
-export function soundGroupValues(g: SoundGroup, values?: StageValues): StageValues {
+/** A group as its feature's values, what a chain keeps: `values`' other keys kept. */
+export function soundGroupValues(g: SoundGroup, values?: FeatureValues): FeatureValues {
   const { by: _, at: __, ...rest } = values ?? {};
   return {
     ...rest,
     by: g.by,
     ...(g.by === 'frequency' ? { at: [...g.at] } : {}),
     [GROUP_KEY]: {
-      parts: g.parts.map(({ stages, values: set, ...strip }): YamlValue => ({ ...strip, ...(stages.length ? { audio: stagesYaml(stages, set) } : {}) })),
+      parts: g.parts.map(({ features, values: set, ...strip }): YamlValue => ({ ...strip, ...(features.length ? { audio: featuresYaml(features, set) } : {}) })),
       join: {},
     },
   };
@@ -142,7 +142,7 @@ export function soundGroupPage(g: SoundGroup): Readonly<Record<'engine' | 'param
 
 /** The group that what is picked puts on a chain: a new Crossover or Mixer, or a page's own as it stands; undefined where it is none. */
 export const soundGroupPicked = (id: string, page?: { readonly engine?: string | undefined; readonly meta: Readonly<Record<string, YamlValue>> }): SoundGroup | undefined =>
-  id === CROSSOVER_STAGE ? newSoundGroup() : id === MIXER_PICK ? newMixer() : page && isSoundEngine(page.engine) ? soundGroupOfPage(page.engine, page.meta) : undefined;
+  id === CROSSOVER_FEATURE ? newSoundGroup() : id === MIXER_PICK ? newMixer() : page && isSoundEngine(page.engine) ? soundGroupOfPage(page.engine, page.meta) : undefined;
 
 /** Whether a group may be split another way with the parts it has. */
 export const canSplitBy = (g: SoundGroup, by: CrossoverBy): boolean => g.parts.length <= CROSSOVER_MOST[by];
@@ -153,7 +153,7 @@ export const soundGroupBy = (g: SoundGroup, by: CrossoverBy): SoundGroup => (can
 /** A part more, the highest band; as many as its way of splitting makes at most. */
 export function withBand(g: SoundGroup): SoundGroup {
   if (g.parts.length >= CROSSOVER_MOST[g.by]) return g;
-  const parts = [...g.parts, { stages: [] }];
+  const parts = [...g.parts, { features: [] }];
   return { ...g, parts, at: bandEdges(g.at, parts.length) };
 }
 
@@ -185,15 +185,15 @@ export const withBandStrip = (g: SoundGroup, i: number, change: Partial<Omit<Str
 });
 
 /** A part's processors set, at most 3, its strip kept. */
-export function withBandStages(g: SoundGroup, part: number, stages: readonly string[], values: readonly (StageValues | undefined)[] = []): SoundGroup {
-  const kept = stages.slice(0, STAGE_MOST);
+export function withBandFeatures(g: SoundGroup, part: number, features: readonly string[], values: readonly (FeatureValues | undefined)[] = []): SoundGroup {
+  const kept = features.slice(0, FEATURES_MOST);
   const mine = kept.map((_, i) => values[i]);
   return {
     ...g,
     parts: g.parts.map((p, i) => {
       if (i !== part) return p;
       const { values: _, ...rest } = p;
-      return { ...rest, stages: kept, ...(mine.some((x) => x) ? { values: mine } : {}) };
+      return { ...rest, features: kept, ...(mine.some((x) => x) ? { values: mine } : {}) };
     }),
   };
 }
@@ -209,18 +209,18 @@ export function bandGains(g: SoundGroup): number[] {
  * processors. Its edges, its strips and its processors' values are moved on it; a device's program is sent only as it
  * starts, so one that changed plays it again.
  */
-export const splitShape = (g: SoundGroup): string => JSON.stringify([g.by, g.parts.map((p) => soundShape(p.stages, p.values))]);
+export const splitShape = (g: SoundGroup): string => JSON.stringify([g.by, g.parts.map((p) => soundShape(p.features, p.values))]);
 
-/** The same of a chain of audio: its stages, a Crossover's own shape with it. */
-export const soundShape = (stages: readonly string[], values?: readonly (StageValues | undefined)[]): YamlValue[] =>
-  stages.map((s, n) => (s === CROSSOVER_STAGE ? [s, splitShape(soundGroupOf(values?.[n]))] : [s, values?.[n]?.program ?? null]));
+/** The same of a chain of audio: its features, a Crossover's own shape with it. */
+export const soundShape = (features: readonly string[], values?: readonly (FeatureValues | undefined)[]): YamlValue[] =>
+  features.map((s, n) => (s === CROSSOVER_FEATURE ? [s, splitShape(soundGroupOf(values?.[n]))] : [s, values?.[n]?.program ?? null]));
 
 /** Whether one group can become the other as it plays. */
 export const sameSplit = (a: SoundGroup, b: SoundGroup): boolean => splitShape(a) === splitShape(b);
 
 /** Every page a group names, those of the groups within it too. */
 export const pagesOfSound = (g: SoundGroup): string[] =>
-  g.parts.flatMap((p) => p.stages.flatMap((s, i) => (s === CROSSOVER_STAGE ? pagesOfSound(soundGroupOf(p.values?.[i])) : engineOfStage(s) !== undefined ? [] : [s])));
+  g.parts.flatMap((p) => p.features.flatMap((s, i) => (s === CROSSOVER_FEATURE ? pagesOfSound(soundGroupOf(p.values?.[i])) : engineOfFeature(s) !== undefined ? [] : [s])));
 
 /** A frequency in words: `200 Hz`, `2.5 kHz`. */
 export const hertz = (hz: number): string => (Math.round(hz) < 1000 ? `${Math.round(hz)} Hz` : `${Number((hz / 1000).toFixed(hz < 9950 ? 1 : 0))} kHz`);

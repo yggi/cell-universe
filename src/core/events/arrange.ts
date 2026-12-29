@@ -4,17 +4,17 @@
  * is struck, or a copy to each), every part goes through processors of its own, and Merge makes them one again. Every
  * note lands in exactly one part, the last taking what no other names, but for a copy, which every part gets whole.
  *
- * On a chain a group is a stage of the engine `arrange` whose values hold its parts and its join under `GROUP_KEY`
- * (`../format/play.ts` reads and writes it as `split`, `parts` and `join`, format 12), so wherever a stage's values go
+ * On a chain a group is a feature of the engine `arrange` whose values hold its parts and its join under `GROUP_KEY`
+ * (`../format/play.ts` reads and writes it as `split`, `parts` and `join`, format 12), so wherever a feature's values go
  * its group goes too. Pure.
  */
-import { GROUP_KEY, LAYERS_LEAST, LAYERS_MOST, STAGE_MOST, engineStage, stagesOf, stagesYaml, type StageValues, type Stages } from '../format/play';
+import { GROUP_KEY, LAYERS_LEAST, LAYERS_MOST, FEATURES_MOST, engineFeature, chainFeaturesOf, featuresYaml, type FeatureValues, type ChainFeatures } from '../format/play';
 import type { YamlValue } from '../format/yaml';
 import type { MidiNote } from '../midi/smf';
 
-/** The stages these are, by their engines. */
-export const ARRANGE_STAGE = engineStage('arrange');
-export const MERGE_STAGE = engineStage('merge');
+/** The features these are, by their engines. */
+export const ARRANGE_FEATURE = engineFeature('arrange');
+export const MERGE_FEATURE = engineFeature('merge');
 
 /** What Arrange tells notes apart by. */
 export const ARRANGE_BY = ['range', 'drum', 'velocity', 'copy'] as const;
@@ -36,7 +36,7 @@ export interface EventGroup {
   /** By drum: the keys each part but the last takes. */
   readonly drums: readonly (readonly number[])[];
   /** Each part's own processors, in order, with their values. */
-  readonly parts: readonly Stages[];
+  readonly parts: readonly ChainFeatures[];
   readonly join: MergeRules;
 }
 
@@ -44,7 +44,7 @@ const isMap = (v: unknown): v is { readonly [key: string]: YamlValue } => !!v &&
 const oneOf = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
 const midi = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 127;
 
-/** The page a link names, as `stagesYaml` writes it. */
+/** The page a link names, as `featuresYaml` writes it. */
 const linkOf = (text: string): string | undefined => /^\[\[([^\]|]+)\]\]$/.exec(text)?.[1];
 
 /** Merge's rules from its values: a key struck once, every note at once, where they say nothing else. */
@@ -73,13 +73,13 @@ export function edgesFor(given: readonly number[], parts: number): number[] {
   return out;
 }
 
-/** A group from its stage's values (its split's own, its parts and join under `GROUP_KEY`): two parts at least, whatever they say. */
-export function groupOf(values: StageValues | undefined): EventGroup {
+/** A group from its feature's values (its split's own, its parts and join under `GROUP_KEY`): two parts at least, whatever they say. */
+export function groupOf(values: FeatureValues | undefined): EventGroup {
   const held = values?.[GROUP_KEY];
   const own = isMap(held) ? held : {};
   const written = (Array.isArray(own.parts) ? own.parts : []).slice(0, LAYERS_MOST);
-  const parts = written.map((p) => stagesOf(isMap(p) ? p.events : undefined, linkOf));
-  while (parts.length < LAYERS_LEAST) parts.push({ stages: [] });
+  const parts = written.map((p) => chainFeaturesOf(isMap(p) ? p.events : undefined, linkOf));
+  while (parts.length < LAYERS_LEAST) parts.push({ features: [] });
   const drums = (Array.isArray(values?.drums) ? values.drums : []).map((d) => (Array.isArray(d) ? d.filter(midi) : midi(d) ? [d] : []));
   return {
     by: oneOf(values?.by, ARRANGE_BY, 'range'),
@@ -90,8 +90,8 @@ export function groupOf(values: StageValues | undefined): EventGroup {
   };
 }
 
-/** A group as its stage's values, what a chain keeps: `values`' other keys (its place on the front panel) kept. */
-export function groupValues(g: EventGroup, values?: StageValues): StageValues {
+/** A group as its feature's values, what a chain keeps: `values`' other keys (its place on the front panel) kept. */
+export function groupValues(g: EventGroup, values?: FeatureValues): FeatureValues {
   const { by: _, at: __, drums: ___, ...rest } = values ?? {};
   return {
     ...rest,
@@ -99,7 +99,7 @@ export function groupValues(g: EventGroup, values?: StageValues): StageValues {
     ...(g.by === 'range' || g.by === 'velocity' ? { at: [...g.at] } : {}),
     ...(g.by === 'drum' ? { drums: g.drums.map((d) => [...d]) } : {}),
     [GROUP_KEY]: {
-      parts: g.parts.map((p): YamlValue => (p.stages.length ? { events: stagesYaml(p.stages, p.values) } : {})),
+      parts: g.parts.map((p): YamlValue => (p.features.length ? { events: featuresYaml(p.features, p.values) } : {})),
       join: { ...g.join },
     },
   };
@@ -177,7 +177,7 @@ export function mergeNotes(parts: readonly (readonly MidiNote[])[], rules: Merge
 
 /** Every page a group names, those of the groups within it too. */
 export const pagesOfGroup = (g: EventGroup): string[] =>
-  g.parts.flatMap((p) => p.stages.flatMap((s, i) => (s === ARRANGE_STAGE ? pagesOfGroup(groupOf(p.values?.[i])) : s.startsWith('engine:') ? [] : [s])));
+  g.parts.flatMap((p) => p.features.flatMap((s, i) => (s === ARRANGE_FEATURE ? pagesOfGroup(groupOf(p.values?.[i])) : s.startsWith('engine:') ? [] : [s])));
 
 /** A new group: two parts with no processors, split at middle C, by drum where the part is one of drums. */
 export const newGroup = (drums = false): EventGroup => ({
@@ -190,7 +190,7 @@ export const groupBy = (g: EventGroup, by: ArrangeBy): EventGroup => ({ ...g, by
 /** A part more, at the top; at most 8. */
 export function withPart(g: EventGroup): EventGroup {
   if (g.parts.length >= LAYERS_MOST) return g;
-  const parts = [...g.parts, { stages: [] }];
+  const parts = [...g.parts, { features: [] }];
   return { ...g, parts, at: edgesFor(g.at, parts.length), drums: [...g.drums, []] };
 }
 
@@ -214,10 +214,10 @@ export const withDrum = (g: EventGroup, key: number, part: number): EventGroup =
 });
 
 /** A part's processors set, at most 3. */
-export function withPartStages(g: EventGroup, part: number, stages: readonly string[], values: readonly (StageValues | undefined)[] = []): EventGroup {
-  const kept = stages.slice(0, STAGE_MOST);
+export function withPartFeatures(g: EventGroup, part: number, features: readonly string[], values: readonly (FeatureValues | undefined)[] = []): EventGroup {
+  const kept = features.slice(0, FEATURES_MOST);
   const mine = kept.map((_, i) => values[i]);
-  return { ...g, parts: g.parts.map((p, i) => (i === part ? { stages: kept, ...(mine.some((x) => x) ? { values: mine } : {}) } : p)) };
+  return { ...g, parts: g.parts.map((p, i) => (i === part ? { features: kept, ...(mine.some((x) => x) ? { values: mine } : {}) } : p)) };
 }
 
 /** What a part of a group takes, in words: `below C4`, `C4 to B4`, `C5 and up`, `softer than 80`, `Kick, Snare`, `all of it`. */

@@ -52,7 +52,7 @@ describe('the play’s "+" adding to a place (decision 191)', () => {
     expect(addInSlot(play, 'audio:main', 'echo').mix?.main).toEqual(['echo']);
     const audio = addInSlot(play, 'audio-part', 'recordings/take');
     expect(audioPartsOf(audio).map((a) => [a.name, a.audio])).toEqual([['Audio 1', { recording: 'recordings/take' }]]);
-    expect(audioPartsOf(addInSlot(audio, 'audio-of:Audio 1', 'echo'))[0]!.stages).toEqual(['echo']);
+    expect(audioPartsOf(addInSlot(audio, 'audio-of:Audio 1', 'echo'))[0]!.features).toEqual(['echo']);
     expect(addInSlot(play, 'output', 'devices/interface').outputs).toEqual(['devices/interface']);
     const live = withLiveParts(play, [livePartOf('computer', 'square', 'Keys')]);
     expect(livePartsOf(addInSlot(live, 'events-of:Keys', 'processors/arp'))[0]!.chain?.events).toEqual(['processors/arp']);
@@ -66,6 +66,6 @@ describe('the play’s "+" adding to a place (decision 191)', () => {
     expect(addInSlot(grouped, 'audio:group:Bus', 'x', values).mix?.groups?.[0]).toMatchObject({ audio: ['echo', 'x'], audioValues: [undefined, values] });
     const withPart = addInSlot(play, 'audio-part', 'recordings/a');
     const { name } = audioPartsOf(withPart)[0]!;
-    expect(audioPartsOf(addInSlot(withPart, `audio-of:${name}`, 'x', values))[0]).toMatchObject({ stages: ['x'], values: [values] });
+    expect(audioPartsOf(addInSlot(withPart, `audio-of:${name}`, 'x', values))[0]).toMatchObject({ features: ['x'], values: [values] });
   });
 });

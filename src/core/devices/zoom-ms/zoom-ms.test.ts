@@ -68,7 +68,7 @@ describe('the MS-70CDR (cell-universe#207)', () => {
 
   it('is an effect by its passage, and a control by its USB MIDI out; it plays no notes', () => {
     expect(driverRoles(MS_70CDR_DRIVER).map((r) => r.role)).toEqual(['effect', 'control']);
-    expect(MS_70CDR_DRIVER.firmware?.features).not.toContain('notes');
+    expect(MS_70CDR_DRIVER.firmware?.layers).not.toContain('notes');
     expect(MS_70CDR_DRIVER.family).toBe('zoom-ms');
   });
 

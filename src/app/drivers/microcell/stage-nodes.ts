@@ -1,4 +1,4 @@
-// What a device of cells brings to the nodes of its Flow (decision 200): the names of what it keeps in its slots, and
+// What a device of cells brings to the nodes of its Stage (decision 200): the names of what it keeps in its slots, and
 // each channel's processor by its own piece.
 import type { DevicePage, NodeAt } from '../../../core';
 import { channelCells } from './channels-cells.svelte';

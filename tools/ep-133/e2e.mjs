@@ -83,7 +83,7 @@ try {
   await shot(page, '2-group-c');
 
   step('its voices offered on its Use › Setup: the groups’ pads and its keys (decisions 068, 160 and 181)');
-  await at('control/remote/setup');
+  await at('control/remote/voices');
   {
     await page.locator('section[aria-label="Play it"]').waitFor({ timeout: 10000 });
     const voices = await page.locator('section[aria-label="Play it"]').getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents();
@@ -91,7 +91,7 @@ try {
   }
 
   step('played from its Use › Setup: a voice chosen, its pads on that voice’s channel (decisions 130 and 181)');
-  await at('control/remote/setup');
+  await at('control/remote/voices');
   {
     const play = page.locator('section[aria-label="Play it"]');
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Group B', exact: true }).click();
@@ -156,20 +156,20 @@ try {
     if ((await page.getByRole('region', { name: 'Drums' }).getByLabel('Kick plays', { exact: true }).inputValue()) !== '37') fail.push('the map was not kept');
   }
 
-  step('its Flow: four groups by note and its input, one effect they share, the compressor and the output, the pads read (cell-universe#442)');
+  step('its Stage: four groups by note and its input, one effect they share, the compressor and the output, the pads read (cell-universe#442)');
   await at('');
   {
     const graph = page.getByRole('region', { name: 'Its graph' });
     await graph.waitFor({ timeout: 15000 });
     const from = (await fileOps(page)).length;
-    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
     const flow = graph.locator('[data-stage-graph]');
     await flow.getByText('3 pads with a sound').waitFor({ timeout: 15000 });
     const said = (await flow.innerText()).replace(/\s+/g, ' ');
     for (const want of ['Its pads and sequencer', 'MIDI in', 'Groups', 'Group D', 'notes 72–83', 'No sounds', 'Input', 'FX', 'Master compressor', 'Output'])
-      if (!said.includes(want)) fail.push(`its Flow shows no "${want}": ${said}`);
+      if (!said.includes(want)) fail.push(`its Stage shows no "${want}": ${said}`);
     const read = await parsed(page, from);
-    if (!read.length || read.some((x) => x.op !== 7 && x.op !== 1)) fail.push(`its Flow sent ${read.map((x) => x.op).join(', ') || 'nothing'}, not METADATA alone`);
+    if (!read.length || read.some((x) => x.op !== 7 && x.op !== 1)) fail.push(`its Stage sent ${read.map((x) => x.op).join(', ') || 'nothing'}, not METADATA alone`);
     await flow.getByText('3 pads with a sound').click();
     const pads = page.getByRole('table', { name: 'Its pads' });
     await pads.waitFor({ timeout: 5000 });

@@ -4,7 +4,7 @@
  * A part with none has its notes copied to each voice, as layers always were. Kept on the performance by part, each voice
  * saying which it takes (`zone`). Pure.
  */
-import { GROUP_KEY, LAYERS_LEAST, type StageValues } from '../format/play';
+import { GROUP_KEY, LAYERS_LEAST, type FeatureValues } from '../format/play';
 import type { MidiNote } from '../midi/smf';
 import { arrangeNotes, groupBy, groupOf, groupValues, withPart, withoutPart, type ArrangeBy, type EventGroup } from '../events/arrange';
 import type { Performance, Voicing } from './performance';
@@ -13,7 +13,7 @@ import type { Performance, Voicing } from './performance';
 const zonesOf = (p: Performance, part: string) => Math.max(LAYERS_LEAST, ...p.voicings.filter((v) => v.part === part).map((v) => (v.zone ?? 0) + 1));
 
 /** A split's values as a group of `n` parts, none with processors here: the voices are its parts. */
-const groupOfSplit = (values: StageValues, n: number): EventGroup => groupOf({ ...values, [GROUP_KEY]: { parts: Array.from({ length: n }, () => ({})), join: {} } });
+const groupOfSplit = (values: FeatureValues, n: number): EventGroup => groupOf({ ...values, [GROUP_KEY]: { parts: Array.from({ length: n }, () => ({})), join: {} } });
 
 /** A part's split as a group whose parts are its voices, where it has one. */
 export function voiceSplitOf(p: Performance, part: string): EventGroup | undefined {
@@ -27,8 +27,8 @@ export function notesForVoice(p: Performance, v: Voicing, notes: readonly MidiNo
   return g && v.zone !== undefined ? (arrangeNotes(g, notes)[v.zone] ?? []) : notes;
 }
 
-/** The split without what only a group's stage has (its parts, its join): what a play keeps of it. */
-function splitValues(g: EventGroup): StageValues {
+/** The split without what only a group's feature has (its parts, its join): what a play keeps of it. */
+function splitValues(g: EventGroup): FeatureValues {
   const { [GROUP_KEY]: _, ...rest } = groupValues(g);
   return rest;
 }
@@ -51,7 +51,7 @@ export const splitVoicesBy = (p: Performance, part: string, by: ArrangeBy): Perf
  */
 export function settledSplits(p: Performance): Performance {
   if (!p.splits && !p.voicings.some((v) => v.zone !== undefined)) return p;
-  const splits: Record<string, StageValues> = {};
+  const splits: Record<string, FeatureValues> = {};
   const zone = new Map<Voicing, number>();
   for (const [part, values] of Object.entries(p.splits ?? {})) {
     const mine = p.voicings.filter((v) => v.part === part);

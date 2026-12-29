@@ -11,7 +11,7 @@
     AXIS_HIGH,
     AXIS_LOW,
     CROSSOVER_MOST,
-    CROSSOVER_STAGE,
+    CROSSOVER_FEATURE,
     MIXER_PICK,
     axisAt,
     axisHertz,
@@ -25,7 +25,7 @@
     soundGroupValues,
     withBand,
     withBandEdge,
-    withBandStages,
+    withBandFeatures,
     withBandStrip,
     withoutBand,
     type CrossoverBy,
@@ -33,9 +33,9 @@
     type ItemPage,
     type LibraryPage,
     type SoundGroup,
-    type StageValues,
+    type FeatureValues,
   } from '../../core';
-  import { LAYERS_DEEP, LAYERS_LEAST, STAGE_MOST } from '../../core/format/play';
+  import { LAYERS_DEEP, LAYERS_LEAST, FEATURES_MOST } from '../../core/format/play';
   import { freeFace, freeKeyOf, freeValue } from '../../core/perform/face';
   import { PickButton, type PickRow } from '../../ui/pick';
   import { audioControls, chainTexts } from '../audio-chain';
@@ -86,8 +86,8 @@
   let controls = $state.raw<Readonly<Record<string, readonly Control[]>>>({});
   const asked = new Set<string>();
   $effect(() => {
-    for (const name of group.parts.flatMap((p) => p.stages))
-      if (name !== CROSSOVER_STAGE && !asked.has(name)) {
+    for (const name of group.parts.flatMap((p) => p.features))
+      if (name !== CROSSOVER_FEATURE && !asked.has(name)) {
         asked.add(name);
         void chainTexts([name]).then((t) => (controls = { ...controls, [name]: 'why' in t || !t.texts[0] ? [] : audioControls(t.texts[0]) }));
       }
@@ -95,29 +95,29 @@
   /** The processor whose controls are open, by its part and its place. */
   let opened = $state<string | null>(null);
 
-  const titleOf = (name: string, here?: StageValues) =>
-    name === CROSSOVER_STAGE ? soundGroupTitle(soundGroupOf(here)) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
-  const faceOf = (name: string, here: StageValues | undefined) => ({
+  const titleOf = (name: string, here?: FeatureValues) =>
+    name === CROSSOVER_FEATURE ? soundGroupTitle(soundGroupOf(here)) : (pageNamed(name)?.title ?? name.split('/').pop() ?? name);
+  const faceOf = (name: string, here: FeatureValues | undefined) => ({
     params: freeFace(controls[name]!, (c) => {
       const v = here?.[freeKeyOf(c, controls[name]!)];
       return typeof v === 'number' ? v : typeof v === 'string' ? freeValue(c, v) : c.value;
     }),
   });
   /** A part's processors set anew, each with its values. */
-  const setStages = (part: number, all: readonly (readonly [string, StageValues | undefined])[]) =>
+  const setFeatures = (part: number, all: readonly (readonly [string, FeatureValues | undefined])[]) =>
     onchange(
-      withBandStages(
+      withBandFeatures(
         group,
         part,
         all.map((x) => x[0]),
         all.map((x) => x[1]),
       ),
     );
-  const stagesAt = (part: number) => group.parts[part]!.stages.map((s, i) => [s, group.parts[part]!.values?.[i]] as const);
-  const setValues = (part: number, n: number, values: StageValues | undefined) =>
-    setStages(
+  const featuresAt = (part: number) => group.parts[part]!.features.map((s, i) => [s, group.parts[part]!.values?.[i]] as const);
+  const setValues = (part: number, n: number, values: FeatureValues | undefined) =>
+    setFeatures(
       part,
-      stagesAt(part).map((x, i) => (i === n ? [x[0], values] : x)),
+      featuresAt(part).map((x, i) => (i === n ? [x[0], values] : x)),
     );
   function turned(part: number, n: number, name: string, param: string, x: number | string | boolean) {
     const all = controls[name] ?? [];
@@ -126,9 +126,9 @@
   }
   function takeOff(part: number, n: number) {
     opened = null;
-    setStages(
+    setFeatures(
       part,
-      stagesAt(part).filter((_, i) => i !== n),
+      featuresAt(part).filter((_, i) => i !== n),
     );
   }
 
@@ -136,7 +136,7 @@
     listPick('sound-part', 'A processor for this part', [
       ...(depth + 1 < LAYERS_DEEP
         ? [
-            { value: CROSSOVER_STAGE, title: 'Crossover', about: 'Split into parts again', kind: 'audio' as const, source: 'computer' as const },
+            { value: CROSSOVER_FEATURE, title: 'Crossover', about: 'Split into parts again', kind: 'audio' as const, source: 'computer' as const },
             { value: MIXER_PICK, title: 'Mixer', about: 'Beside copies of itself', kind: 'audio' as const, source: 'computer' as const },
           ]
         : []),
@@ -146,7 +146,7 @@
   function add(part: number, row: PickRow) {
     const id = pick.valueOf(row);
     const held = soundGroupPicked(id, pageNamed(id) as ItemPage | undefined);
-    setStages(part, [...stagesAt(part), held ? [CROSSOVER_STAGE, soundGroupValues(held)] : [id, undefined]]);
+    setFeatures(part, [...featuresAt(part), held ? [CROSSOVER_FEATURE, soundGroupValues(held)] : [id, undefined]]);
   }
 </script>
 
@@ -181,34 +181,34 @@
           {/if}
         </span>
         <span class="through">
-          {#each p.stages as stage, n (n)}
+          {#each p.features as feature, n (n)}
             {@const here = p.values?.[n]}
-            {@const page = stage === CROSSOVER_STAGE ? undefined : pageNamed(stage)}
+            {@const page = feature === CROSSOVER_FEATURE ? undefined : pageNamed(feature)}
             {@const id = `${i}:${n}`}
-            <span class="card part-stage" data-part-audio={stage}>
-              <a href={page ? pageHref(page) : undefined}>{titleOf(stage, here)}</a>
-              {#if controls[stage]?.length}
+            <span class="card part-feature" data-part-audio={feature}>
+              <a href={page ? pageHref(page) : undefined}>{titleOf(feature, here)}</a>
+              {#if controls[feature]?.length}
                 <button
                   type="button"
                   class="ghost icon"
-                  aria-label="{titleOf(stage, here)}’s controls on {name} of {label}"
+                  aria-label="{titleOf(feature, here)}’s controls on {name} of {label}"
                   aria-pressed={opened === id}
                   onclick={() => (opened = opened === id ? null : id)}
                 >
                   <Icon name="settings" />
                 </button>
               {/if}
-              <button type="button" class="ghost icon" aria-label="Take {titleOf(stage, here)} off {name} of {label}" onclick={() => takeOff(i, n)}><Icon name="close" /></button>
-              {#if stage === CROSSOVER_STAGE}
+              <button type="button" class="ghost icon" aria-label="Take {titleOf(feature, here)} off {name} of {label}" onclick={() => takeOff(i, n)}><Icon name="close" /></button>
+              {#if feature === CROSSOVER_FEATURE}
                 <div class="inner">
                   <Self group={soundGroupOf(here)} label="{label}, {name}" {processors} depth={depth + 1} onchange={(g) => setValues(i, n, soundGroupValues(g, here))} />
                 </div>
-              {:else if opened === id && controls[stage]?.length}
-                <div class="inner"><Face face={faceOf(stage, here)} label="{titleOf(stage, here)} on {name}" onchange={(k, x) => turned(i, n, stage, k, x)} /></div>
+              {:else if opened === id && controls[feature]?.length}
+                <div class="inner"><Face face={faceOf(feature, here)} label="{titleOf(feature, here)} on {name}" onchange={(k, x) => turned(i, n, feature, k, x)} /></div>
               {/if}
             </span>
           {/each}
-          {#if p.stages.length < STAGE_MOST}
+          {#if p.features.length < FEATURES_MOST}
             <PickButton
               chosen="+ audio"
               label="{label}: {name} through a processor"
@@ -287,7 +287,7 @@
     flex: 1 1 6rem;
     min-width: 0;
   }
-  .part-stage {
+  .part-feature {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

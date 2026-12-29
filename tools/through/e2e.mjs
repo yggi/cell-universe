@@ -82,7 +82,7 @@ try {
 
   step('its time moved as it plays, on its card: a set, no new start');
   await lane.getByRole('button', { name: 'Tape echo’s controls on Through’s sound' }).click();
-  const time = through.locator('[data-stage-face="audio:Through"]').getByRole('slider', { name: /time/ });
+  const time = through.locator('[data-feature-face="audio:Through"]').getByRole('slider', { name: /time/ });
   await time.waitFor({ timeout: 10000 }).catch(() => fail.push('the tape echo’s controls not opened on its card'));
   // (a knob of its face, turned by its keys: a coarse step down)
   await time.focus();
@@ -99,7 +99,7 @@ try {
 
   step('a setup’s main chain (decision 184): the tape echo on everything this computer plays, written on the page, run with the app');
   await keepNow(page, port, 'Echoed');
-  await page.evaluate(() => (location.hash = '#/setups/setups/echoed/~routes/patch'));
+  await page.evaluate(() => (location.hash = '#/setups/setups/echoed/~cables/patch'));
   const main = page.getByRole('group', { name: 'Master' });
   await main.waitFor({ timeout: 10000 });
   await pickIn(main.getByLabel('The main chain: through a processor'), 'Tape echo');

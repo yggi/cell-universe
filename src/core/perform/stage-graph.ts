@@ -1,19 +1,19 @@
 /**
- * A play's stage as a graph (decision 189): the same play the stage's table draws, its stages as nodes and what passes
+ * A play's stage as a graph (decision 189): the same play the stage's table draws, its features as nodes and what passes
  * between them as wires, laid out by columns left to right as the table reads (the sources, the play's own events, each
  * part's events, its instruments, its audio, the mix, the main chain, the output). A column nothing uses is left out (the
  * output a line on the mix's node where there is no main chain);
  * where each node stands is worked out here every time and never kept, so the format knows nothing of it. Pure.
  */
-import { busesIn, partsIn, stagesIn, treeOf, voicesIn } from './groups';
+import { busesIn, partsIn, featuresIn, treeOf, voicesIn } from './groups';
 
-/** What readiness says of a stage, a voice or a source, where it is not clear (decision 089's wheel): its verdict and why. */
+/** What readiness says of a feature, a voice or a source, where it is not clear (decision 089's wheel): its verdict and why. */
 export interface Ready {
   readonly verdict?: 'look' | 'warn';
   readonly says?: string;
 }
 
-/** What a row sets on its own part: a knob about a centre, in the stage's own numbers. */
+/** What a row sets on its own part: a knob about a centre, in the feature's own numbers. */
 export interface GraphKnob {
   readonly value: number;
   readonly lo: number;
@@ -24,8 +24,8 @@ export interface GraphKnob {
   readonly words: string;
 }
 
-/** A stage on the graph: a processor's page (or an engine's stage) and its title. */
-export interface GraphStage extends Ready {
+/** A feature on the graph: a processor's page (or an engine's feature) and its title. */
+export interface GraphFeature extends Ready {
   readonly name: string;
   readonly title: string;
   /** A line on how it is set here (Transpose's interval). */
@@ -73,12 +73,12 @@ export interface GraphPart {
     { readonly kind: 'score'; readonly note?: string } | ({ readonly kind: 'live' | 'audio'; readonly title: string; readonly sub?: string; readonly page?: string } & Ready);
   /** The controllers played into it beside that, each into its own events, past the score's split and the play's events. */
   readonly inputs?: readonly GraphInput[];
-  readonly events: readonly GraphStage[];
+  readonly events: readonly GraphFeature[];
   readonly voices: readonly GraphVoice[];
   /** Whether its notes are split over its voices, each a part of them (decision 193 step 5), not copied to each. */
   readonly split?: boolean;
   /** Its processors of audio, after its voices (the part's, as the table keeps them). */
-  readonly audio: readonly GraphStage[];
+  readonly audio: readonly GraphFeature[];
   /** Its strip, where it is mixed here. */
   readonly strip?: {
     /** None where it isn't known: `note` says so in its place. */
@@ -98,7 +98,7 @@ export interface GraphGroup {
   readonly colour: string;
   /** Its parts, and the groups in it, by id. */
   readonly parts: readonly string[];
-  readonly audio: readonly GraphStage[];
+  readonly audio: readonly GraphFeature[];
   readonly strip: { readonly level: number; readonly mute?: boolean; readonly solo?: boolean };
 }
 
@@ -110,7 +110,7 @@ export interface StageGraphIn {
   /** What splits its notes into its parts, where it isn't Arrange by part. */
   readonly split?: { readonly title: string; readonly sub: string };
   /** The play's own processors of events, on every part of the score before its own (decision 186). */
-  readonly every: readonly GraphStage[];
+  readonly every: readonly GraphFeature[];
   readonly parts: readonly GraphPart[];
   /** Its parts mixed in groups of their own. */
   readonly groups?: readonly GraphGroup[];
@@ -120,9 +120,9 @@ export interface StageGraphIn {
   readonly join?: string;
   /** Its one part goes straight into the main chain, no mixer between (a pedal, decision 196). */
   readonly straight?: boolean;
-  readonly main: readonly GraphStage[];
+  readonly main: readonly GraphFeature[];
   /** Effects its strips share by sends, under the main chain (a device's reverb and delay, decision 196), each with how much every part sends it, a row a part. `back`: into what is past the mixer, beside the parts (a play's, decision 197); without it, where it comes back isn't known, nor drawn. */
-  readonly sends?: readonly (GraphStage & { readonly rows?: readonly GraphRow[]; readonly back?: boolean })[];
+  readonly sends?: readonly (GraphFeature & { readonly rows?: readonly GraphRow[]; readonly back?: boolean })[];
   /** Where it is heard, in words to follow `out ·`: an interface's title, or the app's output. */
   readonly output?: string;
   /** The interface it is heard on, by its page, where it is one: the output's node its link. */
@@ -135,7 +135,7 @@ export interface ChainPlace {
   readonly chain: 'every' | 'events' | 'audio' | 'group' | 'main';
   /** The part it is of, for a part's chain; the group, for a group's. */
   readonly part?: string;
-  /** Its place among the chain's stages: where an insert goes, which stage a ✕ takes off. */
+  /** Its place among the chain's features: where an insert goes, which feature a ✕ takes off. */
   readonly index: number;
 }
 
@@ -154,7 +154,7 @@ export interface GraphRow extends Ready {
   /** Its level alone: no mute, solo or meter (a device's own strip). */
   readonly plain?: boolean;
   /** On one of the play's own events, what it sets on this part. */
-  readonly knob?: GraphKnob & { /** The stage it is of. */ readonly of: string };
+  readonly knob?: GraphKnob & { /** The feature it is of. */ readonly of: string };
   /** On the mixer, how much of it each send takes, a share or a word, in the sends' order. */
   readonly sends?: readonly (number | string)[];
 }
@@ -191,7 +191,7 @@ export interface GraphNode extends Ready {
   readonly subject?: boolean;
   /** Whether it shows what it holds, in a strip at its foot. */
   readonly inside?: boolean;
-  /** A stage's place in its chain, for a ✕. */
+  /** A feature's place in its chain, for a ✕. */
   readonly at?: ChainPlace;
   /** A voice's key, as the graph was given it, for a ✕. */
   readonly voice?: string;
@@ -212,14 +212,14 @@ export interface GraphWire {
   readonly part?: string;
   /** The group whose sound it is, past its mixer. */
   readonly group?: string;
-  /** Where a stage put on it goes, where one can be. */
+  /** Where a feature put on it goes, where one can be. */
   readonly at?: ChainPlace;
 }
 
 export interface StageGraph {
   readonly nodes: readonly GraphNode[];
   readonly wires: readonly GraphWire[];
-  /** Each part's band, top to bottom: where a stage dragged onto it lands. */
+  /** Each part's band, top to bottom: where a feature dragged onto it lands. */
   readonly bands: readonly { readonly part: string; readonly y: number; readonly high: number }[];
   /** How far it reaches, for the box it is drawn in. */
   readonly width: number;
@@ -247,7 +247,7 @@ export const GRAPH_MIXED = 'var(--soft)';
 
 const subjectOf = (x: { readonly subject?: boolean }) => (x.subject ? { subject: true } : {});
 const readyOf = (x: Ready): Ready => (x.verdict ? { verdict: x.verdict, ...(x.says ? { says: x.says } : {}) } : {});
-const stageNode = (s: GraphStage) => ({ title: s.title, page: s.name, ...(s.sub ? { sub: s.sub } : {}), ...subjectOf(s), ...readyOf(s) });
+const featureNode = (s: GraphFeature) => ({ title: s.title, page: s.name, ...(s.sub ? { sub: s.sub } : {}), ...subjectOf(s), ...readyOf(s) });
 /** The worst of what readiness says of some, the first said of it the why. */
 const worstOf = (xs: readonly Ready[]): Ready => readyOf(xs.find((x) => x.verdict === 'warn') ?? xs.find((x) => x.verdict === 'look') ?? {});
 
@@ -303,7 +303,7 @@ function chainNode(id: string, steps: readonly Step[], x: number, centre: number
 }
 
 /** Every processor, voice and join of a graph, a chain's each by itself: what a face opens for and what a ✕ takes off. */
-export const graphStages = (g: Pick<StageGraph, 'nodes'>): GraphNode[] => g.nodes.flatMap((n) => n.steps ?? [n]);
+export const graphFeatures = (g: Pick<StageGraph, 'nodes'>): GraphNode[] => g.nodes.flatMap((n) => n.steps ?? [n]);
 
 /**
  * A play's stage laid out as a graph: nodes by column, a part's band as high as its voices, wires in its colour. `holds`:
@@ -315,7 +315,7 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
   const wires: GraphWire[] = [];
   // (the play as its tree of groups, decision 193: its own chain, its parts' chains, the main chain)
   const tree = treeOf(g);
-  const chains = partsIn(tree.group).map(({ part, steps }) => ({ p: part!, events: stagesIn(steps, 'events'), voices: voicesIn(steps), audio: stagesIn(steps, 'audio') }));
+  const chains = partsIn(tree.group).map(({ part, steps }) => ({ p: part!, events: featuresIn(steps, 'events'), voices: voicesIn(steps), audio: featuresIn(steps, 'audio') }));
   const buses = tree.group.join ? busesIn(tree.group) : [];
   const scored = g.parts.filter((p) => p.from.kind === 'score');
   const hasEvery = scored.length > 0 && tree.each.length > 0;
@@ -476,13 +476,13 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
       for (const from of g.sources ? sources.map((_, i) => `source-${i}`) : ['score']) wire({ id: from }, { id: 'arrange' }, undefined, 'events');
     }
     scored.forEach((p, i) => last.set(p.id, { id: arranged ? 'arrange' : 'score', row: i }));
-    // the play's own events: a node a stage, a row a part, each part's notes through them in turn
+    // the play's own events: a node a feature, a row a part, each part's notes through them in turn
     if (hasEvery) {
-      const steps = stagesIn(tree.each, 'events').map(({ stage: s, at }, k): Step => ({
+      const steps = featuresIn(tree.each, 'events').map(({ feature: s, at }, k): Step => ({
         id: `every-${k}`,
         kind: 'every',
         at,
-        ...stageNode(s),
+        ...featureNode(s),
         ...held(at),
         sub: [s.sub, scored.length > 1 ? 'every part' : 'the score'].filter(Boolean).join(' · '),
       }));
@@ -556,7 +556,7 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
   for (const { p, events, voices } of chains) {
     if (!voices.length && p.from.kind !== 'audio') continue;
     if (!events.length) continue;
-    const steps = events.map(({ stage: s, at }, k): Step => ({ id: `events-${p.id}-${k}`, kind: 'events', ...stageNode(s), ...held(at), colour: p.colour, part: p.id, at }));
+    const steps = events.map(({ feature: s, at }, k): Step => ({ id: `events-${p.id}-${k}`, kind: 'events', ...featureNode(s), ...held(at), colour: p.colour, part: p.id, at }));
     const n = chainNode(`chain-events-${p.id}`, steps, xEvents, centre(p.id));
     nodes.push(n);
     wire(last.get(p.id)!, { id: n.id }, p, 'events', steps[0]!.at);
@@ -644,7 +644,7 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
     let ends = heardFrom.get(p.id) ?? [];
     if (!ends.length) continue;
     if (audio.length) {
-      const steps = audio.map(({ stage: s, at }, k): Step => ({ id: `audio-${p.id}-${k}`, kind: 'audio', ...stageNode(s), colour: p.colour, part: p.id, at }));
+      const steps = audio.map(({ feature: s, at }, k): Step => ({ id: `audio-${p.id}-${k}`, kind: 'audio', ...featureNode(s), colour: p.colour, part: p.id, at }));
       const n = chainNode(`chain-audio-${p.id}`, steps, xAudio, centre(p.id));
       nodes.push(n);
       for (const e of ends) wire(e, { id: n.id }, p, 'audio', steps[0]!.at);
@@ -696,7 +696,14 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
     });
     wireRows(rows, id);
     let end: { id: string } = { id };
-    const own = stagesIn(steps, 'audio').map(({ stage: s, at }, k): Step => ({ id: `group-${bus.id}-${k}`, kind: 'audio', ...stageNode(s), colour: bus.colour, part: bus.id, at }));
+    const own = featuresIn(steps, 'audio').map(({ feature: s, at }, k): Step => ({
+      id: `group-${bus.id}-${k}`,
+      kind: 'audio',
+      ...featureNode(s),
+      colour: bus.colour,
+      part: bus.id,
+      at,
+    }));
     if (own.length) {
       const n = chainNode(`chain-${bus.id}`, own, x0 + GRAPH_COLUMN, mid);
       nodes.push(n);
@@ -718,7 +725,7 @@ export function stageGraphOf(g: StageGraphIn, holds: (at: ChainPlace) => boolean
       GRAPH_HEAD,
     );
     const mid = middle(spanning(flat(mixRows.map(idOf))));
-    const steps = stagesIn(tree.after, 'audio').map(({ stage: s, at }, k): Step => ({ id: `main-${k}`, kind: 'main', ...stageNode(s), sub: s.sub ?? 'the main chain', at }));
+    const steps = featuresIn(tree.after, 'audio').map(({ feature: s, at }, k): Step => ({ id: `main-${k}`, kind: 'main', ...featureNode(s), sub: s.sub ?? 'the main chain', at }));
     // what it goes out into, one under another about the rows' middle: the main chain (or the output), then each send
     const highs = [...(outed ? [chainHigh(steps)] : []), ...sends.map(() => GRAPH_NODE_HIGH)];
     let under = mid - (highs.reduce((sum, h) => sum + h + gap, 0) - gap) / 2;
@@ -808,13 +815,13 @@ export function pathOf(g: StageGraph, part: string): { readonly nodes: ReadonlyS
 }
 
 /**
- * Where a stage dragged to `y` lands (decision 189 step 4): in its own chain at the place its middle falls among the
+ * Where a feature dragged to `y` lands (decision 189 step 4): in its own chain at the place its middle falls among the
  * others', top to bottom (counted without it), or a part's chain of the same kind where its y falls in another part's band that has one (a processor of
  * events onto a part that plays something, of audio onto one heard here); undefined where it can't go or stays put.
  */
 export function dropPlace(g: StageGraph, id: string, y: number): ChainPlace | undefined {
-  const stages = graphStages(g);
-  const n = stages.find((m) => m.id === id);
+  const features = graphFeatures(g);
+  const n = features.find((m) => m.id === id);
   const at = n?.at;
   if (!n || !at) return undefined;
   const half = (m: GraphNode) => (g.nodes.includes(m) ? nodeHigh(m) : stepHigh(m)) / 2;
@@ -825,7 +832,7 @@ export function dropPlace(g: StageGraph, id: string, y: number): ChainPlace | un
     // (a part's chain of that kind takes it where the part has somewhere for it: a node of that chain, or a wire that offers one)
     if (band && band.part !== at.part && g.wires.some((w) => w.at?.chain === at.chain && w.at.part === band.part)) part = band.part;
   }
-  const others = stages.filter((m) => m.id !== id && m.at?.chain === at.chain && m.at.part === part);
+  const others = features.filter((m) => m.id !== id && m.at?.chain === at.chain && m.at.part === part);
   // (its place counted among the others, as the chain will be once it is taken out of it)
   const index = others.filter((m) => m.y + half(m) < centre).length;
   const to: ChainPlace = { chain: at.chain, ...(part !== undefined ? { part } : {}), index };

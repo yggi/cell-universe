@@ -1,4 +1,4 @@
-// A device's Flow set at its nodes end to end (decision 200), run by hand, not by verify: it needs Chromium and takes
+// A device's Stage set at its nodes end to end (decision 200), run by hand, not by verify: it needs Chromium and takes
 // about 20 s. A fake protocell (its model, its clock running) is added; a node chosen opens its face under the graph, one
 // at a time: a level turned at the mixer, an instrument's own knob, a part given the Sequencer from the "+" before its
 // instrument. Its sequence is read from the device, lit as the clock goes, drawn on, asked once, sent whole to the
@@ -55,7 +55,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForURL(/~manage\/engines/, { timeout: 30000 });
   await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
-  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
   const flow = page.locator('[data-stage-graph]');
   const face = page.locator('[data-node-face]');
   const placeAt = (id) => (id.includes('/') ? flow.locator(`[data-node="${id.split('/')[0]}"] [data-row="${id.split('/')[1]}"] .row`) : flow.locator(`[data-node="${id}"] .title`));
@@ -267,4 +267,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ Flow set at its nodes');
+console.log('✓ Stage set at its nodes');

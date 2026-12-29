@@ -1,5 +1,5 @@
-// The user units an NTS-1's program plays, by name on its Flow (cell-universe#442): no CC says them, only its program's
-// dump, asked for once as Flow opens. A type chosen since, on it or here, is said by its CC, so it takes the name's
+// The user units an NTS-1's program plays, by name on its Stage (cell-universe#442): no CC says them, only its program's
+// dump, asked for once as its Stage opens. A type chosen since, on it or here, is said by its CC, so it takes the name's
 // place. Held for this visit; nothing is written.
 import { SvelteMap } from 'svelte/reactivity';
 import { NTS_1_PART, readNtsProgram, userUnits, type DevicePage } from '../../../core';

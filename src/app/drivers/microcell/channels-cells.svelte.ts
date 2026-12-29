@@ -1,4 +1,4 @@
-// What each channel of a device of cells plays, followed while its Flow is shown (decision 200): the instrument with the
+// What each channel of a device of cells plays, followed while its Stage is shown (decision 200): the instrument with the
 // knobs it brought, the processor its notes pass first as the piece it is (its steps read from cells' own text), and the
 // clock's place in it. A sequence is edited in that piece and sent back whole to the channel's own slot, taken up on the
 // beat; what a slot held from before this visit is kept in the library first (decision 004), and the person is asked once.
@@ -170,7 +170,7 @@ class ChannelCells {
     } else this.#clocks.delete(key(page, channel));
   }
 
-  /** Followed while its Flow is shown, `channels` the ones with a part there now; stopped by what it returns. */
+  /** Followed while its Stage is shown, `channels` the ones with a part there now; stopped by what it returns. */
   watch(page: DevicePage, channels: () => readonly number[]): () => void {
     let live = true;
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));

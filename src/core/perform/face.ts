@@ -1,6 +1,6 @@
 /**
- * A stage's face (the one stage, step 1): what a processor of events, an instrument or a processor of audio shows to be
- * played, as data, so one card draws every stage of a chain alike. A face is its parameters, each a range, a choice or a
+ * A feature's face (the one stage, step 1): what a processor of events, an instrument or a processor of audio shows to be
+ * played, as data, so one card draws every feature of a chain alike. A face is its parameters, each a range, a choice or a
  * flag with its value now, plus a widget where it has one of its own (a step sequencer's steps). Gathered from what
  * already declares them: an event processor's parameters (decision 183), an instrument of cells' knobs (decision 105), a
  * device voice's knobs (decision 117) and a processor of audio's `free()`s (decision 180). Pure.
@@ -33,7 +33,7 @@ export interface FaceParam {
   readonly later?: string;
 }
 
-/** A widget of a stage's own beside its parameters. */
+/** A widget of a feature's own beside its parameters. */
 export type FaceWidget = { readonly kind: 'steps'; readonly steps: readonly (number | null)[]; readonly accents: readonly number[] };
 
 export interface Face {

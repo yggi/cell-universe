@@ -44,10 +44,10 @@ try {
 
   step('Studio kept, a route from its outputs to the Scarlett, loaded');
   await keepNow(page, port, 'Studio');
-  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~routes'));
-  await choose(page.locator('form.add [aria-label="Route from"]'), 'Circuit Tracks');
-  await choose(page.locator('form.add [aria-label="Route to"]'), 'Scarlett 2i2 USB');
-  await page.getByRole('button', { name: 'Add a route' }).click();
+  await page.evaluate(() => (location.hash = '#/setups/setups/studio/~cables'));
+  await choose(page.locator('form.add [aria-label="Cable from"]'), 'Circuit Tracks');
+  await choose(page.locator('form.add [aria-label="Cable to"]'), 'Scarlett 2i2 USB');
+  await page.getByRole('button', { name: 'Add a cable' }).click();
   await page.waitForTimeout(800);
   // loaded: its devices expected, from its row in the tree (decision 096)
   const studio = page
@@ -80,7 +80,7 @@ try {
   step('its inside (decision 207): one sequencer of eight tracks, its instruments, its mixer, its jacks and what is in them');
   {
     const look = graph.getByRole('group', { name: 'Its graph’s view' });
-    await look.getByRole('button', { name: 'Flow' }).click();
+    await look.getByRole('button', { name: 'Stage' }).click();
     const flow = graph.locator('[data-stage-graph]');
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });
     const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\n/g, ' ');
@@ -160,15 +160,18 @@ try {
       .getByRole('button')
       .first()
       .click();
-    await graph.getByRole('button', { name: /flow large$/ }).click();
-    await page.getByRole('dialog', { name: /flow$/ }).locator('[data-line="Main"]').waitFor({ timeout: 5000 });
+    await graph.getByRole('button', { name: /stage large$/ }).click();
+    await page
+      .getByRole('dialog', { name: /stage$/ })
+      .locator('[data-line="Main"]')
+      .waitFor({ timeout: 5000 });
     await shot(page, '1-grid-large');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     await drawn.getByRole('button', { name: 'Net' }).click();
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
-    await graph.getByRole('button', { name: /flow large$/ }).click();
-    const wide = page.getByRole('dialog', { name: /flow$/ });
+    await graph.getByRole('button', { name: /stage large$/ }).click();
+    const wide = page.getByRole('dialog', { name: /stage$/ });
     await wide.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await page.waitForTimeout(400);
     await shot(page, '1-flow-large');
@@ -179,7 +182,7 @@ try {
     expect(true, 'the view looked at kept');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(600);
-    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'Flow scrolls nothing sideways on a phone');
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'its Stage scrolls nothing sideways on a phone');
     await shot(page, '1-flow-phone');
     await page.setViewportSize({ width: 1440, height: 1000 });
     await look.getByRole('button', { name: 'Setup' }).click();
@@ -309,15 +312,15 @@ try {
     );
   }
 
-  step('its Use in two views, Remote and Setup (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');
+  step('its Use in two views, Remote and Voices (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');
   {
     expect((await page.locator('main').getByRole('region', { name: 'Play it' }).count()) === 0, 'its overview no longer plays it');
     await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
     const views = page.getByRole('group', { name: 'Use’s view' });
     await views.waitFor({ timeout: 10000 });
     expect((await views.getByRole('button', { name: 'Remote' }).getAttribute('aria-pressed')) === 'true', 'Remote first');
-    await views.getByRole('button', { name: 'Setup' }).click();
-    await page.waitForURL(/~control\/remote\/setup$/, { timeout: 5000 });
+    await views.getByRole('button', { name: 'Voices' }).click();
+    await page.waitForURL(/~control\/remote\/voices$/, { timeout: 5000 });
     const play = page.getByRole('region', { name: 'Play it' });
     await play.waitFor({ timeout: 10000 });
     const voices = (await play.getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents()).map((v) => v.trim());
@@ -345,7 +348,7 @@ try {
     await shot(page, '6-setup');
     await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
     await play.waitFor({ timeout: 10000 });
-    expect(true, 'Use opens in Setup again: the view kept for the device');
+    expect(true, 'Use opens in Voices again: the view kept for the device');
   }
 
   step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");

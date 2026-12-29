@@ -52,7 +52,7 @@
   import { pageChoice } from '../pick.svelte';
 
   // On a setup's page in tiers (decisions 152 and 156), one part of it: its overview (the graph), its summary alone (the
-  // line over the Overview's Table), its clock or its modes; with none, the whole of it in one column, as the current
+  // line over the Overview's Grid), its clock or its modes; with none, the whole of it in one column, as the current
   // setup is drawn.
   let { setup, page, part }: { setup: SetupShape; page?: SetupPage; part?: 'overview' | 'summary' | 'clock' | 'modes' } = $props();
   const whole = $derived(part === undefined);
@@ -369,7 +369,7 @@
             </select>
           {/if}
         {/if}
-        {#if page && w.route}<button class="ghost" title="Take this route off the setup" onclick={() => setups.removeRoute(page, w.route!)}>Remove</button>{/if}
+        {#if page && w.route}<button class="ghost" title="Take this cable off the setup" onclick={() => setups.removeRoute(page, w.route!)}>Remove</button>{/if}
       </span>
       {#if w.signal === 'audio' && s !== 'absent' && !listenPath(graph.wires, w, graph.nodes)}<span class="soft small hint">
           Nothing hears it here: add a route from {setups.title(w.to)} on to an audio interface.
@@ -383,7 +383,7 @@
           {#each usb as w (w.key)}{@render row(w)}{/each}
         </ul>{:else}<p class="soft">No device in it reaches the computer over USB.</p>{/if}
 
-      <h3 class="label">Routes</h3>
+      <h3 class="label">Cables</h3>
       {#if cables.length}<ul class="wires">
           {#each cables as w (w.key)}{@render row(w)}{/each}
         </ul>
@@ -517,21 +517,21 @@
 
   {#if whole && page}
     <form class="add" onsubmit={(e) => (e.preventDefault(), add())}>
-      <PickList scope="from" label="Route from" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
+      <PickList scope="from" label="Cable from" value={from} choices={endChoices} onchoose={(v) => (from = v)} />
       <input bind:value={out} placeholder="its output (optional)" aria-label="Its output" list="{listId}-outs" />
       <datalist id="{listId}-outs">
         {#each outs as o, i (i)}<option value={o}></option>{/each}
       </datalist>
       <span>→</span>
-      <PickList scope="to" label="Route to" value={to} none="to…" choices={endChoices} onchoose={(v) => (to = v)} />
+      <PickList scope="to" label="Cable to" value={to} none="to…" choices={endChoices} onchoose={(v) => (to = v)} />
       <input bind:value={into} placeholder="its input (optional)" aria-label="Its input" list="{listId}-ins" />
       <datalist id="{listId}-ins">
         {#each ins as o, i (i)}<option value={o}></option>{/each}
       </datalist>
-      <select bind:value={signal} aria-label="What the route carries">
+      <select bind:value={signal} aria-label="What the cable carries">
         {#each SIGNALS as s (s)}<option value={s}>{SIGNAL_NAMES[s]}</option>{/each}
       </select>
-      <button class="primary" disabled={!to || from === to}>Add a route</button>
+      <button class="primary" disabled={!to || from === to}>Add a cable</button>
     </form>
   {/if}
 </section>

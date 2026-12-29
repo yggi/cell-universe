@@ -1,5 +1,5 @@
-// What the EP-133's groups hold, as its Flow shows it (cell-universe#442): its pads as they were last read for where its
-// drums land (decision 070), read once more this visit as Flow opens, once nothing else is being read. The device doesn't
+// What the EP-133's groups hold, as its Stage shows it (cell-universe#442): its pads as they were last read for where its
+// drums land (decision 070), read once more this visit as its Stage opens, once nothing else is being read. The device doesn't
 // say when its project or a pad changes, so they are read again when asked. Nothing is written.
 import { type DevicePage } from '../../../core';
 import { devices } from '../../devices.svelte';

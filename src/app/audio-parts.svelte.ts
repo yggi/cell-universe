@@ -3,7 +3,7 @@
 // or another part is soloed) and its processors of audio (route A, ./audio-chain.ts), into the play's main chain; and the
 // groups its parts are mixed in (decision 193 step 5), each its processors of audio and then its strip; and the effects
 // its parts share by sends (decision 197), played the same way, what a part sends tapped past its strip and its processors.
-import { isAudioStage, mixEffectsOf, mixGroupsOf, sendsOf, silentIn, type AudioPart, type Performance } from '../core';
+import { isAudioFeature, mixEffectsOf, mixGroupsOf, sendsOf, silentIn, type AudioPart, type Performance } from '../core';
 import type { MixEffect, MixGroup } from '../core/format/play';
 import { openInput } from '../web/local/audio';
 import { chainPlaying, chainTexts, playChain, playSends, playStrip, LANE_HOLD_MOST, type SendInto } from './audio-chain';
@@ -93,14 +93,14 @@ export async function startGroup(o: {
   level.gain.value = gainOf(group);
   pan.pan.value = clamp(group.pan ?? 0, -1, 1);
   level.connect(pan).connect(o.into.head);
-  const at = group.audio.flatMap((a, n) => (isAudioStage(a) ? [n] : []));
+  const at = group.audio.flatMap((a, n) => (isAudioFeature(a) ? [n] : []));
   const values = at.map((n) => group.audioValues?.[n]);
   const texts = await chainTexts(
     at.map((n) => group.audio[n]!),
     values,
   );
   if ('why' in texts) o.warn(`${group.name} is heard without its processors: ${texts.why}`);
-  const chain = await playChain(context, 'why' in texts ? [] : texts.stages, level, undefined, values);
+  const chain = await playChain(context, 'why' in texts ? [] : texts.features, level, undefined, values);
   const head = context.createGain();
   head.connect(chain.head);
   const free = chainPlaying(`${o.shared ? 'effect' : 'group'}:${group.name}`, chain);
@@ -159,7 +159,7 @@ export async function startAudioParts(o: {
     const s = strips.find((x) => x.part === a.name);
     if (silent.get(a.name)) continue;
     try {
-      const texts = await chainTexts(a.stages, a.values);
+      const texts = await chainTexts(a.features, a.values);
       if ('why' in texts) throw new Error(texts.why);
       const gate = context.createGain();
       gate.gain.value = 0;
@@ -175,7 +175,7 @@ export async function startAudioParts(o: {
       held.delayTime.value = lead - into.latency;
       // (joined up before its processors start: a player nothing pulls never says it plays)
       out.connect(held).connect(into.head);
-      const chain = await playChain(context, texts.stages, strip.head, o.stopped, a.values);
+      const chain = await playChain(context, texts.features, strip.head, o.stopped, a.values);
       gate.connect(chain.head);
       const sends = playSends(context, out, to);
       moves.push((p) => sends.move(Object.fromEntries(sendsOf(p, a.name).map((x) => [x.effect, x.amount]))));

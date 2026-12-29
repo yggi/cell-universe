@@ -5,7 +5,7 @@
  */
 import type { MidiFile } from '../midi/smf';
 import { duet } from './duet';
-import type { StageValues } from '../format/play';
+import type { FeatureValues } from '../format/play';
 import { voicingsOfChain, type Performance } from './performance';
 import { settledSplits } from './voice-split';
 
@@ -18,7 +18,7 @@ export function accompanied(file: MidiFile, p: Performance, scoreOf: (name: stri
   if (!others.length) return { file, performance: p };
   let at = file;
   const voicings = [...p.voicings];
-  const splits: Record<string, StageValues> = { ...p.splits };
+  const splits: Record<string, FeatureValues> = { ...p.splits };
   for (const score of [...new Set(others.map((x) => x.score!))]) {
     const other = scoreOf(score);
     if (!other) continue;

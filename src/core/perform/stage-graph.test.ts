@@ -6,7 +6,7 @@ import {
   GRAPH_INSIDE,
   GRAPH_STEP,
   dropPlace,
-  graphStages,
+  graphFeatures,
   nodeHigh,
   nodeWide,
   pathOf,
@@ -137,7 +137,7 @@ describe('a play’s stage as a graph', () => {
     expect(g.nodes.find((n) => n.id === 'score')!.rows!.map((r) => r.part)).toEqual(['1']);
   });
 
-  it('says where a stage put on a wire goes, and which stage a node is in its chain', () => {
+  it('says where a feature put on a wire goes, and which feature a node is in its chain', () => {
     const g = stageGraphOf(band);
     const at = (from: string, to: string) => g.wires.find((w) => w.from === from && w.to === to)!.at;
     expect(at('score', 'arrange')).toBeUndefined();
@@ -154,7 +154,7 @@ describe('a play’s stage as a graph', () => {
     expect(keyed.nodes.find((n) => n.kind === 'instrument')!.voice).toBe('3');
   });
 
-  it('lands a stage dragged along its lane at its new place, or on another part’s chain of its kind', () => {
+  it('lands a feature dragged along its lane at its new place, or on another part’s chain of its kind', () => {
     const g = stageGraphOf({
       ...band,
       parts: [
@@ -168,8 +168,8 @@ describe('a play’s stage as a graph', () => {
         part('3', { voices: [] }),
       ],
     });
-    const a = graphStages(g).find((n) => n.id === 'events-1-0')!;
-    const b = graphStages(g).find((n) => n.id === 'events-1-1')!;
+    const a = graphFeatures(g).find((n) => n.id === 'events-1-0')!;
+    const b = graphFeatures(g).find((n) => n.id === 'events-1-1')!;
     expect(dropPlace(g, a.id, b.y + 5)).toEqual({ chain: 'events', part: '1', index: 1 });
     expect(dropPlace(g, b.id, a.y - 5)).toEqual({ chain: 'events', part: '1', index: 0 });
     expect(dropPlace(g, a.id, a.y + 5)).toBeUndefined();
@@ -217,7 +217,7 @@ describe('a play’s stage as a graph', () => {
     for (const e of ends) expect([e.from, e.ty]).toEqual([e.from, e.sy]);
   });
 
-  it('gives a stage of the play’s own a knob a row, where it sets each part', () => {
+  it('gives a feature of the play’s own a knob a row, where it sets each part', () => {
     const five = { value: 5, lo: -24, hi: 24, rest: 0, words: '+5' };
     const g = stageGraphOf({ ...band, every: [{ name: 'engine:transpose', title: 'Transpose', knobs: { '1': five } }] });
     expect(g.nodes.find((n) => n.id === 'every-0')!.rows!.map((r) => r.knob)).toEqual([{ ...five, of: 'Transpose' }, undefined, undefined]);

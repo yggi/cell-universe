@@ -27,14 +27,14 @@ describe('a performance (decision 069)', () => {
         chain: {
           layers: [
             { instrument: { to: '[[devices/circuit-tracks]]', voice: 'synth1' } },
-            // (its transposition a stage of its chain, decision 186)
+            // (its transposition a feature of its chain, decision 186)
             { events: [{ page: '[[processors/seed/transpose]]', values: { shift: 12 } }], instrument: { to: '[[instruments/seed/soft-pad]]', knobs: { cutoff: 0.25, attack: 1 } } },
           ],
         },
       },
       { part: '0:9', chain: { instrument: { to: '[[devices/ep-133]]', voice: 'ep133:A' } } },
     ]);
-    // the whole play's transposition the first of its own stages, run on each part (decision 186)
+    // the whole play's transposition the first of its own features, run on each part (decision 186)
     expect(read.page.meta.events).toEqual([{ page: '[[processors/seed/transpose]]', values: { shift: -5 } }]);
     expect(read.page.meta.transpose).toBeUndefined();
     // version 7's page reads the same
@@ -127,7 +127,7 @@ describe('a performance (decision 069)', () => {
   });
 });
 
-describe('a play’s stages on the front panel (decision 190 step 6, format 11)', () => {
+describe('a play’s features on the front panel (decision 190 step 6, format 11)', () => {
   it('keeps each toggle through its page and back', () => {
     const p = {
       ...plainPerformance([

@@ -42,7 +42,7 @@
           {#if r.page}
             <span class="soft small">kept</span>
           {:else if r.found}
-            <button onclick={() => keep(r.found!)} disabled={!!adding} title="Keep a page for it, so a setup's route can end on it">
+            <button onclick={() => keep(r.found!)} disabled={!!adding} title="Keep a page for it, so a setup's cable can end on it">
               {adding === r.found.name ? 'Keeping…' : 'Keep a page'}
             </button>
           {/if}

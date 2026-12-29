@@ -1,12 +1,12 @@
 /**
  * A device as its hardware plus the firmware it runs (decision 077, cell-universe#86): the hardware what no firmware
  * changes (its ports' names on each system, its other ports, its audio labels, its jacks, its recovery), a firmware a
- * delta of features on its base, and the driver the app sees the fold of the chain from the root to the release run.
+ * delta of layers on its base, and the driver the app sees the fold of the chain from the root to the release run.
  * MIDI 1.0 is the root every line is based on (`generic.ts`, decision 081): what any MIDI device can be asked and played.
  * Pure.
  */
 import type { Driver } from './driver';
-import { stackOf, type Layer, type LayerGives } from './layers';
+import { stackOf, type Layer } from './layers';
 
 /** What no firmware changes: a driver's identity, ports, jacks and recovery. */
 export type Hardware = Pick<Driver, 'id' | 'name' | 'maker' | 'recovery' | 'ports'> &
@@ -50,26 +50,20 @@ export function hardwareOf(family: HardwareFamily, model: ModelHardware): Hardwa
   return out as Hardware;
 }
 
-/** What a feature may give a driver: anything but its hardware (a layer's gifts, `layers.ts`). */
-export type FeatureGives = LayerGives;
-
-/** A feature a firmware brings: a layer of the driver (`layers.ts`), by id, what it is in a line and what it gives. */
-export type Feature = Layer;
-
-/** A release of a firmware line: the features it adds, removes and replaces on its base's. */
+/** A release of a firmware line: the layers it adds, removes and replaces on its base's. */
 export interface Firmware {
   /** `<line>@<version>`. */
   readonly id: string;
   readonly line: string;
   readonly version: string;
-  /** Where its features were read or seen. */
+  /** Where its layers were read or seen. */
   readonly seen: string;
   readonly base?: Firmware;
-  readonly adds?: readonly Feature[];
-  /** Feature ids it takes away. */
+  readonly adds?: readonly Layer[];
+  /** Layer ids it takes away. */
   readonly removes?: readonly string[];
-  /** Features of its base it changes, by the same id. */
-  readonly replaces?: readonly Feature[];
+  /** Layers of its base it changes, by the same id. */
+  readonly replaces?: readonly Layer[];
 }
 
 /** A release's chain, the root first. */
@@ -82,33 +76,33 @@ export function chainOf(release: Firmware): Firmware[] {
   return chain;
 }
 
-/** The features a release has: its chain folded, each delta in turn; a delta naming what isn't there is a mistake. */
-export function firmwareFeatures(release: Firmware): Feature[] {
-  const features = new Map<string, Feature>();
+/** The layers a release has: its chain folded, each delta in turn; a delta naming what isn't there is a mistake. */
+export function firmwareLayers(release: Firmware): Layer[] {
+  const layers = new Map<string, Layer>();
   for (const f of chainOf(release)) {
-    for (const id of f.removes ?? []) if (!features.delete(id)) throw new Error(`${f.id} removes ${id}, which ${f.base?.id ?? 'nothing'} has not`);
+    for (const id of f.removes ?? []) if (!layers.delete(id)) throw new Error(`${f.id} removes ${id}, which ${f.base?.id ?? 'nothing'} has not`);
     for (const r of f.replaces ?? []) {
-      if (!features.has(r.id)) throw new Error(`${f.id} replaces ${r.id}, which ${f.base?.id ?? 'nothing'} has not`);
-      features.set(r.id, r);
+      if (!layers.has(r.id)) throw new Error(`${f.id} replaces ${r.id}, which ${f.base?.id ?? 'nothing'} has not`);
+      layers.set(r.id, r);
     }
     for (const a of f.adds ?? []) {
-      if (features.has(a.id)) throw new Error(`${f.id} adds ${a.id}, which its base has already`);
-      features.set(a.id, a);
+      if (layers.has(a.id)) throw new Error(`${f.id} adds ${a.id}, which its base has already`);
+      layers.set(a.id, a);
     }
   }
-  return [...features.values()];
+  return [...layers.values()];
 }
 
 /**
- * The driver a unit of this hardware running this release is: its hardware stacked with the release's features, each a
- * layer in the fold's order (`stackOf`: parameters gathered by id, decision 074; tools gathered, decision 146; any other
- * field given by one feature, or taken over by a later one that says so).
+ * The driver a unit of this hardware running this release is: its hardware stacked with the release's layers, in
+ * the fold's order (`stackOf`: parameters gathered by id, decision 074; tools gathered, decision 146; any other
+ * field given by one layer, or taken over by a later one that says so).
  */
 export function foldFirmware(hardware: Hardware, release: Firmware): Driver {
-  const features = firmwareFeatures(release);
+  const layers = firmwareLayers(release);
   return {
-    ...stackOf(hardware, features),
-    firmware: { id: release.id, line: release.line, version: release.version, chain: chainOf(release).map((f) => f.id), features: features.map((f) => f.id) },
+    ...stackOf(hardware, layers),
+    firmware: { id: release.id, line: release.line, version: release.version, chain: chainOf(release).map((f) => f.id), layers: layers.map((f) => f.id) },
   };
 }
 
@@ -122,7 +116,7 @@ export function releaseOf(id: string): { readonly line: string; readonly version
 export interface FirmwareKnown {
   readonly release: string;
   readonly how: 'read' | 'said' | 'assumed';
-  /** The release its driver was folded from, whose features it is shown with. */
+  /** The release its driver was folded from, whose layers it is shown with. */
   readonly folded: string;
   /** Where the two differ, in words: what is taken as what. */
   readonly note?: string;
@@ -130,7 +124,7 @@ export interface FirmwareKnown {
 
 /**
  * What a unit runs, as far as is known: what its read said this visit, else its page's `firmware:`, else its driver's own
- * release, assumed. Its features are its driver's fold, a release its driver doesn't know shown as taken for that one, so
+ * release, assumed. Its layers are its driver's fold, a release its driver doesn't know shown as taken for that one, so
  * nothing is offered as more than its driver's (decision 004).
  */
 export function firmwareKnown(driver: Pick<Driver, 'firmware'>, page: { readonly firmware?: string }, read?: string): FirmwareKnown | null {

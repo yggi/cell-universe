@@ -85,7 +85,7 @@ const devicesOnline: Check = {
     evaluate: {},
     capture: {
       label: 'Save as a setup',
-      blocked: (s) => (s.page ? `It is ${s.page.title}'s page: its devices and routes.` : !s.setup.devices.length ? 'Nothing is plugged in.' : undefined),
+      blocked: (s) => (s.page ? `It is ${s.page.title}'s page: its devices and cables.` : !s.setup.devices.length ? 'Nothing is plugged in.' : undefined),
       run: async (s) => {
         const name = await setups.save(checks.title.trim() || 'Probed', s.setup);
         if (name) route.go('checks', name);
@@ -116,7 +116,7 @@ const wires: Check = {
   },
   result: (s, _t, mode) => wiresCheck(asVerified(s, mode), wireFacts(s)),
   running: () => !!setups.checking,
-  captured: (s) => (s.page ? { says: plural(s.page.routes.length, 'route'), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  captured: (s) => (s.page ? { says: plural(s.page.routes.length, 'cable'), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
   detail: WiresDetail,
 };
 
@@ -160,7 +160,7 @@ const runProbe = async (s: CheckScope, mode: 'evaluate' | 'verify') => {
 const routing: Check = {
   id: 'routing',
   tier: 'wire',
-  label: 'Audio routes',
+  label: 'Audio paths',
   about: 'Each device played and heard on the channels it reaches; with a mixer a driver declares, each send raised to find where it returns, loops and pre or post.',
   targets: (s) => [setupTarget(s)],
   modes: {

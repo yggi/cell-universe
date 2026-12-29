@@ -154,7 +154,7 @@ export const LOCAL_LAYERS: readonly Layer[] = [
     },
     gives: { library: { seen: 'the app’s own storage (decisions 015, 040 and 060)' } },
   },
-  // its inside (decision 196): what a setup plays through it, so its Flow is drawn from the setup the app runs on
+  // its inside (decision 196): what a setup plays through it, so its Stage is drawn from the setup the app runs on
   {
     id: 'stage',
     capability: {

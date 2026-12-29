@@ -257,11 +257,11 @@ try {
   if (!(all.low > -60)) fail.push('with a Crossover on a part, nothing is heard');
   await stop();
   await page.setViewportSize({ width: 2400, height: 1100 });
-  await perform.getByRole('button', { name: 'Graph', exact: true }).click();
+  await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = perform.locator('[data-node]').filter({ hasText: 'middle · sides' });
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no Crossover on the graph'));
   await shot(page, 'crossover-graph');
-  await perform.getByRole('button', { name: 'Table', exact: true }).click();
+  await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });
   await part.waitFor();
   await page.waitForTimeout(500);

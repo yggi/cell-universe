@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a group of the EP-133's pads holds, under its node in Flow (cell-universe#442): each pad's sound, its level, its
+  // What a group of the EP-133's pads holds, under its node on its Stage (cell-universe#442): each pad's sound, its level, its
   // pan and how it plays, as the device was last read, to read; read again when asked.
   import type { DevicePage, NodeAt } from '../../../core';
   import { drums } from '../drums.svelte';

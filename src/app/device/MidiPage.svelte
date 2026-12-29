@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Edit › MIDI (decision 147), in sections of their own, each an address (`edit/midi/<section>`): Routes, its
+  // A device's Edit › MIDI (decision 147), in sections of their own, each an address (`edit/midi/<section>`): Cables, its
   // MIDI jacks with the loaded setup's routes and the clock; Controls, what it sends and takes by name; and, where its
   // driver reads its configurable controls' templates, Templates, what each of its controls sends in each; where it routes
   // MIDI between any ports, Patchbay (the setup's matrix), and where it holds ports no device speaks for, Ports (decision 167).
@@ -13,19 +13,19 @@
   import Templates from './Templates.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  type Section = 'routes' | 'patchbay' | 'ports' | 'controls' | 'templates';
+  type Section = 'cables' | 'patchbay' | 'ports' | 'controls' | 'templates';
   const driver = $derived(driverOf(page.driver));
   const store = $derived(driver?.templates);
   const sections = $derived([
-    { value: 'routes' as Section, label: 'Routes' },
+    { value: 'cables' as Section, label: 'Cables' },
     ...(driver?.patchbay ? [{ value: 'patchbay' as Section, label: 'Patchbay' }] : []),
     ...(driver?.unclaimed?.midi ? [{ value: 'ports' as Section, label: 'Ports' }] : []),
     { value: 'controls' as Section, label: 'Controls' },
     ...(store ? [{ value: 'templates' as Section, label: store.label.replace(/^MIDI /, '').replace(/^./, (c) => c.toUpperCase()) }] : []),
   ]);
   const asked = $derived(route.tier?.split('/')[2] as Section | undefined);
-  const section = $derived(sections.some((s) => s.value === asked) ? asked! : 'routes');
-  const go = (s: Section) => location.replace(tierHref(page, s === 'routes' ? 'edit/midi' : `edit/midi/${s}`));
+  const section = $derived(sections.some((s) => s.value === asked) ? asked! : 'cables');
+  const go = (s: Section) => location.replace(tierHref(page, s === 'cables' ? 'edit/midi' : `edit/midi/${s}`));
 </script>
 
 <div class="midi-page">

@@ -45,8 +45,8 @@
     <span class="soft small">No mixer whose controls a driver declares is plugged in: the probe plays and listens only.</span>
   {/if}
   {#if scope.page}
-    <label title="Each route the probe finds is written to the setup's page as it ends, one change with an Undo">
-      <input type="checkbox" checked={checks.addFound} onchange={(e) => checks.setAddFound(e.currentTarget.checked)} /> Add the routes it finds to {scope.page.title}
+    <label title="Each cable the probe finds is written to the setup's page as it ends, one change with an Undo">
+      <input type="checkbox" checked={checks.addFound} onchange={(e) => checks.setAddFound(e.currentTarget.checked)} /> Add the cables it finds to {scope.page.title}
     </label>
   {:else}
     <label>Saved as <input bind:value={checks.title} placeholder="Probed" aria-label="The setup's title" /></label>

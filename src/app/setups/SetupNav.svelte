@@ -1,8 +1,8 @@
 <script lang="ts">
   // Where a setup's tiers are (decision 156), in one row under its head, as a device's (`../device/SideNav.svelte`):
-  // its Overview, then Devices, Routes and Settings. A tier is its first sub-page: the open one draws its icon and its
-  // name, then its other sub-pages; a folded one is its icon alone. On the Overview, Flow or Table at the row's end, as
-  // a folder offers Atlas or Table.
+  // its Overview, then Devices, Cables and Settings. A tier is its first sub-page: the open one draws its icon and its
+  // name, then its other sub-pages; a folded one is its icon alone. On the Overview, Net or Grid at the row's end, as
+  // a device's stage offers them.
   import type { SetupPage } from '../../core';
   import { Segmented } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
@@ -14,8 +14,8 @@
   const at = $derived(route.tier?.split('/')[0] ?? null);
   const sub = $derived(route.tier?.includes('/') ? route.tier.slice(route.tier.indexOf('/') + 1) : null);
   const AS: readonly { value: OverviewAs; label: string }[] = [
-    { value: 'flow', label: 'Flow' },
-    { value: 'table', label: 'Table' },
+    { value: 'net', label: 'Net' },
+    { value: 'grid', label: 'Grid' },
   ];
   let row = $state<HTMLElement>();
   $effect(() => {

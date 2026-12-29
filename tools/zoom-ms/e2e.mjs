@@ -76,7 +76,7 @@ try {
   step('its inside (cell-universe#442): its input through the effects of the patch it plays, to its output, no mixer');
   {
     const graph = page.getByRole('region', { name: 'Its graph' });
-    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Flow' }).click();
+    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
     const flow = graph.locator('[data-stage-graph]');
     const titles = async () => (await flow.locator('[data-node]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
     const until = async (re) => {
