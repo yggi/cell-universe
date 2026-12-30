@@ -47,7 +47,7 @@ describe('what each place of a device’s graph sets (decisions 200 and 207)', (
     const synth = labels(panel(CT, 'synths/synth1'));
     expect(synth[0]).toEqual([undefined, ['plays']]);
     expect(synth[1]![1]).toHaveLength(8);
-    expect(labels(panel(CT, 'sampler/drum2'))).toEqual([[undefined, ['sample', 'Drum 2 Pitch', 'Drum 2 Decay', 'Drum 2 Distortion', 'Drum 2 EQ']]]);
+    expect(labels(panel(CT, 'sampler/drum2'))).toEqual([[undefined, ['sample', 'pitch', 'decay', 'distortion', 'EQ']]]);
     expect(labels(panel(CT, 'mixer/synth1'))).toEqual([[undefined, ['level', 'pan', 'ducked by', 'reverb', 'delay']]]);
     expect(labels(panel(CT, 'mixer')).map(([l]) => l)).toEqual(['Synth 1', 'Synth 2', 'Drum 1', 'Drum 2', 'Drum 3', 'Drum 4', 'Reverb', 'Delay', 'Master filter']);
     expect(labels(panel(CT, 'reverb'))[1]).toEqual(['how much of each', ['Synth 1', 'Synth 2', 'Drum 1', 'Drum 2', 'Drum 3', 'Drum 4']]);

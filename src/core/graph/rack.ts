@@ -26,7 +26,12 @@ export interface Rack {
   readonly columns: readonly RackColumn[];
   /** By a node's id. */
   readonly frames: ReadonlyMap<string, RackFrame>;
+  /** What each node has on no column, by its id: its ways in and out that are no column's own. */
+  readonly rest: ReadonlyMap<string, GridCell['rows']>;
 }
+
+/** What a mixer takes in, a strip each: the columns of a rack of what it is in, an instrument's part and an input alike. None without one. */
+export const stripsOf = (net: Net): string[] | undefined => net.nodes.find((n) => n.role === 'mixer')?.rows.flatMap((r) => (r.in ? [r.id] : []));
 
 /** The rack of a net: a column a line, or, where they are given, one for each row of these ids in their order, one no node has a row for too. */
 export function rackOf(net: Net, order?: readonly string[]): Rack {
@@ -74,9 +79,18 @@ export function rackOf(net: Net, order?: readonly string[]): Rack {
   const past = new Map([...spans.keys()].map((id) => [id, reached(byId.get(id)!.rows.map((r) => ({ node: id, row: r.id })))]));
   const deep = (id: string): number =>
     Math.max(0, ...[...spans.keys()].filter((x) => x !== id && byId.get(x)!.role === byId.get(id)!.role && past.get(x)!.has(id) && !past.get(id)!.has(x)).map((x) => 1 + deep(x)));
+  const onOne = new Set(columns.flatMap((c) => c.cells.flatMap((x) => x?.rows.map(({ row }) => `${x.node.id}/${row.id}`) ?? [])));
+  const rest = new Map<string, GridCell['rows']>();
+  for (const x of grid.lines.flatMap((l) => l.cells))
+    if (x)
+      rest.set(x.node.id, [
+        ...(rest.get(x.node.id) ?? []),
+        ...x.rows.filter(({ row }) => !onOne.has(`${x.node.id}/${row.id}`)).map((r) => (r.label ? r : { ...r, label: r.row.label })),
+      ]);
   return {
     rows: grid.columns,
     columns,
+    rest,
     frames: new Map([...spans].filter(([id]) => !byId.get(id)!.jack).map(([id, s]) => [id, { ...s, deep: deep(id) }])),
   };
 }

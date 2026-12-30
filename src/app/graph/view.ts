@@ -69,5 +69,16 @@ export interface NetView {
   readonly heard: (when: NetRow['when']) => boolean;
 }
 
+/** What a rack needs of a view besides: every place's face open where it stands. */
+export interface RackView {
+  /** What its shut rows are kept under in this browser. */
+  readonly id: string;
+  readonly colour: (column: string) => string | undefined;
+  /** What is set at a place, open: a node's without what its rows have of their own. */
+  readonly face: Snippet<[NodeAt, string]>;
+  /** The parameters set there, by id: what a face shows no cell says again. */
+  readonly sets: (at: NodeAt) => ReadonlySet<string>;
+}
+
 /** The place a row is, where it is one of the graph's: a step of a chain its whole node. */
 export const placeOf = (n: Pick<NetNode, 'plain'>, r: NetRow): NodeAt | undefined => (r.of ? (r.step || n.plain ? { node: r.of.node } : r.of) : undefined);

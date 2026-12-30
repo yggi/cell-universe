@@ -168,6 +168,30 @@ try {
     await shot(page, '1-grid-large');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
+    // and as a rack: a column a track, every knob open in it, what they share across them
+    await drawn.getByRole('button', { name: 'Rack' }).click();
+    const rack = graph.locator('[data-stage-rack]');
+    await rack.locator('[data-column="Synth 1"]').waitFor({ timeout: 5000 });
+    const inRack = await rack.locator('[data-column]').evaluateAll((all) => all.map((x) => x.getAttribute('data-column')));
+    expect(inRack.join() === 'Synth 1,Synth 2,MIDI 1,MIDI 2,Drum 1,Drum 2,Drum 3,Drum 4', `a column a track: ${inRack.join()}`);
+    const knobs = (at) => rack.locator(at).getByRole('slider').count();
+    const open = [await knobs('[data-column="Synth 1"] [data-node="mixer"]'), await knobs('[data-column="Drum 1"] [data-node="sampler"]'), await knobs('[data-node="mixer"].band')];
+    expect(
+      open.every((n) => n > 1),
+      `its knobs open in its columns and across them: ${open.join(', ')}`,
+    );
+    await shot(page, '1-rack');
+    await rack.getByRole('button', { name: /^Mixer: shut/ }).click();
+    expect(
+      (await knobs('[data-column="Synth 1"] [data-node="mixer"]')) === 0 && (await rack.locator('[data-column="Synth 1"] [data-cell="level"] .bar').count()) === 1,
+      'a row shut says its values',
+    );
+    await rack.getByRole('button', { name: /^Mixer: open/ }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'the rack on a phone, a column at a time');
+    await shot(page, '1-rack-phone');
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await drawn.getByRole('button', { name: 'Net' }).click();
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await graph.getByRole('button', { name: /stage large$/ }).click();
