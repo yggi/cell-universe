@@ -1,61 +1,47 @@
 <script lang="ts">
-  import { hrefOf } from '../route.svelte';
-  // A setup as a graph (decisions 051 and 053, cell-universe#80): its devices and the computer as nodes, each with its
-  // jacks as anchors, its wires between them, each in the colour of its state and with the signal moving along it while
-  // it is verified or being checked. The computer is drawn once, at the right: its own audio interfaces are its ports
-  // and each device's USB cable is one line to it, its streams in the lists below. Nodes are placed by column (what only
-  // plays, the interfaces, the computer), or where the person kept them on the setup's page; a wire chosen is the
-  // person's to check in the list below; on a page, a route is drawn from an output to an input that carries the same.
-  // What flows (cell-universe#282): each USB cable labelled with what it carries; a wire lit while the app sees MIDI or
-  // sound pass on it, dim while idle; what passes inside a device drawn in its node; under each device the settings the
-  // setup gives it and what its parts hold now, under the computer its patch; the controls bound as dotted wires; the
-  // soundcheck run last on the wire it measured; the devices plugged in and left out faint, with an Add.
-  import { SvelteFlow, Controls, type Edge, type Node as FlowNode, type Connection } from '@xyflow/svelte';
-  import type { Snippet } from 'svelte';
-  import '@xyflow/svelte/dist/style.css';
-  import { untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
+  // A setup as a net (decisions 051, 053 and 207, cell-universe#80): its devices and this computer as nodes, a jack a row,
+  // its cables the wires between them, laid and drawn as a device's inside and a play are (`setupGraphOf`, `NetGraph`).
+  // What is the setup's is told here: each cable in the state its check left it, and lit while the app sees MIDI or sound
+  // pass on it (cell-universe#282); each USB cable one wire, labelled with what it carries; what passes inside a device
+  // drawn between its two sides; at each device's foot the settings the setup gives it and what its parts hold now, at
+  // the computer's what it plays; the controls bound as dotted wires; the soundcheck run last on the wire it measured;
+  // the devices plugged in and left out faint, with an Add. Nodes stand where the net puts them, or where the person kept
+  // them; a cable chosen is the person's to check in the list below; on a page, one is drawn from an output to an input.
+  import { onDestroy, type Snippet } from 'svelte';
+  import { groupHex } from '@yggi/cell-ui/dsp';
   import {
-    COMPUTER,
     foldSettings,
     insideOf,
     isHost,
     litWires,
+    LOCAL_DRIVER,
+    rowVerdict,
     settingLines,
+    setupGraphOf,
+    SIGNAL_NAMES,
+    SIGNALS,
     usbStreams,
     usbWords,
-    SIGNALS,
-    SIGNAL_NAMES,
-    USB_ROW,
-    heightOf,
-    HEAD,
-    ROW,
-    widthOf,
-    NODE_WIDE,
-    rowVerdict,
-    NODE_WIDTH,
-    placesOf,
-    sidesOf,
     type Anchor,
+    type ClockRole,
     type Node,
     type Place,
-    type Row,
+    type SetupLine,
+    type SetupPage,
     type Wire,
     type WireState,
-    type ClockRole,
-    type SetupPage,
   } from '../../core';
-  import { onDestroy } from 'svelte';
-  import { handOf, holdsOf, meters, passedOf, performedOn, soundchecked, sounds, watchTraffic } from './flow.svelte';
-  import { traffic } from '../traffic.svelte';
-  import SettingsNode from './SettingsNode.svelte';
-  import { tierHref } from '../route.svelte';
-  import { setups } from '../setups.svelte';
-  import { LOCAL_DRIVER } from '../../core';
+  import { netOf } from '../../core/graph';
   import { devices } from '../devices.svelte';
-  import DeviceNode from './DeviceNode.svelte';
-  import { GraphBox, Refit, routeWires, type Box, type WireEnds } from '../../ui/graph';
-  import WireEdge from './WireEdge.svelte';
+  import NetGraph from '../graph/NetGraph.svelte';
+  import type { NetView, PortAt, WireTold } from '../graph/view';
+  import DeviceIcon from '../item/DeviceIcon.svelte';
+  import { hrefOf, tierHref } from '../route.svelte';
+  import { setups } from '../setups.svelte';
+  import { traffic } from '../traffic.svelte';
+  import { handOf, holdsOf, meters, passedOf, performedOn, soundchecked, sounds, watchTraffic } from './flow.svelte';
+  import SetupInside from './SetupInside.svelte';
+  import SetupSettingLines from './SetupSettingLines.svelte';
 
   let {
     nodes: graphNodes,
@@ -116,53 +102,15 @@
   const stop = watchTraffic();
   onDestroy(stop);
 
-  const marker = $props.id();
-  const still = new MediaQuery('(prefers-reduced-motion: reduce)');
-  const nodeTypes = { device: DeviceNode, settings: SettingsNode };
-  const edgeTypes = { wire: WireEdge };
-
-  const anchor = (node: string, key: string | null | undefined) => graphNodes.find((n) => n.id === node)?.anchors.find((a) => a.key === key);
-  const routable = (a: Anchor) => (SIGNALS as readonly string[]).includes(a.stream.signal);
+  const nodeOf = (id: string) => graphNodes.find((n) => n.id === id);
   // each open input's meters, by its device page (cell-universe#282): on the computer's port it is, or its own USB row
   const levels = $derived(meters());
-  const rowOf = (n: Node) => (r: Row) => {
-    if (!r.anchor) {
-      const words = usbWords(
-        usbStreams(
-          n,
-          wires.filter((w) => w.via === 'usb' && (w.from === n.id || w.to === n.id)),
-          wires.some((w) => w.via === 'usb' && (w.from === n.id || w.to === n.id) && clocked.includes(w.key)),
-        ),
-      );
-      return {
-        key: USB_ROW,
-        label: 'USB',
-        signal: 'usb',
-        title: `its USB cable: what reaches the computer over it, both ways${words ? ` (${words})` : ''}`,
-        connectable: false,
-        source: true,
-        peaks: isHost(n.id) ? undefined : levels.get(n.id),
-      };
-    }
-    const a = r.anchor;
-    const port = n.ports?.[a.jack.id];
-    return {
-      peaks: port && a.stream.direction === 'in' ? levels.get(port.device) : undefined,
-      key: a.key,
-      label: a.label,
-      signal: a.stream.signal,
-      title: `${a.jack.label}: ${a.jack.connector}${a.stream.channels ? `, ${a.stream.channels} channel${a.stream.channels === 1 ? '' : 's'}` : ''}${a.jack.modes.length > 1 ? ` (modes: ${a.jack.modes.map((m) => m.label).join(', ')})` : ''}`,
-      connectable: !!onconnect && routable(a),
-      source: a.stream.direction === 'out',
-    };
-  };
 
-  // what hangs under a node (cell-universe#282): what its parts hold now, then the settings the setup gives it; under
+  // what a node says at its foot (cell-universe#282): what its parts hold now, then the settings the setup gives it; under
   // the computer, the patch's crossings, each with its channel (decisions 095 and 106)
-  const UNDER_GAP = 10;
   const LINE = 16;
-  type Under = { lines: { kind: string; words: string; edited?: boolean }[]; more: number; href?: string; title: string; width?: number };
-  const underHeight = (u: Under) => 10 + LINE * (u.lines.length + (u.more ? 1 : 0));
+  type Under = { lines: { kind: string; words: string; edited?: boolean }[]; more: number; href?: string; title: string };
+  const footHigh = (u: Under) => 9 + LINE * (u.lines.length + (u.more ? 1 : 0));
   const channelWords = (c: number | readonly number[]) => (typeof c === 'number' ? (c ? `ch ${c}` : 'as played') : `ch ${c.join('+')}`);
   function settingsOf(n: Node): Under | undefined {
     if (isHost(n.id)) {
@@ -188,7 +136,6 @@
         more: f.more,
         href: page ? tierHref(page, 'cables/patch') : hrefOf('devices', n.id),
         title: chained.length ? 'What this computer plays: a chain a line, each whole on its page' : 'Its patch: what this computer passes on, and on which channel',
-        width: chained.length ? NODE_WIDE : NODE_WIDTH,
       };
     }
     const holds = holdsOf(n).map((h) => ({ kind: 'holds', words: `now ${h.label} ${h.words}`, edited: h.edited }));
@@ -200,7 +147,6 @@
       more: f.more,
       ...(page ? { href: tierHref(page, `devices/${n.id}`) } : {}),
       title: `${n.title}: what it holds now and what the setup sets on it`,
-      width: insideOf(n).length ? NODE_WIDE : NODE_WIDTH,
     };
   }
   // its checks by hand still open (decision 153), a mark on its head
@@ -218,98 +164,6 @@
   // the voices a performance plays on now, by node (decisions 141 and 154)
   const playingOn = $derived(performedOn(graphNodes));
 
-  // the nodes, placed by column or where they were kept; a node moved keeps its place for as long as the graph is open
-  let nodes = $state.raw<FlowNode[]>([]);
-  let moved = $state(false);
-  // where the nodes are laid out, as columns place them: the graph is fitted again when it changes
-  let laid = $state('');
-  // the nodes dragged since the places were last kept or forgotten: only they keep where they stand as the setup changes
-  const dragged = new Set<string>();
-  let keptAt = '';
-  $effect(() => {
-    const at = placesOf(graphNodes, wires, kept, (id) => {
-      const n = graphNodes.find((x) => x.id === id);
-      const s = n && settingsOf(n);
-      return s ? UNDER_GAP + underHeight(s) : 0;
-    });
-    // places kept anew (or forgotten) on the page win over where the nodes were dragged
-    const now = JSON.stringify(kept);
-    const fresh = now !== keptAt;
-    keptAt = now;
-    if (fresh) {
-      moved = false;
-      dragged.clear();
-    }
-    laid = JSON.stringify([...at].map(([id, p]) => [id, p.x, p.y, settingsOf(graphNodes.find((n) => n.id === id)!)?.lines.length ?? 0]));
-    const was = new Map(
-      untrack(() => nodes)
-        .filter((n) => n.type === 'device' && dragged.has(n.id))
-        .map((n) => [n.id, n.position]),
-    );
-    const devicesDrawn: FlowNode[] = graphNodes.map((n) => {
-      const { left, right } = sidesOf(n);
-      // the computer's USB takes every device's cable: a target, though its streams go both ways
-      const leftRows = left.map(rowOf(n)).map((r) => (r.key === USB_ROW ? { ...r, source: false } : r));
-      return {
-        id: n.id,
-        type: 'device',
-        // its size known before it is measured, so the graph is fitted to it at once
-        width: widthOf(n),
-        height: heightOf(n),
-        position: was.get(n.id) ?? at.get(n.id)!,
-        data: {
-          title: n.title,
-          sub: isHost(n.id)
-            ? n.ports
-              ? 'its own audio interfaces as its ports'
-              : 'where the app runs'
-            : n.driver
-              ? n.title === n.driver.name
-                ? n.driver.maker
-                : `${n.driver.maker} ${n.driver.name}`
-              : n.device
-                ? ''
-                : 'no such device page',
-          online: online(n.id),
-          // its icon, as its driver says it looks (cell-universe#60), with what is known of it now
-          driver: isHost(n.id) ? LOCAL_DRIVER : n.driver,
-          page: n.device,
-          found: n.device ? devices.foundFor(n.device) : undefined,
-          href: n.device || isHost(n.id) ? hrefOf('devices', n.id) : undefined,
-          left: leftRows,
-          right: right.map(rowOf(n)),
-          clock: roles[n.id],
-          beat: ticking ? beat : undefined,
-          inside: insideOf(n),
-          usbKeys: n.anchors.filter((a) => a.jack.usb).map((a) => a.key),
-          hand: outside.includes(n.id) ? undefined : handWords(n.id),
-          voices: playingOn.get(n.id) ?? [],
-          standing: outside.includes(n.id) ? 'outside' : n.device && !isHost(n.id) && !online(n.id) ? 'away' : undefined,
-          onadd: onadd && outside.includes(n.id) ? () => onadd(n.id) : undefined,
-        },
-      };
-    });
-    // what hangs under each node, moving with it: its settings and what it holds, the computer's patch
-    const under = graphNodes.flatMap((n): FlowNode[] => {
-      const s = settingsOf(n);
-      if (!s) return [];
-      return [
-        {
-          id: `${n.id}::settings`,
-          type: 'settings',
-          parentId: n.id,
-          position: { x: 0, y: heightOf(n) + UNDER_GAP },
-          width: s.width ?? NODE_WIDTH,
-          height: underHeight(s),
-          draggable: false,
-          selectable: false,
-          data: s,
-        },
-      ];
-    });
-    nodes = [...devicesDrawn, ...under];
-  });
-
   // a USB cable is one line, its state the worst of its wires' that are there; any other wire one line of its own
   const RANK: Record<WireState, number> = { failed: 3, unverified: 2, verified: 1, absent: 0 };
   const cableState = (ws: readonly Wire[]): WireState => {
@@ -317,224 +171,230 @@
     const there = states.filter((x) => x !== 'absent');
     return there.length ? there.reduce((a, b) => (RANK[b] > RANK[a] ? b : a)) : 'absent';
   };
-  const chosenCable = $derived(wires.find((w) => w.key === selected)?.cable);
   // the wires lit now: what the app sees pass (cell-universe#282), fading `LIT_MS` after the last message
   const lit = $derived(litWires(wires, traffic.now, passedOf, (input) => sounds(levels.get(input))));
   // the soundcheck run last, on the wire it measured (decision 097)
   const measured = $derived(soundchecked({ nodes: graphNodes, wires }));
-  const plainEdges = $derived.by<Edge[]>(() => {
-    const out: Edge[] = [];
-    const usb = new Map<string, Wire[]>();
-    for (const w of wires) if (w.via === 'usb') usb.set(w.cable, [...(usb.get(w.cable) ?? []), w]);
-    for (const [cable, ws] of usb) {
-      const device = isHost(ws[0]!.from) ? ws[0]!.to : ws[0]!.from;
-      const state = cableState(ws);
-      const streams = ws.map((w) => `${SIGNAL_NAMES[w.signal]} ${isHost(w.from) ? 'to' : 'from'} it, ${stateOf(w)}`).join('; ');
-      out.push({
-        id: cable,
-        source: device,
-        target: COMPUTER,
-        sourceHandle: USB_ROW,
-        targetHandle: USB_ROW,
-        type: 'wire',
-        ariaLabel: `${title(device)}'s USB cable to the computer: ${streams}${ws.some((w) => clocked.includes(w.key)) ? '; carrying the clock' : ''}`,
-        data: {
-          state,
-          signal: ws.some((w) => w.signal === 'audio') ? 'audio' : 'midi',
-          label:
-            usbWords(
-              usbStreams(
-                graphNodes.find((n) => n.id === device),
-                ws,
-                ws.some((w) => clocked.includes(w.key)),
-              ),
-            ) || 'USB',
-          lit: ws.some((w) => lit.has(w.key)),
-          flowing: ws.some((w) => lit.has(w.key)) || ws.some((w) => w.key === checking) || (ticking && ws.some((w) => clocked.includes(w.key))),
-          clock: ws.some((w) => clocked.includes(w.key)),
-          selected: chosenCable === cable,
-          kin: false,
-          bundle: true,
-          marker,
-          still: still.current,
-        },
-      });
-    }
-    for (const w of wires) {
-      if (w.via === 'usb') continue;
-      const state = stateOf(w);
-      out.push({
-        id: w.key,
-        source: w.from,
-        target: w.to,
-        sourceHandle: w.out ?? null,
-        targetHandle: w.in ?? null,
-        type: 'wire',
-        ariaLabel: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${proposed.includes(w.key) ? 'found, not in the setup' : state}${clocked.includes(w.key) ? ', carrying the clock' : ''}`,
-        data: {
-          state,
-          signal: w.signal,
-          // how its channels meet where it isn't each to its own (cell-universe#204), or what is wrong with them
-          label: proposed.includes(w.key)
-            ? 'found'
-            : [w.channels?.problem ? `⚠ ${w.channels.words}` : (w.channels?.words ?? ''), measured?.wire === w.key ? measured.words : ''].filter(Boolean).join(' · '),
-          proposed: proposed.includes(w.key),
-          lit: lit.has(w.key),
-          flowing: lit.has(w.key) || checking === w.key || (ticking && clocked.includes(w.key)),
-          clock: clocked.includes(w.key),
-          selected: selected === w.key,
-          kin: false,
-          bundle: false,
-          marker,
-          still: still.current,
-        },
-      });
-    }
-    // the controls bound (decision 129): a dotted wire from a controller to the instrument whose knobs it turns, labelled
-    const bound = new Map<string, string[]>();
-    for (const c of page?.controls ?? []) {
-      if (!graphNodes.some((n) => n.id === c.from) || !graphNodes.some((n) => n.id === c.to) || c.from === c.to) continue;
-      const key = `${c.from}>${c.to}`;
-      bound.set(key, [...(bound.get(key) ?? []), `CC ${c.cc}`, `${c.voice ? `${c.voice} ` : ''}${c.knob}`]);
-    }
-    for (const [key, said] of bound) {
-      const [from, to] = key.split('>') as [string, string];
-      out.push({
-        id: `control:${key}`,
-        source: from,
-        target: to,
-        sourceHandle: null,
-        targetHandle: null,
-        type: 'wire',
-        selectable: false,
-        ariaLabel: `${title(from)}'s controls bound to ${title(to)}: ${said.flatMap((x, i) => (i % 2 ? [] : [`${x} turns ${said[i + 1]}`])).join('; ')}`,
-        data: {
-          state: 'unverified',
-          signal: 'control',
-          // its CCs on the wire, what each turns in the controller's settings
-          label: said.filter((_, i) => i % 2 === 0).join(' · '),
-          control: true,
-          flowing: false,
-          selected: false,
-          kin: false,
-          bundle: false,
-          marker,
-          still: still.current,
-        },
-      });
-    }
-    return out;
-  });
-  // each wire's path (cell-universe#282): runs and right angles in lanes between the columns, never behind a node, from
-  // where its nodes stand now, so it follows a node dragged
-  const top = (i: number) => HEAD + ROW * i + ROW / 2;
-  let hovered = $state<string | null>(null);
-  const edges = $derived.by<Edge[]>(() => {
-    const placed = new Map(nodes.filter((n) => n.type === 'device').map((n) => [n.id, n.position]));
-    const boxes: Box[] = [];
-    const sides = new Map<string, { left: string[]; right: string[]; w: number }>();
-    for (const n of graphNodes) {
-      const at = placed.get(n.id);
-      if (!at) continue;
-      const w = widthOf(n);
-      const under = settingsOf(n);
-      boxes.push({ id: n.id, x: at.x, y: at.y, w, h: heightOf(n) + (under ? UNDER_GAP + underHeight(under) : 0) });
-      const { left, right } = sidesOf(n);
-      sides.set(n.id, { left: left.map((r) => r.key), right: right.map((r) => r.key), w });
-    }
-    const end = (node: string, handle: string | null | undefined, side: 'left' | 'right') => {
-      const at = placed.get(node);
-      const s = sides.get(node);
-      if (!at || !s) return undefined;
-      const i = handle ? s[side].indexOf(handle) : -1;
-      return { x: at.x + (side === 'right' ? s.w : 0), y: at.y + (i >= 0 ? top(i) : HEAD / 2) };
-    };
-    const ends: WireEnds[] = [];
-    for (const e of plainEdges) {
-      const a = end(e.source, e.sourceHandle, 'right');
-      const b = end(e.target, e.targetHandle, 'left');
-      if (a && b) ends.push({ id: e.id, from: e.source, to: e.target, sx: a.x, sy: a.y, tx: b.x, ty: b.y });
-    }
-    const paths = routeWires(boxes, ends);
-    // a node pointed at: its wires lit as kin, so each can be followed to its other end
-    return plainEdges.map((e) => ({ ...e, data: { ...e.data, points: paths.get(e.id), kin: !!hovered && (e.source === hovered || e.target === hovered) } }));
-  });
-  /** The wire an edge chosen stands for: the wire, or a USB cable's first. */
-  const wireOf = (edge: string) => wires.find((w) => w.key === edge) ?? wires.find((w) => w.cable === edge);
 
-  /** Only an output to an input of the same signal, one a route may carry, between two nodes. */
-  const valid = (c: Connection | Edge) => {
-    const a = anchor(c.source, c.sourceHandle);
-    const b = anchor(c.target, c.targetHandle);
-    return c.source !== c.target && !!a && !!b && a.stream.direction === 'out' && b.stream.direction === 'in' && a.stream.signal === b.stream.signal && routable(a);
-  };
-  function connect(c: Connection) {
-    const na = graphNodes.find((n) => n.id === c.source);
-    const nb = graphNodes.find((n) => n.id === c.target);
-    const a = anchor(c.source, c.sourceHandle);
-    const b = anchor(c.target, c.targetHandle);
-    if (onconnect && valid(c) && na && nb && a && b) onconnect({ node: na, anchor: a }, { node: nb, anchor: b });
+  // the setup in the one structure, and its net: where the nodes were let go they stay, all of them, till kept or forgotten
+  const said = $derived(setupGraphOf(graphNodes, wires, page?.controls));
+  let letGo = $state.raw<Readonly<Record<string, { readonly x: number; readonly y: number }>>>();
+  const keptNow = $derived(JSON.stringify(kept));
+  $effect(() => {
+    void keptNow;
+    letGo = undefined;
+  });
+  /** A row's height, and the room a node's icon and what passes inside it need, in the graph's units. */
+  const ROW = 22;
+  const MARK = 54;
+  const INSIDE = 104;
+  const APART = 24;
+  /** What each USB cable is labelled with, by its wire here, beside the device it leaves: the columns stand apart for it. */
+  const cableWords = $derived(
+    new Map(
+      said.lines
+        .filter((l) => l.usb)
+        .map((l) => [
+          l.id,
+          usbWords(
+            usbStreams(
+              nodeOf(l.from),
+              l.wires,
+              l.wires.some((x) => clocked.includes(x.key)),
+            ),
+          ) || 'USB',
+        ]),
+    ),
+  );
+  const net = $derived(
+    netOf(said.graph, {
+      ranks: said.ranks,
+      facing: ROW,
+      gap: 28 + 5.5 * Math.max(9, ...[...cableWords.values()].map((w) => w.length), ...wires.map((w) => (w.channels?.words?.length ?? 0) + 6)),
+      placed: letGo ?? Object.fromEntries(kept.map((p) => [p.node, { x: p.x, y: p.y }])),
+      room: Object.fromEntries(
+        graphNodes.map((n) => {
+          const s = settingsOf(n);
+          return [n.id, { head: MARK, between: insideOf(n).length ? INSIDE : APART, ...(s ? { foot: footHigh(s) } : {}) }];
+        }),
+      ),
+    }),
+  );
+  const keep = () => onkeep?.(net.nodes.map((n) => ({ node: n.id, x: Math.round(n.x), y: Math.round(n.y) })));
+
+  // a node pointed at: its wires stay, every other steps back, so each can be followed to its other end
+  let traced = $state<string>();
+  const lineOf = $derived(new Map(said.lines.map((l) => [l.id, l])));
+  const COLOURS: Record<WireState, string> = { verified: 'var(--text)', failed: 'var(--warn)', unverified: 'var(--soft)', absent: 'var(--faint)' };
+  const DRAWN: Partial<Record<WireState, 'dashed' | 'dotted'>> = { unverified: 'dashed', absent: 'dotted' };
+  /** What every wire of the setup says of itself, a cable or a route: its state, whether it is lit, the clock on it. */
+  function wireTold(l: SetupLine): WireTold {
+    const faded = traced !== undefined && l.from !== traced && l.to !== traced;
+    if (l.controls)
+      return {
+        key: `control:${l.from}>${l.to}`,
+        says: `${title(l.from)}'s controls bound to ${title(l.to)}: ${l.controls.map((c) => `CC ${c.cc} turns ${c.voice ? `${c.voice} ` : ''}${c.knob}`).join('; ')}`,
+        // its CCs on the wire, what each turns in the controller's settings
+        words: l.controls.map((c) => `CC ${c.cc}`).join(' · '),
+        drawn: 'dotted',
+        faded,
+      };
+    const ws = l.wires;
+    const w = ws[0]!;
+    const state = cableState(ws);
+    const clock = ws.some((x) => clocked.includes(x.key));
+    const passing = ws.some((x) => lit.has(x.key));
+    const found = !l.usb && proposed.includes(w.key);
+    const own = {
+      key: l.usb ? w.cable : w.key,
+      state: found ? 'found' : state,
+      lit: passing || ws.some((x) => x.key === checking) || (ticking && clock),
+      colour: passing || found ? 'var(--accent)' : COLOURS[state],
+      drawn: found ? ('dashed' as const) : DRAWN[state],
+      faded,
+      chosen: ws.some((x) => x.key === selected),
+      choose: () => onselect(ws.some((x) => x.key === selected) ? null : w.key),
+    };
+    if (l.usb) {
+      const streams = ws.map((x) => `${SIGNAL_NAMES[x.signal]} ${isHost(x.from) ? 'to' : 'from'} it, ${stateOf(x)}`).join('; ');
+      return {
+        ...own,
+        says: `${title(l.from)}'s USB cable to the computer: ${streams}${clock ? '; carrying the clock' : ''}`,
+        words: cableWords.get(l.id),
+        from: 'start',
+      };
+    }
+    return {
+      ...own,
+      says: `${SIGNAL_NAMES[w.signal]} from ${title(w.from)} to ${title(w.to)}, ${found ? 'found, not in the setup' : state}${clock ? ', carrying the clock' : ''}`,
+      // how its channels meet where it isn't each to its own (cell-universe#204), or what is wrong with them
+      words: found
+        ? 'found'
+        : [w.channels?.problem ? `⚠ ${w.channels.words}` : (w.channels?.words ?? ''), measured?.wire === w.key ? measured.words : ''].filter(Boolean).join(' · '),
+      arrow: true,
+    };
   }
-  const keep = () => onkeep?.(nodes.filter((n) => n.type === 'device').map((n) => ({ node: n.id, x: n.position.x, y: n.position.y })));
-  const STATES: WireState[] = ['verified', 'failed', 'unverified', 'absent'];
+
+  /** A port a route may leave or enter: a jack's that carries what one may, on either side. */
+  const anchorAt = (at: PortAt): { node: Node; anchor: Anchor } | undefined => {
+    const node = nodeOf(at.node);
+    const anchor = node?.anchors.find((a) => a.key === at.row);
+    return node && anchor && (SIGNALS as readonly string[]).includes(anchor.stream.signal) ? { node, anchor } : undefined;
+  };
+  const subOf = (n: Node) => {
+    if (isHost(n.id)) return n.ports ? 'its interfaces its ports' : 'where the app runs';
+    if (n.driver) return n.title === n.driver.name ? n.driver.maker : `${n.driver.maker} ${n.driver.name}`;
+    return n.device ? '' : 'no such device page';
+  };
+  const view: NetView = {
+    cell: () => undefined,
+    heard: () => true,
+    chosen: undefined,
+    about: ({ node, row }) => {
+      const n = row === undefined ? nodeOf(node) : undefined;
+      if (!n) return undefined;
+      const voice = playingOn.get(n.id)?.[0];
+      return {
+        word: subOf(n),
+        part: n.id,
+        ...(voice ? { colour: groupHex(voice.part) } : {}),
+        href: n.device || isHost(n.id) ? hrefOf('devices', n.id) : undefined,
+        standing: outside.includes(n.id) ? 'outside' : !online(n.id) ? 'away' : undefined,
+      };
+    },
+    wire: (w) => {
+      const l = lineOf.get(w.id);
+      return l && wireTold(l);
+    },
+    follow: (part) => (traced = part),
+    place: (at) => (letGo = at),
+    get connect(): NetView['connect'] {
+      if (!onconnect) return undefined;
+      const make = onconnect;
+      return {
+        port: (at) => !!anchorAt(at),
+        // only an output to an input of the same signal, between two nodes
+        can: (from, to) => {
+          const [a, b] = [anchorAt(from), anchorAt(to)];
+          return (
+            !!a && !!b && from.node !== to.node && a.anchor.stream.direction === 'out' && b.anchor.stream.direction === 'in' && a.anchor.stream.signal === b.anchor.stream.signal
+          );
+        },
+        make: (from, to) => {
+          const [a, b] = [anchorAt(from), anchorAt(to)];
+          if (a && b) make(a, b);
+        },
+      };
+    },
+    mark,
+    edge,
+    between,
+    foot,
+  };
+  let screen = $state(900);
 </script>
 
+<svelte:window bind:innerHeight={screen} />
+
+<!-- its icon, as its driver says it looks (cell-universe#60), with what is known of it now -->
+{#snippet mark(id: string)}
+  {@const n = nodeOf(id)}
+  {#if n}<DeviceIcon
+      driver={isHost(n.id) ? LOCAL_DRIVER : n.driver}
+      page={n.device}
+      found={n.device ? devices.foundFor(n.device) : undefined}
+      online={online(n.id)}
+      height={30}
+    />{/if}
+{/snippet}
+<!-- on its edge: its part in the clock, beating while that runs, its checks by hand still open, what plays on it now -->
+{#snippet edge(id: string)}
+  {@const clock = roles[id]}
+  {@const open = outside.includes(id) ? undefined : handWords(id)}
+  {@const voices = playingOn.get(id) ?? []}
+  <span class="badges">
+    {#if open}<span class="hand" class:differs={open.differs} title={open.words}>✋ {open.count}</span>{/if}
+    {#if onadd && outside.includes(id)}<button class="add nodrag" type="button" title="Add it to the setup" onclick={() => onadd(id)}>Add</button>{/if}
+    {#if clock}<span
+        class="role {clock.role}"
+        class:ticking={ticking && !!beat && clock.role !== 'waits'}
+        style={ticking && beat ? `animation-duration: ${beat}ms` : undefined}
+        title="Its part in the setup's clock"
+      >
+        {clock.words}
+      </span>{/if}
+  </span>
+  {#if voices.length}
+    <span class="voices" aria-label="Playing on it now">
+      {#each voices as v, i (i)}<span class="voice" style:--part={groupHex(v.part)} title={v.words}>{v.words}</span>{/each}
+    </span>
+  {/if}
+{/snippet}
+{#snippet between(n: (typeof net.nodes)[number])}
+  {@const of = nodeOf(n.id)}
+  {#if of}<SetupInside node={of} drawn={n} {levels} />{/if}
+{/snippet}
+{#snippet foot(id: string)}
+  {@const of = nodeOf(id)}
+  {@const s = of && settingsOf(of)}
+  {#if s}<SetupSettingLines {...s} />{/if}
+{/snippet}
+
 <!-- the clock's run and the places kept above the canvas, never over a node -->
-{#if run || (onkeep && (moved || kept.length))}
+{#if run || (onkeep && (letGo || kept.length))}
   <div class="bar">
     {#if run}{@render run()}{/if}
-    {#if onkeep && (moved || kept.length)}<span class="places">
-        {#if moved}<button class="ghost" onclick={keep}>Keep these places</button>{/if}
+    {#if onkeep && (letGo || kept.length)}<span class="places">
+        {#if letGo}<button class="ghost" onclick={keep}>Keep these places</button>{/if}
         {#if kept.length}<button class="ghost" onclick={() => onkeep(undefined)}>Back to columns</button>{/if}
       </span>{/if}
   </div>
 {/if}
-<GraphBox class="graph{tall ? ' tall' : ''}{hovered ? ' tracing' : ''}" data-zoomable label="The setup as a graph: its devices and the wires between them">
-  <svg class="defs" aria-hidden="true" width="0" height="0">
-    <defs>
-      {#each STATES as s (s)}
-        <marker id="{marker}-{s}" class={s} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" />
-        </marker>
-      {/each}
-    </defs>
-  </svg>
-  <SvelteFlow
-    bind:nodes
-    {edges}
-    {nodeTypes}
-    {edgeTypes}
-    fitView
-    fitViewOptions={{ padding: 56, maxZoom: 1.1 }}
-    minZoom={0.3}
-    maxZoom={2}
-    nodesConnectable={!!onconnect}
-    deleteKey={null}
-    zoomOnScroll={false}
-    preventScrolling={false}
-    onconnect={connect}
-    isValidConnection={valid}
-    onnodedragstop={({ nodes: those }) => {
-      for (const n of those) dragged.add(n.id);
-      moved = true;
-    }}
-    onedgeclick={({ edge }) => {
-      const w = wireOf(edge.id);
-      onselect(!w || selected === w.key ? null : w.key);
-    }}
-    onpaneclick={() => onselect(null)}
-    onnodepointerenter={({ node }) => (hovered = node.type === 'device' ? node.id : (node.parentId ?? null))}
-    onnodepointerleave={() => (hovered = null)}
-  >
-    <Controls showLock={false} position="top-right" />
-    <Refit count={nodes.length} {laid} />
-  </SvelteFlow>
-</GraphBox>
+<div class="setup-net">
+  <NetGraph {net} {view} label="The setup as a graph: its devices and the wires between them" tallest={tall ? Math.max(460, Math.min(1400, screen - 272)) : 460} />
+</div>
 
 <style>
-  :global(.graph-box.graph) {
-    height: 460px;
-  }
   .bar {
     display: flex;
     flex-wrap: wrap;
@@ -547,42 +407,80 @@
     display: flex;
     gap: 0.4rem;
   }
-  :global(.graph-box.graph.tall) {
-    height: clamp(460px, calc(100dvh - 17rem), 1400px);
-  }
-  .defs {
+  .badges {
     position: absolute;
+    z-index: 1;
+    top: -0.65rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    gap: 0.35rem;
+    pointer-events: none;
   }
-  /* tracing: a node pointed at, or a wire, and every other wire steps back */
-  :global(.graph-box.graph.tracing g.wire:not(.kin)),
-  :global(.graph-box.graph .svelte-flow__edges:has(g.wire:hover) g.wire:not(:hover)) {
-    opacity: 0.25;
+  .badges > * {
+    font: var(--fs-xs) var(--mono);
+    padding: 0 0.35rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--soft);
+    white-space: nowrap;
+    pointer-events: auto;
   }
-  :global(.graph-box.graph g.wire:hover .svelte-flow__edge-path) {
-    stroke: var(--accent);
-    filter: drop-shadow(0 0 3px var(--accent));
+  .hand.differs,
+  .role.waits {
+    color: var(--warn);
+    border-color: var(--warn);
   }
-  marker path {
-    fill: var(--soft);
+  .add {
+    min-height: 0;
+    cursor: pointer;
+    color: var(--text);
   }
-  marker.verified path {
-    fill: var(--text);
+  .role {
+    margin-left: auto;
   }
-  marker.failed path {
-    fill: var(--warn);
+  .role.leads,
+  .role.follows {
+    color: var(--accent);
+    border-color: var(--accent);
   }
-  marker.absent path {
-    fill: var(--faint);
+  .role.ticking {
+    animation: beat 500ms ease-out infinite;
   }
-  :global(.graph-box.graph .svelte-flow__node-settings) {
-    cursor: default;
+  @media (prefers-reduced-motion: reduce) {
+    .role.ticking {
+      animation: none;
+    }
   }
-  :global(.graph-box.graph .svelte-flow__handle) {
-    width: 10px;
-    height: 10px;
+  @keyframes beat {
+    from {
+      background: var(--accent-soft);
+    }
+    to {
+      background: var(--panel);
+    }
   }
-  :global(.graph-box.graph .svelte-flow__handle.connectingfrom),
-  :global(.graph-box.graph .svelte-flow__handle:hover) {
-    background: var(--accent);
+  .voices {
+    position: absolute;
+    z-index: 1;
+    bottom: -0.7rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    gap: 0.25rem;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .voice {
+    font: var(--fs-xs) var(--mono);
+    padding: 0 0.35rem;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--part) 22%, var(--panel));
+    border: 1px solid var(--part);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 10rem;
   }
 </style>

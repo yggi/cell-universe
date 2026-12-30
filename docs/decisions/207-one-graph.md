@@ -1,6 +1,6 @@
 # 207 · One graph under setups, devices and plays
 
-**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 to 3 built, step 4 but for the rack · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
+**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 to 4 built, of step 5 a setup's net · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
 
 ## Context
 
@@ -62,6 +62,12 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     Last, a device's rack (`RackGraph.svelte`), a third choice beside its net and its grid: a column a strip of its mixer (`stripsOf`), or a line where it has none, a row a node, every place's controls open where it stands and what its driver's view adds there.
     What a node has on no column, its effects, its clock, what comes into it, stands across the columns that go through it, under its row.
     A knob whose value was never read stands where the parameter starts, or midway, as on the stage's other faces; its tooltip says it is not read.
+19. **A setup is said as a graph too** (`setupGraphOf`, `src/core/setups/setup-graph.ts`) and drawn by the same net (step 5, before any change to the library's format).
+    A device is a node whose rows are its jacks, a line a signal, what comes in at its left beside what goes out at its right (`NetOptions.facing`); a cable is a wire whose ends are addresses, `[[devices/ep-133#output.audio.out]]`, which a wire's text now takes.
+    A USB cable is one wire into a row of its own on this computer, as a port takes one edge; a route to a jack by no known name has a row that says so; the controls bound leave and enter at a row of theirs.
+    What a cable is besides its ends (its check, the clock on it, what passes now) is told by the view (`WireTold`), and what a device's node shows besides its rows (its icon, its part in the clock, what passes inside it, its settings at its foot) stands in room the net leaves it (`NetOptions.room`).
+    Nodes keep the places the person gave them (`NetOptions.placed`), and its columns stay those of the signal's way (`columnsOf`).
+    The setup's Grid stays its table for now.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
@@ -84,6 +90,10 @@ The app on fakes of the three devices, 2026-12-25.
 ![The band's own stage, edited: two processors on Channel 2, two effects on Channel 1, the Mixer's face open](207/play-edited.png)
 
 The app in Chromium playing the seed's band, 2026-12-30.
+
+![A setup of six devices as a net: a jack a row, cables not plugged in dotted, a USB cable each into this computer](207/setup.png)
+
+The app on a fake Circuit Tracks and Scarlett, the other devices away, 2026-12-30.
 
 ## Alternatives
 
@@ -108,4 +118,5 @@ The app in Chromium playing the seed's band, 2026-12-30.
 - The layout and the views the stage's graph had of its own are gone (`stageGraphOf`, `src/app/stage/graph/`), about 2,200 lines with their test; what a play hands the graph (`StageGraphIn`) stays.
 - A play's nodes no longer stand level with their parts all the way across, as decision 189 laid them: each column is as high as what stands in it, and a wire bends to reach it.
 - An instrument's title opened its page in decision 189's graph and its face was a button beside it; now the title is the face's, as on a device, and the page is one press further, in the face.
+- The drawing a setup had of its own is gone (`DeviceNode`, `SettingsNode`, `WireEdge`, the placing in `layout.ts`); this computer's outputs, drawn at its left among its inputs before, stand at its right.
 - The steps left and what is open are on the tracking issue.

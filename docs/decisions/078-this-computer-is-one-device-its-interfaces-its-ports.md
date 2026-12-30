@@ -25,7 +25,7 @@ The computer's browser APIs (Web MIDI, `enumerateDevices`, `getUserMedia`, `setS
    - it draws no USB wire of its own;
    - a route to or from it ends at the computer, its wire's `port` naming the interface's page, so a check listens there and a failure names it ("…or Scarlett 2i2 USB's input").
    - A device with a driver of its own (the EP-133, the L6max) stays a node with its USB cable, even where it carries audio.
-3. **The graph draws each node once** (`sidesOf`, `src/core/setups/layout.ts`).
+3. **The graph draws each node once** (since 207 its outputs at its right: `setupGraphOf`, `src/core/setups/setup-graph.ts`).
    - The computer has every row on its left, its USB first, then each interface's jacks.
    - A device has its inputs on its left, and its USB and outputs on its right.
    - A USB cable is one line, however many wires it bundles. It is drawn in the state of its worst wire, with no arrow, and choosing it chooses its wires.

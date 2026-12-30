@@ -18,6 +18,8 @@ export interface NetRow {
   /** How high it stands: its line, and a strip under it where it shows what it holds. */
   readonly h: number;
   readonly strip?: true;
+  /** Where only what comes in or goes out has a line: it shares its height with one on the other side (`NetOptions.facing`). */
+  readonly side?: 'in' | 'out';
   /** One of the nodes a chain stands for, not a line of its own. */
   readonly step?: true;
   readonly in?: SignalKind;
@@ -57,6 +59,10 @@ export interface NetNode {
   readonly opens?: true;
   /** Whether it is several nodes in turn, a row each; where they have a line for each of the same rows, those under them. */
   readonly chain?: true;
+  /** How high its lines are, where not `NET_ROW`. */
+  readonly line?: number;
+  /** Room at its foot for what else is said of it (`NetOptions.room`). */
+  readonly foot?: number;
   /** Room at its foot for what it holds, where it is one line itself. */
   readonly strip?: true;
   /** What its foot says of the rows that are others by another name: how many are left out, or that they are shown. */
@@ -100,6 +106,14 @@ export interface NetOptions {
   readonly titles?: Readonly<Record<string, string>>;
   /** The column of each node, by its id, where what it is says more of that than how far its signal has come: a play's instruments in one, however many processors a part has. */
   readonly ranks?: Readonly<Record<string, number>>;
+  /** Each node's rows in at its left and rows out at its right, side by side in lines this high: a device's jacks. */
+  readonly facing?: number;
+  /** Room each node needs besides its rows, by its id: in its head beside its title, between its two sides, at its foot. */
+  readonly room?: Readonly<Record<string, { readonly head?: number; readonly between?: number; readonly foot?: number }>>;
+  /** Where nodes were put by hand, by id; the others stand where the net says. */
+  readonly placed?: Readonly<Record<string, { readonly x: number; readonly y: number }>>;
+  /** Room between two columns at least: what is said on a wire. */
+  readonly gap?: number;
   /** What shows what it holds, in a strip under its line: a node of one line or a step by its id, a row by `node/row`. */
   readonly strips?: ReadonlySet<string>;
 }
@@ -353,35 +367,55 @@ export const noteShown = (r: Pick<NetRow, 'note' | 'cells'>, columns: readonly C
 type Sized = Omit<NetNode, 'x' | 'y'>;
 function sized(n: Draft, o: NetOptions): Sized {
   const { columns: declared, ...rest } = n;
+  const room = o.room?.[n.id] ?? {};
+  const line = o.facing && !n.jack ? o.facing : NET_ROW;
   // (an effect's one row says nothing its title doesn't, nor does one called as its node is)
-  const plain = n.rows.length === 1 && !n.chain && (!!n.jack || n.role === 'effect' || n.rows[0]!.label === n.title);
+  const plain = n.rows.length === 1 && !n.chain && line === NET_ROW && (!!n.jack || n.role === 'effect' || n.rows[0]!.label === n.title);
   const columns = (plain ? [] : declared)
     .filter((c) => o.columns?.has(`${n.id}/${c.id}`) || n.rows.some((r) => r.cells[c.id] !== undefined))
     .map((c) => ({ ...c, wide: WIDE[c.is] }));
   const top = NET_HEAD + (columns.length ? NET_COLUMNS : 0);
   const shows = (id: string) => (o.strips?.has(id) ? { strip: true as const } : {});
-  let under = top;
+  const next = { in: top, out: top };
   const rows = n.rows.map((r) => {
     const strip = plain ? {} : shows(r.step ? r.id : `${r.of?.node}/${r.of?.row}`);
-    const h = NET_ROW + ('strip' in strip ? NET_STRIP : 0);
-    under += h;
-    return { ...r, ...strip, h, y: plain ? NET_HEAD / 2 : under - h + NET_ROW / 2 };
+    const h = line + ('strip' in strip ? NET_STRIP : 0);
+    const side = o.facing && !r.in !== !r.out ? (r.in ? ('in' as const) : ('out' as const)) : undefined;
+    const from = side ? next[side] : Math.max(next.in, next.out);
+    if (side !== 'out') next.in = from + h;
+    if (side !== 'in') next.out = from + h;
+    return { ...r, ...strip, ...(side ? { side } : {}), h, y: plain ? NET_HEAD / 2 : from + line / 2 };
   });
+  const under = Math.max(next.in, next.out);
   const foot = plain ? shows(n.id) : {};
   const most = (words: readonly number[]) => Math.ceil(Math.max(0, ...words));
-  const label = plain ? 0 : most(rows.map((r) => r.label.length * WORDS.label + (r.inner ? 14 : 0) + 8));
+  const labels = (on: readonly { readonly label: string; readonly inner?: true }[]) => most(on.map((r) => r.label.length * WORDS.label + (r.inner ? 14 : 0) + 8));
+  const label = plain
+    ? 0
+    : Math.max(labels(rows.filter((r) => !r.side)), labels(rows.filter((r) => r.side === 'in')) + (room.between ?? 0) + labels(rows.filter((r) => r.side === 'out')));
   const note = plain ? 0 : most(rows.map((r) => (noteShown(r, columns) ? r.note!.length * WORDS.note + 16 : 0)));
   // (a node of one line says what it is beside its title)
   const beside = plain && !n.jack ? Math.max(12, Math.min(22, rows[0]?.note?.length ?? 0)) * WORDS.note + 8 : 0;
-  const title = n.title.length * WORDS.title + beside + (n.opens ? 48 : 0);
+  const title = n.title.length * WORDS.title + beside + (n.opens ? 48 : 0) + (room.head ?? 0);
   const w = n.jack
     ? JACK
     : Math.max(
         rows.some((r) => 'strip' in r) || 'strip' in foot ? HOLDS : n.chain ? CHAIN : LEAST,
         SIDES + most([title, (n.aliases?.length ?? 0) * WORDS.note, label + note + columns.reduce((s, c) => s + c.wide, 0)]),
       );
-  const h = plain ? NET_HEAD + ('strip' in foot ? NET_STRIP : 0) : under + (n.aliases ? NET_FOLD : 0) + FOOT;
-  return { ...rest, ...foot, columns, rows, w, h, ...(plain ? { plain: true as const } : {}) };
+  const h = plain ? NET_HEAD + ('strip' in foot ? NET_STRIP : 0) : under + (n.aliases ? NET_FOLD : 0) + (room.foot ?? 0) + FOOT;
+  return { ...rest, ...foot, ...(line === NET_ROW ? {} : { line }), ...(room.foot ? { foot: room.foot } : {}), columns, rows, w, h, ...(plain ? { plain: true as const } : {}) };
+}
+
+/** Each wire's id, by its ends: several between the same two rows (two cables taking a channel each) told apart by their order. */
+export function wireIds(lines: readonly Pick<NetWire, 'from' | 'fromRow' | 'to' | 'toRow'>[]): string[] {
+  const drawn = new Map<string, number>();
+  return lines.map((l) => {
+    const id = `${l.from}/${l.fromRow}>${l.to}/${l.toRow}`;
+    const nth = (drawn.get(id) ?? 0) + 1;
+    drawn.set(id, nth);
+    return nth > 1 ? `${id} ${nth}` : id;
+  });
 }
 
 /** A graph's net: its nodes placed, a wire for each pair of ends. */
@@ -396,7 +430,9 @@ export function netOf(g: Graph, o: NetOptions = {}): Net {
   const full = columns.filter((c) => c.length);
   const pos = new Map<string, { x: number; y: number }>();
   const place = new Map(full.flatMap((c, i) => c.map((n) => [n.id, i] as const)));
-  const gaps = full.map((_, i) => Math.min(GAP.most, GAP.clear + GAP.lane * lines.filter((l) => place.get(l.from) === i || place.get(l.to) === i + 1).length));
+  const gaps = full.map((_, i) =>
+    Math.max(o.gap ?? 0, Math.min(GAP.most, GAP.clear + GAP.lane * lines.filter((l) => place.get(l.from) === i || place.get(l.to) === i + 1).length)),
+  );
   let x = 0;
   for (const [i, c] of full.entries()) {
     const w = Math.max(...c.map((n) => n.w));
@@ -434,12 +470,14 @@ export function netOf(g: Graph, o: NetOptions = {}): Net {
       const off = placed.reduce((s, p) => s + p.y - p.at, 0) / placed.length;
       for (const p of placed) pos.get(p.n.id)!.y = p.at + off;
     }
-  const top = Math.min(...[...pos.values()].map((p) => p.y));
-  const laid = nodes.map((n) => ({ ...n, x: pos.get(n.id)!.x, y: Math.round(pos.get(n.id)!.y - top) }));
+  for (const [id, p] of Object.entries(o.placed ?? {})) if (pos.has(id)) pos.set(id, { ...p });
+  const [left, top] = [Math.min(...[...pos.values()].map((p) => p.x)), Math.min(...[...pos.values()].map((p) => p.y))];
+  const laid = nodes.map((n) => ({ ...n, x: pos.get(n.id)!.x - left, y: Math.round(pos.get(n.id)!.y - top) }));
+  const ids = wireIds(lines);
   return {
     nodes: laid,
-    wires: lines.map((l) => ({ id: `${l.from}/${l.fromRow}>${l.to}/${l.toRow}`, ...l })),
-    width: x - gaps.at(-1)!,
+    wires: lines.map((l, i) => ({ id: ids[i]!, ...l })),
+    width: Math.max(...laid.map((n) => n.x + n.w)),
     height: Math.max(...laid.map((n) => n.y + n.h)),
   };
 }
