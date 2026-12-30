@@ -5,6 +5,7 @@
 
 import { untrack } from 'svelte';
 import { apply, changeId, diff, pathText, unapply, valueWords, type Change } from '../core/changes';
+import { mixPlace } from '../core/perform/play-place';
 import type { SetupChange } from '../core';
 
 /** What of a page a layer keeps (decision 201): a play's stage, a mix. */
@@ -169,8 +170,8 @@ class Drafts {
   }
 
   /**
-   * The picked changes as a layer would keep them (decision 201): a play's stage and a mix alone, each by its page, what
-   * of it and its path, with what it was under it; and the plays they stand on.
+   * The picked changes as a layer would keep them (decision 201): a play's stage and a mix alone, each by its page and
+   * its place there, with what it was under it; and the plays they stand on.
    */
   layerOf(ids: ReadonlySet<string>): { readonly changes: SetupChange[]; readonly stage: string[] } {
     const changes: SetupChange[] = [];
@@ -178,7 +179,13 @@ class Drafts {
     for (const x of this.all) {
       if (!LAYERED.has(x.kind)) continue;
       for (const c of x.changes.filter((c) => ids.has(c.id))) {
-        changes.push({ page: x.page, of: x.kind, path: pathText(c.path), ...(c.now !== undefined ? { value: c.now } : {}), ...(c.was !== undefined ? { was: c.was } : {}) });
+        const at = pathText(c.path);
+        changes.push({
+          page: x.page,
+          path: x.kind === 'its mix' ? mixPlace(at) : at,
+          ...(c.now !== undefined ? { value: c.now } : {}),
+          ...(c.was !== undefined ? { was: c.was } : {}),
+        });
         if (x.kind === 'its stage') stage.add(x.page);
       }
     }

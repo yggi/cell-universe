@@ -7,7 +7,7 @@ import { pageLines, readPage, writePage, type Frontmatter, type Problem } from '
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 import { cablesYaml, plugOf, routesOf, type JacksOf } from './cables';
-import { setOf, type SetValue } from './layer';
+import { setOf, setYaml, valueAddress, type SetValue } from './layer';
 import { crossingsOf, mixOf, pageV10, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors';
 import { writePiece } from '@yggi/cells';
@@ -454,20 +454,19 @@ export interface SetupPage extends Common {
   readonly absent?: readonly SetupAbsence[];
   /** The ranges its devices' values are kept in while the app runs on it (decision 168, #234). */
   readonly ranges?: readonly SetupRange[];
-  /** Its changes to other pages (version 14, decision 201): read over them while it is loaded, the pages left as saved. */
+  /**
+   * The pages laid under its own rows, bottom first, the later winning (version 16's `layers`, decision 210): a setup, all
+   * it says; a layer, its values; a play, armed as the setup is loaded. Version 15 writes the one setup `base`, the plays `stage`.
+   */
+  readonly layers?: readonly string[];
+  /** The values it sets on other pages (`set`; `changes` before version 16, decision 201): read over them while it is loaded, the pages left as saved. */
   readonly changes?: readonly SetupChange[];
-  /** The plays it arms when loaded (version 14, decision 201), by their pages. */
-  readonly stage?: readonly string[];
 }
 
-/**
- * A setup's change to another page (decision 201): at a path in what of the page it changes (`its stage`: its play;
- * `its mix`), the value it has while the setup is loaded (none: taken away), and what it was under it when kept.
- */
+/** A value set on another page (decisions 201 and 210): where in it, the value while the layer is on (none: taken away), and what it was under it when kept. */
 export interface SetupChange {
   readonly page: string;
-  readonly of: string;
-  /** Keys and indices joined by `.`: `voicings.0.knobs.cutoff`. */
+  /** Its place in the page, as an address says it (`play-place.ts`): `parts.bass.knobs.cutoff`, `mix.tracks.0.gain`, a device's parameter's id. */
   readonly path: string;
   readonly value?: unknown;
   readonly was?: unknown;
@@ -887,11 +886,12 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     const controls = setupControlsOf(fm.controls, linkedPage);
     // its layer, its absences and its ranges (decision 168): the person's, each passed by where it can't be read
     const base = typeof fm.base === 'string' ? linkedPage(fm.base) : undefined;
+    const layers = [...new Set([...(base !== undefined ? [base] : []), ...(Array.isArray(fm.stage) ? links('stage') : []), ...(Array.isArray(fm.layers) ? links('layers') : [])])];
     const absent = setupAbsentOf(fm.absent, linkedPage);
     const ranges = setupRangesOf(fm.ranges, linkedPage);
-    // its changes to other pages and the plays it arms (decision 201): passed by where they can't be read
-    const changes = setupChangesOf(fm.changes, linkedPage);
-    const stage = Array.isArray(fm.stage) ? links('stage') : [];
+    // the values it sets on other pages (decisions 201 and 210): passed by where they can't be read
+    const set = changesOfSet(fm.set, fm.was);
+    const changes = [...setupChangesOf(fm.changes, linkedPage).filter((c) => !set.some((x) => x.page === c.page && x.path === c.path)), ...set];
     result = {
       ...common(),
       kind,
@@ -905,11 +905,10 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       ...(parts.length ? { parts } : {}),
       ...(mix ? { mix } : {}),
       ...(controls.length ? { controls } : {}),
-      ...(base !== undefined ? { base } : {}),
+      ...(layers.length ? { layers } : {}),
       ...(absent.length ? { absent } : {}),
       ...(ranges.length ? { ranges } : {}),
       ...(changes.length ? { changes } : {}),
-      ...(stage.length ? { stage } : {}),
     };
   } else if (kind === 'chain' || kind === 'play') {
     // version 7 reads them too: the app writes version 8's pages before a library is upgraded (decision 184)
@@ -1224,11 +1223,12 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
   if (page.kind === 'setup') {
     const ends = new Set([...page.devices, ...page.routes.flatMap((r) => [r.from, r.to])].filter((p) => !isHost(p)));
     for (const d of ends) out.push({ key: 'devices', page: d });
-    if (page.base) out.push({ key: 'base', page: page.base });
     for (const a of page.absent ?? []) if ('device' in a && !ends.has(a.device)) out.push({ key: 'absent', page: a.device });
     for (const p of new Set((page.ranges ?? []).flatMap((r) => r.between ?? []))) out.push({ key: 'ranges', page: p });
-    for (const p of new Set((page.changes ?? []).map((c) => c.page))) out.push({ key: 'changes', page: p });
-    for (const p of page.stage ?? []) out.push({ key: 'stage', page: p });
+    for (const p of new Set((page.changes ?? []).map((c) => c.page))) out.push({ key: page.meta.set ? 'set' : 'changes', page: p });
+    // (each under the key its page writes it by: version 15's `base` and `stage`, version 16's `layers`)
+    const linksIn = (key: string, p: string) => [page.meta[key]].flat().some((l) => typeof l === 'string' && linkedPage(l) === p);
+    for (const p of page.layers ?? []) out.push({ key: ['base', 'stage'].find((k) => linksIn(k, p)) ?? 'layers', page: p });
   }
   if (page.kind === 'layer') for (const p of new Set(page.set.map((s) => s.page))) out.push({ key: 'set', page: p });
   // a check's capture kept with its owner (decision 111): its setup's or its device's
@@ -1630,18 +1630,54 @@ export function setupAbsentOf(v: unknown, linked: (text: string) => string | und
   return out;
 }
 
-/** A setup's `changes` as written (decision 201): each a page, what of it, a path and its value; one that can't be read passed by. */
+/** What of a page version 14's `changes` said, and how its paths stand in the page: a play's as they are, a mix's under `mix`. */
+const CHANGED: Readonly<Record<string, string>> = { 'its stage': '', 'its mix': 'mix.' };
+
+/** A setup's `changes` as versions 14 and 15 write them (decision 201): each a page, what of it, a path and its value; one that can't be read passed by. */
 export function setupChangesOf(v: unknown, linked: (text: string) => string | undefined): SetupChange[] {
   const out: SetupChange[] = [];
   for (const a of Array.isArray(v) ? v : []) {
     if (typeof a !== 'object' || a === null || Array.isArray(a)) continue;
     const o = a as Record<string, unknown>;
     const page = typeof o.page === 'string' ? linked(o.page) : undefined;
-    if (page === undefined || typeof o.of !== 'string' || !o.of || typeof o.path !== 'string') continue;
-    if (out.some((x) => x.page === page && x.of === o.of && x.path === o.path)) continue;
-    out.push({ page, of: o.of, path: o.path, ...('value' in o ? { value: o.value } : {}), ...('was' in o ? { was: o.was } : {}) });
+    const under = typeof o.of === 'string' ? CHANGED[o.of] : undefined;
+    if (page === undefined || under === undefined || typeof o.path !== 'string') continue;
+    const path = under + o.path;
+    if (out.some((x) => x.page === page && x.path === path)) continue;
+    out.push({ page, path, ...('value' in o ? { value: o.value } : {}), ...('was' in o ? { was: o.was } : {}) });
   }
   return out;
+}
+
+/** The same as versions 14 and 15 write them: a bundle's mix has `tracks` and a `gain`, a play's neither. */
+export const setupChangesYaml = (changes: readonly SetupChange[]): YamlValue[] =>
+  changes.map((c) => {
+    const mix = /^mix\.(tracks|gain)(\.|$)/.test(c.path);
+    return {
+      page: linkTo(c.page),
+      of: mix ? 'its mix' : 'its stage',
+      path: mix ? c.path.slice(4) : c.path,
+      ...(c.value !== undefined ? { value: c.value as YamlValue } : {}),
+      ...(c.was !== undefined ? { was: c.was as YamlValue } : {}),
+    };
+  });
+
+/** A page's `set` read as changes (decision 210): `null` a value taken away; `was`, by the same addresses, what each was when kept. */
+export function changesOfSet(set: unknown, was?: unknown): SetupChange[] {
+  const before = new Map(setOf(was).set.map((s) => [valueAddress(s.page, s.at), s.value]));
+  return setOf(set).set.map(({ page, at, value }) => {
+    const b = before.get(valueAddress(page, at));
+    return { page, path: at, ...(value !== null ? { value } : {}), ...(b !== undefined ? { was: b } : {}) };
+  });
+}
+
+/** Changes as a page's `set`, and its `was` where any is known. */
+export function setOfChanges(changes: readonly SetupChange[]): { readonly set: { [key: string]: YamlValue }; readonly was?: { [key: string]: YamlValue } } {
+  const was = changes.filter((c) => c.was !== undefined);
+  return {
+    set: setYaml(changes.map((c) => ({ page: c.page, at: c.path, value: (c.value ?? null) as YamlValue }))),
+    ...(was.length ? { was: setYaml(was.map((c) => ({ page: c.page, at: c.path, value: c.was as YamlValue }))) } : {}),
+  };
 }
 
 /** A setup's `ranges` as written (decision 168, #234): a parameter's `min` and `max`, or two presets `between`; one that can't be read passed by. */

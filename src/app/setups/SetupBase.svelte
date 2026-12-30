@@ -3,7 +3,7 @@
   // it, as a driver is its layers over its hardware. Its rows from the base say so where they stand (`FromLayer`).
   import type { SetupPage } from '../../core';
   import { isKept } from '../host-page';
-  import { hrefOf } from '../route.svelte';
+  import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import PickList from '../PickList.svelte';
@@ -11,10 +11,11 @@
 
   let { page }: { page: SetupPage } = $props();
   const bases = $derived((void session.library, setups.bases(page)));
+  const base = $derived((void session.library, setups.base(page)));
   const folded = $derived((void session.library, setups.folded(page)));
 </script>
 
-{#if isKept(page) && (bases.length || page.base)}
+{#if isKept(page) && (bases.length || page.layers?.length)}
   <p class="base">
     <span class="as-label">
       <span class="soft">A layer on</span>
@@ -22,16 +23,16 @@
         scope="base"
         label="The setup {page.title} is a layer on"
         disabled={session.busy}
-        value={page.base ?? ''}
+        value={base ?? ''}
         choices={[{ value: '', title: 'no other setup' }, ...bases.map((b) => pageChoice(b))]}
         onchoose={(v) => setups.setBase(page, v || undefined)}
       />
     </span>
     {#if folded.layers.length > 1}
       <span class="soft small">
-        {folded.layers.length - 1 === 1 ? 'its base' : 'its bases'}:
-        {#each folded.layers.slice(0, -1) as l, i (l)}{#if i},
-          {/if}<a href={hrefOf('setups', l)}>{session.library?.pages.get(l)?.title ?? l}</a>{/each}; what this page says stands over theirs
+        under it:
+        {#each folded.layers.slice(0, -1) as l, i (l)}{@const p = session.library?.pages.get(l)}{i ? ', ' : ''}{#if p}<a href={pageHref(p)}>{p.title}</a>{:else}{l}{/if}{/each};
+        what this page says stands over theirs
       </span>
     {/if}
     {#each folded.problems as p (p)}<span class="warn small" role="alert">{p}</span>{/each}

@@ -13,6 +13,8 @@ import {
   isHost,
   hostWords,
   linkTo,
+  setOfChanges,
+  setupChangesYaml,
   slotOfControl,
   type DevicePage,
   type FormatVersion,
@@ -422,16 +424,37 @@ export function withCables(text: string, yaml: { readonly routes?: YamlValue; re
   return 'text' in r ? withKey(r.text, 'cables', yaml.cables) : r;
 }
 
+/**
+ * A setup's layers and what it sets on other pages, as its page writes them: `layers` and `set` where it is `layered`
+ * (version 16, decision 210), each place as `placeOf` says it; else version 15's `base`, the one setup, `stage`, the rest, and `changes`.
+ */
+export function layerKeys(
+  setup: Pick<SetupPage, 'layers' | 'changes'>,
+  kindOf: (page: string) => string | undefined = () => undefined,
+  how: { readonly layered?: boolean; readonly placeOf?: (page: string, path: string) => string } = {},
+): { [key: string]: YamlValue } {
+  const { layers = [], changes = [] } = setup;
+  if (how.layered)
+    return {
+      ...(layers.length ? { layers: layers.map(linkTo) } : {}),
+      ...(changes.length ? setOfChanges(changes.map((c) => ({ ...c, path: how.placeOf?.(c.page, c.path) ?? c.path }))) : {}),
+    };
+  const base = layers.find((l) => kindOf(l) === 'setup');
+  const stage = layers.filter((l) => l !== base);
+  return {
+    ...(base !== undefined ? { base: linkTo(base) } : {}),
+    ...(changes.length ? { changes: setupChangesYaml(changes) } : {}),
+    ...(stage.length ? { stage: stage.map(linkTo) } : {}),
+  };
+}
+
 /** A setup's page, written from its devices and routes (decision 048); its patch as its live parts (decision 184). */
 export function setupFrontmatter(
   title: string,
   added: string,
-  setup: Pick<
-    SetupPage,
-    'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'base' | 'absent' | 'ranges' | 'changes' | 'stage'
-  >,
+  setup: Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'layers' | 'absent' | 'ranges' | 'changes'>,
   kindOf?: (page: string) => string | undefined,
-  how: { readonly format?: FormatVersion; readonly jacksOf?: JacksOf } = {},
+  how: { readonly format?: FormatVersion; readonly jacksOf?: JacksOf; readonly layered?: boolean; readonly placeOf?: (page: string, path: string) => string } = {},
 ): { [key: string]: YamlValue } {
   // a library keeps its version until the person upgrades it, so its setups are written as that version writes them
   const cables = formatAtLeast(how.format ?? FORMAT, 'cell-universe/15');
@@ -484,7 +507,7 @@ export function setupFrontmatter(
           }),
         }
       : {}),
-    ...(setup.base ? { base: linkTo(setup.base) } : {}),
+    ...layerKeys(setup, kindOf, how),
     ...(setup.absent?.length
       ? {
           absent: setup.absent.map((a): { [key: string]: YamlValue } =>
@@ -504,18 +527,5 @@ export function setupFrontmatter(
           })),
         }
       : {}),
-    // (its changes to other pages and the plays it arms, decision 201)
-    ...(setup.changes?.length
-      ? {
-          changes: setup.changes.map((c) => ({
-            page: linkTo(c.page),
-            of: c.of,
-            path: c.path,
-            ...(c.value !== undefined ? { value: c.value as YamlValue } : {}),
-            ...(c.was !== undefined ? { was: c.was as YamlValue } : {}),
-          })),
-        }
-      : {}),
-    ...(setup.stage?.length ? { stage: setup.stage.map(linkTo) } : {}),
   };
 }

@@ -2,8 +2,9 @@
   // A setup's changes to other pages and the plays it arms (decision 201), on its Overview: each change by its page and
   // where, what it was under it when kept and what the page says now; each play with Play under it and what its stage
   // needs of a setup (a device plugged in, its sound back), read from its pages under the layer, never written.
-  import { isItem, type ItemPage, type SetupChange, type SetupPage } from '../../core';
+  import { isItem, valueWords as controlWords, type ItemPage, type SetupChange, type SetupPage } from '../../core';
   import { valueWords } from '../../core/changes';
+  import { parametersOf } from '../states.svelte';
   import { Dot } from '@yggi/cell-ui/ui';
   import { layerKeyOf, toggleLayered } from '../item/hearing.svelte';
   import { playback } from '../playback.svelte';
@@ -12,17 +13,16 @@
   import { setups } from '../setups.svelte';
   import { devices } from '../devices.svelte';
   import { savedNeedsOf } from '../stage/saved-stage';
-  import { overlaid } from '../../core/changes';
+  import { overPlay } from '../../core/perform/play-place';
   import type { StageNeed } from '../../core/perform/stage-model';
 
   let { page }: { page: SetupPage } = $props();
-  const folded = $derived((void session.library, setups.folded(page).setup));
-  const changes = $derived(folded.changes ?? []);
-  const stage = $derived(folded.stage ?? []);
+  const folded = $derived((void session.library, setups.folded(page)));
+  const changes = $derived(folded.setup.changes ?? []);
+  const stage = $derived(folded.armed);
   const loaded = $derived(setups.loaded === page.name);
   const pageOf = (n: string) => session.library?.pages.get(n);
   const titleOf = (n: string) => pageOf(n)?.title ?? n;
-  const OF: Readonly<Record<string, string>> = { 'its stage': 'its stage', 'its mix': 'its mix' };
   /** What each play it arms needs, read from its pages with the layer's values over them (#466 item 3). */
   let needs = $state.raw<Readonly<Record<string, readonly StageNeed[]>>>({});
   $effect(() => {
@@ -30,7 +30,7 @@
     const armed = stage.map(pageOf).filter((p): p is ItemPage => !!p && isItem(p) && p.kind === 'score');
     void devices.found;
     let gone = false;
-    void Promise.all(armed.map(async (p) => [p.name, await savedNeedsOf(p, (x) => overlaid(x, all, p.name, 'its stage')).catch(() => undefined)] as const)).then((read) => {
+    void Promise.all(armed.map(async (p) => [p.name, await savedNeedsOf(p, (x) => overPlay(x, all, p.name)).catch(() => undefined)] as const)).then((read) => {
       if (!gone) needs = Object.fromEntries(read.filter((x): x is readonly [string, StageNeed[]] => !!x[1]));
     });
     return () => (gone = true);
@@ -53,6 +53,7 @@
         <li>
           <span class="head">
             {#if p}<a href={pageHref(p)}>{p.title}</a>{:else}<span class="warn">{g.page}, not in the library</span>{/if}
+            {#if p?.kind === 'device'}<span class="soft small">sent to it with Load, never before</span>{/if}
             {#if stage.includes(g.page) && p && isItem(p)}
               <button type="button" class="ghost small" aria-label="Play {p.title} under {page.title}" onclick={() => void toggleLayered(p as ItemPage, changes, page.title)}>
                 {playback.playing(layerKeyOf(g.page)) ? '■ Stop' : '▶ Play'}
@@ -60,10 +61,11 @@
             {/if}
           </span>
           <ul class="changes">
-            {#each g.changes as c (`${c.of}#${c.path}`)}
+            {#each g.changes as c (c.path)}
+              {@const control = p?.kind === 'device' ? parametersOf(p).find((x) => x.id === c.path) : undefined}
               <li data-layer-change>
-                <span class="soft">{OF[c.of] ?? c.of}</span> <b>{c.path.split('.').join(' ')}</b>
-                {c.value === undefined ? 'taken away' : valueWords(c.value)}
+                <b>{control?.name ?? c.path.split('.').join(' ')}</b>
+                {c.value === undefined ? 'taken away' : control && typeof c.value === 'number' ? controlWords(control, c.value) : valueWords(c.value)}
                 {#if c.was !== undefined}<span class="soft small">(was {valueWords(c.was)})</span>{/if}
               </li>
             {/each}

@@ -4,7 +4,7 @@
 //   set:
 //     "[[devices/l6max]].level-1": 96
 //     "[[devices/l6max]].aux-1-1": 32
-import { linkedPage, linkTo } from './library';
+import { linkedPage, linkTo, setOfChanges, setupChangesOf } from './library';
 import { readPage, writePage } from './page';
 import type { YamlValue } from './yaml';
 
@@ -88,6 +88,32 @@ export function presetsAsLayers(texts: Readonly<Record<string, string>>): { path
       else if (k === 'parameters') next.set = setYaml(Object.entries(fm.parameters as object).map(([at, value]) => ({ page: device.name, at, value: value as YamlValue })));
       else if (k !== 'engine' && k !== 'stream' && (k !== 'source' || !source)) next[k] = v;
     }
+    return [{ path, data: writePage({ ...page, frontmatter: next }) }];
+  });
+}
+
+/**
+ * A library's setups written with their layers, a part of version 16 (decision 210): `base` and `stage` become `layers`,
+ * `changes` the values in `set`, each place as `placeOf` says it, and `was`, what each was when kept. The files to write.
+ */
+export function setupsAsLayers(texts: Readonly<Record<string, string>>, placeOf: (page: string, path: string) => string = (_, path) => path): { path: string; data: string }[] {
+  const OLD = ['base', 'stage', 'changes'];
+  return Object.entries(texts).flatMap(([path, text]) => {
+    const page = readPage(text);
+    if ('problems' in page || page.frontmatter.kind !== 'setup' || !OLD.some((k) => page.frontmatter[k] !== undefined)) return [];
+    const fm = page.frontmatter;
+    const linksIn = (v: YamlValue | undefined) => [v ?? []].flat().filter((l): l is string => typeof l === 'string' && linkedPage(l) !== undefined);
+    const layers = [...new Set([...linksIn(fm.base), ...linksIn(fm.stage), ...linksIn(fm.layers)])];
+    const old = setOfChanges(setupChangesOf(fm.changes, linkedPage).map((c) => ({ ...c, path: placeOf(c.page, c.path) })));
+    const set = { ...old.set, ...(isMap(fm.set) ? fm.set : {}) };
+    const was = { ...old.was, ...(isMap(fm.was) ? fm.was : {}) };
+    const kept = Object.fromEntries(Object.entries(fm).filter(([k]) => ![...OLD, 'layers', 'set', 'was'].includes(k)));
+    const next: { [key: string]: YamlValue } = {
+      ...kept,
+      ...(layers.length ? { layers } : {}),
+      ...(Object.keys(set).length ? { set } : {}),
+      ...(Object.keys(was).length ? { was } : {}),
+    };
     return [{ path, data: writePage({ ...page, frontmatter: next }) }];
   });
 }

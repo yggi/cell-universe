@@ -318,6 +318,57 @@ try {
   await page.getByRole('table', { name: "Phones's ranges" }).waitFor({ timeout: 5000 });
   await shot(page, '8-ranges');
 
+  step('a setup written as layers (decision 210): Phones, a preset’s layer and its own values, folded; loaded, the value sent; the setup under it changed in place');
+  const layersPage = () =>
+    page.evaluate(async () => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
+      return await (await (await dir.getFileHandle('evening.md')).getFile()).text();
+    });
+  await page.evaluate(async () => {
+    const library = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const write = async (path, text) => {
+      const [folder, name] = path.split('/');
+      const w = await (await (await library.getDirectoryHandle(folder, { create: true })).getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
+    };
+    await write(
+      'layers/wide.md',
+      '---\nkind: layer\ntitle: Wide\nset:\n  "[[devices/circuit-tracks]].synth1.macro1.position": 90\n  "[[devices/circuit-tracks]].synth1.macro2.position": 10\n---\n',
+    );
+    await write(
+      'setups/evening.md',
+      '---\nkind: setup\ntitle: Evening\ndevices: []\ncables: []\nlayers: ["[[setups/phones]]", "[[layers/wide]]"]\nset:\n  "[[devices/circuit-tracks]].synth1.macro2.position": 20\n---\n',
+    );
+  });
+  await page.goto(`http://localhost:${port}/#/setups/setups/evening`);
+  await page.reload();
+  const changesIn = page.locator('section[aria-label="What it changes"]');
+  await changesIn.locator('[data-layer-change]').first().waitFor({ timeout: 20000 });
+  const layerSays = (await changesIn.locator('[data-layer-change]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  expect(
+    layerSays.length === 2 && /Synth 1.*macro 1.* 90$/i.test(layerSays[0]) && /Synth 1.*macro 2.* 20$/i.test(layerSays[1]),
+    `what Evening sets, its own over the layer's: ${JSON.stringify(layerSays)}`,
+  );
+  const under = await page.locator('p.base').innerText();
+  expect(/Studio/.test(under) && /Phones/.test(under) && /Wide/.test(under), `what stands under Evening: ${under}`);
+  await shot(page, '8-layers');
+  await page.evaluate(() => (location.hash = '#/setups/setups/evening/~settings'));
+  await page.getByRole('button', { name: 'Load Evening' }).click({ timeout: 10000 });
+  await page.getByRole('dialog').getByRole('button', { name: 'Load', exact: true }).click({ timeout: 5000 });
+  await page.getByText('Loaded Evening.').first().waitFor({ timeout: 5000 });
+  const macros = await page.evaluate(() => {
+    const v = window.__fakes.state('circuit-tracks').values;
+    return [v['synth1.macro1.position']?.value, v['synth1.macro2.position']?.value];
+  });
+  expect(macros[0] === 90 && macros[1] === 20, `the Circuit Tracks holds what the layers set: ${JSON.stringify(macros)}`);
+  await page.evaluate(() => (location.hash = '#/setups/setups/evening'));
+  await choose(page.getByLabel('The setup Evening is a layer on'), 'Studio');
+  for (let t = Date.now(); !(await layersPage()).includes('layers: ["[[setups/studio]]", "[[layers/wide]]"]'); await page.waitForTimeout(100))
+    if (Date.now() - t > 10000) throw new Error(`never written:\n${await layersPage()}`);
+  const evening = await layersPage();
+  expect(!/^(base|stage|changes):/m.test(evening) && evening.includes('synth1.macro2.position": 20'), `written in the keys it uses:\n${evening}`);
+
   step('the table of setups: Phones a layer on Studio, both matching what is plugged in');
   await page.goto(`http://localhost:${port}/#/setups`);
   const phonesRow = page.locator('table tbody tr', { hasText: 'Phones' });
