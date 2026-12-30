@@ -117,8 +117,8 @@ export interface StageGraphIn {
 
 /** A place in one of the play's chains: what a "+" on a wire inserts at, what a node's ✕ takes off (decision 189 step 3). */
 export interface ChainPlace {
-  /** The play's own events, a part's events, a part's audio, a group's audio, the main chain. */
-  readonly chain: 'every' | 'events' | 'audio' | 'group' | 'main';
+  /** The play's own events, a part's events, a part's audio, a group's audio, a shared effect's, the main chain. */
+  readonly chain: 'every' | 'events' | 'audio' | 'group' | 'effect' | 'main';
   /** The part it is of, for a part's chain; the group, for a group's. */
   readonly part?: string;
   /** Its place among the chain's features: where an insert goes, which feature a ✕ takes off. */
