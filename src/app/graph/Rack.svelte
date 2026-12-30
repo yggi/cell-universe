@@ -187,6 +187,7 @@
   }
   .heads > .col-head {
     justify-content: flex-start;
+    text-align: left;
     border: 0;
     background: none;
     font: inherit;

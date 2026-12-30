@@ -95,6 +95,10 @@ class ChannelCells {
     return w === undefined ? c.def : c.lo + ((c.hi - c.lo) * w) / 16383;
   }
 
+  /** Whether a channel has no processor on now: its control at its first choice. */
+  off(page: DevicePage, channel: number): boolean {
+    return this.#choice(page, channel)?.option === 0;
+  }
   /** The option a channel's processor control stands at, how many it has, and the control. */
   #choice(page: DevicePage, channel: number) {
     const m = manifestOf(page);

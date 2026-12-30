@@ -3,13 +3,13 @@
   // read by `gridOf` from the same net and asked of the same view, so a place shows and chooses what it does there. A
   // wire that doesn't go to the next place on its line is named at its ends. At its own size, scrolled where it is wide,
   // the names of its lines staying.
-  import { gridOf, type GridCell, type GridColumn, type GridEnd, type Net } from '../../core/graph';
+  import { gridOf, type GridCell, type GridColumn, type Net } from '../../core/graph';
   import Cell from './Cell.svelte';
+  import Ends from './Ends.svelte';
   import { placeOf, type NetView } from './view';
 
   let { net, view, label }: { net: Net; view: NetView; label: string } = $props();
   const grid = $derived(gridOf(net));
-  const jacks = $derived(new Map(net.nodes.filter((n) => n.jack).map((n) => [n.id, n])));
 
   type Row = GridCell['rows'][number];
   const bare = (r: Row) => !r.label && !r.ends.length && !r.row.note;
@@ -34,23 +34,10 @@
   );
   const told = (node: string, row?: string) => view.about?.({ node, ...(row === undefined ? {} : { row }) });
   const isChosen = (at: { readonly node: string; readonly row?: string } | undefined) => !!at && at.node === view.chosen?.node && at.row === view.chosen.row;
-  const plugged = (e: GridEnd) => {
-    const jack = jacks.get(e.node);
-    return (jack && view.plugged?.(jack)) || [];
-  };
   /** Nodes of one line each in one column: each named where it stands, the column by what they are. */
   const named = (c: GridColumn) => c.nodes.length > 1 && c.nodes.every((n) => n.plain);
   const several = (c: GridColumn) => c.nodes.length > 1;
 </script>
-
-{#snippet ends(list: readonly GridEnd[])}
-  {#each list as e (`${e.side} ${e.node} ${e.row}`)}
-    <span class="end {e.kind}" class:unheard={!view.heard(e.when)} data-end="{e.side}:{e.node}/{e.row}">
-      <span class="way" role="img" aria-label={e.side === 'in' ? 'from' : 'to'}>{e.side === 'in' ? '←' : '→'}</span>
-      {e.label}{#each plugged(e) as p, i (i)}<span class="plugged">{i ? ', ' : ' '}{p.title}</span>{/each}
-    </span>
-  {/each}
-{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (a region that scrolls is reached by key) -->
 <div class="box" role="region" aria-label={label} tabindex="0" data-stage-grid>
@@ -129,7 +116,7 @@
                   <span class="lead" class:whole={!valued(r, c)}>
                     {#if r.label}{#if own?.href && !press}<a href={own.href}>{r.label}</a>{:else}<span>{r.label}</span>{/if}{/if}
                     {#if r.row.note}<em>{r.row.note}</em>{/if}
-                    {#if r.ends.length}<span class="ends">{@render ends(r.ends)}</span>{/if}
+                    {#if r.ends.length}<Ends list={r.ends} {net} {view} />{/if}
                     {#if bare(r) && !valued(r, c)}<span class="through" title="It goes through">•</span>{/if}
                   </span>
                 {/if}
@@ -309,40 +296,18 @@
   .lead.whole {
     grid-column: 1 / -1;
   }
-  .ends {
-    display: grid;
-    gap: 3px;
-    padding: 6px 0;
-  }
-  em,
-  .end {
+  em {
     font: 11px var(--mono);
     color: var(--soft);
   }
   .through {
     color: var(--faint);
   }
-  .plugged {
-    color: var(--faint);
-  }
-  .way {
-    color: var(--c, var(--text));
-  }
-  .end:is(.notes, .channel) {
-    --c: var(--k-static);
-  }
-  .end:is(.clock, .transport) {
-    --c: var(--look);
-  }
-  .end:is(.midi, .controls, .data, .network) {
-    --c: var(--k-transform);
-  }
-  .end.unheard,
   .row.unheard,
   .row.unheard[aria-pressed] {
     opacity: 0.45;
   }
-  .row.unheard .end.unheard {
+  .row.unheard :global(.end.unheard) {
     opacity: 1;
   }
 </style>

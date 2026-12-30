@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's inside (decisions 196 and 207): its graph drawn as a net or as a grid, as this browser keeps it, from what
+  // A device's inside (decisions 196 and 207): its graph drawn as a net, a grid or a rack, as this browser keeps it, from what
   // comes into its jacks to where it is heard, each cell what its state knows, each jack what the setup has plugged in. What it holds is read once as this is
   // shown, where its driver says how, as its remote control reads it. A place chosen opens what is set there under the
   // graph (decision 200), by one rule for every node, sent as it is turned, with what its driver adds; a node with a graph
@@ -25,7 +25,8 @@
   import { DRIVER_PROVIDERS } from '../drivers';
   import { channelsSet } from '../drivers/channels';
   import GraphView from '../graph/GraphView.svelte';
-  import type { NetView } from '../graph/view';
+  import { drawn } from '../graph/drawn.svelte';
+  import type { NetView, RackView } from '../graph/view';
   import Icon from '../Icon.svelte';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
@@ -125,6 +126,32 @@
     within = within.slice(0, depth);
     chosen = undefined;
   };
+  // (a rack has every place's face open: each read once, till what is known says something else)
+  const opened = $derived.by(() => {
+    void [driver, whole, knows, alias, net];
+    return new Map<string, ReturnType<typeof panelOf>>();
+  });
+  const openAt = (at: NodeAt) => {
+    const key = `${at.node}/${at.row ?? ''}`;
+    let got = opened.get(key);
+    if (!got) {
+      const folded =
+        at.row === undefined && !net?.nodes.some((n) => n.plain && n.id === at.node) ? new Set(graph?.nodes.find((n) => n.id === at.node)?.rows.map((r) => r.id)) : alias;
+      got = driver && whole ? panelOf(driver, whole, at, knows, folded) : { groups: [] };
+      opened.set(key, got);
+    }
+    return got;
+  };
+  const rack: RackView = {
+    get id() {
+      return [page.driver, ...trail.map((t) => t.id)].join('/');
+    },
+    colour: (part) => (parts.includes(part) ? groupHex(parts.indexOf(part)) : undefined),
+    get face() {
+      return placeFace;
+    },
+    sets: (at) => new Set(openAt(at).groups.flatMap((g) => g.params.map((p) => p.name))),
+  };
   const view: NetView = {
     cell: (r, column) => {
       const id = r.cells[column];
@@ -160,8 +187,23 @@
   {#if brings?.glance}<brings.glance {page} {at} {column} />{/if}
 {/snippet}
 
+{#snippet groups(all: ReturnType<typeof panelOf>['groups'], of: string)}
+  {#each all as g, i (i)}
+    <div class="group" role="group" aria-label={g.label ?? of} style:--c={g.part && parts.includes(g.part) ? groupHex(parts.indexOf(g.part)) : undefined}>
+      {#if g.label}<h4>{g.label}</h4>{/if}
+      <Face face={{ params: g.params }} label={g.label ?? of} onchange={set} disabled={!online} />
+    </div>
+  {/each}
+{/snippet}
+{#snippet placeFace(at: NodeAt, of: string)}
+  <div class="placed">
+    {@render groups(openAt(at).groups, of)}
+    {#if online && brings?.face}<brings.face {page} {at} />{/if}
+  </div>
+{/snippet}
+
 {#if net}
-  <GraphView {net} {view} label="Inside {trail.at(-1)?.title ?? page.title}">
+  <GraphView {net} {view} {rack} label="Inside {trail.at(-1)?.title ?? page.title}">
     {#snippet before()}
       {#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
     {/snippet}
@@ -180,19 +222,14 @@
     {/snippet}
   </GraphView>
 {/if}
-{#if panel && node && chosen}
+{#if panel && node && chosen && drawn.as !== 'rack'}
   <section class="node-face" aria-label="{title}’s face" data-node-face={chosen.row === undefined ? chosen.node : `${chosen.node}/${chosen.row}`}>
     <header>
       <h3>{title}</h3>
       <button type="button" class="ghost icon" aria-label="Close {title}’s face" onclick={() => (chosen = undefined)}><Icon name="close" /></button>
     </header>
     <div class="groups" class:strips={node.role === 'mixer' && !row}>
-      {#each panel.groups as g, i (i)}
-        <div class="group" role="group" aria-label={g.label ?? title} style:--c={g.part && parts.includes(g.part) ? groupHex(parts.indexOf(g.part)) : undefined}>
-          {#if g.label}<h4>{g.label}</h4>{/if}
-          <Face face={{ params: g.params }} label={g.label ?? title} onchange={set} disabled={!online} />
-        </div>
-      {/each}
+      {@render groups(panel.groups, title)}
     </div>
     {#if panel.says}<p class="soft small">{panel.says}</p>{/if}
     {#if !online && panel.groups.length}<p class="soft small">Plug in {page.title} to set it.</p>{/if}
@@ -231,6 +268,12 @@
     display: grid;
     gap: 1rem;
   }
+  .placed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    min-width: 0;
+  }
   .groups.strips {
     grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   }
@@ -247,6 +290,7 @@
   .own {
     margin-top: 1rem;
   }
+  .placed:empty,
   .own:empty {
     display: none;
   }

@@ -59,6 +59,9 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     First built of it: a processor's card is one, wherever it stands (`chainCards` in `Stage.svelte`), found by its place in the play as the net finds it (`ChainPlace`).
     Then its layout: `rackOf` (`src/core/graph/rack.ts`) turns the grid, a column a line, and says which columns each node stands across, so Arrange and every group's mixer stand where the graph's wires put them; `Rack.svelte` beside the grid's view draws rows, columns and what stands across them, and knows no play.
     What a cell holds, and the order and colours of the parts (`stageColumns`), stay the stage's; the rows are the five a part can have, shown with nothing in them too, so they are named by the stage and not read from the graph.
+    Last, a device's rack (`RackGraph.svelte`), a third choice beside its net and its grid: a column a strip of its mixer (`stripsOf`), or a line where it has none, a row a node, every place's controls open where it stands and what its driver's view adds there.
+    What a node has on no column, its effects, its clock, what comes into it, stands across the columns that go through it, under its row.
+    A knob whose value was never read stands where the parameter starts, or midway, as on the stage's other faces; its tooltip says it is not read.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
@@ -69,6 +72,8 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
 The app on fakes of the three devices, 2026-12-25.
 
 ![The Circuit Tracks as a grid: a line a track, what leaves its line named](207/circuit-tracks-grid.png)
+
+![The Circuit Tracks as a rack: a column a track, its effects across them](207/circuit-tracks-rack.png)
 
 ![The LiveTrak L6max as a grid: channels 7 and 8 with the two inputs their switches choose between](207/l6max-grid.png)
 

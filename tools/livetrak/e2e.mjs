@@ -360,6 +360,11 @@ try {
       .evaluate((x) => Number(getComputedStyle(x).opacity) < 1);
   await grid.locator('[data-line="CH 7"]').waitFor({ timeout: 5000 });
   expect((await dimmed('CH 7', 0)) && !(await dimmed('CH 7', 1)) && !(await dimmed('CH 8', 0)) && (await dimmed('CH 8', 1)), 'its grid: the same on the lines of CH 7 and CH 8');
+  await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Rack' }).click();
+  const rack = page.locator('[data-stage-rack]');
+  await rack.locator('[data-column="CH 1"]').getByRole('slider').first().waitFor({ timeout: 5000 });
+  expect((await rack.locator('.band[data-node="efx"]').count()) === 1, 'its rack: a column a channel, its EFX across them');
+  await shot(page, '12-rack');
   await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
 

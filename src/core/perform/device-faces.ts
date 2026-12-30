@@ -134,13 +134,16 @@ function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows)
   return [...sections].flatMap(([label, params]) => some(params, label));
 }
 
+/** A word without the row's own name before it: `Drum 1 Pitch` on Drum 1 is its pitch. */
+const pastName = (word: string, row: string) => (word.startsWith(`${row} `) ? word.slice(row.length + 1).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : word);
+
 /** What a row is set by: its cells, each by its column's word, and what else is its alone. */
 function rowParams(d: Driver, n: GraphNode, r: Row, k: DeviceStageKnows): FaceParam[] {
   const cells = (n.columns ?? []).flatMap((c) => {
     const id = c.is === 'channel' ? undefined : r.cells?.[c.id];
     return id === undefined ? [] : paramOf(d, id, c.is === 'patch' ? 'plays' : wordOf(c.label), k);
   });
-  return [...cells, ...(r.parameters ?? []).flatMap((id) => paramOf(d, id, d.parameters?.find((p) => p.id === id)?.programs ? 'plays' : short(d, id), k))];
+  return [...cells, ...(r.parameters ?? []).flatMap((id) => paramOf(d, id, d.parameters?.find((p) => p.id === id)?.programs ? 'plays' : pastName(short(d, id), r.label), k))];
 }
 
 /** How much of each row goes out by a row named as one of its node's columns: a mixer's send. */
@@ -182,7 +185,7 @@ export function panelOf(d: Driver, whole: Graph, at: NodeAt, k: DeviceStageKnows
   const row = at.row === undefined ? undefined : n.rows.find((r) => r.id === at.row);
   const inside = (x: GraphNode): DeviceFaceGroup[] => x.graph?.nodes.flatMap((y) => [...some((y.parameters ?? []).flatMap((id) => paramOf(d, id, short(d, id), k)), y.title), ...inside(y)]) ?? []; // prettier-ignore
   // (what a cell of its rows shows is not told twice)
-  const shown = new Set(n.rows.flatMap((r) => parameterCells(n, r).map(([, id]) => id)));
+  const shown = new Set(found.rows.flatMap((r) => parameterCells(found, r).map(([, id]) => id)));
   const groups = row
     ? [...own(row), ...crossing(d, n, row.id, k)]
     : [

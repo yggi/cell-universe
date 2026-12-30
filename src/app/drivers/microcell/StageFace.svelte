@@ -52,7 +52,7 @@
       ontake={(got) => channelCells.take(page, channel, got)}
     />
   {:else if processor?.problem}<p class="soft small">Its steps aren’t shown: {processor.problem}.</p>
-  {:else if at.node === 'processors'}<p class="soft small">Reading its sequence…</p>{/if}
+  {:else if at.node === 'processors' && !channelCells.off(page, channel)}<p class="soft small">Reading its sequence…</p>{/if}
   {#if playing?.knobs.length}
     <Face
       face={{ params: playing.knobs.map(share) }}
