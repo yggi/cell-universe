@@ -77,7 +77,7 @@
   const presets = $derived.by(() => {
     if (!device) return [];
     const ps = parametersOf(device);
-    return [...(session.library?.pages.values() ?? [])].filter((p) => 'meta' in p && Object.keys(presetFor(p, ps)).length > 0);
+    return [...(session.library?.pages.values() ?? [])].filter((p) => 'meta' in p && Object.keys(presetFor(p, ps, device)).length > 0);
   });
   const num = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
   const ready = $derived(!!device && (how === 'between' ? !!lo && !!hi && lo !== hi : !!parameter && (num(min) !== undefined || num(max) !== undefined)));

@@ -6,6 +6,7 @@
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
 import { plugOf, plugText } from '../format/cables';
+import { valueAddressOf, valueAddress } from '../format/layer';
 import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
@@ -170,8 +171,14 @@ function relink(v: YamlValue, from: string, to: string): YamlValue {
     return plug?.page === from ? plugText({ ...plug, page: to }) : v;
   }
   if (Array.isArray(v)) return v.map((x) => relink(x, from, to));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, relink(x, from, to)]));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [relinkKey(k, from, to), relink(x, from, to)]));
   return v;
+}
+
+/** A key that is an address into `from` (a layer's `set`, decision 210) made one into `to`. */
+function relinkKey(key: string, from: string, to: string): string {
+  const at = key.startsWith('[[') ? valueAddressOf(key) : undefined;
+  return at?.page === from ? valueAddress(to, at.at) : key;
 }
 
 /** A page's text with its links to one page made links to another; undefined when it has none. */

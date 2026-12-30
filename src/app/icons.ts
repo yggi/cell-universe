@@ -26,6 +26,7 @@ export const ICONS = {
   sparkle: 'M12 3l1.8 5.4L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.6zM18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z:fill',
   wave: 'M3 12h2l2-6 3 12 3-15 3 15 2-6h3',
   cells: 'M12 3l8 9-8 9-8-9zM12 8l3.6 4-3.6 4-3.6-4z',
+  layer: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 12.5l8 4.3 8-4.3M4 16.2l8 4.3 8-4.3',
   device: 'M3.5 7h17v10h-17zM7 11v2M10.5 11v2M15.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0',
   // the kinds' own (#229): a score's notes, an instrument's keys, a processor's sliders, a setup's graph, a repository's store, a snapshot's camera
   score: 'M9 17.5V6.5l10-2.5v11.5M9 10l10-2.5|circle:6.8,17.5,2.2|circle:16.8,15.5,2.2',

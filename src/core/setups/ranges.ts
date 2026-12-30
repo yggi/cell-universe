@@ -46,8 +46,8 @@ export function rangesOf(
     if (r.between) {
       const [lo, hi] = r.between.map(pageOf);
       if (!lo || !hi) continue;
-      const a = presetFor(lo, parameters);
-      const b = presetFor(hi, parameters);
+      const a = presetFor(lo, parameters, r.device);
+      const b = presetFor(hi, parameters, r.device);
       for (const p of parameters) {
         if (a[p.id] === undefined || b[p.id] === undefined) continue;
         const range: ParameterRange = {

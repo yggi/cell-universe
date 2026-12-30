@@ -17,6 +17,7 @@ import {
   type DeviceParameter,
   type ParameterState,
 } from '../devices/state';
+import { givenBy } from '../format/layer';
 import type { DevicePage, LibraryPage, Load, SetupPage } from '../format/library';
 
 /** One device's part of a setup's load: what it recalls and sets, the messages, the way back and what can't be done. */
@@ -46,13 +47,12 @@ export interface LoadPlan {
   readonly problems: readonly string[];
 }
 
-/** A preset page's values for a driver's parameters: its `parameters` map, each a number for a parameter the driver declares. */
-export function presetFor(page: Pick<LibraryPage, 'meta'>, parameters: readonly DeviceParameter[]): Record<string, number> {
-  const given = page.meta.parameters;
-  if (!given || typeof given !== 'object' || Array.isArray(given)) return {};
+/** A preset page's values for a driver's parameters, as its page gives them (`givenBy`): on `device`, where a layer names it; each a number for a parameter the driver declares. */
+export function presetFor(page: Pick<LibraryPage, 'meta'>, parameters: readonly DeviceParameter[], device?: string): Record<string, number> {
+  const given = givenBy(page.meta, device);
   const out: Record<string, number> = {};
   for (const p of parameters) {
-    const v = (given as Record<string, unknown>)[p.id];
+    const v = given[p.id];
     if (typeof v === 'number' && Number.isFinite(v)) out[p.id] = v;
   }
   return out;
@@ -111,7 +111,7 @@ export function planLoad(
         problems.push(`${preset.title} loads whole into one of ${title}’s ${wholes.parts.map(label).join(' or ')}: say which`);
       else whole = { preset: preset.name, title: preset.title, part, label: label(part), says: wholes.says };
     } else {
-      values = presetFor(preset, parameters);
+      values = presetFor(preset, parameters, load.device);
       if (!Object.keys(values).length) problems.push(`${preset.title} sets none of ${title}’s parameters`);
     }
   }

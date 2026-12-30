@@ -52,7 +52,7 @@
     const ps = (n.driver?.parameters ?? []).filter((p) => part === undefined || partOfParameter(p) === part);
     const wholes = n.driver?.wholePresets;
     const whole = !!wholes && (part === undefined ? wholes.parts.length === 1 : wholes.parts.includes(part));
-    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && ((whole && wholes!.fits(p)) || Object.keys(presetFor(p, ps)).length > 0));
+    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && ((whole && wholes!.fits(p)) || Object.keys(presetFor(p, ps, n.id)).length > 0));
   };
   const COLUMNS = [
     { id: 'n', label: '#', width: '2.5rem', align: 'end' as const },

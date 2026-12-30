@@ -26,7 +26,7 @@
       .filter((p): p is SetupPage => p.kind === 'setup' && (host || (p as SetupPage).devices.includes(page.name)))
       .sort((a, b) => Number(b.name === loaded) - Number(a.name === loaded) || a.title.localeCompare(b.title)),
   );
-  const presets = $derived([...(session.library?.pages.values() ?? [])].filter((p) => isDevicePreset(p, page.driver)).length);
+  const presets = $derived([...(session.library?.pages.values() ?? [])].filter((p) => isDevicePreset(p, page.driver, (n) => session.library?.pages.get(n))).length);
   const kept = $derived(deviceProbe.kept(page));
   const skip = $derived(generalSkips(page));
   /** The sub-pages what it holds stands on, each a link: its samples, its patches (its driver's editor), its history. */

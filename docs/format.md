@@ -6,7 +6,7 @@ The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a libr
 ## A library is a folder of pages
 
 - A **page** is a markdown file: an optional frontmatter between two lines `---`, then prose.
-- The frontmatter is YAML in **cells' subset** (cells `src/repository/yaml.ts`, lifted as `src/core/format/yaml.ts`): block maps and lists, plain or quoted scalars, numbers, booleans, `null`, flow lists of scalars; no comments, anchors, tags or block scalars.
+- The frontmatter is YAML in **cells' subset** (cells `src/repository/yaml.ts`, lifted as `src/core/format/yaml.ts`): block maps and lists, plain or quoted scalars, numbers, booleans, `null`, flow lists of scalars, and one key quoted, an address (`layer` below); no comments, anchors, tags or block scalars.
   Any YAML parser reads the subset as it is meant, SilverBullet's among them.
 - A page's **name** is its path from the library's root without `.md`, as SilverBullet names it: `recordings/drums/kick-808`.
 - A page **links** to another by a quoted wiki link with the other's full name, `device: "[[devices/ep-133]]"`, which SilverBullet indexes as a relation named by the key; to its attachment by the file's name beside it.
@@ -62,7 +62,7 @@ It is no kind of its own, so it adds no version: a reader that doesn't know it r
 
 ## The kinds
 
-A page's `kind` is one of twelve: five **items**, by what flows in and out, two that **hold** others, a **device**, a **repository**, a **setup**, a **chain** and a **play**.
+A page's `kind` is one of thirteen: five **items**, by what flows in and out, two that **hold** others, a **device**, a **repository**, a **setup**, a **chain**, a **play** and a **layer**.
 
 | Kind         | In → out                                      | Its relation                    |
 | ------------ | --------------------------------------------- | ------------------------------- |
@@ -78,6 +78,7 @@ A page's `kind` is one of twelve: five **items**, by what flows in and out, two 
 | `setup`      | devices, and the routes between them          | `devices`                       |
 | `chain`      | events → audio, in three steps                | its `instrument`                |
 | `play`       | parts → audio, through chains and a mix       | `source`, `setup`               |
+| `layer`      | values laid over other pages                  | `set`                           |
 
 A page with no `kind` and a ` ```cells ` block is a **cells page**, read as a score: a **fragment** when its frontmatter has an `id`, else a **piece** (cells decisions 047 and 082); a person may tell it it is an instrument or a processor.
 A cells page is stored exactly as cells writes it; cell-universe reads keys cells already keeps (`title`, `tags`) and adds none cells would need ([decision 008](decisions/008-the-users-fragments-live-here.md)).
@@ -441,6 +442,30 @@ parts:
 mix:
   main: ['[[processors/room]]']
 ```
+
+### `layer`
+
+Values laid over other pages while it is on; the pages stay as they are ([decision 210](decisions/210-layer-pages-values-by-address.md)).
+Version 16's: this reader takes one in a library of version 15 too, and nothing writes one before a library is upgraded.
+
+| Key   | Value                                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------------- |
+| `set` | a map, each key an **address** and each value what it is set to; a key that is no address is a problem said |
+
+An address is a link to the page the value is set on, a dot, and the place in that page: `"[[devices/l6max]].level-1"`, on a device its parameter by its driver's id, whose own dots are kept.
+It is quoted, the one quoted key the subset of YAML has, since a plain key can't start with `[`; a page that is moved takes its addresses with it.
+
+```yaml
+kind: layer
+title: Podcast
+tags: [device-preset, zoom-livetrak-l6max]
+set:
+  '[[devices/l6max]].level-1': 96
+  '[[devices/l6max]].aux-1-1': 32
+```
+
+A **device preset** is a layer tagged `device-preset` (the L6max's mixer's, `mixer-preset`) over one device's page, its driver's id among its tags; it can be sent to another device of that driver, and a layer not tagged so sets only the devices it names.
+Until version 16 it is written as a `processor` page with `parameters`; either is read.
 
 ## Identity
 

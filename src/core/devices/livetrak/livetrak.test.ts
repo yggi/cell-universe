@@ -5,6 +5,7 @@ import { LIVETRAK_L6_DRIVER as L6, LIVETRAK_L6MAX_DRIVER as L6MAX } from './driv
 import { L6MAX_CONTROLS, UNHEARD, effectOf, followMixer, mixerControls, overwrites, presetFrontmatter, presetOf, presetValues, recallMessage, sent, setMessages } from './mixer';
 import { readEntry, type ItemPage } from '../../format/library';
 import { writePage } from '../../format/page';
+import { givenBy } from '../../format/layer';
 
 describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
   it('is found by its Mixer Control Port on each system, never by its jacks’ port or ZOOM L6 Editor’s', () => {
@@ -185,8 +186,8 @@ describe('the Zoom LiveTrak L6 and L6max (decision 054)', () => {
     const text = writePage({ frontmatter: presetFrontmatter('Podcast', '2026-12-06T12:00:00Z', presetOf(s, ['ch-1', 'mixer']), 'devices/livetrak-l6max'), body: '' });
     const page = (readEntry('processors/podcast', text) as { page: ItemPage }).page;
     expect([page.kind, page.engine, page.stream, page.source]).toEqual(['processor', 'livetrak-l6max', 'audio', { page: 'devices/livetrak-l6max' }]);
-    expect(presetValues(page.meta)).toEqual({ 'level-1': 100, 'efx-type': 30 });
-    expect(presetValues({ parameters: { 'level-1': 300, 'pan-1': 2.5, odd: 1, 'pan-2': 70 } })).toEqual({ 'pan-2': 70 });
+    expect(presetValues(givenBy(page.meta))).toEqual({ 'level-1': 100, 'efx-type': 30 });
+    expect(presetValues({ 'level-1': 300, 'pan-1': 2.5, odd: 1, 'pan-2': 70 })).toEqual({ 'pan-2': 70 });
   });
 });
 

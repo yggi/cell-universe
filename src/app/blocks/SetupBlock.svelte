@@ -126,7 +126,7 @@
     // and the pages its driver loads whole into this part (a Circuit Tracks patch into a synth, cell-universe#93)
     const wholes = n.driver?.wholePresets;
     const whole = !!wholes && (part === undefined ? wholes.parts.length === 1 : wholes.parts.includes(part));
-    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && ((whole && wholes!.fits(p)) || Object.keys(presetFor(p, ps)).length > 0));
+    return [...(session.library?.pages.values() ?? [])].filter((p): p is ItemPage => 'meta' in p && ((whole && wholes!.fits(p)) || Object.keys(presetFor(p, ps, n.id)).length > 0));
   };
   let loading = $state(false);
   async function loadAll() {

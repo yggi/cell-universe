@@ -2,7 +2,19 @@
 // read, so a preset kept from here keeps it and a load's Undo sends it back (decision 004); a factory preset read
 // (SysEx 22) and set as values are, asked once with its Undo (decision 153); a kept preset page loaded as a setup's load
 // is (decision 145), after what it overwrites was read.
-import { driverOf, manifestOfDriver, presetFor, programControls, readDump, readValues, valuesMessages, type DevicePage, type ItemPage, type Manifest } from '../../../core';
+import {
+  driverOf,
+  manifestOfDriver,
+  presetDriver,
+  presetFor,
+  programControls,
+  readDump,
+  readValues,
+  valuesMessages,
+  type DevicePage,
+  type LibraryPage,
+  type Manifest,
+} from '../../../core';
 import { assignValues } from '../../assign.svelte';
 import { devices } from '../../devices.svelte';
 import { session } from '../../session.svelte';
@@ -43,18 +55,18 @@ export async function startFromFactory(page: DevicePage, engine: string, slot: n
 }
 
 /** The preset pages kept for this device's driver that set any of an engine's controls. */
-export function presetsFor(page: DevicePage, engine: string): readonly ItemPage[] {
+export function presetsFor(page: DevicePage, engine: string): readonly LibraryPage[] {
   const m = manifestOf(page);
   const parameters = driverOf(page.driver)?.parameters ?? [];
   if (!m) return [];
   const ids = new Set(programControls(m, engine).map((c) => c.id));
   return session.pages.filter(
-    (p): p is ItemPage => p.kind === 'processor' && (p as ItemPage).engine === page.driver && Object.keys(presetFor(p as ItemPage, parameters)).some((id) => ids.has(id)),
+    (p) => presetDriver(p, (n) => session.library?.pages.get(n)) === page.driver && Object.keys(presetFor(p, parameters, page.name)).some((id) => ids.has(id)),
   );
 }
 
 /** A kept preset loaded as a setup's load is, after what it overwrites was read; what happened, in words. */
-export async function loadPreset(page: DevicePage, preset: ItemPage): Promise<string> {
+export async function loadPreset(page: DevicePage, preset: LibraryPage): Promise<string> {
   const before = await readProgram(page);
   if (typeof before === 'string') return `Not loaded: ${before}.`;
   return setups.load({ title: `${preset.title} on ${page.title}`, loads: [{ device: page.name, preset: preset.name }] });

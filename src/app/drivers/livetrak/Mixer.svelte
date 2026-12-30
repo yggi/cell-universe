@@ -5,7 +5,9 @@
   // all of them or some strips; a scene on the mixer recalled by its program change.
   import {
     L6MAX_CONTROLS,
-    L6MAX_ENGINE,
+    givenBy,
+    isMixerPreset,
+    presetDevice,
     L6MAX_MIXER,
     L6MAX_SCENES,
     controlById,
@@ -17,7 +19,7 @@
     slug,
     writePage,
     type DevicePage,
-    type ItemPage,
+    type LibraryPage,
     type MixerPart,
     type Impact,
     IMPACT_WORDS,
@@ -81,12 +83,8 @@
   const keeping = $derived(presetOf(mix, parts));
   const keepCount = $derived(Object.keys(keeping).length);
   // the presets in the library, this device's first: each opened, or sent
-  const mine = (p: ItemPage) => !!p.source && 'page' in p.source && p.source.page === page.name;
-  const presets = $derived(
-    [...(session.library?.pages.values() ?? [])]
-      .filter((p): p is ItemPage => p.kind === 'processor' && (p as ItemPage).engine === L6MAX_ENGINE)
-      .sort((a, b) => Number(mine(b)) - Number(mine(a)) || a.title.localeCompare(b.title)),
-  );
+  const mine = (p: LibraryPage) => presetDevice(p) === page.name;
+  const presets = $derived([...(session.library?.pages.values() ?? [])].filter(isMixerPreset).sort((a, b) => Number(mine(b)) - Number(mine(a)) || a.title.localeCompare(b.title)));
 
   function keep() {
     const name = freeTitle(title.trim() || `${page.title} preset`, 'processors/', session.library?.pages.values() ?? []);
@@ -171,7 +169,7 @@
   {#if presets.length}
     <ul class="presets" aria-label="Mixer presets">
       {#each presets as p (p.name)}
-        {@const values = presetValues(p.meta)}
+        {@const values = presetValues(givenBy(p.meta, page.name))}
         <li>
           <button type="button" class="link" onclick={() => route.go('processors', p.name)}>{p.title}</button>
           <span class="soft small">{Object.keys(values).length} controls</span>
