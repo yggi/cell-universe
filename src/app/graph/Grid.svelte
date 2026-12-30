@@ -65,11 +65,19 @@
               {#each c.nodes as n (n.id)}
                 <div class="title" data-title={n.id}>
                   <small class="role">
-                    {told(n.id)?.word ?? n.role ?? ''}{#if n.chain}&nbsp;· {n.rows.length} in turn{/if}
+                    {told(n.id)?.word ?? n.role ?? ''}{#if n.chain}&nbsp;· {n.rows.filter((r) => r.step).length} in turn{/if}
                   </small>
                   {#if n.chain || !view.choose}
                     {@const href = n.chain ? undefined : told(n.id)?.href}
-                    {#if href}<a {href}><strong>{n.title}</strong></a>{:else}<strong>{n.title}</strong>{/if}
+                    {#if href}<a {href}><strong>{n.title}</strong></a>{:else}<strong>
+                        <!-- (its steps on no line of their own where it has a row a part: named here) -->
+                        {n.rows.some((r) => !r.step)
+                          ? n.rows
+                              .filter((r) => r.step)
+                              .map((r) => r.label)
+                              .join(' → ')
+                          : n.title}
+                      </strong>{/if}
                   {:else}
                     <button type="button" aria-pressed={isChosen({ node: n.id })} title="What is set on {n.title}" onclick={() => view.choose?.({ node: n.id })}>
                       <strong>{n.title}</strong>

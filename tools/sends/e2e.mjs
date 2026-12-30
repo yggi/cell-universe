@@ -127,9 +127,9 @@ try {
   await echo.waitFor({ timeout: 20000 }).catch(() => fail.push('the effect is gone after a reload'));
   await page.setViewportSize({ width: 2400, height: 1100 });
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  const node = perform.locator('[data-node="send-0"]');
+  const node = perform.locator('[data-node="send-0-0"]');
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no effect on the graph'));
-  if (!/Space/.test(await node.innerText()) || !(await perform.locator('[data-node="mix"] [data-send="Space"] .fader').count()))
+  if (!/Space/.test(await node.innerText()) || !(await perform.locator('[data-node="mix"] [data-row] [data-cell="send-0"] .bar').count()))
     fail.push('the graph’s effect has not its name, or the mixer no column of what is sent to it');
   await shot(page, 'sends-graph');
   // (played, it is what this computer plays: the same play as a net and as a grid, what its effect gives back into the mixer, decision 207)

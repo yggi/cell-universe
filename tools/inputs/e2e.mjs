@@ -113,10 +113,10 @@ try {
   step('on the graph: the keys and the pins as nodes, wired into their parts');
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = (id) => page.locator(`.svelte-flow__node[data-id="${id}"]`);
-  await node('input-devices/protocell').waitFor({ timeout: 5000 });
-  expect((await node('input-#keys').count()) === 1, 'the keys’ node');
+  await node('input-devices%2Fprotocell').waitFor({ timeout: 5000 });
+  expect((await node('input-%23keys').count()) === 1, 'the keys’ node');
   await shot(page, '2-graph');
-  await node('input-devices/protocell').click();
+  await node('input-devices%2Fprotocell').locator('.title').click();
   const face = page.locator('[data-node-face]');
   await face.waitFor({ timeout: 5000 });
   expect(/protocell/.test((await face.textContent()) ?? ''), 'its face says what it plays');
@@ -167,7 +167,7 @@ try {
     .first()
     .click();
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  await node('input-devices/protocell').waitFor({ timeout: 5000 });
+  await node('input-devices%2Fprotocell').waitFor({ timeout: 5000 });
   await shot(page, '5-live-graph');
   await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await pickIn(livePlus, names[other]);

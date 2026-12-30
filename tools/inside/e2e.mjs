@@ -50,7 +50,7 @@ try {
     await pickIn(perform.getByLabel(`${part}: through a processor`), name);
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const graph = perform.locator('[data-stage-graph]');
-  const node = (title) => graph.locator('[data-kind="events"]').filter({ hasText: title });
+  const node = (title) => graph.locator('[data-node^="events-"]').filter({ hasText: title });
   await node('Arpeggiator').locator('[data-holds="held"]').waitFor({ timeout: 20000 });
   await node('Chords').locator('[data-holds="chord"]').waitFor({ timeout: 5000 });
   if (!/none held/.test(await node('Arpeggiator').innerText())) fail.push(`the arpeggiator holds something before it plays: ${await node('Arpeggiator').innerText()}`);
@@ -82,7 +82,7 @@ try {
   // each strip within its node, no node over another
   const over = await graph.evaluate((g) => {
     const boxes = [...g.querySelectorAll('.node')].map((n) => ({ id: n.dataset.node, r: n.getBoundingClientRect() }));
-    const out = [...g.querySelectorAll('.inside')]
+    const out = [...g.querySelectorAll('.strip')]
       .filter((x) => x.getBoundingClientRect().bottom > x.closest('.node').getBoundingClientRect().bottom + 1)
       .map(() => 'a strip past its node');
     for (const a of boxes)
@@ -96,7 +96,7 @@ try {
   await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await pickIn(perform.getByLabel('Every part: through a processor'), 'Arpeggiator');
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  const rows = graph.locator('[data-kind="every"] li [data-holds="held"]');
+  const rows = graph.locator('[data-node="every-0"] li [data-holds="held"]');
   await rows
     .first()
     .waitFor({ timeout: 20000 })

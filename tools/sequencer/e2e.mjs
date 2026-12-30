@@ -77,7 +77,7 @@ try {
     .click();
   await pickIn(column(lead).getByRole('button', { name: `${names[lead]}: through a processor` }), 'Sequencer');
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
+  await page.locator('.svelte-flow__node .title', { hasText: 'Sequencer' }).first().click();
   const face = page.locator('[data-node-face]');
   await face.locator('.sequence').waitFor({ timeout: 10000 });
   await shot(page, '1-empty');
@@ -179,7 +179,7 @@ try {
   await page.reload();
   await perform.waitFor({ timeout: 20000 });
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
+  await page.locator('.svelte-flow__node .title', { hasText: 'Sequencer' }).first().click();
   await face.locator('.sequence').waitFor({ timeout: 10000 });
   const again = await notesDrawn();
   expect(drawn.some((n) => n !== 'a rest') && again.join() === drawn.join(), `its steps after a reload: ${again} for ${drawn}`);
@@ -217,7 +217,7 @@ try {
   step('its keys written into its steps while it stands: a chord on the step chosen, the next one then, toggled off, a step cleared');
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
   await page.waitForTimeout(500);
-  if (!(await face.count())) await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
+  if (!(await face.count())) await page.locator('.svelte-flow__node .title', { hasText: 'Sequencer' }).first().click();
   await face.getByRole('button', { name: 'Clear', exact: true }).click();
   await face.getByRole('button', { name: 'Record', exact: true }).click();
   const said = (i) => face.locator('.lane.notes .step').nth(i).getAttribute('aria-valuetext');
@@ -262,7 +262,7 @@ try {
   await pickMatching(live.locator('.ons .voice-pick').first(), /Melody/);
   await pickIn(live.getByRole('button', { name: 'Live 1: through a processor' }), 'Sequencer');
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
-  await page.locator('.svelte-flow__node', { hasText: 'Sequencer' }).first().click();
+  await page.locator('.svelte-flow__node .title', { hasText: 'Sequencer' }).first().click();
   await pickIn(face.getByLabel(/steps from a score$/), 'Bassline');
   await choose('Transport');
   await choose('Bar');

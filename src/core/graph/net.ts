@@ -13,8 +13,13 @@ export interface NetRow {
   readonly label: string;
   /** The graph's node and row it draws; none for what stands for several (`strands`) or a jack's. */
   readonly of?: { readonly node: string; readonly row: string };
-  /** Its middle, from the node's top. */
+  /** Where its ports are, from the node's top: the middle of its line. */
   readonly y: number;
+  /** How high it stands: its line, and a strip under it where it shows what it holds. */
+  readonly h: number;
+  readonly strip?: true;
+  /** One of the nodes a chain stands for, not a line of its own. */
+  readonly step?: true;
   readonly in?: SignalKind;
   readonly out?: SignalKind;
   /** One of the row over it: drawn a step in. */
@@ -50,8 +55,10 @@ export interface NetNode {
   readonly rows: readonly NetRow[];
   /** Whether a graph is inside it. */
   readonly opens?: true;
-  /** Whether it is several nodes in turn, a row each. */
+  /** Whether it is several nodes in turn, a row each; where they have a line for each of the same rows, those under them. */
   readonly chain?: true;
+  /** Room at its foot for what it holds, where it is one line itself. */
+  readonly strip?: true;
   /** What its foot says of the rows that are others by another name: how many are left out, or that they are shown. */
   readonly aliases?: string;
 }
@@ -93,6 +100,8 @@ export interface NetOptions {
   readonly titles?: Readonly<Record<string, string>>;
   /** The column of each node, by its id, where what it is says more of that than how far its signal has come: a play's instruments in one, however many processors a part has. */
   readonly ranks?: Readonly<Record<string, number>>;
+  /** What shows what it holds, in a strip under its line: a node of one line or a step by its id, a row by `node/row`. */
+  readonly strips?: ReadonlySet<string>;
 }
 
 /** Sizes, in the graph's units (pixels at zoom 1). */
@@ -100,6 +109,7 @@ export const NET_HEAD = 46;
 export const NET_ROW = 30;
 export const NET_COLUMNS = 18;
 export const NET_FOLD = 22;
+export const NET_STRIP = 34;
 const FOOT = 8;
 /** Between two columns: what the wires that turn there need, a lane each beside what is kept clear (the kit's router). */
 const GAP = { clear: 36, lane: 8, most: 84 };
@@ -108,6 +118,9 @@ const GAP_Y = 26;
 const WORDS = { label: 6.9, note: 6.1, title: 7.4 };
 const SIDES = 24;
 const LEAST = 116;
+/** How wide a chain is at least, its head said on one line, and what shows what it holds: held notes, a sequence's steps. */
+const CHAIN = 150;
+const HOLDS = 210;
 const JACK = 136;
 const WIDE: Record<Column['is'], number> = { level: 54, pan: 38, amount: 50, switch: 38, choice: 84, patch: 104, sample: 84, steps: 120, channel: 44 };
 
@@ -118,7 +131,7 @@ interface Draft {
   readonly role?: FeatureRole;
   readonly jack?: NetNode['jack'];
   readonly columns: readonly Column[];
-  rows: Omit<NetRow, 'y'>[];
+  rows: Omit<NetRow, 'y' | 'h'>[];
   opens?: true;
   chain?: true;
   aliases?: string;
@@ -152,15 +165,22 @@ function edgesLeft(g: Graph, alias: Readonly<Record<string, string>>, all: boole
 /** What stands in turn as one node, and what that is called. */
 const IN_TURN: Partial<Record<FeatureRole, string>> = { effect: 'Effects', processor: 'Processors' };
 
-/** Effects, or processors, one after another, one row and one wire between them, by the first: drawn as one node. */
+/** Effects, or processors, one after another, by the first: drawn as one node. Each row of the one goes on to the same row of the next (of one row, whatever it is called), and nothing else comes between. */
 function chainsOf(g: Graph, edges: readonly Edge[], passed: ReadonlySet<string>): string[][] {
-  const single = new Map(
-    g.nodes.filter((n) => !passed.has(n.id) && !n.graph && n.role && IN_TURN[n.role] && n.rows.length === 1 && n.rows[0]!.in && n.rows[0]!.out).map((n) => [n.id, n.role]),
+  const through = (r: Row) => !!r.in && !!r.out;
+  const able = new Map(
+    g.nodes
+      .filter((n) => !passed.has(n.id) && !n.graph && n.role && IN_TURN[n.role] && n.rows.some(through) && n.rows.every((r) => through(r) || (!r.in && !r.out)))
+      .map((n) => [n.id, n]),
   );
+  const alike = (a: GraphNode, b: GraphNode) =>
+    a.role === b.role && a.rows.length === b.rows.length && (a.rows.length === 1 || a.rows.every((r, i) => r.id === b.rows[i]!.id && through(r) === through(b.rows[i]!)));
   const next = new Map<string, string>();
-  for (const e of edges) {
-    const [a, b] = [e.from[0]?.node, e.to[0]?.node];
-    if (e.from.length === 1 && e.to.length === 1 && a !== undefined && b !== undefined && a !== b && single.has(a) && single.get(a) === single.get(b)) next.set(a, b);
+  for (const a of able.values()) {
+    const on = edges.filter((e) => e.from.some((x) => x.node === a.id));
+    const to = able.get(on[0]?.to[0]?.node ?? '');
+    if (!to || to === a || !alike(a, to) || on.length !== a.rows.filter(through).length) continue;
+    if (on.every((e) => e.from.length === 1 && e.to.length === 1 && e.to[0]!.node === to.id && (a.rows.length === 1 || e.from[0]!.row === e.to[0]!.row))) next.set(a.id, to.id);
   }
   const fed = new Set(next.values());
   return [...next.keys()].filter((id) => !fed.has(id)).map((id) => {
@@ -208,7 +228,14 @@ function drafted(g: Graph, o: NetOptions): { readonly nodes: Draft[]; readonly l
         title: IN_TURN[n.role!]!,
         role: n.role!,
         columns,
-        rows: steps.map((s) => ({ ...rowsOf(s)[0]!, id: s.id, label: title(s) })),
+        rows:
+          n.rows.length === 1
+            ? steps.map((s) => ({ ...rowsOf(s)[0]!, id: s.id, label: title(s), step: true as const }))
+            : [
+                ...steps.map((s) => ({ id: s.id, label: title(s), of: { node: s.id, row: s.rows[0]!.id }, cells: {}, step: true as const, ...(s.says ? { note: s.says } : {}) })),
+                // (a line for each row they share, by the last of them, each step's cells on it)
+                ...rowsOf(steps.at(-1)!).map((r) => ({ ...r, cells: Object.assign({}, ...steps.map((s) => s.rows.find((x) => x.id === r.id)!.cells ?? {})) as NetRow['cells'] })),
+              ],
         chain: true,
       });
       continue;
@@ -230,7 +257,7 @@ function drafted(g: Graph, o: NetOptions): { readonly nodes: Draft[]; readonly l
   const at = (e: End, side: 'in' | 'out', kind: SignalKind): { readonly node: string; readonly row: string } => {
     if (e.node !== undefined) {
       const chain = chainOf.get(e.node);
-      return chain ? { node: `chain-${chain[0]}`, row: e.node } : { node: e.node, row: e.row };
+      return chain ? { node: `chain-${chain[0]}`, row: g.nodes.find((n) => n.id === e.node)!.rows.length === 1 ? e.node : e.row } : { node: e.node, row: e.row };
     }
     const id = `${side}:${e.row}`;
     const port = g.ports.find((p) => p.id === e.row);
@@ -332,16 +359,29 @@ function sized(n: Draft, o: NetOptions): Sized {
     .filter((c) => o.columns?.has(`${n.id}/${c.id}`) || n.rows.some((r) => r.cells[c.id] !== undefined))
     .map((c) => ({ ...c, wide: WIDE[c.is] }));
   const top = NET_HEAD + (columns.length ? NET_COLUMNS : 0);
-  const rows = n.rows.map((r, i) => ({ ...r, y: plain ? NET_HEAD / 2 : top + i * NET_ROW + NET_ROW / 2 }));
+  const shows = (id: string) => (o.strips?.has(id) ? { strip: true as const } : {});
+  let under = top;
+  const rows = n.rows.map((r) => {
+    const strip = plain ? {} : shows(r.step ? r.id : `${r.of?.node}/${r.of?.row}`);
+    const h = NET_ROW + ('strip' in strip ? NET_STRIP : 0);
+    under += h;
+    return { ...r, ...strip, h, y: plain ? NET_HEAD / 2 : under - h + NET_ROW / 2 };
+  });
+  const foot = plain ? shows(n.id) : {};
   const most = (words: readonly number[]) => Math.ceil(Math.max(0, ...words));
   const label = plain ? 0 : most(rows.map((r) => r.label.length * WORDS.label + (r.inner ? 14 : 0) + 8));
   const note = plain ? 0 : most(rows.map((r) => (noteShown(r, columns) ? r.note!.length * WORDS.note + 16 : 0)));
   // (a node of one line says what it is beside its title)
-  const under = plain && !n.jack ? Math.max(12, Math.min(22, rows[0]?.note?.length ?? 0)) * WORDS.note + 8 : 0;
-  const title = n.title.length * WORDS.title + under + (n.opens ? 48 : 0);
-  const w = n.jack ? JACK : Math.max(LEAST, SIDES + most([title, (n.aliases?.length ?? 0) * WORDS.note, label + note + columns.reduce((s, c) => s + c.wide, 0)]));
-  const h = plain ? NET_HEAD : top + rows.length * NET_ROW + (n.aliases ? NET_FOLD : 0) + FOOT;
-  return { ...rest, columns, rows, w, h, ...(plain ? { plain: true as const } : {}) };
+  const beside = plain && !n.jack ? Math.max(12, Math.min(22, rows[0]?.note?.length ?? 0)) * WORDS.note + 8 : 0;
+  const title = n.title.length * WORDS.title + beside + (n.opens ? 48 : 0);
+  const w = n.jack
+    ? JACK
+    : Math.max(
+        rows.some((r) => 'strip' in r) || 'strip' in foot ? HOLDS : n.chain ? CHAIN : LEAST,
+        SIDES + most([title, (n.aliases?.length ?? 0) * WORDS.note, label + note + columns.reduce((s, c) => s + c.wide, 0)]),
+      );
+  const h = plain ? NET_HEAD + ('strip' in foot ? NET_STRIP : 0) : under + (n.aliases ? NET_FOLD : 0) + FOOT;
+  return { ...rest, ...foot, columns, rows, w, h, ...(plain ? { plain: true as const } : {}) };
 }
 
 /** A graph's net: its nodes placed, a wire for each pair of ends. */

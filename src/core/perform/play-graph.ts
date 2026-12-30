@@ -9,10 +9,22 @@
 import { notes, type Graph, type GraphNode as Feature, type Row, type Signal, type Wire } from '../graph';
 import { busesIn, featuresIn, partsIn, treeOf, voicesIn } from './groups';
 import type { NetCell } from './device-net';
-import type { GraphFeature, GraphGroup, GraphPart, Ready, StageGraphIn } from './stage-graph';
+import type { ChainPlace, GraphFeature, GraphGroup, GraphKnob, GraphPart, NodeKind, Ready, StageGraphIn } from './stage-graph';
 
 /** What a place of a play is, beside what the graph says of it. */
 export interface PlayPlace extends Ready {
+  /** What of a play it is; none, a row that is only a part's line through its node. */
+  readonly kind?: NodeKind;
+  readonly title?: string;
+  readonly sub?: string;
+  /** A processor's or an effect's place in its chain: what a ✕ takes off, what a "+" before it inserts at. */
+  readonly at?: ChainPlace;
+  /** A voice's key, as the play was given it, for a ✕. */
+  readonly voice?: string;
+  /** The parts, or groups of parts, with a line of their own on it. */
+  readonly parts?: readonly { readonly part: string; readonly label: string; readonly colour: string }[];
+  /** What one of the play's own sets on this part. */
+  readonly knob?: GraphKnob & { readonly of: string };
   /** The part, or the group of parts, it is of. */
   readonly part?: string;
   readonly colour?: string;
@@ -25,6 +37,9 @@ export interface PlayPlace extends Ready {
   /** The page the stage stands on. */
   readonly subject?: true;
 }
+
+/** A place of the play by its address: a node's id, or `node/row`. */
+export type PlaySpot = PlayPlace & { readonly id: string };
 
 export interface PlayGraph {
   readonly graph: Graph;
@@ -47,6 +62,9 @@ const SOUND: readonly Signal[] = [{ kind: 'audio', id: 'audio' }];
 const ready = (r: Ready): Ready => (r.verdict ? { verdict: r.verdict, ...(r.says ? { says: r.says } : {}) } : {});
 const some = <T>(key: string, x: T | undefined) => (x === undefined || x === '' || x === false ? {} : { [key]: x });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The play's one jack, as the net names it. */
+export const OUTPUT = 'out:out';
 
 export function playGraphOf(g: StageGraphIn): PlayGraph {
   const tree = treeOf(g);
@@ -77,6 +95,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
   const MIX = GROUPS + GROUP * longest(buses.map((b) => 1 + deep(b.id)));
   const say = (at: string, p: PlayPlace) => (places[at] = p);
   const ofPart = (p: { readonly id: string; readonly colour: string }) => ({ part: p.id, colour: p.colour });
+  const partOf = (p: { readonly id: string; readonly label: string; readonly colour: string }) => ({ part: p.id, label: p.label, colour: p.colour });
   /** A node of one line: a processor, an effect, a source; its row by the name of what goes through it, so a part is one line from end to end. */
   const one = (id: string, line: string, title: string, role: Feature['role'], rank: number, row: Omit<Row, 'id' | 'label'>, place: PlayPlace): string => {
     nodes.push({ id, title, ...(role ? { role } : {}), rows: [{ id: line, label: title, ...row }] });
@@ -90,11 +109,12 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
     line: string,
     role: 'processor' | 'effect',
     rank: number,
-    features: readonly { readonly feature: GraphFeature }[],
+    kind: 'events' | 'audio' | 'main',
+    features: readonly { readonly feature: GraphFeature; readonly at?: ChainPlace }[],
     from: readonly string[],
     place: PlayPlace,
   ): readonly string[] =>
-    features.reduce<readonly string[]>((last, { feature: s }, k) => {
+    features.reduce<readonly string[]>((last, { feature: s, at: from_ }, k) => {
       const signal = role === 'effect' ? SOUND : NOTES;
       const at = one(
         `${id}-${k}`,
@@ -103,7 +123,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
         role,
         rank + k,
         { in: signal, out: signal, ...some('says', s.sub) },
-        { ...place, page: s.name, ...(s.subject ? { subject: true } : {}), ...ready(s) },
+        { ...place, kind, title: s.title, ...some('sub', s.sub), ...(from_ ? { at: from_ } : {}), page: s.name, ...(s.subject ? { subject: true } : {}), ...ready(s) },
       );
       wire(last, [at]);
       return [at];
@@ -116,7 +136,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
   if (scored.length) {
     const split = scored.length > 1;
     const title = g.score?.title ?? 'The score';
-    const place = { word: 'score', ...some('page', g.score?.page), ...(g.score?.subject ? { subject: true as const } : {}) };
+    const place = { kind: 'score' as const, title, word: 'score', ...some('page', g.score?.page), ...(g.score?.subject ? { subject: true as const } : {}) };
     const from = one(
       'score',
       split ? 'score' : rowOf(scored[0]!),
@@ -137,15 +157,25 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
         ],
       });
       ranks['arrange'] = 1;
+      say('arrange', { kind: 'arrange', title: 'Arrange' });
       wire([from], ['arrange/score']);
     }
     for (const p of scored) {
       if (split) say(`arrange/${rowOf(p)}`, ofPart(p));
       last.set(p.id, [split ? `arrange/${rowOf(p)}` : from]);
     }
-    featuresIn(tree.each, 'events').forEach(({ feature: s }, k) => {
+    featuresIn(tree.each, 'events').forEach(({ feature: s, at }, k) => {
       const id = `every-${k}`;
-      say(id, { page: s.name, ...(split ? {} : ofPart(scored[0]!)), ...(s.subject ? { subject: true } : {}), ...ready(s) });
+      say(id, {
+        kind: 'every',
+        title: s.title,
+        ...some('sub', s.sub),
+        at,
+        page: s.name,
+        ...(split ? {} : ofPart(scored[0]!)),
+        ...(s.subject ? { subject: true } : {}),
+        ...ready(s),
+      });
       ranks[id] = EVERY + k;
       const knobs = scored.some((p) => s.knobs?.[p.id]);
       nodes.push({
@@ -154,9 +184,9 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
         role: 'processor',
         ...(knobs ? { columns: [{ id: 'by', label: s.title, is: 'amount' }] } : {}),
         rows: scored.map((p) => {
-          const knob = s.knobs?.[p.id];
+          const knob = p.voices.length ? s.knobs?.[p.id] : undefined;
           const parameter = `${id}.${p.id}`;
-          if (knob) values[parameter] = { is: 'words', words: knob.words };
+          if (knob) values[parameter] = { is: 'own' };
           return {
             id: rowOf(p),
             label: split ? p.label : s.title,
@@ -166,7 +196,8 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
         }),
       });
       for (const p of scored) {
-        say(`${id}/${rowOf(p)}`, ofPart(p));
+        const knob = p.voices.length ? s.knobs?.[p.id] : undefined;
+        say(`${id}/${rowOf(p)}`, { ...ofPart(p), ...(knob ? { knob: { ...knob, of: s.title } } : {}) });
         if (p.voices.length) wire(last.get(p.id)!, [`${id}/${rowOf(p)}`]);
         last.set(p.id, [`${id}/${rowOf(p)}`]);
       }
@@ -175,7 +206,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
   for (const p of g.parts) {
     if (p.from.kind === 'score') continue;
     const { title, sub, page, kind } = p.from;
-    const place = { ...ofPart(p), word: kind === 'audio' ? 'sound' : 'played live', ...some('page', page), ...ready(p.from) };
+    const place = { ...ofPart(p), kind: 'source' as const, title, ...some('sub', sub), word: kind === 'audio' ? 'sound' : 'played live', ...some('page', page), ...ready(p.from) };
     last.set(p.id, [
       one(`from-${rowOf(p)}`, rowOf(p), title, kind === 'live' ? 'controller' : undefined, 0, { out: kind === 'audio' ? SOUND : NOTES, ...some('says', sub) }, place),
     ]);
@@ -192,9 +223,10 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
       if (!had) {
         inputs.set(x.id, { node });
         nodes.push(node);
-        say(id, { word: 'played live', ...some('page', x.page), ...ready(x) });
+        say(id, { kind: 'source', title: x.title, ...some('sub', x.sub), word: 'played live', ...some('page', x.page), ...ready(x) });
       }
       say(`${id}/${rowOf(p)}`, ofPart(p));
+      say(id, { ...places[id]!, parts: [...(places[id]!.parts ?? []), partOf(p)] });
       return `${id}/${rowOf(p)}`;
     });
 
@@ -206,14 +238,23 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
     let sound: string[] = [];
     if (voices.length) {
       const own = [...last.get(p.id)!, ...inputsOf(p, true)];
-      const played = events.length ? inTurn(`events-${id}`, id, 'processor', EVENTS, events, own, ofPart(p)) : own;
+      const played = events.length ? inTurn(`events-${id}`, id, 'processor', EVENTS, 'events', events, own, ofPart(p)) : own;
       const into: string[] = [];
       const here = voices.filter((v) => !v.device);
       if (here.length) {
         const node = `voice-${id}`;
         ranks[node] = VOICES;
         const out = here.some((v) => v.heard) ? { out: SOUND } : {};
-        const placeOf = (v: (typeof here)[number]): PlayPlace => ({ ...ofPart(p), ...some('page', v.page), ...(v.subject ? { subject: true } : {}), ...ready(v) });
+        const placeOf = (v: (typeof here)[number]): PlayPlace => ({
+          ...ofPart(p),
+          kind: 'instrument',
+          title: v.title,
+          ...some('sub', v.sub),
+          ...some('voice', v.key),
+          ...some('page', v.page),
+          ...(v.subject ? { subject: true } : {}),
+          ...ready(v),
+        });
         if (here.length === 1) one(node, id, here[0]!.title, 'instrument', VOICES, { in: NOTES, ...out, ...some('says', here[0]!.sub) }, placeOf(here[0]!));
         else {
           // (its layers are one instrument: its notes to each, their sound out as one)
@@ -241,17 +282,18 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
           devices.set(v.device, at);
           ranks[node] = VOICES;
           nodes.push(at);
-          say(node, { page: v.device, word: 'device', device: true });
+          say(node, { kind: 'device', title: at.title, page: v.device, word: 'device', device: true });
         }
         const row = `${id}${at.rows.some((r) => r.id === id) ? `~${at.rows.length}` : ''}`;
         at.rows.push({ id: row, label: v.title, in: NOTES, ...some('says', v.back) });
         say(`${node}/${row}`, { ...ofPart(p), ...ready(v) });
+        say(node, { ...places[node]!, parts: [...(places[node]!.parts ?? []), partOf(p)] });
         if (v.verdict && places[node]!.verdict !== 'warn') say(node, { ...places[node]!, ...ready(v) });
         into.push(`${node}/${row}`);
       }
       wire(played, into);
     } else if (p.from.kind === 'audio') sound = [...last.get(p.id)!];
-    heard.set(p.id, sound.length ? inTurn(`audio-${id}`, id, 'effect', EFFECTS, effects, sound, ofPart(p)) : []);
+    heard.set(p.id, sound.length ? inTurn(`audio-${id}`, id, 'effect', EFFECTS, 'audio', effects, sound, ofPart(p)) : []);
   }
 
   // the mixers, a group's and then the play's: a row a part, or a group in it
@@ -285,10 +327,10 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
               : { is: 'bar', share: x.strip?.level ?? 1 };
           sending.forEach((e, k) => {
             const to = e.rows?.find((r) => r.part === x.id);
-            const amount = to?.level ?? to?.note;
+            const amount = to?.level;
             if (amount === undefined) return;
             cells[`send-${k}`] = `${x.id}.send-${k}`;
-            values[`${x.id}.send-${k}`] = typeof amount === 'number' ? { is: 'bar', share: amount } : { is: 'words', words: amount };
+            values[`${x.id}.send-${k}`] = { is: 'bar', share: amount };
           });
           return { id: row, label: x.label, in: SOUND, cells, ...(x.strip?.solo ? { says: 'solo' } : {}) };
         }),
@@ -296,7 +338,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
         { id: whole, label: 'The mix', out: SOUND },
       ],
     });
-    say(id, place);
+    say(id, { ...place, title, parts: from.map((s) => partOf('part' in s ? s.part : s.bus)) });
     ranks[id] = rank;
     for (const s of from) {
       const x = 'part' in s ? s.part : s.bus;
@@ -306,22 +348,23 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
   for (const { bus, steps } of buses) {
     const line = placeId(bus.id);
     const id = `bus-${line}`;
-    mixer(id, bus.label, strips(bus.parts), { ...ofPart(bus), word: 'group' }, line, GROUPS + GROUP * deep(bus.id));
+    mixer(id, bus.label, strips(bus.parts), { ...ofPart(bus), kind: 'bus', word: 'group' }, line, GROUPS + GROUP * deep(bus.id));
     say(`${id}/${line}`, ofPart(bus));
-    heard.set(bus.id, inTurn(`group-${line}`, line, 'effect', GROUPS + GROUP * deep(bus.id) + 1, featuresIn(steps, 'audio'), [`${id}/${line}`], ofPart(bus)));
+    heard.set(bus.id, inTurn(`group-${line}`, line, 'effect', GROUPS + GROUP * deep(bus.id) + 1, 'audio', featuresIn(steps, 'audio'), [`${id}/${line}`], ofPart(bus)));
   }
   const mixed = tree.group.join ? strips(tree.group.parts.map((p) => p.id)) : [];
   if (!mixed.length) return { graph: { ports: [], nodes, wires }, places, ranks, values };
   const ways = sends.flatMap((s, k): Row[] => [
     { id: `send-${k}`, label: `To ${s.title}`, out: SOUND },
-    ...(s.back ? [{ id: `send-${k}-return`, label: `From ${s.title}`, in: SOUND, of: 'mix' }] : []),
+    { id: `send-${k}-return`, label: `From ${s.title}`, in: SOUND, of: 'mix' },
   ]);
-  mixer('mix', 'Mixer', mixed, {}, 'mix', MIX, ways, sends);
+  mixer('mix', 'Mixer', mixed, { kind: 'mix' }, 'mix', MIX, ways, sends);
   sends.forEach((s, k) => {
-    const out = inTurn(`send-${k}`, `send-${k}`, 'effect', MIX + 1, [{ feature: s }], [`mix/send-${k}`], {});
-    if (s.back) wire(out, [`mix/send-${k}-return`]);
+    const out = inTurn(`send-${k}`, `send-${k}`, 'effect', MIX + 1, 'main', [{ feature: s }], [`mix/send-${k}`], {});
+    wire(out, [`mix/send-${k}-return`]);
   });
-  wire(inTurn('main', 'mix', 'effect', MIX + 1, featuresIn(tree.after, 'audio'), ['mix/mix'], {}), ['#out']);
+  wire(inTurn('main', 'mix', 'effect', MIX + 1, 'main', featuresIn(tree.after, 'audio'), ['mix/mix'], {}), ['#out']);
+  say(OUTPUT, { kind: 'output', title: 'Output', ...some('page', g.outputPage) });
   return {
     graph: { ports: [{ id: 'out', label: 'Output', out: SOUND }], nodes, wires },
     places,

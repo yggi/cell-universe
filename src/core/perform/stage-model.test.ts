@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { liveStageOf, needsOf, stageLines, stageNowOf, type StageKnows } from './stage-model';
-import { stageGraphOf } from './stage-graph';
+import { playGraphOf } from './play-graph';
 import type { PlayPart } from '../format/play';
 
 const pages: Record<string, { title: string; kind: string }> = {
@@ -40,10 +40,11 @@ describe('one stage from a play (decision 189, setups and stages step 2)', () =>
       ['warn', 'Keys: Circuit Tracks is not plugged in'],
       ['warn', 'The main chain: processors/gone is not in the library'],
     ]);
-    const drawn = stageGraphOf(g);
-    expect(drawn.nodes.find((n) => n.id === 'from-live:Launchkey')).toMatchObject({ verdict: 'warn', says: 'Launchkey is not plugged in' });
-    expect(drawn.nodes.find((n) => n.kind === 'device')).toMatchObject({ verdict: 'warn', rows: [{ verdict: 'warn' }] });
-    expect(drawn.nodes.find((n) => n.id === 'main-0')).toMatchObject({ verdict: 'warn', title: 'processors/gone' });
+    const at = playGraphOf(g).places;
+    expect(at['from-live:Launchkey']).toMatchObject({ verdict: 'warn', says: 'Launchkey is not plugged in' });
+    expect(at['device-ct']).toMatchObject({ verdict: 'warn' });
+    expect(at['device-ct/live:Keys']).toMatchObject({ verdict: 'warn' });
+    expect(at['main-0']).toMatchObject({ verdict: 'warn', title: 'processors/gone' });
   });
 
   it('draws a live part’s further input as another source of the one part (decision 202)', () => {
@@ -66,7 +67,7 @@ describe('one stage from a play (decision 189, setups and stages step 2)', () =>
     };
     const g = liveStageOf(parts, undefined, k, { routes: [{ from: 'ct', to: 'scarlett', signal: 'audio', channels: { in: [1, 2] } }] });
     expect(g.parts[1]!.voices[0]!.back).toBe('back on Scarlett 2i2 in 1–2');
-    expect(stageGraphOf(g).nodes.find((n) => n.kind === 'device')!.sub).toBe('device · back on Scarlett 2i2 in 1–2');
+    expect(playGraphOf(g).graph.nodes.find((n) => n.id === 'device-ct')!.rows[0]).toMatchObject({ says: 'back on Scarlett 2i2 in 1–2' });
   });
 });
 
@@ -76,7 +77,7 @@ describe('the current setup’s stage (decision 201)', () => {
   const live = { every: [], parts: [part('keys', 'Keys', voice('Synth 1', 'devices/ct'))], mixed: false, main: [{ name: 'c', title: 'Compressor' }] };
   it('is the setup’s live stage where nothing plays', () => expect(stageNowOf(live, undefined).input).toBe(live));
   it('joins the play’s tree to the live parts’, the setup’s main chain kept, a device voice both play said', () => {
-    const sends = [{ name: 'effect:Space', title: 'Space', back: true, rows: [{ part: 'ch1', label: 'Channel 1', colour: 'x', level: 0.4 }] }];
+    const sends = [{ name: 'effect:Space', title: 'Space', rows: [{ part: 'ch1', level: 0.4 }] }];
     const play = { sends, every: [], parts: [part('ch1', 'Channel 1', voice('Synth 1', 'devices/ct'))], mixed: true, main: [], score: { title: 'x' } };
     const now = stageNowOf(live, { key: 'melody', title: 'Melody', page: 'melody', input: play });
     expect(now.input.parts.map((p) => p.id)).toEqual(['play:ch1', 'keys']);
@@ -85,10 +86,8 @@ describe('the current setup’s stage (decision 201)', () => {
     expect(now.input.sends?.[0]?.rows?.[0]).toMatchObject({ part: 'play:ch1', level: 0.4 });
     expect(now.input.main.map((m) => m.title)).toEqual(['Compressor']);
     expect(now.lines.map((l) => l.says)).toContain('Melody: Channel 1 and the live Keys both play Circuit Tracks’s Synth 1');
-    const graph = stageGraphOf(now.input);
-    const device = graph.nodes.filter((n) => n.kind === 'device');
-    expect(device).toHaveLength(1);
-    expect(graph.wires.filter((w) => w.to === device[0]!.id).length).toBeGreaterThanOrEqual(2);
+    const { graph } = playGraphOf(now.input);
+    expect(graph.nodes.filter((n) => n.id.startsWith('device-')).map((n) => n.rows.map((r) => r.label))).toEqual([['Synth 1', 'Synth 1']]);
   });
 });
 
