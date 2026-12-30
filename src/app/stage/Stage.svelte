@@ -3294,7 +3294,7 @@
             {@render chainCards(
               `part:${p.id}`,
               `${p.label}’s sound`,
-              targetOf(mine[0]?.v.to ?? '')?.cells ? 'Its sound goes' : 'Not heard: only an instrument of cells goes',
+              targetOf(mine[0]?.v.to ?? '')?.cells ? 'Its sound goes' : 'Not heard here: only instruments of cells go',
               sounding,
             )}
             {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audio.length < CHAIN_MOST}
