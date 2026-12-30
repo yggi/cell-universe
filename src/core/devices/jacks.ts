@@ -105,6 +105,15 @@ export function anchorsOf(jacks: readonly Jack[], modes: Readonly<Record<string,
   });
 }
 
+/** The stream words name: its jack's id or label, its own label, or its id past its jack's (`usb/midi-2`), in any case; none where they name none. */
+export function anchorNamed(anchors: readonly Anchor[], signal: PortSignal, direction: Direction, words: string): Anchor | undefined {
+  const w = words.trim().toLowerCase();
+  const names = (a: Anchor) => [a.jack.id, a.jack.label, a.label, ...(a.stream.id ? [`${a.jack.id}/${a.stream.id}`] : [])];
+  const fits = anchors.filter((a) => a.stream.signal === signal && a.stream.direction === direction);
+  // (a stream of its own name before the jack it is one of several on)
+  return fits.find((a) => a.stream.id && names(a).at(-1)!.toLowerCase() === w) ?? fits.find((a) => names(a).some((x) => x.toLowerCase() === w));
+}
+
 /**
  * Where a route's end anchors on a device: the jack its words name (its id or its label, in any case) carrying the
  * signal that way; else the first jack not over USB that does, else one over USB; none when the device has no such
@@ -112,12 +121,7 @@ export function anchorsOf(jacks: readonly Jack[], modes: Readonly<Record<string,
  */
 export function anchorFor(anchors: readonly Anchor[], signal: PortSignal, direction: Direction, words?: string): Anchor | undefined {
   const fits = anchors.filter((a) => a.stream.signal === signal && a.stream.direction === direction);
-  const w = words?.trim().toLowerCase();
-  if (w) {
-    const named = fits.find((a) => a.jack.id.toLowerCase() === w || a.jack.label.toLowerCase() === w || a.label.toLowerCase() === w);
-    if (named) return named;
-  }
-  return fits.find((a) => !a.jack.usb) ?? fits[0];
+  return (words ? anchorNamed(fits, signal, direction, words) : undefined) ?? fits.find((a) => !a.jack.usb) ?? fits[0];
 }
 
 /**

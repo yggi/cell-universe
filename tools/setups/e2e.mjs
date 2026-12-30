@@ -247,26 +247,29 @@ try {
   const moded = await studio();
   expect(moded.includes('jack: midi-thru') && moded.includes('device: "[[devices/circuit-tracks]]"'), `the mode written:\n${moded}`);
 
-  step("the headphones route takes its left channel into both of the Scarlett's inputs: written as `channels`, said on the wire (cell-universe#204)");
+  step("the headphones route takes its left channel into both of the Scarlett's inputs: written on its plug, said on the wire (cell-universe#204)");
   await tier('cables');
   const phones = routeRow(PHONES);
   await phones.waitFor({ timeout: 10000 });
   await phones.getByLabel('Which channels it takes').selectOption({ label: 'L → L R, the same on each' });
-  for (let t = Date.now(); !(await studio()).includes('channels:');) {
+  for (let t = Date.now(); !(await studio()).includes('#headphones]]/1');) {
     if (Date.now() - t > 10000) throw new Error('the channels never written');
     await page.waitForTimeout(100);
   }
   const chosen = await studio();
-  expect(/channels:\s+out: \[1\]/.test(chosen), `the channels written:\n${chosen}`);
+  expect(
+    /from: \["\[\[devices\/circuit-tracks#outputs\]\]", "\[\[devices\/circuit-tracks#headphones\]\]\/1"\]\s+to: "\[\[devices\/scarlett-2i2-usb#inputs\]\]"/.test(chosen),
+    `the two cables into one socket written as one, a splitter, the left channel on its plug (decision 209):\n${chosen}`,
+  );
+  expect((await page.locator('[data-splitter]').count()) === 2, 'both ways through the splitter say so');
+  const left = await routeRow(`${PHONES}:1>*`).innerText();
+  expect(left.includes('Headphones'), `its jack said by its label: ${left}`);
   await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
   await page.locator('.svelte-flow__edge-label', { hasText: 'L → L R' }).first().waitFor({ timeout: 10000 });
   await shot(page, '5-channels');
 
   const text = await studio();
-  expect(
-    text.includes('kind: setup') && text.includes('from: "[[devices/circuit-tracks]]"') && text.includes('in: Inputs') && text.includes('out: Headphones'),
-    `the page as written:\n${text}`,
-  );
+  expect(text.includes('kind: setup') && text.includes('cables:') && !text.includes('routes:'), `the page as written:\n${text}`);
   console.log(text);
 
   step('a layer on Studio (decision 168): what is plugged in kept as Phones, Studio chosen as its base, its routes from Studio');
@@ -322,6 +325,47 @@ try {
   const phonesSaid = await phonesRow.innerText();
   expect(/Studio/.test(phonesSaid) && /matches/.test(phonesSaid), `Phones's row: ${phonesSaid.replace(/\n/g, ' / ')}`);
   await shot(page, '9-table');
+
+  step('a library of version 14 (decision 209): its setup keeps `routes` when changed, and Upgrade writes them as cables');
+  await page.evaluate(async () => {
+    const library = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const write = async (dir, name, change) => {
+      const file = await dir.getFileHandle(name);
+      const text = change(await (await file.getFile()).text());
+      const w = await file.createWritable();
+      await w.write(text);
+      await w.close();
+    };
+    await write(library, 'universe.md', (t) => t.replace(/cell-universe\/\d+/, 'cell-universe/14'));
+    const routes = `routes:
+  - from: '[[devices/circuit-tracks]]'
+    to: '[[devices/scarlett-2i2-usb]]'
+    signal: audio
+    out: Outputs L/Mono and R
+    in: Inputs
+`;
+    await write(await library.getDirectoryHandle('setups'), 'studio.md', (t) => t.replace(/cables:\n(?: .*\n)+/, routes));
+  });
+  await page.goto(`http://localhost:${port}/#/setups/setups/studio/~cables`);
+  await page.reload();
+  const main = routeRow(CABLE);
+  await main.waitFor({ timeout: 20000 });
+  await main.getByLabel('Which channels it takes').selectOption({ index: 1 });
+  for (let t = Date.now(); !(await studio()).includes('channels:'); await page.waitForTimeout(100))
+    if (Date.now() - t > 10000) throw new Error(`never written:\n${await studio()}`);
+  expect((await studio()).includes('routes:') && !(await studio()).includes('cables:'), `written as version 14 writes it:\n${await studio()}`);
+  await page.goto(`http://localhost:${port}/#/overview`);
+  await page.getByRole('button', { name: 'Upgrade the library' }).click({ timeout: 10000 });
+  for (let t = Date.now(); !(await studio()).includes('cables:'); await page.waitForTimeout(100)) if (Date.now() - t > 10000) throw new Error(`never upgraded:\n${await studio()}`);
+  const upgraded = await studio();
+  expect(
+    !upgraded.includes('routes:') &&
+      upgraded.includes('[[devices/circuit-tracks#outputs]]') &&
+      upgraded.includes('[[devices/scarlett-2i2-usb#inputs]]') &&
+      !upgraded.includes('channels:'),
+    `its routes as cables, its jacks by their ids:\n${upgraded}`,
+  );
+  await page.getByRole('button', { name: 'Upgrade the library' }).waitFor({ state: 'detached', timeout: 10000 });
 } finally {
   await browser.close();
   process.kill(-vite.pid);

@@ -192,7 +192,7 @@ try {
   has(/^SUB MIX returns on LiveTrak L6max Input 3, taken before the fader\.$/, 'SUB MIX back on CH 3, pre-fader');
   const proposed = await detail.locator('.found li .what').allInnerTexts();
   expect(
-    JSON.stringify(proposed) === JSON.stringify(['Circuit Tracks → LiveTrak L6max (input-1)', 'LiveTrak L6max (aux-1) → Circuit Tracks']),
+    JSON.stringify(proposed) === JSON.stringify(['Circuit Tracks → LiveTrak L6max (INPUT 1)', 'LiveTrak L6max (AUX SEND 1) → Circuit Tracks']),
     `the routes it found: ${proposed.join(' | ')}`,
   );
   const verdict = await row('Audio paths').locator('.cell-ui-dot').getAttribute('class');
@@ -212,8 +212,8 @@ try {
 
   step('the graph of what is plugged in: the two routes found drawn dashed, labelled found');
   await page.goto(`http://localhost:${port}/#/setups/now`);
-  await page.locator('.wire.proposed').first().waitFor({ timeout: 15000 });
-  expect((await page.locator('.wire.proposed').count()) === 2, `two found wires on the graph: ${await page.locator('.wire.proposed').count()}`);
+  await page.locator('g.wire[data-state="found"]').first().waitFor({ timeout: 15000 });
+  expect((await page.locator('g.wire[data-state="found"]').count()) === 2, `two found wires on the graph: ${await page.locator('g.wire[data-state="found"]').count()}`);
   await shot(page, '3-graph-found');
 
   step('captured as a new setup, its routes on its page');
@@ -237,7 +237,7 @@ try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
     return (await (await dir.getFileHandle('probed.md')).getFile()).text();
   });
-  expect(/routes:/.test(text) && /in: input-1/.test(text) && /out: aux-1/.test(text), `the routes on the page:\n${text}`);
+  expect(/cables:/.test(text) && /#input-1\]\]/.test(text) && /#aux-1\]\]/.test(text), `the cables on the page:\n${text}`);
   // the map a page beside the setup's (decision 111)
   const map = await page.evaluate(async () => {
     const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups')).getDirectoryHandle('probed');

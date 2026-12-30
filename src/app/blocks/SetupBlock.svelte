@@ -24,6 +24,7 @@
     clockRoles,
     channelChoices,
     routeEnd,
+    endSaid,
     valueWords,
     stateOf,
     type Anchor,
@@ -336,7 +337,7 @@
       <span class="what">
         <span class="sig">{SIGNAL_NAMES[w.signal]}</span>
         {#if clock.carries.includes(w.key)}<span class="sig" title="It carries the setup's clock">clock</span>{/if}
-        {end(w, w.from)}{w.route?.out ? ` (${w.route.out})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${w.route.in})` : ''}
+        {end(w, w.from)}{w.route?.out ? ` (${endSaid(shown.nodes, w, 'out')})` : ''} → {end(w, w.to)}{w.route?.in ? ` (${endSaid(shown.nodes, w, 'in')})` : ''}
         {#if w.channels?.words}<span class="sig" class:warn={!!w.channels.problem} title={w.channels.problem ?? 'How its channels meet'}>{w.channels.words}</span>{/if}
         {#if check && check.detail !== setups.findings[w.key]}<span class="soft small" title={check.at}> · {check.detail}</span>{/if}
         {#if setups.findings[w.key]}<span class="finding">{setups.findings[w.key]}</span>{/if}

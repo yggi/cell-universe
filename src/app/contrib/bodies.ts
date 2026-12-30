@@ -4,6 +4,7 @@
 import { driverOf, isItem, isMultitrack, isSnapshot, isWav, type ItemPage, type SetupPage } from '../../core';
 import { pageHref } from '../route.svelte';
 import { now, session } from '../session.svelte';
+import { setups } from '../setups.svelte';
 import Documents from '../blocks/Documents.svelte';
 import ForIt from '../blocks/ForIt.svelte';
 import Placements from '../blocks/Placements.svelte';
@@ -57,7 +58,7 @@ export const bodies: Provider = {
             label: 'Used in',
             value: first.title,
             href: pageHref(first),
-            says: mine.length > 1 ? `and ${mine.length - 1} more` : `${first.routes.filter((r) => r.from === s.page.name || r.to === s.page.name).length} cables`,
+            says: mine.length > 1 ? `and ${mine.length - 1} more` : setups.cablesSay(first.routes.filter((r) => r.from === s.page.name || r.to === s.page.name)),
           },
         ];
       },

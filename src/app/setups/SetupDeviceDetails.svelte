@@ -21,7 +21,7 @@
   const TONE: Record<RouteState, Tone> = { heard: 'ok', declared: 'on', failed: 'warn', missing: 'warn', found: 'look' };
   const ROUTES = [
     { id: 'state', label: 'State', width: '7rem' },
-    { id: 'kind', label: 'Kind', width: '4.5rem' },
+    { id: 'kind', label: 'Kind', width: '7rem' },
     { id: 'from', label: 'From' },
     { id: 'to', label: 'To' },
     { id: 'carries', label: 'Carries', width: '12rem' },
@@ -36,7 +36,7 @@
 
 {#snippet routeCell(r: RouteRow, c: { id: string })}
   {#if c.id === 'state'}<span class="state" data-wire={r.key} data-state={r.state}><Dot tone={TONE[r.state]} />{r.state}</span>
-  {:else if c.id === 'kind'}{ROUTE_KIND_WORDS[r.kind]}
+  {:else if c.id === 'kind'}{ROUTE_KIND_WORDS[r.kind]}{#if r.splitter}<span class="soft" title="One cable with {r.splitter.plugs} plugs"> splitter</span>{/if}
   {:else if c.id === 'from'}{setups.title(r.from)}{#if r.out && r.kind !== 'usb'}<span class="soft"> · {r.out}</span>{/if}
   {:else if c.id === 'to'}{setups.title(r.to)}{#if r.in && r.kind !== 'usb'}<span class="soft"> · {r.in}</span>{/if}
   {:else}<span class="soft">{r.carries ?? r.channels ?? ''}</span>{/if}

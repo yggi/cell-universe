@@ -1,10 +1,11 @@
 // What an agent may do with setups through the bridge (decision 064): read one, as its graph of devices, jacks and wires
 // with each wire's state; find the ways a signal can go from one device to another, what blocks them, and cables to add
 // where none works; check its wires as the Setups view does; listen to what a device sends while the person plays it;
-// and add a route it proposes to a saved setup, a change the person can undo. Nothing is sent to a device but what a
+// and add a cable it proposes to a saved setup, a change the person can undo. Nothing is sent to a device but what a
 // check already sends (decision 048): a driver's probe, its documented note.
 import {
   COMPUTER,
+  cablesOf,
   isHost,
   hostWords,
   LISTEN_MS,
@@ -88,7 +89,7 @@ const setupRead: AgentTool = {
   name: 'setup_read',
   title: 'Read a setup',
   description:
-    'A setup as a graph: each device (and the computer) with its driver, whether it is plugged in, its MIDI parts and their channels, its jacks as its driver declares them (connector, the streams each carries in its mode, its modes) and what it passes from a jack in to a jack out, where the driver says; each wire (a USB cable’s, or a route the person declared) with its state: absent (an end not plugged in), unverified, verified or failed, and the last check’s words. Also the saved setups.',
+    'A setup as a graph: each device (and the computer) with its driver, whether it is plugged in, its MIDI parts and their channels, its jacks as its driver declares them (connector, the streams each carries in its mode, its modes) and what it passes from a jack in to a jack out, where the driver says; each wire (a USB cable’s, or a cable the person declared) with its state: absent (an end not plugged in), unverified, verified or failed, and the last check’s words. Also the saved setups.',
   input: { type: 'object', properties: { setup: setupArg }, additionalProperties: false },
   readOnly: true,
   run: (args) => {
@@ -117,6 +118,11 @@ const setupRead: AgentTool = {
         through: driver?.through === undefined && !through.length ? 'not declared' : through.map((t) => ({ from: t.from, to: t.to, seen: t.seen })),
       };
     });
+    const cables = cablesOf(
+      graph.wires.flatMap((w) => (w.route ? [w.route] : [])),
+      setups.jacksOf,
+    );
+    const splitter = (w: Wire) => cables.find((c) => c.routes.length > 1 && c.routes.includes(w.route!));
     const wires = graph.wires.map((w) => {
       const check = setups.checks[w.key];
       return {
@@ -132,6 +138,7 @@ const setupRead: AgentTool = {
         ...(setups.findings[w.key] ? { finding: setups.findings[w.key] } : {}),
         ...(w.channels?.words ? { channels: w.channels.words } : {}),
         ...(w.channels?.problem ? { channelsProblem: w.channels.problem } : {}),
+        ...(splitter(w) ? { splitter: `one cable with ${splitter(w)!.plugs} plugs` } : {}),
         ...(w.route?.note ? { note: w.route.note } : {}),
       };
     });
@@ -294,11 +301,11 @@ const midiListen: AgentTool = {
   },
 };
 
-const setupAddRoute: AgentTool = {
-  name: 'setup_add_route',
-  title: 'Add a route to a saved setup',
+const setupAddCable: AgentTool = {
+  name: 'setup_add_cable',
+  title: 'Add a cable to a saved setup',
   description:
-    'Adds a route to a saved setup’s page, as setup_paths proposes it: from a device’s jack out to another’s jack in, a signal, a note in words; a change the person can undo. It declares a cable the person plugs in, it doesn’t plug one: say what to plug, then setup_check it.',
+    'Adds a cable to a saved setup’s page, as setup_paths proposes it: from a device’s jack out to another’s jack in, a signal, a note in words; a change the person can undo. It declares a cable the person plugs in, it doesn’t plug one: say what to plug, then setup_check it. A second cable from one output, or into one input, is written as one cable with a splitter.',
   input: {
     type: 'object',
     properties: {
@@ -323,7 +330,7 @@ const setupAddRoute: AgentTool = {
   run: async (args) => {
     open();
     if (args.setup === undefined || args.setup === 'current')
-      throw new Error('Routes are kept on a saved setup: save the current one in the Setups view, or name one setup_read lists.');
+      throw new Error('Cables are kept on a saved setup: save the current one in the Setups view, or name one setup_read lists.');
     const s = setupOf(args.setup);
     const page = s.page!;
     const graph = setups.graph({
@@ -339,7 +346,7 @@ const setupAddRoute: AgentTool = {
     const signal = signalOf(args.signal);
     const from = nodeOf(graph, args.from);
     const to = nodeOf(graph, args.to);
-    if (from === to) throw new Error('A route goes from one device to another.');
+    if (from === to) throw new Error('A cable goes from one device to another.');
     // an end by its jack's words: a device's, or one of the computer's own interfaces' (by its page, or the computer's port), written as that interface (cell-universe#80)
     const computer = graph.nodes.find((n) => isHost(n.id))!;
     const endFor = (id: string, words: unknown, direction: 'in' | 'out'): { node: string; jack?: string } => {
@@ -367,7 +374,7 @@ const setupAddRoute: AgentTool = {
     if (args.channels !== undefined && !channels) throw new Error('`channels` is `out` and `in`, each a list of channels from 1.');
     const a = endFor(from, args.out, 'out');
     const b = endFor(to, args.in, 'in');
-    if (a.node === b.node) throw new Error('A route goes from one device to another.');
+    if (a.node === b.node) throw new Error('A cable goes from one device to another.');
     const route: Route = {
       from: a.node,
       to: b.node,
@@ -388,8 +395,8 @@ const setupAddRoute: AgentTool = {
           JSON.stringify(r.channels ?? null) === JSON.stringify(route.channels ?? null),
       )
     )
-      return said(`${page.title} has that route already.`, {});
-    return edited(page, setups.routeAdded(page, route), 'The agent is adding a route…', { route });
+      return said(`${page.title} has that cable already.`, {});
+    return edited(page, setups.routeAdded(page, route), 'The agent is adding a cable…', { route });
   },
 };
 
@@ -413,7 +420,7 @@ const setupSave: AgentTool = {
   name: 'setup_save',
   title: 'Save the current setup',
   description:
-    'Saves the current setup (the devices plugged in now) as a setup page of that title, so routes can be added to it; a change the person can undo. Its name is given back for the other setup tools.',
+    'Saves the current setup (the devices plugged in now) as a setup page of that title, so cables can be added to it; a change the person can undo. Its name is given back for the other setup tools.',
   input: { type: 'object', properties: { title: { type: 'string', description: 'Its title, e.g. "Studio"' } }, required: ['title'], additionalProperties: false },
   run: async (args) => {
     open();
@@ -425,13 +432,13 @@ const setupSave: AgentTool = {
   },
 };
 
-const setupRemoveRoute: AgentTool = {
-  name: 'setup_remove_route',
-  title: 'Take a route off a saved setup',
-  description: 'Takes a route off a saved setup’s page, by its wire’s key as setup_read gives it; a change the person can undo.',
+const setupRemoveCable: AgentTool = {
+  name: 'setup_remove_cable',
+  title: 'Take a cable off a saved setup',
+  description: 'Takes a cable off a saved setup’s page, or one way of a splitter, by its wire’s key as setup_read gives it; a change the person can undo.',
   input: {
     type: 'object',
-    properties: { setup: { type: 'string', description: 'A saved setup’s page or title' }, wire: { type: 'string', description: 'The route’s wire key' } },
+    properties: { setup: { type: 'string', description: 'A saved setup’s page or title' }, wire: { type: 'string', description: 'The cable’s wire key' } },
     required: ['setup', 'wire'],
     additionalProperties: false,
   },
@@ -439,8 +446,8 @@ const setupRemoveRoute: AgentTool = {
     open();
     const page = savedOf(args.setup);
     const wire = setups.graph(page).wires.find((w) => w.key === String(args.wire));
-    if (!wire?.route) throw new Error(`${page.title} has no route ${String(args.wire)}: setup_read gives its wires, a USB cable’s are derived, not routes.`);
-    return edited(page, setups.routeRemoved(page, wire.route), 'The agent is taking a route off…');
+    if (!wire?.route) throw new Error(`${page.title} has no cable ${String(args.wire)}: setup_read gives its wires, a USB cable’s are derived, not on its page.`);
+    return edited(page, setups.routeRemoved(page, wire.route), 'The agent is taking a cable off…');
   },
 };
 
@@ -577,8 +584,8 @@ export const agentSetups: readonly AgentTool[] = [
   setupCheck,
   midiListen,
   setupSave,
-  setupAddRoute,
-  setupRemoveRoute,
+  setupAddCable,
+  setupRemoveCable,
   setupSetMode,
   setupLoad,
   patchRead,

@@ -1,6 +1,7 @@
 // The columns of tables of pages (decision 035): each a field a query can name (`recordings where length < 1`), its
 // value for a page, and the kinds whose tables show it by default. A table is a query and these, never a list per view.
 import { categoryName, isItem, isPerformancePage, isSnapshot } from '../../core';
+import { setups } from '../setups.svelte';
 import { folderOf, lengthOf, seconds } from '../kinds';
 import type { Column, Provider } from './types';
 
@@ -43,8 +44,8 @@ export const COLUMN_LIST: readonly Column[] = [
   {
     id: 'routes',
     label: 'Cables',
-    value: (p) => (p.kind === 'setup' ? p.routes.length : undefined),
-    brief: (p) => (p.kind === 'setup' ? plural(p.routes.length, 'cable') : undefined),
+    value: (p) => (p.kind === 'setup' ? setups.cables(p.routes) : undefined),
+    brief: (p) => (p.kind === 'setup' ? setups.cablesSay(p.routes) : undefined),
     num: true,
     for: ['setup'],
     order: 6,

@@ -116,7 +116,7 @@ const wires: Check = {
   },
   result: (s, _t, mode) => wiresCheck(asVerified(s, mode), wireFacts(s)),
   running: () => !!setups.checking,
-  captured: (s) => (s.page ? { says: plural(s.page.routes.length, 'cable'), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
+  captured: (s) => (s.page ? { says: setups.cablesSay(s.page.routes), where: 'its page', href: hrefOf('setups', s.page.name) } : undefined),
   detail: WiresDetail,
 };
 

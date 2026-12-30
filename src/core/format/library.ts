@@ -6,12 +6,13 @@
 import { pageLines, readPage, writePage, type Frontmatter, type Problem } from './page';
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
+import { cablesYaml, plugOf, routesOf, type JacksOf } from './cables';
 import { crossingsOf, mixOf, pageV10, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors';
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/14';
+export const FORMAT = 'cell-universe/15';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -20,7 +21,8 @@ export const FORMAT = 'cell-universe/14';
  * plays, chains and a setup's parts and mix (decision 184), version 9 version 8 with features set where used (decision 186),
  * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a feature's place on
  * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's features (`split`, `parts` and `join`,
- * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201); `migrateLibrary` writes any as version 14.
+ * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201), version 15 version 14
+ * with a setup's cables, their plugs and splitters, for its routes (`cables`, decision 209); `migrateLibrary` writes any as version 15.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -36,6 +38,7 @@ export const FORMATS = [
   'cell-universe/11',
   'cell-universe/12',
   'cell-universe/13',
+  'cell-universe/14',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -164,6 +167,37 @@ export function routeChannelsOf(v: YamlValue | undefined): RouteChannels | undef
   const out = side(m.out);
   const into = side(m.in);
   return out || into ? { ...(out ? { out } : {}), ...(into ? { in: into } : {}) } : undefined;
+}
+
+/** A route as versions 4 to 14 wrote it; none where it can't be read, or carries a signal this reader doesn't know. */
+function routeV14(r: YamlValue): Route[] | undefined {
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) return undefined;
+  const m = r as { readonly [key: string]: YamlValue };
+  const end = (v: YamlValue | undefined) => (v === COMPUTER ? COMPUTER : typeof v === 'string' ? linkedPage(v) : undefined);
+  const word = (k: string) => (typeof m[k] === 'string' && m[k] ? (m[k] as string) : undefined);
+  const from = end(m.from);
+  const to = end(m.to);
+  if (from === undefined || to === undefined || !(SIGNALS as readonly unknown[]).includes(m.signal)) return undefined;
+  return [{ from, to, signal: m.signal as Signal, ...defined({ out: word('out'), in: word('in'), channels: routeChannelsOf(m.channels), note: word('note') }) }];
+}
+
+/** The routes a cable of version 15 makes (decision 209), none where it carries a signal this reader doesn't know; else what is wrong with it. */
+function cableRoutes(c: YamlValue): Route[] | string {
+  if (typeof c !== 'object' || c === null || Array.isArray(c)) return 'a cable is a map: `from`, `to`, `signal`';
+  const m = c as { readonly [key: string]: YamlValue };
+  const sides = [];
+  for (const key of ['from', 'to'] as const) {
+    const plugs = [];
+    for (const v of Array.isArray(m[key]) ? m[key] : [m[key]]) {
+      const plug = typeof v === 'string' ? plugOf(v) : undefined;
+      if (!plug) return `a cable's \`${key}\` is ${JSON.stringify(v ?? null)}: a jack of a device's page, \`[[devices/ep-133#output]]\`, or \`${COMPUTER}\``;
+      plugs.push(plug);
+    }
+    sides.push(plugs);
+  }
+  if (!(SIGNALS as readonly unknown[]).includes(m.signal)) return [];
+  const made = routesOf(sides[0]!, sides[1]!, m.signal as Signal, typeof m.note === 'string' && m.note ? m.note : undefined);
+  return made ?? `a cable has ${sides[0]!.length} plugs at one side and ${sides[1]!.length} at the other: one side has one, or both as many`;
 }
 
 /** The page a wiki link names, or undefined when the text is no single wiki link to a page alone (a frontmatter value). */
@@ -798,10 +832,15 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       const from = end('from', r.from, at);
       const to = end('to', r.to, at);
       // a signal this reader doesn't know (a later version's DMX, OSC) is passed by, so the setup still reads
-      const signal = r.signal;
-      const words = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : undefined);
-      if (from !== undefined && to !== undefined && (SIGNALS as readonly unknown[]).includes(signal))
-        routes.push({ from, to, signal: signal as Signal, ...defined({ out: words('out'), in: words('in'), channels: routeChannelsOf(r.channels), note: words('note') }) });
+      if (from !== undefined && to !== undefined) routes.push(...(routeV14(r) ?? []));
+    }
+    // version 15's cables, each the routes its plugs make (decision 209); read in any version, as the keys of a setup are
+    const cables = fm.cables;
+    if (cables !== undefined && cables !== null && !Array.isArray(cables)) bad('cables', '`cables` is a list, each a map: `from`, `to`, `signal`');
+    for (const c of Array.isArray(cables) ? cables : []) {
+      const made = cableRoutes(c);
+      if (typeof made === 'string') problems.push({ line: lineOf('cables'), message: made });
+      else routes.push(...made);
     }
     // where the nodes stand: kept by the person, a convenience, so a place that can't be read is passed by, not a problem
     const places: Place[] = [];
@@ -1297,7 +1336,7 @@ const scalar = (v: string): string => writeYaml({ v }).slice(3, -1);
  * project a bundle with its layout); a config's `scheme` its `format`; `created` `added`; a page's plain name where a link
  * belongs its wiki link. A library of version 2, 3 or 4 changes only its page's `format`. The files to write; none for a library already current.
  */
-export function migrateLibrary(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+export function migrateLibrary(texts: Readonly<Record<string, string>>, jacksOf?: JacksOf): { path: string; data: string }[] {
   const root = texts[`${LIBRARY_PAGE}.md`];
   if (root !== undefined) {
     const read = readLibraryPage(root);
@@ -1309,9 +1348,10 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      // (the pages of versions 11 to 14 are version 10's: only its library page says so)
+      // (the pages of versions 11 to 14 are version 10's; version 15 writes a setup's cables)
       const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
-      const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
+      const v15 = toVersion15({ ...texts, ...Object.fromEntries([...v8, ...v9, ...v10].map((f) => [f.path, f.data])) }, jacksOf);
+      const files = new Map([...v8, ...v9, ...v10, ...v15].map((f) => [f.path, f.data]));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
   }
@@ -1353,6 +1393,41 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>): { path:
       }
     }
     if (data !== text) out.push({ path, data });
+  }
+  return out;
+}
+
+/**
+ * Version 14's setups as version 15 writes them (decision 209): their `routes` their `cables`, each jack by its driver's
+ * id where `jacksOf` knows it and by the person's words where not, those of one socket one cable; an absence's `route`
+ * a `cable`. A route this reader can't read is kept in `routes`. The files to write.
+ */
+function toVersion15(texts: Readonly<Record<string, string>>, jacksOf?: JacksOf): { path: string; data: string }[] {
+  const out: { path: string; data: string }[] = [];
+  for (const [path, text] of Object.entries(texts)) {
+    const page = readPage(text);
+    if ('problems' in page) continue;
+    const fm = page.frontmatter;
+    const isAbsentRoute = (a: YamlValue) => typeof a === 'object' && a !== null && !Array.isArray(a) && 'route' in a;
+    if (fm.kind !== 'setup' || (!Array.isArray(fm.routes) && !(Array.isArray(fm.absent) && fm.absent.some(isAbsentRoute)))) continue;
+    const next: { [key: string]: YamlValue } = {};
+    for (const [k, v] of Object.entries(fm)) {
+      if (k === 'routes' && Array.isArray(v)) {
+        const unread = v.filter((r) => !routeV14(r));
+        next.cables = [
+          ...cablesYaml(
+            v.flatMap((r) => routeV14(r) ?? []),
+            jacksOf,
+          ),
+          ...(Array.isArray(fm.cables) ? fm.cables : []),
+        ];
+        if (unread.length) next.routes = unread;
+      } else if (k === 'cables' && Array.isArray(fm.routes)) continue;
+      else if (k === 'absent' && Array.isArray(v))
+        next.absent = v.map((a) => (isAbsentRoute(a) ? Object.fromEntries(Object.entries(a as object).map(([x, y]) => [x === 'route' ? 'cable' : x, y as YamlValue])) : a));
+      else next[k] = v;
+    }
+    out.push({ path, data: writePage({ ...page, frontmatter: next }) });
   }
   return out;
 }
@@ -1526,7 +1601,9 @@ export function setupAbsentOf(v: unknown, linked: (text: string) => string | und
       if (!out.some((x) => 'device' in x && x.device === device)) out.push({ device });
       continue;
     }
-    const r = typeof o.route === 'object' && o.route !== null && !Array.isArray(o.route) ? (o.route as Record<string, unknown>) : undefined;
+    // (a `cable` from version 15 on, decision 209)
+    const said = o.cable ?? o.route;
+    const r = typeof said === 'object' && said !== null && !Array.isArray(said) ? (said as Record<string, unknown>) : undefined;
     const from = end(r?.from);
     const to = end(r?.to);
     if (from === undefined || to === undefined || !(SIGNALS as readonly unknown[]).includes(r?.signal)) continue;

@@ -1,12 +1,11 @@
 // The app's state: the open library, its mirror or its backend, what it is doing, and what went wrong. One per page.
 import {
   FOLDER,
-  FORMAT,
   FORMATS,
   LIBRARY_PAGE,
   attachmentPath,
   lazyFiles,
-  migrateLibrary,
+  withKey,
   spaceUrl,
   mirrorPageOf,
   repositoryPage,
@@ -372,7 +371,12 @@ class Session {
     if (!this.store || !this.library || mirrorPageOf(this.library.pages.values(), folder.name)) return false;
     if (this.library.format === FORMATS[0]) throw new Error(`The library is in ${FORMATS[0]}: upgrade it on the Library view first, then sync.`);
     const files: LibraryFile[] = [];
-    if (this.library.format !== FORMAT) files.push(...migrateLibrary({ [`${LIBRARY_PAGE}.md`]: new TextDecoder().decode(await readBytes(this.store, `${LIBRARY_PAGE}.md`)) }));
+    // (to version 3 alone: the rest is the person's Upgrade, which writes the pages too)
+    if (this.library.format === FORMATS[1]) {
+      const at = `${LIBRARY_PAGE}.md`;
+      const r = withKey(new TextDecoder().decode(await readBytes(this.store, at)), 'format', FORMATS[2]);
+      if ('text' in r) files.push({ path: at, data: r.text });
+    }
     const library = this.library;
     const { name, text } = repositoryPage({ title: folder.name, adapter: FOLDER.id, address: folder.name, mode: 'sync', access: 'write', added: now() }, (n) =>
       library.pages.has(n),
