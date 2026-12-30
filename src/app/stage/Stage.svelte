@@ -2162,14 +2162,32 @@
     if (at.chain === 'every') return perf.events ?? [];
     if (at.chain === 'main') return perf.mix?.main ?? [];
     if (at.chain === 'group') return groupNamed(at.part!.slice(6))?.audio ?? [];
+    if (at.chain === 'effect') return mixEffects.find((e) => `effect:${e.name}` === at.part)?.audio ?? [];
     const p = partOf(at.part);
     if (at.chain === 'events') return p ? eventsOfPart(perf, p.id) : (liveParts[liveAt(at.part)]?.chain?.events ?? []);
     return p ? audioOf(p) : (audioPartOf(at.part)?.features ?? []);
   };
+  /** The chain a card stands in, by where its controls open (`placeOf` the other way). */
+  const chainPlaceOf = (where: string): Omit<ChainPlace, 'index'> => {
+    if (where === 'main') return { chain: 'main' };
+    if (where === 'events:play') return { chain: 'every' };
+    const [kind, name] = [where.slice(0, where.indexOf(':')), where.slice(where.indexOf(':') + 1)];
+    if (kind === 'events') return { chain: 'events', part: name };
+    if (kind === 'part') return { chain: 'audio', part: name };
+    return { chain: kind as 'audio' | 'group' | 'effect', part: where };
+  };
+  const takeOff = (where: string, n: number) =>
+    setChain(
+      { ...chainPlaceOf(where), index: n },
+      chainAt(where).features.filter((_, j) => j !== n),
+    );
+  /** Where a chain's changes are said (`stageChanges`): one of sound by whose it is. */
+  const changedAt = (where: string) => (where === 'main' || where.startsWith('events:') ? where : `audio:${where.replace(/^part:/, '')}`);
   const setChain = (at: ChainPlace, next: readonly string[]) => {
     if (at.chain === 'every') return setOwnEvents(next);
     if (at.chain === 'main') return setMain(next);
     if (at.chain === 'group') return set(withGroupAudio(perf, at.part!.slice(6), next));
+    if (at.chain === 'effect') return set(withEffectAudio(perf, at.part!.slice(7), next));
     const p = partOf(at.part);
     if (at.chain === 'events') {
       if (p) return setEvents(p, next);
@@ -2216,7 +2234,7 @@
   const placeOf = (at: ChainPlace): { readonly where: string; readonly n: number } | undefined => {
     if (at.chain === 'every') return keptIndex(at) < 0 ? undefined : { where: 'events:play', n: keptIndex(at) };
     if (at.chain === 'main') return { where: 'main', n: at.index };
-    if (at.chain === 'group') return { where: at.part!, n: at.index };
+    if (at.chain === 'group' || at.chain === 'effect') return { where: at.part!, n: at.index };
     if (at.chain === 'events') return partOf(at.part) || liveAt(at.part) >= 0 ? { where: `events:${at.part}`, n: at.index } : undefined;
     return partOf(at.part) ? { where: `part:${at.part}`, n: at.index } : at.part ? { where: at.part, n: at.index } : undefined;
   };
@@ -2423,6 +2441,39 @@
     </button>
     {@render panelToggle(where, n, name)}
   {/if}
+{/snippet}
+
+<!-- a chain's processors, a card each, the same wherever it stands: what goes through it, its controls, its ✕, its face -->
+{#snippet chainCards(where: string, label: string, passes: string, lit?: boolean)}
+  {@const { features } = chainAt(where)}
+  {@const notes = where.startsWith('events:')}
+  {#each features as x, n (x)}
+    {@const named = audioTitle(where, n, x)}
+    <div
+      class="card {notes ? 'events-card' : 'audio-card'}"
+      class:subject={x === subject}
+      class:moved={moved(`${changedAt(where)}:${x}`)}
+      data-event={notes ? x : undefined}
+      data-audio={notes || where === 'main' ? undefined : x}
+      data-main={where === 'main' ? x : undefined}
+    >
+      {#if lit !== undefined}{@render activityLight(lit, notes ? 'notes through it' : 'its sound through it')}{/if}
+      {#if !notes && audioSummary(where, n, x)}<span class="sum">{audioSummary(where, n, x)}</span>{/if}
+      <a href={graphHref(x)} title="{passes} through {named}{n ? `, after ${titleOf(features[n - 1]!)}` : ''}">{named}</a>
+      {#if !notes}{@render audioControlsOf(where, n, x, label)}{/if}
+      <!-- (the page's own stays, and so does the one processor a shared effect is) -->
+      <button
+        type="button"
+        class="ghost icon"
+        hidden={x === subject || (where.startsWith('effect:') && features.length === 1)}
+        aria-label="Take {named} off {label}"
+        onclick={() => takeOff(where, n)}
+      >
+        <Icon name="close" />
+      </button>
+      {#if notes}{@render eventFace(where, n, x, label)}{:else}{@render featureFace(where, n, label)}{/if}
+    </div>
+  {/each}
 {/snippet}
 
 {#snippet transposeControls()}
@@ -3066,29 +3117,7 @@
             </span>
             {#if narrow.current}<span class="soft small">{g.parts.map(labelInMix).join(', ')}</span>{/if}
             <span class="bus-chain">
-              {#each g.audio as a, n (a)}
-                <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
-                  {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
-                  <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="{g.name} goes through {audioTitle(own, n, a)}">{audioTitle(own, n, a)}</a>
-                  {@render audioControlsOf(own, n, a, `${g.name}`)}
-                  <button
-                    type="button"
-                    class="ghost icon"
-                    aria-label="Take {audioTitle(own, n, a)} off {g.name}"
-                    onclick={() =>
-                      set(
-                        withGroupAudio(
-                          perf,
-                          g.name,
-                          g.audio.filter((x) => x !== a),
-                        ),
-                      )}
-                  >
-                    <Icon name="close" />
-                  </button>
-                  {@render featureFace(own, n, g.name)}
-                </div>
-              {/each}
+              {@render chainCards(own, g.name, `${g.name} goes`)}
               {#if g.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${g.name}: through a processor`, '+ audio')}{/if}
             </span>
             <span class="bus-strip">
@@ -3120,21 +3149,7 @@
                 </span>
               </span>
             {/if}
-            {#each perf.events ?? [] as e, n (e)}
-              <span class:subject={e === subject} class:moved={moved(`events:play:${e}`)} class="card events-card" data-event={e}>
-                <a href={engineOfFeature(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}>{titleOf(e)}</a>
-                <button
-                  type="button"
-                  class="ghost icon"
-                  hidden={e === subject}
-                  aria-label="Take {titleOf(e)} off every part"
-                  onclick={() => setOwnEvents((perf.events ?? []).filter((x) => x !== e))}
-                >
-                  <Icon name="close" />
-                </button>
-                {@render eventFace('events:play', n, e, 'every part')}
-              </span>
-            {/each}
+            {@render chainCards('events:play', 'every part', 'Every part’s notes go')}
             {#if (perf.events?.length ?? 0) < FEATURES_MOST}{@render everySelect('+ processor')}{/if}
           </span>
         </div>
@@ -3210,31 +3225,7 @@
                 </span>
               </span>
             {/if}
-            {#each events as e, n (e)}
-              <span class:subject={e === subject} class:moved={moved(`events:${p.id}:${e}`)} class="card events-card" data-event={e}>
-                {@render activityLight(noting, 'notes through it')}
-                <a
-                  href={engineOfFeature(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
-                  title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(events[n - 1]!)}` : ''}"
-                >
-                  {titleOf(e)}
-                </a>
-                <button
-                  type="button"
-                  class="ghost icon"
-                  hidden={e === subject}
-                  aria-label="Take {titleOf(e)} off {p.label}"
-                  onclick={() =>
-                    setEvents(
-                      p,
-                      events.filter((x) => x !== e),
-                    )}
-                >
-                  <Icon name="close" />
-                </button>
-                {@render eventFace(`events:${p.id}`, n, e, p.label)}
-              </span>
-            {/each}
+            {@render chainCards(`events:${p.id}`, p.label, 'Its notes go', noting)}
             {#if mine.length && events.length < FEATURES_MOST}
               <!-- a processor its notes go through (#272, decision 183): an arpeggiator, a sequence, one written in cells -->
               {@render fieldPlus(`events:${p.id}`, `${p.label}: through a processor`, '+ processor')}
@@ -3300,35 +3291,12 @@
               </button>{/if}
           </span>
           <span class="col audio" class:moved={moved(`chain:audio:${p.id}`)} role="group" aria-label="{p.label}’s processors of audio">
-            {#each audio as a, n (a)}
-              <div class:subject={a === subject} class:moved={moved(`audio:${p.id}:${a}`)} class="card audio-card" data-audio={a}>
-                {@render activityLight(sounding, 'its sound through it')}
-                {#if audioSummary(`part:${p.id}`, n, a)}<span class="sum">{audioSummary(`part:${p.id}`, n, a)}</span>{/if}
-                <a
-                  href={engineOfFeature(a) === undefined && pageNamed(a) ? pageHref(pageNamed(a)!) : undefined}
-                  title={targetOf(mine[0]?.v.to ?? '')?.cells
-                    ? `Its sound goes through ${audioTitle(`part:${p.id}`, n, a)}${n ? `, after ${titleOf(audio[n - 1]!)}` : ''}`
-                    : `Kept on its chain: heard after an instrument of cells alone`}
-                >
-                  {audioTitle(`part:${p.id}`, n, a)}
-                </a>
-                {@render audioControlsOf(`part:${p.id}`, n, a, `${p.label}’s sound`)}
-                <button
-                  type="button"
-                  class="ghost icon"
-                  hidden={a === subject}
-                  aria-label="Take {audioTitle(`part:${p.id}`, n, a)} off {p.label}’s sound"
-                  onclick={() =>
-                    setAudio(
-                      p,
-                      audio.filter((x) => x !== a),
-                    )}
-                >
-                  <Icon name="close" />
-                </button>
-                {@render featureFace(`part:${p.id}`, n, `${p.label}’s sound`)}
-              </div>
-            {/each}
+            {@render chainCards(
+              `part:${p.id}`,
+              `${p.label}’s sound`,
+              targetOf(mine[0]?.v.to ?? '')?.cells ? 'Its sound goes' : 'Not heard here: only instruments of cells go',
+              sounding,
+            )}
             {#if mine.length && targetOf(mine[0]!.v.to)?.cells && audio.length < CHAIN_MOST}
               <!-- a processor of audio its sound goes through (decision 185 step 7): its instrument on a shell of its own, the chain behind it -->
               {@render fieldPlus(`audio:${p.id}`, `${p.label}: its sound through a processor`, '+ audio')}
@@ -3412,28 +3380,7 @@
           <span class="col events"><span class="none" title="An audio part has no notes">–</span></span>
           <span class="col instrument"><span class="soft small">its sound</span></span>
           <span class="col audio" role="group" aria-label="{a.name}’s processors of audio">
-            {#each a.features as x, n (x)}
-              <div class:subject={x === subject} class="card audio-card" data-audio={x}>
-                {#if audioSummary(`audio:${a.name}`, n, x)}<span class="sum">{audioSummary(`audio:${a.name}`, n, x)}</span>{/if}
-                <a
-                  href={pageNamed(x) ? pageHref(pageNamed(x)!) : undefined}
-                  title="Its sound goes through {audioTitle(`audio:${a.name}`, n, x)}{n ? `, after ${titleOf(a.features[n - 1]!)}` : ''}"
-                >
-                  {audioTitle(`audio:${a.name}`, n, x)}
-                </a>
-                {@render audioControlsOf(`audio:${a.name}`, n, x, `${a.name}’s sound`)}
-                <button
-                  type="button"
-                  class="ghost icon"
-                  hidden={x === subject}
-                  aria-label="Take {audioTitle(`audio:${a.name}`, n, x)} off {a.name}’s sound"
-                  onclick={() => changeAudioPart(a.name, { features: a.features.filter((y) => y !== x) })}
-                >
-                  <Icon name="close" />
-                </button>
-                {@render featureFace(`audio:${a.name}`, n, `${a.name}’s sound`)}
-              </div>
-            {/each}
+            {@render chainCards(`audio:${a.name}`, `${a.name}’s sound`, 'Its sound goes')}
             {#if a.features.length < CHAIN_MOST}
               {@render fieldPlus(`audio-of:${a.name}`, `${a.name}: its sound through a processor`, '+ audio')}
             {/if}
@@ -3483,33 +3430,7 @@
             {@render liveInputs(x)}
           </span>
           <span class="col events" role="group" aria-label="{x.name}’s processors of events">
-            {#each evs as e, n (e)}
-              <span class:subject={e === subject} class="card events-card" data-event={e}>
-                <a
-                  href={engineOfFeature(e) === undefined && pageNamed(e) ? pageHref(pageNamed(e)!) : undefined}
-                  title="Its notes go through {titleOf(e)}{n ? `, after ${titleOf(evs[n - 1]!)}` : ''}"
-                >
-                  {titleOf(e)}
-                </a>
-                {@render eventFace(`${LIVE_EVENTS}${x.name}`, n, e, x.name ?? '')}
-                <button
-                  type="button"
-                  class="ghost icon"
-                  hidden={e === subject}
-                  aria-label="Take {titleOf(e)} off {x.name}"
-                  onclick={() =>
-                    changeLive(
-                      at,
-                      withLiveEvents(
-                        x,
-                        evs.filter((y) => y !== e),
-                      ),
-                    )}
-                >
-                  <Icon name="close" />
-                </button>
-              </span>
-            {/each}
+            {@render chainCards(`${LIVE_EVENTS}${x.name}`, x.name ?? '', 'Its notes go')}
             {#if processors.length && evs.length < FEATURES_MOST}
               {@render fieldPlus(`events-of:${x.name}`, `${x.name}: through a processor`, '+ processor')}
             {/if}
@@ -3584,29 +3505,7 @@
                 </button>
               </span>
               <span class="bus-chain">
-                {#each e.audio as a, n (a)}
-                  <div class="card audio-card" class:moved={moved(`audio:${own}:${a}`)} data-audio={a}>
-                    {#if audioSummary(own, n, a)}<span class="sum">{audioSummary(own, n, a)}</span>{/if}
-                    <a href={pageNamed(a) ? pageHref(pageNamed(a)!) : undefined} title="What is sent to {e.name} goes through {audioTitle(own, n, a)}">{audioTitle(own, n, a)}</a>
-                    {@render audioControlsOf(own, n, a, e.name)}
-                    {#if e.audio.length > 1}<button
-                        type="button"
-                        class="ghost icon"
-                        aria-label="Take {audioTitle(own, n, a)} off {e.name}"
-                        onclick={() =>
-                          set(
-                            withEffectAudio(
-                              perf,
-                              e.name,
-                              e.audio.filter((x) => x !== a),
-                            ),
-                          )}
-                      >
-                        <Icon name="close" />
-                      </button>{/if}
-                    {@render featureFace(own, n, e.name)}
-                  </div>
-                {/each}
+                {@render chainCards(own, e.name, `What is sent to ${e.name} goes`)}
                 {#if e.audio.length < CHAIN_MOST}{@render fieldPlus(`audio:${own}`, `${e.name}: through a processor`, '+ audio')}{/if}
               </span>
               <span class="effect-strip">
@@ -3626,27 +3525,7 @@
     <div class="master" role="group" aria-label="Master">
       <span class="row-label"><Icon name="wave" size="1em" />Master</span>
       <span class="mixrow">
-        {#each perf.mix?.main ?? [] as a, n (a)}<div
-            class:subject={a === subject}
-            class:moved={moved(`main:${a}`)}
-            class="card audio-card"
-            data-main={a}
-            title="What it plays on this computer goes through {audioTitle('main', n, a)}"
-          >
-            {#if audioSummary('main', n, a)}<span class="sum">{audioSummary('main', n, a)}</span>{/if}
-            {audioTitle('main', n, a)}
-            {@render audioControlsOf('main', n, a, 'the main chain')}
-            <button
-              type="button"
-              class="ghost icon"
-              hidden={a === subject}
-              aria-label="Take {audioTitle('main', n, a)} off the main chain"
-              onclick={() => setMain((perf.mix?.main ?? []).filter((x) => x !== a))}
-            >
-              <Icon name="close" />
-            </button>
-            {@render featureFace('main', n, 'the main chain')}
-          </div>{/each}
+        {@render chainCards('main', 'the main chain', 'What it plays on this computer goes')}
         {#if (perf.mix?.main ?? []).length < CHAIN_MOST}
           {@render fieldPlus('audio:main', 'The main chain: through a processor', (perf.mix?.main ?? []).length ? '+ audio' : 'no main chain · + audio')}
         {:else if !(perf.mix?.main ?? []).length}<span class="soft small">no main chain</span>{/if}

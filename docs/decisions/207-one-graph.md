@@ -53,6 +53,10 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     A place has a ✕ where it can go, a meter under its level, what it holds in a strip under its line; a processor is dragged up or down its chain or onto another part's (`playDrop`).
     A node's title opens its face under the graph, where the page it stands for is linked; a part's line chooses the part.
     Processors in turn on every part are one node: its steps, then a row a part with each one's knob on it.
+18. **A play's grid stays the rack of decision 190**, a column a part with its cards open, and moves onto the shared grid, which turned on its side has the rack's rows in the rack's order; a device can then have the same rack.
+    The other two forms weighed: the devices' compact grid in its place (the least code, but one face open at a time), and that grid beside the rack (a third view, the rack still with a layout of its own).
+    Chosen on the recommendation, 2026-12-30, by the project's coordinator, not yet by the owner.
+    First built of it: a processor's card is one, wherever it stands (`chainCards` in `Stage.svelte`), found by its place in the play as the net finds it (`ChainPlace`).
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
