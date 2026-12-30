@@ -20,6 +20,12 @@ import {
   wireKey,
   type SetupMatch,
   driverOf,
+  cablesOf,
+  COMPUTER_JACKS,
+  jacksOf,
+  jackSaid,
+  namedRoute,
+  withCables,
   graphOf,
   heard,
   isItem,
@@ -173,6 +179,34 @@ class Setups {
     return at && (this.#setupOf(at)?.title ?? at);
   }
 
+  /** A page's jacks by its name, as its driver declares them: a device's, or this computer's. */
+  jacksOf = (name: string): readonly Jack[] | undefined => {
+    if (isHost(name)) return COMPUTER_JACKS;
+    const page = this.#page(name);
+    return page && jacksOf(page, driverOf(page.driver));
+  };
+
+  /** How a setup's page is written: as the library's version writes it (decision 209), its jacks by their ids. */
+  #how() {
+    return { ...(session.library?.format ? { format: session.library.format } : {}), jacksOf: this.jacksOf };
+  }
+
+  /** How many cables routes are: those of one socket one, a splitter (decision 209). */
+  cables(routes: readonly Route[]): number {
+    return cablesOf(routes, this.jacksOf).length;
+  }
+
+  /** That many cables, in words. */
+  cablesSay(routes: readonly Route[]): string {
+    const n = this.cables(routes);
+    return `${n} cable${n === 1 ? '' : 's'}`;
+  }
+
+  /** A route's end's jack by its label, where its driver knows it. */
+  jackSaid(route: Route, side: 'in' | 'out'): string | undefined {
+    return jackSaid(this.jacksOf(side === 'out' ? route.from : route.to), route.signal, side, side === 'out' ? route.out : route.in);
+  }
+
   /**
    * A setup's keys as its page writes them, less what its base already says the same (decision 168): a layer writes
    * only what it adds or changes, so a change made on a folded setup lands on the page as its own alone.
@@ -181,19 +215,22 @@ class Setups {
     const base = page.base ? this.#setupOf(page.base) : undefined;
     const kindOf = (n: string) => session.library?.pages.get(n)?.kind;
     const withParts = { ...setup, ...(setup.patch && !setup.parts ? { parts: page.parts } : {}) };
-    if (!base) return setupFrontmatter(page.title, '', withParts, kindOf);
+    if (!base) return setupFrontmatter(page.title, '', withParts, kindOf, this.#how());
     const under = foldSetup(base, this.#setupOf).setup;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const thin: Record<string, unknown> = { ...withParts };
+    const how = this.#how();
+    // (a cable's jacks by their ids first, so one the base says in the same words is the same)
+    setup = { ...setup, routes: setup.routes.map((r) => namedRoute(r, how.jacksOf)) };
+    const thin: Record<string, unknown> = { ...withParts, routes: setup.routes };
     for (const k of Object.keys(SETUP_KEYS) as (keyof typeof SETUP_KEYS)[]) {
       const list = setup[k as keyof typeof setup] as readonly unknown[] | undefined;
       if (!list) continue;
       const key = SETUP_KEYS[k] as (x: unknown) => string;
-      const theirs = new Map(((under[k] as readonly unknown[] | undefined) ?? []).map((x) => [key(x), x]));
+      const theirs = new Map(((k === 'routes' ? under.routes.map((r) => namedRoute(r, how.jacksOf)) : (under[k] as readonly unknown[] | undefined)) ?? []).map((x) => [key(x), x]));
       thin[k] = list.filter((x) => !theirs.has(key(x)) || !same(theirs.get(key(x)), x));
     }
     if (setup.clock && same(setup.clock, under.clock)) delete thin.clock;
-    return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2], kindOf);
+    return setupFrontmatter(page.title, '', thin as Parameters<typeof setupFrontmatter>[2], kindOf, how);
   }
 
   /**
@@ -312,7 +349,8 @@ class Setups {
     const yaml = this.yaml(page, next);
     const rule = (t: string) => {
       let r: { readonly text: string } | { readonly problem: string } = { text: t };
-      for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'parts', 'patch'] as const) if ('text' in r) r = withKey(r.text, k, yaml[k]);
+      for (const k of ['devices', 'routes', 'places', 'modes', 'loads', 'clock', 'parts', 'patch'] as const)
+        if ('text' in r) r = k === 'routes' ? withCables(r.text, yaml) : withKey(r.text, k, yaml[k]);
       return r;
     };
     const left = page.devices.filter(gone).map((n) => this.title(n));
@@ -506,7 +544,10 @@ class Setups {
     const kindOf = (n: string) => session.library?.pages.get(n)?.kind;
     return {
       name,
-      file: { path: `${name}.md`, data: writePage({ frontmatter: setupFrontmatter(title, now(), setup, kindOf), body: 'What is plugged in, and how it is wired.\n' }) },
+      file: {
+        path: `${name}.md`,
+        data: writePage({ frontmatter: setupFrontmatter(title, now(), setup, kindOf, this.#how()), body: 'What is plugged in, and how it is wired.\n' }),
+      },
     };
   }
 
@@ -535,7 +576,7 @@ class Setups {
     return {
       rule: (t) => {
         const a = withKey(t, 'devices', yaml.devices);
-        return 'problem' in a ? a : withKey(a.text, 'routes', yaml.routes);
+        return 'problem' in a ? a : withCables(a.text, yaml);
       },
       say: one ? `Added a cable from ${this.title(one.from)} to ${this.title(one.to)} to ${page.title}.` : `Added ${routes.length} cables to ${page.title}.`,
     };
@@ -691,7 +732,7 @@ class Setups {
       return channels ? { ...rest, channels } : rest;
     });
     return {
-      rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
+      rule: (t) => withCables(t, this.yaml(page, { devices: page.devices, routes })),
       say: `The cable from ${this.title(route.from)} to ${this.title(route.to)} takes ${channels ? 'the channels chosen' : 'every channel, each to its own'}.`,
     };
   }
@@ -706,7 +747,7 @@ class Setups {
   routeRemoved(page: SetupPage, route: Route): Edit {
     const routes = page.routes.filter((r) => r !== route);
     return {
-      rule: (t) => withKey(t, 'routes', this.yaml(page, { devices: page.devices, routes }).routes),
+      rule: (t) => withCables(t, this.yaml(page, { devices: page.devices, routes })),
       say: `Removed the cable from ${this.title(route.from)} to ${this.title(route.to)}.`,
     };
   }
@@ -786,7 +827,13 @@ class Setups {
     if (results.every((r) => r === undefined))
       throw new Error(`Nothing on the way to ${at!.title} can be played from here: play ${this.title(path[0]!.from)} by hand and mark the wire.`);
     const answers = isHost(first) ? undefined : this.checks[`midi:usb:${first}>computer`]?.ok;
-    const found = narrow(path, results, (n) => this.title(n), answers);
+    const found = narrow(
+      path,
+      results,
+      (n) => this.title(n),
+      answers,
+      (w, side) => w.route && this.jackSaid(w.route, side),
+    );
     for (const w of found.verified) if (results[0] === true || !this.checks[w.key]?.ok) this.#set([w], true, 'signal', found.sentence);
     if (found.failed) this.#set([found.failed], false, 'signal', found.sentence);
     // not narrowed to one wire: the one checked carries the finding, the rest stay as they were

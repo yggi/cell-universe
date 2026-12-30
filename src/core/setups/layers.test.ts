@@ -88,8 +88,7 @@ describe('a layer’s changes to other pages (decision 201, format 14)', () => {
     ]);
     expect(fm.stage).toEqual(['[[scores/melody]]']);
   });
-  it('is version 14’s: a library of version 13 changes its own page alone', () => {
-    expect(FORMAT).toBe('cell-universe/14');
-    expect(migrateLibrary({ 'universe.md': '---\nformat: cell-universe/13\n---\n' })).toEqual([{ path: 'universe.md', data: '---\nformat: cell-universe/14\n---\n' }]);
+  it('is version 14’s: a library of version 13 with no routes changes its own page alone', () => {
+    expect(migrateLibrary({ 'universe.md': '---\nformat: cell-universe/13\n---\n' })).toEqual([{ path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` }]);
   });
 });

@@ -45,7 +45,7 @@
   const TONE: Record<RouteState, Tone> = { heard: 'ok', declared: 'on', failed: 'warn', missing: 'warn', found: 'look' };
   const COLUMNS = [
     { id: 'state', label: 'State', width: '7rem' },
-    { id: 'kind', label: 'Kind', width: '4.5rem' },
+    { id: 'kind', label: 'Kind', width: '7rem' },
     { id: 'from', label: 'From' },
     { id: 'to', label: 'To' },
     { id: 'channels', label: 'Channels', width: '12rem' },
@@ -60,6 +60,13 @@
       .filter(Boolean)
       .join(', ') || `${count('heard')} heard, ${count('declared')} not checked yet`,
   );
+
+  /** A splitter in words: its plugs, and every way through it. */
+  const splitterSays = (r: Flat) =>
+    `One cable with ${r.splitter!.plugs} plugs: ${rows
+      .filter((x) => x.splitter === r.splitter)
+      .map((x) => `${setups.title(x.from)}${x.out ? ` ${x.out}` : ''} → ${setups.title(x.to)}${x.in ? ` ${x.in}` : ''}${x.channels ? ` (${x.channels})` : ''}`)
+      .join('; ')}`;
 
   // a route being added: what it carries, its ends, each end's free jacks
   const members = $derived([COMPUTER, ...page.devices.filter((n) => !isHost(n))]);
@@ -86,7 +93,9 @@
 {#snippet cell(r: Flat, c: { id: string })}
   {@const w = r.wire}
   {#if c.id === 'state'}<span class="row" data-wire={r.key} data-state={r.state}><Dot tone={TONE[r.state]} />{r.state}</span>
-  {:else if c.id === 'kind'}<span class="sig">{ROUTE_KIND_WORDS[r.kind]}</span>
+  {:else if c.id === 'kind'}<span class="sig">{ROUTE_KIND_WORDS[r.kind]}</span>{#if r.splitter}<span class="soft splitter" data-splitter title={splitterSays(r)}>
+        splitter
+      </span>{/if}
   {:else if c.id === 'from'}{setups.title(r.from)}{#if r.out && r.kind !== 'usb'}<span class="soft"> · {r.out}</span>{/if}{#if w.route}<FromLayer
         {page}
         of="routes"
@@ -198,6 +207,9 @@
 </div>
 
 <style>
+  .splitter {
+    display: block;
+  }
   .tab {
     display: flex;
     flex-direction: column;

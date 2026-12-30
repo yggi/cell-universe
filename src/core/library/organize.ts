@@ -5,6 +5,7 @@
  */
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
+import { plugOf, plugText } from '../format/cables';
 import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
 import type { YamlValue } from '../format/yaml';
@@ -162,7 +163,12 @@ export const orderOf = (crate: LibraryPage): Order | undefined => (crate.kind ==
 
 /** A frontmatter value with every link to `from` made a link to `to`, at any depth. */
 function relink(v: YamlValue, from: string, to: string): YamlValue {
-  if (typeof v === 'string') return linkedPage(v) === from ? linkTo(to) : v;
+  if (typeof v === 'string') {
+    if (linkedPage(v) === from) return linkTo(to);
+    // (a cable's plug, its jack and channels kept: decision 209)
+    const plug = v.startsWith('[[') ? plugOf(v) : undefined;
+    return plug?.page === from ? plugText({ ...plug, page: to }) : v;
+  }
   if (Array.isArray(v)) return v.map((x) => relink(x, from, to));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, relink(x, from, to)]));
   return v;

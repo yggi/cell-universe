@@ -12,7 +12,7 @@
 
   let { scope, level = 3 }: { scope: CheckScope; level?: 2 | 3 | 4 } = $props();
   const found = $derived(checks.found(scope));
-  const words = (r: Route) => `${setups.title(r.from)}${r.out ? ` (${r.out})` : ''} → ${setups.title(r.to)}${r.in ? ` (${r.in})` : ''}`;
+  const words = (r: Route) => `${setups.title(r.from)}${r.out ? ` (${setups.jackSaid(r, 'out')})` : ''} → ${setups.title(r.to)}${r.in ? ` (${setups.jackSaid(r, 'in')})` : ''}`;
   async function saveWith() {
     const name = await setups.save(checks.title.trim() || 'Probed', { ...scope.setup, routes: [...scope.setup.routes, ...found] });
     if (name) at.go('checks', name);

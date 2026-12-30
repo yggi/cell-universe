@@ -7,7 +7,8 @@ import { rolesOf, type HeldRole } from '../devices/roles';
 import { isHost, SIGNAL_NAMES, type DevicePage, type Route, type SetupPage, type Signal } from '../format/library';
 import type { LoadPlan } from './loads';
 import type { Anchor } from '../devices/jacks';
-import { routeEnd, type Node, type Wire, type WireState } from './setup';
+import { cablesOf, type Cable } from '../format/cables';
+import { endSaid, graphJacks, routeEnd, type Node, type Wire, type WireState } from './setup';
 
 /** Where a device stands against a setup: in it and here, in it and away, here and left out, or only a page. */
 export type DeviceStanding = 'here' | 'away' | 'outside' | 'idle';
@@ -104,6 +105,8 @@ export interface RouteRow {
   readonly problem?: string;
   /** What a USB cable carries, each way, in words. */
   readonly carries?: string;
+  /** The splitter it is one way through, where the cable has more plugs than two at its ends (decision 209). */
+  readonly splitter?: Cable;
   readonly state: RouteState;
   readonly wire: Wire;
 }
@@ -123,21 +126,23 @@ export function routeRows(
   stateOf: (w: Wire) => WireState,
   found: ReadonlySet<string> = new Set(),
 ): RouteRow[] {
-  const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
-  const words = (node: string, key: string | undefined): string | undefined => {
-    const n = nodes.get(node);
-    const a = key ? n?.anchors.find((x) => x.key === key) : undefined;
-    return a && n ? routeEnd(n, a).words : undefined;
-  };
+  // the routes one cable makes, a splitter's (decision 209): they stand together, each saying so
+  const made = cablesOf(
+    graph.wires.flatMap((w) => (w.route ? [w.route] : [])),
+    graphJacks(graph.nodes),
+  );
+  const cableOf = (w: Wire) => made.findIndex((c) => c.routes.includes(w.route!));
   const rows: RouteRow[] = [];
   const cables = new Map<string, Wire[]>();
-  for (const w of graph.wires) {
+  const routed = graph.wires.filter((w) => w.route).sort((a, b) => cableOf(a) - cableOf(b));
+  for (const w of [...graph.wires.filter((w) => !w.route), ...routed]) {
     if (w.via === 'usb') {
       (cables.get(w.cable) ?? cables.set(w.cable, []).get(w.cable)!).push(w);
       continue;
     }
-    const out = w.route?.out ?? words(w.from, w.out);
-    const inn = w.route?.in ?? words(w.to, w.in);
+    const out = endSaid(graph.nodes, w, 'out', true);
+    const inn = endSaid(graph.nodes, w, 'in', true);
+    const cable = w.route ? made[cableOf(w)] : undefined;
     rows.push({
       key: w.key,
       kind: kindOf(w),
@@ -147,6 +152,7 @@ export function routeRows(
       ...(inn ? { in: inn } : {}),
       ...(w.channels?.words ? { channels: w.channels.words } : {}),
       ...(w.channels?.problem ? { problem: w.channels.problem } : {}),
+      ...(cable && cable.routes.length > 1 ? { splitter: cable } : {}),
       state: found.has(w.key) ? 'found' : STATE_OF[stateOf(w)],
       wire: w,
     });

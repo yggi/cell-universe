@@ -5,12 +5,28 @@
  * is plugged in and what was checked come in, states and sentences go out.
  */
 
-import { COMPUTER, isHost, hostWords, linkTo, slotOfControl, type DevicePage, type PatchRoute, type Route, type SetupPage, type Signal } from '../format/library';
+import { cablesYaml, type JacksOf } from '../format/cables';
+import {
+  COMPUTER,
+  FORMAT,
+  formatAtLeast,
+  isHost,
+  hostWords,
+  linkTo,
+  slotOfControl,
+  type DevicePage,
+  type FormatVersion,
+  type PatchRoute,
+  type Route,
+  type SetupPage,
+  type Signal,
+} from '../format/library';
 import { crossingsOf, mixSays, mixYaml, partsOfCrossings, partYaml, type PlayPart } from '../format/play';
 import { speaksMidi } from '../devices/audio';
 import type { Driver } from '../devices/driver';
-import { anchorFor, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Jack } from '../devices/jacks';
+import { anchorFor, anchorNamed, anchorsOf, inp, jack, modeOf, outp, passes, streamKey, type Anchor, type Direction, type Jack } from '../devices/jacks';
 import { COMPUTER_JACKS, LOCAL_DRIVER, isOwnInterface } from '../devices/local/index';
+import { withKey } from '../library/pages';
 import { channelPlan, type ChannelPlan } from './channels';
 import type { YamlValue } from '../format/yaml';
 
@@ -246,6 +262,31 @@ export function routeEnd(node: Node, anchor: Anchor): { readonly node: string; r
   return { node: node.id, words: anchor.stream.id ? anchor.label : anchor.jack.label };
 }
 
+/** What a wire's end is said as: its jack's label where the route names it by its id or its label, else the words the route gives, else (`anyway`) where it was drawn to. */
+export function endSaid(nodes: readonly Node[], wire: Wire, side: Direction, anyway = false): string | undefined {
+  const given = side === 'out' ? wire.route?.out : wire.route?.in;
+  const node = nodes.find((n) => n.id === (side === 'out' ? wire.from : wire.to));
+  const anchor = node?.anchors.find((a) => a.key === (side === 'out' ? wire.out : wire.in));
+  if (!node || !anchor || (!given && !anyway)) return given;
+  const label = routeEnd(node, anchor).words;
+  const port = node.ports?.[anchor.jack.id];
+  const known = !given || (port ? [port.jack, port.label].some((x) => x.toLowerCase() === given.trim().toLowerCase()) : !!anchorNamed([anchor], wire.signal, side, given));
+  return known ? label : given;
+}
+
+/** The jacks a graph's nodes have, by the page a route names them by: a device's, this computer's, and one of its own interfaces'. */
+export function graphJacks(nodes: readonly Node[]): JacksOf {
+  return (page) => {
+    const node = nodes.find((n) => n.id === page);
+    if (node) return node.jacks;
+    const host = nodes.find((n) => isHost(n.id));
+    return host?.jacks.flatMap((j) => {
+      const port = host.ports?.[j.id];
+      return port?.device === page ? [{ ...j, id: port.jack, label: port.label }] : [];
+    });
+  };
+}
+
 /** The setup of what is plugged in now: the devices online, with no routes but their USB wires (decision 048). */
 export const currentSetup = (online: readonly DevicePage[]): Pick<SetupPage, 'devices' | 'routes'> => ({ devices: online.map((d) => d.name), routes: [] });
 
@@ -307,6 +348,7 @@ export function narrow(
   heard: readonly (boolean | 'earlier' | undefined)[],
   title: (node: string) => string,
   answers?: boolean,
+  jack: (wire: Wire, side: Direction) => string | undefined = (w, side) => (side === 'out' ? w.route?.out : w.route?.in),
 ): { readonly verified: readonly Wire[]; readonly failed?: Wire; readonly unknown: readonly Wire[]; readonly sentence: string } {
   // heard where the last wire enters the computer: one of its own interfaces, or the device whose USB carries it
   const last = path[path.length - 1]!;
@@ -333,7 +375,7 @@ export function narrow(
       verified: path.slice(k),
       failed: broken,
       unknown: path.slice(0, k - 1),
-      sentence: `${midi}no sound from ${source} reached ${at}; ${works(k)}, so the signal stops between ${title(broken.from)} and ${title(broken.to)}: the cable, ${of(title(broken.from))} output${broken.route?.out ? ` (${broken.route.out})` : ''} or ${of(title(broken.to))} input${broken.route?.in ? ` (${broken.route.in})` : ''}.`,
+      sentence: `${midi}no sound from ${source} reached ${at}; ${works(k)}, so the signal stops between ${title(broken.from)} and ${title(broken.to)}: the cable, ${of(title(broken.from))} output${broken.route?.out ? ` (${jack(broken, 'out')})` : ''} or ${of(title(broken.to))} input${broken.route?.in ? ` (${jack(broken, 'in')})` : ''}.`,
     };
   }
   const tried = heard.filter((h) => h === false).length;
@@ -374,6 +416,12 @@ export function partsOfPatch(
   return { parts: [...kept, ...parts], stranded };
 }
 
+/** A page's text with a setup's cables as `setupFrontmatter` writes them, under the one key of the two that its library's version names (decision 209). */
+export function withCables(text: string, yaml: { readonly routes?: YamlValue; readonly cables?: YamlValue }): ReturnType<typeof withKey> {
+  const r = withKey(text, 'routes', yaml.routes);
+  return 'text' in r ? withKey(r.text, 'cables', yaml.cables) : r;
+}
+
 /** A setup's page, written from its devices and routes (decision 048); its patch as its live parts (decision 184). */
 export function setupFrontmatter(
   title: string,
@@ -383,7 +431,10 @@ export function setupFrontmatter(
     'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'parts' | 'mix' | 'controls' | 'base' | 'absent' | 'ranges' | 'changes' | 'stage'
   >,
   kindOf?: (page: string) => string | undefined,
+  how: { readonly format?: FormatVersion; readonly jacksOf?: JacksOf } = {},
 ): { [key: string]: YamlValue } {
+  // a library keeps its version until the person upgrades it, so its setups are written as that version writes them
+  const cables = formatAtLeast(how.format ?? FORMAT, 'cell-universe/15');
   const played = setup.patch?.length ? partsOfPatch(setup.patch, setup.parts, kindOf) : { parts: [], stranded: [] };
   const end = (n: string) => (isHost(n) ? COMPUTER : linkTo(n));
   return {
@@ -391,15 +442,19 @@ export function setupFrontmatter(
     title,
     added,
     devices: setup.devices.map(linkTo),
-    routes: setup.routes.map((r) => ({
-      from: end(r.from),
-      to: end(r.to),
-      signal: r.signal,
-      ...(r.out ? { out: r.out } : {}),
-      ...(r.in ? { in: r.in } : {}),
-      ...(r.channels ? { channels: { ...(r.channels.out ? { out: [...r.channels.out] } : {}), ...(r.channels.in ? { in: [...r.channels.in] } : {}) } } : {}),
-      ...(r.note ? { note: r.note } : {}),
-    })),
+    ...(cables
+      ? { cables: cablesYaml(setup.routes, how.jacksOf) }
+      : {
+          routes: setup.routes.map((r) => ({
+            from: end(r.from),
+            to: end(r.to),
+            signal: r.signal,
+            ...(r.out ? { out: r.out } : {}),
+            ...(r.in ? { in: r.in } : {}),
+            ...(r.channels ? { channels: { ...(r.channels.out ? { out: [...r.channels.out] } : {}), ...(r.channels.in ? { in: [...r.channels.in] } : {}) } } : {}),
+            ...(r.note ? { note: r.note } : {}),
+          })),
+        }),
     ...(setup.places?.length ? { places: setup.places.map((p) => ({ node: end(p.node), x: Math.round(p.x), y: Math.round(p.y) })) } : {}),
     ...(setup.modes?.length ? { modes: setup.modes.map((m) => ({ device: linkTo(m.device), jack: m.jack, mode: m.mode })) } : {}),
     ...(setup.loads?.length
@@ -433,7 +488,7 @@ export function setupFrontmatter(
     ...(setup.absent?.length
       ? {
           absent: setup.absent.map((a): { [key: string]: YamlValue } =>
-            'device' in a ? { device: linkTo(a.device) } : { route: { from: end(a.route.from), to: end(a.route.to), signal: a.route.signal } },
+            'device' in a ? { device: linkTo(a.device) } : { [cables ? 'cable' : 'route']: { from: end(a.route.from), to: end(a.route.to), signal: a.route.signal } },
           ),
         }
       : {}),

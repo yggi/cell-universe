@@ -33,7 +33,7 @@ describe('a setup (decision 048)', () => {
   it('is a page of version 4: its devices and its routes, a route from a device or the computer', () => {
     const text = writePage({ frontmatter: setupFrontmatter('Studio', '2026-12-06T12:00:00Z', studio), body: '' });
     expect(text).toContain('kind: setup');
-    expect(text).toContain('from: "[[devices/ep]]"');
+    expect(text).toContain('from: "[[devices/ep#main]]"');
     const read = page('setups/studio', text) as SetupPage;
     expect(read.devices).toEqual(studio.devices);
     expect(read.routes).toEqual(studio.routes);

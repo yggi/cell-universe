@@ -133,7 +133,7 @@ try {
       first.steps[0].in === 'devices/scarlett-2i2-usb#inputs.audio.in',
     `setup_paths finds no path and proposes the Circuit Tracks’ outputs to the Scarlett’s inputs: ${text(ways).split('\n')[0]}`,
   );
-  const added = await call('setup_add_route', {
+  const added = await call('setup_add_cable', {
     setup: 'Studio',
     from: 'Circuit Tracks',
     to: 'Scarlett 2i2 USB',
@@ -143,11 +143,11 @@ try {
     note: 'to hear it',
   });
   const change = json(added).change;
-  check(!added.isError && !!change, `setup_add_route adds it as the agent’s change ${change}`);
+  check(!added.isError && !!change, `setup_add_cable adds it as the agent’s change ${change}`);
   const studio = await call('library_page', { name: 'setups/studio' });
   check(
-    json(studio).frontmatter.routes?.some((x) => x.out === 'outputs' && x.in === 'inputs' && x.note === 'to hear it'),
-    'the route is on the setup’s page, its jacks and note',
+    json(studio).frontmatter.cables?.some((x) => x.from === '[[devices/circuit-tracks#outputs]]' && x.to === '[[devices/scarlett-2i2-usb#inputs]]' && x.note === 'to hear it'),
+    'the cable is on the setup’s page, its jacks and note',
   );
 
   // ── checked, pulled, narrowed ─────────────────────────────────────────────────────────────────────────────────────
@@ -178,15 +178,15 @@ try {
   // the Circuit Tracks declares no parameters yet, so its setup loads nothing (decision 074): said, nothing sent
   const loaded = await call('setup_load', { setup: 'Studio' });
   check(loaded.isError && /loads nothing/.test(text(loaded)), `setup_load says a setup that loads nothing: ${text(loaded)}`);
-  const removed = await call('setup_remove_route', { setup: 'Studio', wire: key });
-  check(!removed.isError && !json(await call('library_page', { name: 'setups/studio' })).frontmatter.routes?.length, 'setup_remove_route takes the route off');
+  const removed = await call('setup_remove_cable', { setup: 'Studio', wire: key });
+  check(!removed.isError && !json(await call('library_page', { name: 'setups/studio' })).frontmatter.cables?.length, 'setup_remove_cable takes the route off');
   await call('undo_change', { id: json(removed).change });
   await call('undo_change', { id: json(mode).change });
 
   // ── undone ────────────────────────────────────────────────────────────────────────────────────────────────────────
   const undone = await call('undo_change', { id: change });
   const after = await call('library_page', { name: 'setups/studio' });
-  check(!undone.isError && !json(after).frontmatter.routes?.length, 'undo_change takes the route off again');
+  check(!undone.isError && !json(after).frontmatter.cables?.length, 'undo_change takes the route off again');
 } finally {
   await browser.close();
   bridge.kill();

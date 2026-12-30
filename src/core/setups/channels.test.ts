@@ -57,7 +57,7 @@ describe('a route’s channels (cell-universe#204)', () => {
       { from: 'devices/tracks', to: 'devices/l6max', signal: 'audio', channels: { out: [1, 2], in: [1] } },
     ];
     const text = writePage({ frontmatter: setupFrontmatter('Studio', '2026-12-09T12:00:00Z', { devices: [], routes }), body: '' });
-    expect(text).toContain('channels:');
+    expect(text).toContain('/1+2"');
     expect((page('setups/studio', text) as SetupPage).routes).toEqual(routes);
     const odd = page(
       'setups/odd',
