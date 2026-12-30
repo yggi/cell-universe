@@ -532,7 +532,7 @@ try {
     await chooseIn(perform, voiceOf(perform, 2), 'Synth');
     await perform.getByRole('button', { name: 'Choose Channel 2' }).click();
     // (a "+" in every part's Events cell, decision 190: no row shut on the full stage); transposing a card there (step 8)
-    if (await perform.locator('.parts.shut-events').count()) fail.push('the events row is shut on a full stage');
+    if (!(await perform.locator('.parts .col-head', { hasText: 'Events' }).count())) fail.push('a full stage has no events row');
     await pickIn(perform.getByLabel('Channel 2: through a processor'), 'Transpose');
     await perform.getByLabel('Channel 2 on this voice, transposed').nth(1).selectOption({ label: '+oct' });
     // and the chords' semitone list reaches a major third

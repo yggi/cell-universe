@@ -1,6 +1,8 @@
 // A play said in the one graph (decision 207, step 4): that it stands, and says what the stage's graph shows of it.
 import { describe, expect, it } from 'vitest';
-import { follow, graphProblems, gridOf, netEnds, netOf } from '../graph';
+import { follow, graphProblems, gridOf, netEnds, netOf, rackOf } from '../graph';
+import { stageColumns } from './groups';
+import { groupHigh, partsInGroup } from './mix-groups';
 import { placeId, playGraphOf } from './play-graph';
 import type { GraphPart, StageGraphIn } from './stage-graph';
 
@@ -106,5 +108,60 @@ describe('a play as a graph (decision 207)', () => {
     const p = playGraphOf(without({ parts: [part('1', { voices: [{ title: 'Synth 1', device: 'devices/ct', heard: false, verdict: 'warn', says: 'not plugged in' }] })] }));
     expect(p.places['device-devices%2Fct']).toMatchObject({ page: 'devices/ct', word: 'device', device: true, verdict: 'warn', says: 'not plugged in' });
     expect(p.places['device-devices%2Fct/1']).toMatchObject({ part: '1', verdict: 'warn' });
+  });
+
+  describe('as the rack', () => {
+    const rack = (g: StageGraphIn, order = g.parts.map((p) => p.id)) => {
+      const p = playGraphOf(g);
+      return rackOf(netOf(p.graph, { ranks: p.ranks }), order.map(placeId));
+    };
+    const group = (name: string, parts: readonly string[]) => ({ name, parts, audio: [] });
+
+    it('stands what splits and mixes the parts across their columns, a group across its own', () => {
+      const { columns, frames } = rack(band);
+      expect(columns.map((c) => c.id)).toEqual(band.parts.map((p) => placeId(p.id)));
+      expect(frames.get('arrange')).toEqual({ from: 0, to: 2, deep: 0 });
+      expect(frames.get(`bus-${placeId('group:Low end')}`)).toEqual({ from: 0, to: 1, deep: 0 });
+      expect(frames.get('mix')).toEqual({ from: 0, to: 4, deep: 1 });
+      expect(frames.get('from-audio:Break %3E beat')).toEqual({ from: 4, to: 4, deep: 0 });
+    });
+
+    it('gives each group the columns of its parts and stands it as high as those within it, however they nest', () => {
+      const groups = [group('Drum bus', ['2', '4']), group('Rhythm', ['Drum bus', '1']), group('All', ['Rhythm', '5'])];
+      const columns = stageColumns(
+        ['1', '2', '3', '4', '5'].map((id) => ({ id, label: id })),
+        [],
+        [],
+        groups,
+        (id) => id,
+      ).map((c) => c.id);
+      const { frames } = rack({
+        ...without({
+          // (one of them silent, its strip kept)
+          parts: columns.map((id) => part(id, id === '4' ? { voices: [] } : {})),
+          sends: [{ name: 'effect:Space', title: 'Space', rows: [{ part: '3', level: 0.3 }] }],
+        }),
+        groups: groups.map((g) => ({
+          id: `group:${g.name}`,
+          label: g.name,
+          colour: '',
+          audio: two('bus'),
+          strip: { level: 1 },
+          parts: g.parts.map((x) => (groups.some((y) => y.name === x) ? `group:${x}` : x)),
+        })),
+      });
+      for (const g of groups) {
+        const at = partsInGroup(groups, g).map((x) => columns.indexOf(x));
+        expect(frames.get(`bus-${placeId(`group:${g.name}`)}`), g.name).toEqual({ from: Math.min(...at), to: Math.max(...at), deep: groupHigh(groups, g) - 1 });
+      }
+      expect(frames.get('mix')).toEqual({ from: 0, to: 4, deep: 3 });
+    });
+
+    it('keeps a column for a part that nothing plays, and for one the graph has none of', () => {
+      const { columns, frames } = rack(without({ parts: [part('1'), part('2', { voices: [], strip: undefined })] }), ['1', '2', '3']);
+      expect(columns.map((c) => c.cells.filter((x) => x).length > 0)).toEqual([true, true, false]);
+      expect(frames.get('arrange')).toEqual({ from: 0, to: 1, deep: 0 });
+      expect(frames.get('mix')).toEqual({ from: 0, to: 0, deep: 0 });
+    });
   });
 });

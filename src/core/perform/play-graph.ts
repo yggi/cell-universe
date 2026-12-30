@@ -318,7 +318,7 @@ export function playGraphOf(g: StageGraphIn): PlayGraph {
           const x = 'part' in s ? s.part : s.bus;
           const row = placeId(x.id);
           say(`${id}/${row}`, ofPart(x));
-          if (!heard.get(x.id)?.length) return { id: row, label: x.label, says: 'on its device' };
+          if (!heard.get(x.id)?.length) return { id: row, label: x.label, says: 'part' in s && !s.part.voices.length ? 'silent' : 'on its device' };
           const cells: Record<string, string> = { level: `${x.id}.level` };
           values[`${x.id}.level`] = x.strip?.mute
             ? { is: 'words', words: 'muted' }
