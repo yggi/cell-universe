@@ -63,9 +63,12 @@
   // a drum score's steps changed here (decision 118): what is heard and drawn till they are saved or reverted
   // (an edit of the file as it was: a file saved or read anew leaves it behind)
   // (by its content: the library changing elsewhere hands the view the same file anew)
-  const content = $derived(contentOf(bytes));
+  // (its page left, its bytes go before it does: read once more on its way out, it is still what it was)
+  let last = untrack(() => bytes);
+  const given = $derived((last = (bytes as Uint8Array | null | undefined) ?? last));
+  const content = $derived(contentOf(given));
   const edited = $derived(stepEdits.get(key));
-  const saved = $derived(readMidi(bytes));
+  const saved = $derived(readMidi(given));
   const file = $derived(edited?.of === content ? readMidi(edited.bytes) : saved);
   const drums = $derived(!heard && !('problem' in saved) && isDrumScore(saved));
   const shownRead = $derived(heard ? readMidi(heard) : undefined);

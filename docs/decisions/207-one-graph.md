@@ -55,8 +55,10 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     Processors in turn on every part are one node: its steps, then a row a part with each one's knob on it.
 18. **A play's grid stays the rack of decision 190**, a column a part with its cards open, and moves onto the shared grid, which turned on its side has the rack's rows in the rack's order; a device can then have the same rack.
     The other two forms weighed: the devices' compact grid in its place (the least code, but one face open at a time), and that grid beside the rack (a third view, the rack still with a layout of its own).
-    Chosen on the recommendation, 2026-12-30, by the project's coordinator, not yet by the owner.
+    Chosen on the recommendation, 2026-12-30, by the project's coordinator; the owner, told of it, said to go ahead the same day.
     First built of it: a processor's card is one, wherever it stands (`chainCards` in `Stage.svelte`), found by its place in the play as the net finds it (`ChainPlace`).
+    Then its layout: `rackOf` (`src/core/graph/rack.ts`) turns the grid, a column a line, and says which columns each node stands across, so Arrange and every group's mixer stand where the graph's wires put them; `Rack.svelte` beside the grid's view draws rows, columns and what stands across them, and knows no play.
+    What a cell holds, and the order and colours of the parts (`stageColumns`), stay the stage's; the rows are the five a part can have, shown with nothing in them too, so they are named by the stage and not read from the graph.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
