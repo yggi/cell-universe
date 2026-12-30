@@ -52,11 +52,11 @@ const at = (node: string, row: string) => `${node} ${row}`;
 
 /** Which rows are one place of a node: a chain's all, what a switch chooses between with what comes of it, else each its own. */
 function placesOf(n: NetNode): NetRow[][] {
-  if (n.chain) return [[...n.rows]];
+  if (n.chain && n.rows.every((r) => r.step)) return [[...n.rows]];
   // (what has no way in or out is told where the row it is one of stands: an instrument's layers)
   const layers = (id: string) => n.rows.filter((r) => r.within === id);
   const outs = n.rows.filter((r) => r.out);
-  return outs.length === 1 && n.rows.some((r) => r.when) ? [[...n.rows]] : n.rows.filter((r) => r.within === undefined).map((r) => [r, ...layers(r.id)]);
+  return outs.length === 1 && n.rows.some((r) => r.when) ? [[...n.rows]] : n.rows.filter((r) => r.within === undefined && !r.step).map((r) => [r, ...layers(r.id)]);
 }
 
 /** The name most of a line's rows have, the first of them where none is had more often. */
@@ -93,7 +93,7 @@ export function gridOf(net: Net): Grid {
   for (const [i, n] of nodes.entries()) for (const r of n.rows) for (const m of nodes.slice(i + 1)) if (m.rows.some((x) => x.id === r.id)) one(at(n.id, r.id), at(m.id, r.id));
   // in the order of the node the most lines go through, the rest after them
   const spine = nodes.reduce<NetNode | undefined>((best, n) => (!best || placesOf(n).length > placesOf(best).length ? n : best), undefined);
-  const found = [...new Set([...(spine ? [spine] : []), ...nodes].flatMap((n) => n.rows.map((r) => lineAt.get(at(n.id, r.id))!)))];
+  const found = [...new Set([...(spine ? [spine] : []), ...nodes].flatMap((n) => placesOf(n).map(([r]) => lineAt.get(at(n.id, r!.id))!)))];
 
   // a node a column, but nodes alike and side by side in one, where no line has two of them
   const alike = (a: NetNode, b: NetNode) =>

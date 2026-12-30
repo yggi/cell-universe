@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { follow, graphProblems, gridOf, netEnds, netOf } from '../graph';
 import { placeId, playGraphOf } from './play-graph';
-import { pathOf, stageGraphOf, type GraphPart, type StageGraphIn } from './stage-graph';
+import type { GraphPart, StageGraphIn } from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
 const part = (id: string, more: Partial<GraphPart> = {}): GraphPart => ({
@@ -31,7 +31,7 @@ const band: StageGraphIn = {
   groups: [{ id: 'group:Low end', label: 'Low end', colour: '#g', parts: ['1', '2'], audio: two('bus'), strip: { level: 0.5 } }],
   mixed: true,
   main: two('main'),
-  sends: [{ name: 'effect:Space', title: 'Space', back: true, rows: [{ part: 'group:Low end', label: '', colour: '', level: 0.3 }] }],
+  sends: [{ name: 'effect:Space', title: 'Space', rows: [{ part: 'group:Low end', level: 0.3 }] }],
   output: 'Speakers',
 };
 const without = (more: Partial<StageGraphIn>): StageGraphIn => ({ every: [], parts: [], mixed: true, main: [], ...more });
@@ -59,30 +59,22 @@ describe('a play as a graph (decision 207)', () => {
     ).toBe(true);
     for (const at of Object.keys(p.places)) {
       const [node, row] = at.split('/');
-      const n = p.graph.nodes.find((x) => x.id === node);
+      // (the output's own is a node of the net alone: the play's port)
+      const n = net.nodes.find((x) => x.id === node) ?? p.graph.nodes.find((x) => x.id === node);
       expect(n && (row === undefined || n.rows.some((r) => r.id === row)), at).toBe(true);
     }
   });
 
-  it.each(plays)('%s: a part goes through what the stage’s graph lights for it', (_, g) => {
-    const p = playGraphOf(g);
-    const stage = stageGraphOf(g);
-    const tail = new Set(['mix', 'out', ...p.graph.nodes.filter((n) => /^(main|send)-/.test(n.id)).map((n) => n.id)]);
-    for (const x of g.parts) {
-      const id = placeId(x.id);
-      const start = ['arrange', 'score', `from-${id}`].flatMap((n) => (p.graph.nodes.find((y) => y.id === n)?.rows.some((r) => r.id === id) ? [{ node: n, row: id }] : []))[0]!;
-      const through = [start.node, ...[...follow(p.graph, start), ...follow(p.graph, start, false)].map((at) => at.split('/')[0]!)];
-      const titleOf = (n: string) => p.graph.nodes.find((y) => y.id === n)!.title;
-      const passed = new Set(through.filter((n) => !n.startsWith('#') && !tail.has(n)).map(titleOf));
-      const lit = [...pathOf(stage, x.id).nodes].flatMap((n) => {
-        const at = stage.nodes.find((y) => y.id === n)!;
-        if (at.kind === 'mix' || at.kind === 'main' || at.kind === 'output' || n.startsWith('input-')) return [];
-        // (the instruments a part plays together are one node of its own here too, its layers rows)
-        return at.steps && !at.beside ? at.steps.map((s) => s.title) : [at.title];
-      });
-      // (a score's part with nothing to play it on is lit nowhere there; here its row is on Arrange still)
-      if (x.voices.length || x.from.kind !== 'score') expect([...passed].sort(), x.id).toEqual([...new Set(lit)].sort());
-    }
+  it('takes a part through its processors, its instruments and its group, and no other’s', () => {
+    const p = playGraphOf(band);
+    const passed = (id: string) => {
+      const from = { node: 'arrange', row: id };
+      const all = [...follow(p.graph, from), ...follow(p.graph, from, false)].map((at) => at.split('/')[0]!);
+      return [...new Set(all)].filter((n) => !/^(#|out|mix|main|send)/.test(n)).sort();
+    };
+    expect(passed('1')).toEqual(['audio-1-0', 'audio-1-1', 'bus-group:Low end', 'every-0', 'every-1', 'group-group:Low end-0', 'group-group:Low end-1', 'score', 'voice-1']);
+    expect(passed('2')).toEqual(['bus-group:Low end', 'events-2-0', 'events-2-1', 'every-0', 'every-1', 'group-group:Low end-0', 'group-group:Low end-1', 'score', 'voice-2']);
+    expect(passed('3')).toEqual(['device-devices%2Fct', 'every-0', 'every-1', 'score']);
   });
 
   it('puts what is of one kind in one column, and reads a part across from its source to its strip', () => {
@@ -91,15 +83,7 @@ describe('a play as a graph (decision 207)', () => {
     const middle = (id: string) => net.nodes.find((n) => n.id === id)!.rank;
     expect(new Set(['voice-1', 'voice-2', 'device-devices%2Fct', `voice-${placeId('live:Keys, left/right')}`].map(middle)).size).toBe(1);
     const line = gridOf(net).lines.find((l) => l.label === 'Part 2')!;
-    expect(line.cells.flatMap((c) => (c ? [c.node.id] : []))).toEqual([
-      'input-devices%2Fkeys',
-      'arrange',
-      'every-0',
-      'every-1',
-      'chain-events-2-0',
-      'voice-2',
-      'bus-group:Low end',
-    ]);
+    expect(line.cells.flatMap((c) => (c ? [c.node.id] : []))).toEqual(['input-devices%2Fkeys', 'arrange', 'chain-every-0', 'chain-events-2-0', 'voice-2', 'bus-group:Low end']);
     // (an instrument's layers are told where it stands, on no line of their own)
     expect(line.cells.find((c) => c?.node.id === 'voice-2')!.rows.map((r) => r.label)).toEqual([undefined, 'pad', 'piano']);
     expect(gridOf(net).lines.some((l) => l.label === 'pad')).toBe(false);
@@ -120,7 +104,7 @@ describe('a play as a graph (decision 207)', () => {
 
   it('keeps beside it the page a place stands for, its part and what stands in its way', () => {
     const p = playGraphOf(without({ parts: [part('1', { voices: [{ title: 'Synth 1', device: 'devices/ct', heard: false, verdict: 'warn', says: 'not plugged in' }] })] }));
-    expect(p.places['device-devices%2Fct']).toEqual({ page: 'devices/ct', word: 'device', device: true, verdict: 'warn', says: 'not plugged in' });
+    expect(p.places['device-devices%2Fct']).toMatchObject({ page: 'devices/ct', word: 'device', device: true, verdict: 'warn', says: 'not plugged in' });
     expect(p.places['device-devices%2Fct/1']).toMatchObject({ part: '1', verdict: 'warn' });
   });
 });

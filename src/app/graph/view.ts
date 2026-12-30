@@ -16,6 +16,28 @@ export interface Told {
   readonly seam?: { readonly href: string; readonly word: string; readonly words: string } | undefined;
   readonly verdict?: 'look' | 'warn' | undefined;
   readonly says?: string | undefined;
+  /** The part it is of: pointed at, that part is followed. */
+  readonly part?: string | undefined;
+  readonly faded?: boolean | undefined;
+  /** Lit as chosen, beside the one place whose face is open: a part's rows. */
+  readonly chosen?: boolean | undefined;
+  /** Why it stays where it is, in a word or two on it (`this page`). */
+  readonly fixed?: { readonly word: string; readonly words: string } | undefined;
+  /** Takes it off. */
+  readonly remove?: (() => void) | undefined;
+  /** Puts something before it in its chain. */
+  readonly before?: (() => void) | undefined;
+}
+
+/** What a wire is besides what it carries: whose, whether something passes on it now, and what puts something on it. */
+export interface WireTold {
+  readonly colour?: string | undefined;
+  readonly part?: string | undefined;
+  readonly lit?: boolean | undefined;
+  readonly faded?: boolean | undefined;
+  readonly add?: (() => void) | undefined;
+  /** Where that goes, by name, for whoever looks for it. */
+  readonly at?: string | undefined;
 }
 
 export interface NetView {
@@ -30,8 +52,15 @@ export interface NetView {
   readonly choose?: ((at: NodeAt) => void) | undefined;
   /** What a node, or a row of it, is besides. */
   readonly about?: ((at: NodeAt) => Told | undefined) | undefined;
-  /** A wire's own colour, where it is one part's; whether something is passing on it now. */
-  readonly wire?: ((w: NetWire) => { readonly colour?: string | undefined; readonly lit?: boolean | undefined } | undefined) | undefined;
+  readonly wire?: ((w: NetWire) => WireTold | undefined) | undefined;
+  /** The part pointed at, by what is pointed at; none, nothing. */
+  readonly follow?: ((part: string | undefined) => void) | undefined;
+  /** How loud a row is as it plays, a share of its meter; none, no meter. */
+  readonly meter?: ((at: NodeAt) => number | undefined) | undefined;
+  /** What a place holds, in the strip the net left for it. */
+  readonly strip?: Snippet<[NodeAt]> | undefined;
+  /** What may be dragged to another place in a chain, and let go with its top at a height of the net's. */
+  readonly drag?: { readonly can: (node: string) => boolean; readonly drop: (node: string, y: number) => void } | undefined;
   /** The rows that are another by another name, shown or left out again. */
   readonly aliases?: () => void;
   /** What is inside a node, shown in the graph's place. */
@@ -41,4 +70,4 @@ export interface NetView {
 }
 
 /** The place a row is, where it is one of the graph's: a step of a chain its whole node. */
-export const placeOf = (n: Pick<NetNode, 'chain' | 'plain'>, r: NetRow): NodeAt | undefined => (r.of ? (n.chain || n.plain ? { node: r.of.node } : r.of) : undefined);
+export const placeOf = (n: Pick<NetNode, 'plain'>, r: NetRow): NodeAt | undefined => (r.of ? (r.step || n.plain ? { node: r.of.node } : r.of) : undefined);

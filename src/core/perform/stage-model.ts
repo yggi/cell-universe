@@ -169,8 +169,6 @@ export function stageNowOf(live: StageGraphIn, playing: StagePlaying | undefined
   const own = p.parts.map((x) => ({ ...x, id: `play:${x.id}` }));
   const input: StageGraphIn = {
     ...(p.score ? { score: { ...p.score, title: playing.title, subject: false } } : {}),
-    ...(p.sources ? { sources: p.sources } : {}),
-    ...(p.split ? { split: p.split } : {}),
     every: p.every,
     parts: [...own, ...live.parts],
     ...(p.groups ? { groups: p.groups.map((g) => ({ ...g, id: `play:${g.id}`, parts: g.parts.map((x) => `play:${x}`) })) } : {}),

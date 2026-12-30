@@ -211,13 +211,13 @@
   import { KEY_NAMES, eventEngineOf } from '../../core/events/processors';
   import { eventsOfPart, eventsOfVoicing, withEvents } from '../../core/perform/rig';
   import { judgedBy, kindWords, voiceOfTarget } from './saved-stage';
-  import { busyOf, seamOf } from './graph/seams.svelte';
   import { traffic } from '../traffic.svelte';
   import { audioColumn, stageColumns, liveColumn } from '../../core/perform/groups';
-  import { stageGraphOf, type ChainPlace, type GraphNode, type GraphPart, type GraphVoice, type StageGraphIn } from '../../core/perform/stage-graph';
+  import type { ChainPlace, GraphPart, GraphVoice, StageGraphIn } from '../../core/perform/stage-graph';
+  import { placeId, playGraphOf, type PlaySpot } from '../../core/perform/play-graph';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
-  import StageGraph from './graph/StageGraph.svelte';
+  import PlayNet from './PlayNet.svelte';
 
   /** A part's meter, in dB below full scale at its empty end: its voices' peak as cells' taps read it. */
   const METER_FLOOR = 48;
@@ -2016,12 +2016,11 @@
         name: `effect:${e.name}`,
         title: e.name,
         sub: e.audio.map((a, n) => audioTitle(`effect:${e.name}`, n, a)).join(' · '),
-        back: true,
         rows: columns.flatMap((c) => {
           const part = partOf(c.id);
           const name = mixNameOf(c.id);
           if (name === undefined || (part && !sendable(part))) return [];
-          return [{ label: c.label, colour: c.colour, part: c.id, plain: true, level: sendsFrom(name).find((x) => x.name === e.name)?.amount ?? 0 }];
+          return [{ part: c.id, level: sendsFrom(name).find((x) => x.name === e.name)?.amount ?? 0 }];
         }),
       })),
       output: rendered ? (ownOutput ? titleOf(ownOutput) : 'the app’s output') : 'its devices’ own outputs',
@@ -2116,7 +2115,18 @@
     }
     return { kind: x.kind, keys: holding[id] ?? [] };
   };
-  const graph = $derived(graphed && graphIn ? stageGraphOf(graphIn, showsInside) : undefined);
+  const graph = $derived(graphed && graphIn ? playGraphOf(graphIn) : undefined);
+  /** The places of it with something to show of what they hold: a processor by itself, one of the play's own on each part's line. */
+  const graphStrips = $derived(
+    new Set([
+      ...Object.entries(graph?.places ?? {}).flatMap(([id, x]) => (x.at && (x.at.chain === 'every' || x.at.chain === 'events') && showsInside(x.at) ? [id] : [])),
+      ...(graph ? parts : []).flatMap((p) => {
+        const last = graph!.graph.nodes.filter((n) => graph!.places[n.id]?.at?.chain === 'every').at(-1);
+        const holds = (perf.events ?? []).some((_, n) => insides.of[insideKey('events:play', n, p.id)]);
+        return last && holds ? [`${last.id}/${placeId(p.id)}`] : [];
+      }),
+    ]),
+  );
   // (playing, its tree on the current setup's stage, till another plays or it stops: decision 201)
   $effect(() => {
     // (said as it starts too: the page may be left before its first note, and it plays on)
@@ -2125,8 +2135,6 @@
   // the wires into a device lit while the app sees MIDI pass to it (decision 189, setups and stages step 4): traffic
   // watched while the graph is drawn
   $effect(() => (graphed ? traffic.watch() : undefined));
-  const graphDevices = $derived([...new Set((graph?.nodes ?? []).filter((n) => n.kind === 'device' && n.page).map((n) => n.page!))]);
-  const graphBusy = $derived(graphDevices.length ? busyOf(graphDevices) : new Set<string>());
   // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
   const sounding = $derived(
     new Set(
@@ -2182,6 +2190,8 @@
     const audio = at.chain === 'audio' || at.chain === 'group' || at.chain === 'main';
     if (on.length >= (audio ? CHAIN_MOST : FEATURES_MOST)) return [];
     const p = partOf(at.part);
+    // (a live part has no chain of audio of its own yet)
+    if (at.chain === 'audio' && !p && !audioPartOf(at.part)) return [];
     if (at.chain === 'audio' && p && !voicesOf(p).some(({ v }) => !!targetOf(v.to)?.cells)) return [];
     const pages = (audio ? audioProcessors : at.chain === 'events' && p?.drums ? [] : processors).map((x) => ({ value: x.name, title: x.title }));
     const own = (audio ? [CROSSOVER_FEATURE] : at.chain === 'events' && !p ? [] : [ARRANGE_FEATURE, MERGE_FEATURE]).map((value) => ({ value, title: titleOf(value) }));
@@ -2192,7 +2202,7 @@
     const k = Math.max(0, Math.min(on.length, keptIndex(at)));
     setChain(at, [...on.slice(0, k), name, ...on.slice(k)]);
   };
-  const graphRemove = (n: GraphNode) => {
+  const graphRemove = (n: PlaySpot) => {
     if (n.voice !== undefined) return removeVoice(Number(n.voice));
     if (!n.at) return;
     const k = keptIndex(n.at);
@@ -2212,12 +2222,12 @@
   };
   /** The node whose face is open under the graph (decision 200), by id: one at a time; none, that of the feature opened on the table. */
   let nodeOpen = $state<string>();
-  const featureOpened = (n: GraphNode) => {
+  const featureOpened = (n: PlaySpot) => {
     const pl = n.at && placeOf(n.at);
     return !!pl && opened?.where === pl.where && opened.n === pl.n;
   };
-  const graphOpened = (n: GraphNode) => (nodeOpen === undefined ? featureOpened(n) : nodeOpen === n.id);
-  const graphOpen = (n: GraphNode) => {
+  const graphOpened = (n: PlaySpot) => (nodeOpen === undefined ? featureOpened(n) : nodeOpen === n.id);
+  const graphOpen = (n: PlaySpot) => {
     if (graphOpened(n)) {
       if (featureOpened(n)) opened = null;
       return void (nodeOpen = undefined);
@@ -2230,9 +2240,9 @@
     if (n.at?.chain === 'every' && !pl) transposeShown = true;
   };
   /** A feature dragged in the graph may move: any but the page's own and the play's Transpose. */
-  const graphCanMove = (n: GraphNode) => !!n.at && !n.subject && keptIndex(n.at) >= 0;
+  const graphCanMove = (n: PlaySpot) => !!n.at && !n.subject && keptIndex(n.at) >= 0;
   /** A feature moved: taken out of its chain and put in at its new place, in its own chain or another part's of its kind. */
-  const graphMove = (n: GraphNode, to: ChainPlace) => {
+  const graphMove = (n: PlaySpot, to: ChainPlace) => {
     if (!n.at) return;
     const name = chainOf(n.at)[keptIndex(n.at)];
     if (!name) return;
@@ -2252,7 +2262,7 @@
     if (put >= 0) setValuesAt(at.where, put, () => here);
   };
   /** Whether a feature has controls where it is used: a processor of audio's, a group's, or one of events written in cells. */
-  const hasControls = (n: GraphNode) => {
+  const hasControls = (n: PlaySpot) => {
     const name = n.at && placeOf(n.at) && chainOf(n.at)[keptIndex(n.at)];
     if (!name) return false;
     return (
@@ -2265,11 +2275,11 @@
     );
   };
   /** The voices a node of instruments stands for: its own, or a device's, each with its part. */
-  const voicesAt = (n: GraphNode) =>
+  const voicesAt = (n: PlaySpot) =>
     n.kind === 'instrument' && n.voice !== undefined
       ? perf.voicings.flatMap((v, i) => (String(i) === n.voice ? [{ v, i }] : []))
       : n.kind === 'device'
-        ? perf.voicings.flatMap((v, i) => (n.rows?.some((r) => r.part === v.part) && targetOf(v.to)?.device === n.page ? [{ v, i }] : []))
+        ? perf.voicings.flatMap((v, i) => (n.parts?.some((r) => r.part === v.part) && targetOf(v.to)?.device === n.page ? [{ v, i }] : []))
         : [];
   const graphHref = (name: string) => {
     const p = pageNamed(name);
@@ -2826,11 +2836,11 @@
       {/each}
     </div>
   {/snippet}
-  {#snippet graphFace(n: GraphNode)}
+  {#snippet graphFace(n: PlaySpot)}
     {#if n.kind === 'mix' || n.kind === 'bus'}
       <!-- the Mixer's face (decision 193): its strips side by side, as under the table's columns -->
       <div class="mixer-face" role="group" aria-label={n.kind === 'mix' ? 'The mixer’s strips' : `${n.title}’s strips`}>
-        {#each n.rows ?? [] as r (r.part)}
+        {#each n.parts ?? [] as r (r.part)}
           {@const p = partOf(r.part)}
           {@const a = audioPartOf(r.part)}
           {@const g = r.part.startsWith('group:') ? groupNamed(r.part.slice(6)) : undefined}
@@ -2857,12 +2867,11 @@
     {:else if n.at}<p class="soft small">Its settings are on its page.</p>
     {:else if n.kind === 'output'}<div class="row">{@render outputPick()}</div>
     {:else if n.kind === 'score' || n.kind === 'arrange'}{@render inputsFace(parts.filter((p) => voicesOf(p).length).map((p) => p.id))}
-    {:else if n.kind === 'source' && !audioPartOf(n.part)}{@render inputsFace([
-        ...new Set([...(n.part ? [n.part] : []), ...(graph?.wires.flatMap((w) => (w.from === n.id && w.part ? [w.part] : [])) ?? [])]),
-      ])}
+    {:else if n.kind === 'source' && !audioPartOf(n.part)}{@render inputsFace([...new Set([...(n.part ? [n.part] : []), ...(n.parts ?? []).map((x) => x.part)])])}
     {:else if n.kind === 'source'}<p class="soft small">What it hears is chosen on the table, in its part’s column.</p>{/if}
   {/snippet}
-  {#snippet graphGlance(n: GraphNode)}
+  {#snippet graphGlance(n: PlaySpot)}
+    {#if !n.kind && n.part}{@render graphRowGlance(n.part)}{/if}
     {@const x = n.at && placeOf(n.at)}
     {@const text = x && sequencerAt(x)}
     {#if x && text !== undefined}
@@ -2873,15 +2882,17 @@
     {/if}
   {/snippet}
   <!-- (the last of the play's own that holds anything of the part) -->
-  {#snippet graphRowGlance(_: GraphNode, part: string)}
+  {#snippet graphRowGlance(part: string)}
     {@const held = (perf.events ?? [])
       .map((_, n) => heldNow({ where: 'events:play', n }, part))
       .filter((x) => x)
       .at(-1)}
     {#if held}<KeysGlance {...held} />{/if}
   {/snippet}
-  {#if graph}<StageGraph
-      {graph}
+  {#if graph}<PlayNet
+      play={graph}
+      label="The stage as a net"
+      strips={graphStrips}
       chosen={chosenPart?.id}
       hrefOf={graphHref}
       onselect={(id) => (selected = id)}
@@ -2892,15 +2903,11 @@
       onremove={graphRemove}
       onopen={graphOpen}
       isOpen={graphOpened}
-      canOpen={() => true}
       onmove={graphMove}
       canMove={graphCanMove}
-      onturn={(_, part, to) => turnPart(part, to)}
+      onturn={turnPart}
       face={graphFace}
-      {seamOf}
-      busy={graphBusy}
       glance={graphGlance}
-      rowGlance={graphRowGlance}
     />{/if}
   <!-- the stage as a rack (decisions 185, 190): a column a part, read top to bottom as its notes go: its input, its
        processors of events, its voices, its processors of audio, its strip; the play's own processors above them -->

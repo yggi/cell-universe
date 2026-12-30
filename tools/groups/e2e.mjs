@@ -170,7 +170,8 @@ try {
   await perform.getByRole('button', { name: 'Net', exact: true }).click();
   const node = perform.locator('[data-node="bus-group:Low end"]');
   await node.waitFor({ timeout: 10000 }).catch(() => fail.push('no group on the graph'));
-  if ((await node.locator('[data-row]').count()) !== 2) fail.push('the graph’s group has not two rows');
+  // (a row a part, and one of what they are together)
+  if ((await node.locator('[data-row]').count()) !== 3) fail.push('the graph’s group has not its two parts and their mix');
   await shot(page, 'group-graph');
   await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });

@@ -61,7 +61,9 @@ export type NetCell =
   | { readonly is: 'bar'; readonly share: number; readonly centre?: true }
   | { readonly is: 'words'; readonly words: string; readonly ships?: true }
   | { readonly is: 'switch'; readonly on: boolean }
-  | { readonly is: 'unread' };
+  | { readonly is: 'unread' }
+  /** Drawn by whoever draws the graph (`NetView.own`): a knob of a row's. */
+  | { readonly is: 'own' };
 
 /** The channel a cell names: always the same one, or a part's, as its page says or as it ships. */
 function channelCell(d: Driver, cell: string, k: DeviceStageKnows): NetCell {

@@ -25,16 +25,28 @@
 
   const nodeTypes = { net: NetNode };
   const edgeTypes = { net: NetWire };
+  /** Counted up as one dragged is let go, so all are laid where the net says again. */
+  let laid = $state(0);
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
   $effect(() => {
+    void laid;
     // (a node of the size and ports it had keeps what it measured: one with none is hidden till it is measured again)
     const was = untrack(() => new Map(nodes.map((n) => [n.id, n])));
     const shape = (n: { w?: unknown; h?: unknown; rows?: unknown }) => JSON.stringify([n.w, n.h, n.rows]);
     nodes = net.nodes.map((n) => {
       const before = was.get(n.id);
       const measured = before?.measured && shape(before.data) === shape(n) ? { measured: before.measured } : {};
-      return { ...measured, id: n.id, type: 'net', position: { x: n.x, y: n.y }, data: { ...n, view }, draggable: false, selectable: false, zIndex: 1 };
+      return {
+        ...measured,
+        id: n.id,
+        type: 'net',
+        position: { x: n.x, y: n.y },
+        data: { ...n, view },
+        draggable: untrack(() => !!n.plain && !n.jack && !!view.drag?.can(n.id)),
+        selectable: false,
+        zIndex: 1,
+      };
     });
   });
   $effect(() => {
@@ -65,7 +77,11 @@
     minZoom={0.3}
     maxZoom={1.5}
     nodesConnectable={false}
-    nodesDraggable={false}
+    nodeDragThreshold={4}
+    onnodedragstop={({ nodes: moved }) => {
+      for (const m of moved) view.drag?.drop(m.id, m.position.y);
+      laid++;
+    }}
     elementsSelectable={false}
     zoomOnDoubleClick={false}
     deleteKey={null}
