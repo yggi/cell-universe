@@ -23,7 +23,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const shot = async (page, name) => {
   if (!process.env.SHOTS) return;
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
-  const graph = page.locator('.graph').first();
+  const graph = page.locator('.net-graph').first();
   if (await graph.count()) await graph.screenshot({ path: `${process.env.SHOTS}/${name}-graph.png` });
 };
 const expect = (ok, what) => ok || fail.push(what);

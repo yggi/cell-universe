@@ -49,6 +49,9 @@ export interface GraphNode {
   readonly graph?: Graph;
 }
 
+/** An address of a node that is a page, or of a row of it, as a wire names it. */
+export const addressOf = (page: string, row?: string): string => `[[${page}${row === undefined ? '' : `#${row}`}]]`;
+
 /** A wire, as text; `unsure`, why it is drawn as not known. */
 export type Wire = string | { readonly wire: string; readonly unsure: string };
 
@@ -91,7 +94,9 @@ const placesOf = (r: Row, s: 'in' | 'out', node?: string): Place[] =>
 /** What a wire's reference names, as signals leaving it or coming into it. Inside, a graph's own ports face the other way. */
 function placesAt(g: Graph, ref: string, leaving: boolean): Place[] {
   const own = ref.startsWith('#');
-  const [head, ...rest] = (own ? ref.slice(1) : ref).split('/');
+  // (an address keeps its page's name whole, slashes and all: `[[devices/ep-133#outputs]]/1`)
+  const link = /^\[\[([^\]#]+)(?:#([^\]]+))?\]\](?:\/(.+))?$/.exec(ref);
+  const [head, ...rest] = link ? [link[1]!, ...(link[2] === undefined ? [] : [link[2]]), ...(link[3]?.split('/') ?? [])] : (own ? ref.slice(1) : ref).split('/');
   const s = leaving === own ? 'in' : 'out';
   const rows = own ? g.ports.filter((r) => r.id === head) : (g.nodes.find((n) => n.id === head)?.rows ?? []);
   const row = own ? head : rest[0];
@@ -133,12 +138,14 @@ function join(a: Place, b: Place, alone: boolean): readonly [Place, Place] | und
   return a.signal.kind === b.signal.kind || unnamed(a.signal, b.signal) || unnamed(b.signal, a.signal) ? undefined : at(a, b);
 }
 
-const refs = (s: string) => s.split(',').map((x) => x.trim());
+/** What a wire's text is cut at, but not within an address. */
+const cut = (s: string, at: ',' | '>') => s.split(new RegExp(`${at}(?![^[]*\\]\\])`));
+const refs = (s: string) => cut(s, ',').map((x) => x.trim());
 const wireText = (w: Wire) => (typeof w === 'string' ? w : w.wire);
 
 /** One wire's edges, and the references of it that join nothing. */
 function edgesOfWire(g: Graph, w: Wire): { readonly edges: Edge[]; readonly loose: string[] } {
-  const [left = '', right = ''] = wireText(w).split('>');
+  const [left = '', right = ''] = cut(wireText(w), '>');
   const as = refs(left).map((ref) => ({ ref, places: placesAt(g, ref, true) }));
   const bs = refs(right).map((ref) => ({ ref, places: placesAt(g, ref, false) }));
   const joined = new Set<string>();

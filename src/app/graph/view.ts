@@ -23,6 +23,8 @@ export interface Told {
   readonly chosen?: boolean | undefined;
   /** Why it stays where it is, in a word or two on it (`this page`). */
   readonly fixed?: { readonly word: string; readonly words: string } | undefined;
+  /** Not here now, or left out of what the graph is of. */
+  readonly standing?: 'away' | 'outside' | undefined;
   /** Takes it off. */
   readonly remove?: (() => void) | undefined;
   /** Puts something before it in its chain. */
@@ -38,6 +40,25 @@ export interface WireTold {
   readonly add?: (() => void) | undefined;
   /** Where that goes, by name, for whoever looks for it. */
   readonly at?: string | undefined;
+  /** What it stands for, by its key, and how that is now. */
+  readonly key?: string | undefined;
+  readonly state?: string | undefined;
+  /** What it says in full. */
+  readonly says?: string | undefined;
+  /** A word on it; at its start where it is that end's to say. */
+  readonly words?: string | undefined;
+  readonly from?: 'start' | undefined;
+  /** How it is drawn where that says how it is: whole where neither. */
+  readonly drawn?: 'dashed' | 'dotted' | undefined;
+  readonly arrow?: boolean | undefined;
+  readonly chosen?: boolean | undefined;
+  readonly choose?: (() => void) | undefined;
+}
+
+/** A row's port, by its node and its side: what a wire is drawn from or to. */
+export interface PortAt {
+  readonly node: string;
+  readonly row: string;
 }
 
 export interface NetView {
@@ -61,6 +82,15 @@ export interface NetView {
   readonly strip?: Snippet<[NodeAt]> | undefined;
   /** What may be dragged to another place in a chain, and let go with its top at a height of the net's. */
   readonly drag?: { readonly can: (node: string) => boolean; readonly drop: (node: string, y: number) => void } | undefined;
+  /** Where nodes were let go, all of them, by id: one is moved freely then, and every one keeps where it stands. */
+  readonly place?: ((at: Readonly<Record<string, { readonly x: number; readonly y: number }>>) => void) | undefined;
+  /** A wire drawn by hand, from a row's way out to another's way in: which ports take one, and which two go together. */
+  readonly connect?: { readonly port: (at: PortAt) => boolean; readonly can: (from: PortAt, to: PortAt) => boolean; readonly make: (from: PortAt, to: PortAt) => void } | undefined;
+  /** What stands in a node besides its rows, in the room the net left for it: in its head, on its edge, between its two sides, at its foot. */
+  readonly mark?: Snippet<[string]> | undefined;
+  readonly edge?: Snippet<[string]> | undefined;
+  readonly between?: Snippet<[NetNode]> | undefined;
+  readonly foot?: Snippet<[string]> | undefined;
   /** The rows that are another by another name, shown or left out again. */
   readonly aliases?: () => void;
   /** What is inside a node, shown in the graph's place. */

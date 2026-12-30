@@ -18,6 +18,7 @@
   const isChosen = (at: { readonly node: string; readonly row?: string } | undefined) => !!at && at.node === view.chosen?.node && at.row === view.chosen.row;
   const grid = $derived(`minmax(0, 1fr) ${data.columns.map((c) => `${c.wide}px`).join(' ')}`);
   const plugged = $derived(data.jack ? view.plugged?.(data) : undefined);
+  const takes = (r: NetRow) => !!view.connect?.port({ node: data.id, row: r.id });
   const flow = useSvelteFlow();
   const movable = (id: string) => !!view.drag?.can(id);
   /** The step dragged, by id, and how far, in pixels of the screen; pressed and moved less than `LEAST`, it is only pressed. */
@@ -79,12 +80,12 @@
 {#snippet ports(r: NetRow, i: number)}
   <!-- (between two in turn nothing is drawn, so neither is where one would end) -->
   {@const turn = data.chain && r.step}
-  {#if r.in}<Handle type="target" position={Position.Left} id="in {r.id}" isConnectable={false} class={turn && i ? 'within' : r.in} style="top: {r.y}px" />{/if}
+  {#if r.in}<Handle type="target" position={Position.Left} id="in {r.id}" isConnectable={takes(r)} class={turn && i ? 'within' : r.in} style="top: {r.y}px" />{/if}
   {#if r.out}<Handle
       type="source"
       position={Position.Right}
       id="out {r.id}"
-      isConnectable={false}
+      isConnectable={takes(r)}
       class={turn && data.rows[i + 1]?.step ? 'within' : r.out}
       style="top: {r.y}px"
     />{/if}
@@ -96,11 +97,14 @@
   class:jack={data.jack}
   class:chosen={isChosen(whole)}
   class:faded={told?.faded}
-  class:dragging={data.plain && movable(data.id)}
+  class:dragging={!!view.place || (data.plain && movable(data.id))}
+  class:away={told?.standing}
+  class:outside={told?.standing === 'outside'}
+  class:facing={data.line}
   style:width="{data.w}px"
   style:height="{data.h}px"
   style:--head="{NET_HEAD}px"
-  style:--row="{NET_ROW}px"
+  style:--row="{data.line ?? NET_ROW}px"
   style:--strip="{NET_STRIP}px"
   class:warn={told?.verdict === 'warn'}
   class:look={told?.verdict === 'look'}
@@ -112,8 +116,11 @@
   onpointerenter={() => told?.part !== undefined && view.follow?.(told.part)}
   onpointerleave={() => told?.part !== undefined && view.follow?.(undefined)}
 >
+  {#if view.between && data.line}<div class="amid">{@render view.between(data)}</div>{/if}
   {#each data.rows as r, i (r.id)}{@render ports(r, i)}{/each}
-  <header>
+  {@render view.edge?.(data.id)}
+  <header class:marked={view.mark}>
+    {#if view.mark}<span class="mark">{@render view.mark(data.id)}</span>{/if}
     {#if data.jack}
       {#if whole && view.choose}<button type="button" class="title nodrag" aria-pressed={isChosen(whole)} title="What is set on {data.title}" onclick={() => view.choose?.(whole)}>
           <strong>{data.title}</strong>
@@ -177,6 +184,8 @@
           style:--part={own?.colour}
           title={own?.says}
           class:step={r.step}
+          class:out={r.side === 'out'}
+          style:top={r.side ? `${r.y - r.h / 2 - 1}px` : undefined}
           class:movable={r.step && movable(r.id)}
           class:nopan={r.step && movable(r.id)}
           class:nodrag={r.step && movable(r.id)}
@@ -209,7 +218,8 @@
               {href}
               type={press ? 'button' : undefined}
               role={press || href ? undefined : 'presentation'}
-              class="row nodrag"
+              class="row"
+              class:nodrag={!view.place}
               style:grid-template-columns={grid}
               aria-pressed={press && at ? isChosen(at) : undefined}
               onclick={press && (() => (moved ? (moved = false) : press()))}
@@ -225,6 +235,7 @@
     </ul>
   {/if}
   {#if data.aliases}<button type="button" class="fold nodrag" style:height="{NET_FOLD}px" onclick={() => view.aliases?.()}>{data.aliases}</button>{/if}
+  {#if data.foot && view.foot}<div class="foot" style:height="{data.foot}px">{@render view.foot(data.id)}</div>{/if}
 </div>
 
 <style>
@@ -243,6 +254,57 @@
   .node.chosen {
     outline: 2px solid var(--text);
     outline-offset: 2px;
+  }
+  .node.away {
+    border-style: dashed;
+    color: var(--soft);
+    opacity: 0.75;
+  }
+  .node.outside {
+    border-style: dotted;
+    opacity: 0.6;
+  }
+  .amid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .facing > header {
+    border-bottom: 1px solid var(--line);
+  }
+  .facing li {
+    position: absolute;
+    left: 0;
+    border-top: none;
+  }
+  .facing li.out {
+    left: auto;
+    right: 0;
+  }
+  /* (a port stands over its row's edge, to be drawn from) */
+  .facing > :global(.svelte-flow__handle) {
+    z-index: 1;
+  }
+  .facing .name {
+    font-size: 12px;
+    color: var(--soft);
+  }
+  .facing > .foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border-top: 1px dashed var(--line-strong);
+  }
+  header.marked {
+    display: grid;
+    grid-template: 'mark role' 'mark title' / auto minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .mark {
+    grid-area: mark;
+    align-self: center;
   }
   header {
     position: relative;
@@ -271,6 +333,8 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--faint);
   }
   .plugged {

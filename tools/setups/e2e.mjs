@@ -24,7 +24,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const shot = async (page, name) => {
   if (!process.env.SHOTS) return;
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
-  const graph = page.locator('.graph').first();
+  const graph = page.locator('.net-graph').first();
   if (await graph.count()) await graph.screenshot({ path: `${process.env.SHOTS}/${name}-graph.png` });
 };
 const expect = (ok, what) => ok || fail.push(what);
@@ -70,7 +70,7 @@ try {
   await page.goto(`http://localhost:${port}/#/setups/now`);
   await page.locator('.svelte-flow__node[data-id="computer"] .row').first().waitFor({ timeout: 10000 });
   const ports = await page.locator('.svelte-flow__node[data-id="computer"] .row').allInnerTexts();
-  expect(ports.includes('Scarlett 2i2 USB inputs') && ports.includes('USB'), `the Scarlett's inputs among the computer's rows: ${ports.join(' | ')}`);
+  expect(ports.includes('Scarlett 2i2 USB inputs') && ports.includes('USB · Circuit Tracks'), `the Scarlett's inputs among the computer's rows: ${ports.join(' | ')}`);
   await shot(page, '1-current');
 
   step('saved as Studio: its page in tiers, the graph and a card a table its Overview');
@@ -163,7 +163,7 @@ try {
   expect((await drawn()) === 2, `a line for the USB cable and one for the route: ${await drawn()} drawn`);
   const cable = page.locator(`g.wire[data-wire="${CABLE}"]`);
   expect(
-    await cable.evaluate((g) => g.classList.contains('verified') && !g.classList.contains('lit') && !g.querySelector('animateMotion')),
+    await cable.evaluate((g) => g.dataset.state === 'verified' && !g.classList.contains('lit') && !g.querySelector('animateMotion')),
     'the route drawn verified, dim while idle',
   );
 
@@ -180,7 +180,7 @@ try {
   expect(!(await usbWire.locator('path').first().getAttribute('marker-end')), 'the USB cable drawn with no arrow: both ways');
   await usbWire.locator('path').first().dispatchEvent('click');
   await page.waitForTimeout(200);
-  expect(await usbWire.evaluate((g) => g.classList.contains('selected')), 'the USB cable chosen');
+  expect(await usbWire.evaluate((g) => g.classList.contains('chosen')), 'the USB cable chosen');
   await shot(page, '2b-jacks');
 
   step('the cable pulled: checked again on Routes, the failure in words');
@@ -198,23 +198,23 @@ try {
   await page.evaluate(() => (location.hash = '#/setups/setups/studio'));
   await cable.waitFor({ state: 'attached', timeout: 10000 });
   await page.waitForTimeout(300);
-  expect(await cable.evaluate((g) => g.classList.contains('failed')), 'the route drawn failed');
+  expect(await cable.evaluate((g) => g.dataset.state === 'failed'), 'the route drawn failed');
   await shot(page, '3-failed');
 
   step("a route drawn from the Circuit Tracks' headphones to the Scarlett's inputs: added at once, its jacks named");
-  await ctNode.locator('.svelte-flow__handle[data-handleid="headphones.audio.out"]').click();
-  await page.locator('.svelte-flow__node[data-id="computer"] .svelte-flow__handle[data-handleid="devices/scarlett-2i2-usb#inputs.audio.in"]').click();
+  await ctNode.locator('.svelte-flow__handle[data-handleid="out headphones.audio.out"]').click();
+  await page.locator('.svelte-flow__node[data-id="computer"] .svelte-flow__handle[data-handleid="in devices/scarlett-2i2-usb#inputs.audio.in"]').click();
   for (let i = 0; i < 50 && (await drawn()) < 3; i++) await page.waitForTimeout(100);
   expect((await drawn()) === 3, `the drawn route drawn: ${await drawn()} lines`);
   const PHONES = 'audio:cable:devices/circuit-tracks>computer:headphones.audio.out>devices/scarlett-2i2-usb#inputs.audio.in';
 
   step('the places kept on the page, then back to columns');
   // the route's row below scrolled the page: the graph brought back before its node is dragged
-  await page.locator('.graph').first().scrollIntoViewIfNeeded();
-  const box = await ctNode.locator('.head').boundingBox();
-  await page.mouse.move(box.x + 60, box.y + 20);
+  await page.locator('.net-graph').first().scrollIntoViewIfNeeded();
+  const box = await ctNode.locator('header').boundingBox();
+  await page.mouse.move(box.x + box.width - 30, box.y + 20);
   await page.mouse.down();
-  await page.mouse.move(box.x + 60, box.y - 120, { steps: 8 });
+  await page.mouse.move(box.x + box.width - 30, box.y - 120, { steps: 8 });
   await page.mouse.up();
   await page.getByRole('button', { name: 'Keep these places' }).click();
   await page.getByRole('button', { name: 'Back to columns' }).waitFor({ timeout: 10000 });
