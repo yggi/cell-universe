@@ -11,9 +11,9 @@ export * from './package';
 // what it declares: jacks and what passes them, its flows, its clock, its look, its documents and releases
 export * from './jacks';
 export * from './flows';
-export * from './stage';
 // its inside as a graph, and the signals its rows carry (decision 207)
-export { audio, channel, clock, controls, midi, notes, transport, type Column, type Graph, type GraphNode, type Row } from '../graph';
+export { channelRouter, effectNode, SOUND, type DeviceGraph } from './graph';
+export { audio, channel, clock, controls, midi, notes, transport, type Column, type Graph, type GraphNode, type Row, type Wire } from '../graph';
 export * from './clock';
 export * from './look';
 export * from './tools';

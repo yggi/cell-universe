@@ -63,7 +63,7 @@ import {
 import { EP133_GROUP_NOTES, EP133_GROUPS, EP133_PAD_OFFSETS, EP133_PADS } from './face';
 import { EP_133_CONTROL } from './remote';
 import { EP133_PARAMETERS } from './parameters';
-import { EP_133_STAGE } from './stage';
+import { EP_133_GRAPH } from './graph';
 import { ep133Model } from './model';
 
 /** TE's manufacturer id. */
@@ -402,7 +402,7 @@ export const EP_133_STOCK: Firmware = {
   ],
   adds: [
     // its inside (decision 196), its input's way through its effects among it (decision 142): nothing sent
-    { id: 'stage', gives: { stage: EP_133_STAGE } },
+    { id: 'inside', gives: { graph: EP_133_GRAPH } },
     {
       id: 'samples',
       capability: {

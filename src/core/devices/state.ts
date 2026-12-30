@@ -48,6 +48,18 @@ export interface Selects {
   readonly at: readonly [number, number];
 }
 
+/** Which program each value of a parameter chooses, where its range counts through them. */
+export interface ProgramValues {
+  /** What each is called, from the first. */
+  readonly names?: readonly string[];
+  /** The program its highest value is. */
+  readonly last: number;
+  /** The program that means none of its own. */
+  readonly none?: number;
+  /** What plays in its place then, by its row in the device's graph: the row is that one by another name. */
+  readonly as?: string;
+}
+
 /** A parameter a driver declares (#62 step 1): what it is, what it changes, where it is reached, and where that was read. */
 export interface DeviceParameter {
   readonly id: string;
@@ -78,6 +90,10 @@ export interface DeviceParameter {
    * parameters says so, its Use › Voices shows those and its patch alone, the rest being the patch's editing.
    */
   readonly played?: boolean;
+  /** Its word where it stands beside others of its part, in place of its name (`runs by`). */
+  readonly word?: string;
+  /** Its values count through programs, where it chooses one: a slot of the device's, an instrument. */
+  readonly programs?: ProgramValues;
   readonly seen: string;
 }
 

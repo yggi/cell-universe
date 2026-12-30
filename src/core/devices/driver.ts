@@ -17,7 +17,7 @@ import type { TemplateStore } from './templates';
 import type { LibraryFile, Sha256 } from '../format/names';
 import type { DevicePage, LibraryPage, Placement } from '../format/library';
 import type { NamedControl } from '../midi/controls';
-import type { DeviceClock } from './clock';
+import type { DeviceClock, DeviceTransport } from './clock';
 import type { Jack, Through } from './jacks';
 import type { PadGrid } from './pads';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
@@ -25,8 +25,7 @@ import type { SampleStore } from './samples';
 import type { DeviceParameter } from './state';
 import type { MixerSpec } from './mixer';
 import type { EffectPassage, DeviceMix, Recorder } from './flows';
-import type { DeviceStage } from './stage';
-import type { Graph } from '../graph';
+import type { DeviceGraph } from './graph';
 import type { DeviceModel } from './model';
 import type { Identity } from './identity';
 import type { IdentityMatch } from './package';
@@ -363,10 +362,8 @@ export interface Driver {
   readonly mixer?: MixerSpec;
   /** Its own mix (decision 142): its tracks, its voices and inputs, summed to its outputs, each by the controls that set its level and pan. */
   readonly mix?: DeviceMix;
-  /** Its inside as a stage (decision 196): its sources, parts, strips, shared effects and main chain, from jack to jack. */
-  readonly stage?: DeviceStage;
-  /** Its inside as a graph (decision 207), its ports its jacks'; where a driver declares none, it is read from its `stage` (`deviceGraph`). */
-  readonly graph?: Omit<Graph, 'ports'>;
+  /** Its inside as a graph (decision 207), its ports its jacks'; `setup`, where a setup fills it (this computer's, decision 184). */
+  readonly graph?: DeviceGraph | 'setup';
   /** The light it makes from events (decision 164): its LEDs or lit pads, what they show and where that was read; a fact the roles read, nothing sent. */
   readonly light?: { readonly what: string; readonly seen: string };
   /** The effects an audio input passes through to an output (decision 142), each with its send's control. */
@@ -400,6 +397,8 @@ export interface Driver {
    * passes on a clock it follows, and its pulse jacks' rates. Absent: nothing known, so a setup's check says so.
    */
   readonly clock?: DeviceClock;
+  /** A clock of its own its parts play by, where it is run from here: by which parameters. */
+  readonly transport?: DeviceTransport;
   /**
    * What its own sequencer holds (decision 163): its units from the largest down (a Circuit Tracks' project, scene and
    * pattern), the format of the library's pages that keep its largest, and where that is documented. Absent: its

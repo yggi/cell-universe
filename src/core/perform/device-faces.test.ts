@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CIRCUIT_TRACKS_DRIVER as CT, deviceGraph, DRIVERS, driverOf, parametersOfStage, type Driver } from '../devices';
+import { CIRCUIT_TRACKS_DRIVER as CT, deviceGraph, DRIVERS, driverOf, type Driver } from '../devices';
 import { parametersIn, type Graph } from '../graph';
 import { deviceClockFace, deviceValue, panelOf, type DeviceNodeFace, type NodeAt } from './device-faces';
 import type { DeviceStageKnows } from './device-net';
@@ -32,7 +32,7 @@ describe('what each place of a device’s graph sets (decisions 200 and 207)', (
         expect(deviceValue(d, p.name, p.value, k), p.name).toBeDefined();
       }
     }
-    const shown = [...parametersIn(g), ...parametersOfStage(d.stage!)].filter((id) => d.parameters?.find((p) => p.id === id)?.address.kind !== 'menu');
+    const shown = parametersIn(g).filter((id) => d.parameters?.find((p) => p.id === id)?.address.kind !== 'menu');
     expect(shown.filter((p) => !set.has(p))).toEqual([]);
   });
   it('a device’s own clock: what runs it and sets it, and whether it follows another', () => {

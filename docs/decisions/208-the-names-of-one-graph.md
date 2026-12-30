@@ -1,6 +1,6 @@
 # 208 · The names of one graph
 
-**Date:** 2026-12-27 · **Status:** proposed (from the table of names in [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj) of [207](207-one-graph.md), the owner's go-ahead for its first steps of 2026-12-24; each word is the owner's to change on the pull request) · Builds on [137](137-names-settled-renamed-where-they-mislead-kept-where-context-tells.md), [156](156-a-tier-is-its-first-sub-page-a-setups-devices-routes-and-settings.md), [181](181-use-in-two-views-remote-and-setup.md) and [207](207-one-graph.md)
+**Date:** 2026-12-27 · **Status:** accepted (merged by the owner, 2026-12-29; from the table of names in [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj) of [207](207-one-graph.md), the owner's go-ahead for its first steps of 2026-12-24) · Builds on [137](137-names-settled-renamed-where-they-mislead-kept-where-context-tells.md), [156](156-a-tier-is-its-first-sub-page-a-setups-devices-routes-and-settings.md), [181](181-use-in-two-views-remote-and-setup.md) and [207](207-one-graph.md)
 
 ## Context
 

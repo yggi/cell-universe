@@ -101,7 +101,7 @@ export function liveTrakJacks(m: LiveTrak): Jack[] {
   ];
 }
 
-/** What passes it beside its mix, which its stage says (`stage.ts`): every channel to the computer, the MIDI jacks to and from their USB port; the computer's audio to the buses only by a channel's USB mode. */
+/** What passes it beside its mix, which its graph says (`graph.ts`): every channel to the computer, the MIDI jacks to and from their USB port; the computer's audio to the buses only by a channel's USB mode. */
 export function liveTrakThrough(m: LiveTrak): Through[] {
   const M = m.manual;
   return [

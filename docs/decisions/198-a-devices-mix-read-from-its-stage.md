@@ -20,6 +20,9 @@ Two places can disagree, and a driver written later would have to keep both.
 4. **A stage with no part played outside says nothing of what passes through**, which stays unknown as before, not refused: a setup's route through such a device isn't cut.
 5. **A device with no stage declares its facts as before**: the L6max's effects and its recorder.
 
+(Since [207](207-one-graph.md) a driver declares its inside as a graph, and the same is read from that: `graphReadings`, `src/core/devices/graph.ts`.
+What a jack's sound reaches is followed along its wires; `read` names the inputs this is documented of.)
+
 ## Consequences
 
 - Circuit Tracks declares its mix and its inputs' passage once, in `circuit-tracks/stage.ts`; a test holds what is read from it equal to what it declared, word for word.

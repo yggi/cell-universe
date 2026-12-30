@@ -7,7 +7,7 @@
  */
 import type { Capability, Driver } from './driver';
 import type { Hardware } from './firmware';
-import { stageReadings } from './stage';
+import { graphReadings } from './graph';
 import type { EngineHold, EnginePackage } from '../engines';
 import { foldList } from '../layers';
 
@@ -60,9 +60,9 @@ export const MERGE: { readonly [K in keyof Required<LayerGives>]: 'one' | 'union
   library: 'one',
   wholePresets: 'one',
   clock: 'one',
+  transport: 'one',
   sequencer: 'one',
   model: 'one',
-  stage: 'one',
   graph: 'one',
 };
 
@@ -116,18 +116,18 @@ function merged(layers: readonly Layer[]): LayerGives & { readonly engines: read
 /**
  * The driver a device of this hardware with these layers is: the layers' gifts combined by `MERGE`, the hardware over
  * them, a capability for each layer that names one. A stack with problems (`layerProblems`) is refused, as a firmware
- * chain naming what it lacks is. What its stage says of it is read from there (decision 198), and refused where a
+ * chain naming what it lacks is. What its graph says of it is read from there (decision 198), and refused where a
  * layer or the hardware declares it as well.
  */
 export function stackOf(hardware: Hardware, layers: readonly Layer[]): Driver {
   const problems = layerProblems(hardware.id, layers);
   if (problems.length) throw new Error(problems.join('\n'));
   const driver: Driver = { ...merged(layers), ...hardware, capabilities: layers.flatMap((l) => (l.capability ? [l.capability] : [])) };
-  const { mix, through, effects } = stageReadings(driver);
-  if (mix && driver.mix) throw new Error(`${hardware.id}: its mix is declared and its stage says it: only its stage should`);
-  if (effects && driver.effects) throw new Error(`${hardware.id}: its effects are declared and its stage says them: only its stage should`);
+  const { mix, through, effects } = graphReadings(driver);
+  if (mix && driver.mix) throw new Error(`${hardware.id}: its mix is declared and its graph says it: only its graph should`);
+  if (effects && driver.effects) throw new Error(`${hardware.id}: its effects are declared and its graph says them: only its graph should`);
   const twice = through?.find((t) => driver.through?.some((x) => x.from === t.from && x.to === t.to));
-  if (twice) throw new Error(`${hardware.id}: ${twice.from} to ${twice.to} is declared to pass and its stage says it: only its stage should`);
+  if (twice) throw new Error(`${hardware.id}: ${twice.from} to ${twice.to} is declared to pass and its graph says it: only its graph should`);
   return { ...driver, ...(mix ? { mix } : {}), ...(effects ? { effects } : {}), ...(through ? { through: [...(driver.through ?? []), ...through] } : {}) };
 }
 

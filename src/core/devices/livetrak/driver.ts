@@ -24,7 +24,7 @@ import { L6, L6MAX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTrac
 import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
 import { L6MAX_PARAMETERS } from './parameters';
 import { l6maxModel } from './model';
-import { liveTrakStage } from './stage';
+import { liveTrakGraph } from './graph';
 
 const L6MAX_MANUAL: DeviceDocument = {
   id: 'operation-manual',
@@ -271,7 +271,7 @@ export function liveTrakStock(m: LiveTrak): Firmware {
         capability: { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
         gives: {},
       },
-      { id: 'stage', gives: { stage: liveTrakStage(m, max) } },
+      { id: 'inside', gives: { graph: liveTrakGraph(m, max) } },
       {
         id: 'usb-audio',
         capability: {

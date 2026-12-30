@@ -4,10 +4,10 @@
  * the device's state knows it and what its number means where the driver says. Nothing here is sent. Pure.
  */
 import type { Driver } from '../devices/driver';
-import type { StageProgram } from '../devices/stage';
+import { partOfRow } from '../devices/graph';
 import type { DeviceParameter } from '../devices/state';
 import { deviceKnobs } from './device-knobs';
-import { programBy, type DeviceStageKnows } from './device-net';
+import type { DeviceStageKnows } from './device-net';
 import type { FaceParam } from './face';
 import { edgesOf, parametersIn, parameterCells, parametersOfNode, type Graph, type GraphNode, type Row } from '../graph';
 
@@ -32,29 +32,27 @@ const across = (x: number, from: Range, to: Range) => to.lo + ((x - from.lo) / (
 const spread = (labels: readonly { readonly value: number; readonly label: string }[]) =>
   labels.map((x) => ({ ...x, label: labels.filter((y) => y.label === x.label).length > 1 ? `${x.label} (${x.value})` : x.label }));
 
-/** The programs a part may be given: its firmware's own, those it keeps in its slots, what is chosen now, and none of its own. */
-function programsOf(d: Driver, p: StageProgram, k: DeviceStageKnows): { readonly value: number; readonly label: string }[] {
-  const parameter = d.parameters?.find((x) => x.id === p.parameter);
-  if (!parameter) return [];
+/** What a parameter may be set to, by name: its choices; or the programs its values count through, its device's own, those kept in its slots, what is chosen now, and none of its own. */
+function choicesOf(parameter: DeviceParameter, k: DeviceStageKnows): { readonly value: number; readonly label: string }[] {
   if (parameter.domain.kind === 'choice') return spread(parameter.domain.choices.map((c) => ({ value: c.from, label: c.label })));
-  if (parameter.domain.kind !== 'range' || p.last === undefined) return [];
-  const all = new Map<number, string>([...(p.names ?? []).entries(), ...Object.entries(k.programs?.[p.parameter] ?? {}).map(([n, name]) => [Number(n), name] as const)]);
-  const now = k.value(p.parameter);
+  const p = parameter.programs;
+  if (parameter.domain.kind !== 'range' || !p) return [];
+  const all = new Map<number, string>([...(p.names ?? []).entries(), ...Object.entries(k.programs?.[parameter.id] ?? {}).map(([n, name]) => [Number(n), name] as const)]);
+  const now = k.value(parameter.id);
   const at = now === undefined ? undefined : Math.round((now / parameter.domain.hi) * p.last);
   if (at !== undefined && at !== p.none && !all.has(at)) all.set(at, `slot ${at}`);
   if (p.none !== undefined) all.set(p.none, 'none of its own');
   const hi = parameter.domain.hi;
-  return spread([...all].sort(([a], [b]) => a - b).map(([n, label]) => ({ value: Math.round((n / p.last!) * hi), label })));
+  return spread([...all].sort(([a], [b]) => a - b).map(([n, label]) => ({ value: Math.round((n / p.last) * hi), label })));
 }
 
-/** A parameter as a face takes it; `program` where its values count through programs. */
-function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows, program?: StageProgram): FaceParam[] {
+/** A parameter as a face takes it. */
+function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows): FaceParam[] {
   const p = d.parameters?.find((x) => x.id === id);
   if (!p || p.address.kind === 'menu') return [];
   const known = k.value(id);
   const base = { name: id, label, ...(known === undefined ? { about: 'not read yet' } : {}) };
-  const programs = program ? programsOf(d, program, k) : [];
-  const choices = programs.length ? programs : p.domain.kind === 'choice' ? spread(p.domain.choices.map((c) => ({ value: c.from, label: c.label }))) : [];
+  const choices = choicesOf(p, k);
   if (choices.length) {
     const at = (v: number) => [...choices].reverse().find((c) => c.value <= v)?.label ?? choices[0]!.label;
     return [{ ...base, domain: { kind: 'choice', choices: choices.map((c) => c.label) }, value: at(known ?? p.initial ?? choices[0]!.value) }];
@@ -76,7 +74,7 @@ function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows, prog
 
 /** A device's own clock as its bar takes it: whether it was told to run, whether it follows another, and what sets it. */
 export function deviceClockFace(d: Driver, k: DeviceStageKnows): { readonly playing: boolean; readonly follows: boolean; readonly params: readonly FaceParam[] } | undefined {
-  const c = d.stage?.clock;
+  const c = d.transport;
   if (!c) return undefined;
   const source = d.parameters?.find((p) => p.id === c.source);
   const from = source && (k.value(source.id) ?? source.initial ?? 0);
@@ -91,10 +89,8 @@ export function deviceClockFace(d: Driver, k: DeviceStageKnows): { readonly play
 export function deviceValue(d: Driver, id: string, value: FaceParam['value'], k: DeviceStageKnows): { readonly parameter: DeviceParameter; readonly to: number } | undefined {
   const p = d.parameters?.find((x) => x.id === id);
   if (!p) return undefined;
-  const program = programBy(d, id);
   if (typeof value === 'string') {
-    const choices = program ? programsOf(d, program, k) : p.domain.kind === 'choice' ? spread(p.domain.choices.map((c) => ({ value: c.from, label: c.label }))) : [];
-    const to = choices.find((c) => c.label === value)?.value;
+    const to = choicesOf(p, k).find((c) => c.label === value)?.value;
     return to === undefined ? undefined : { parameter: p, to };
   }
   if (p.domain.kind === 'switch') return { parameter: p, to: value ? Math.max(p.domain.on, 127) : 0 };
@@ -108,9 +104,11 @@ export interface NodeAt {
   readonly row?: string;
 }
 
-/** A parameter's word: its driver's stage's for a control of a processor, else its own name. */
-const short = (d: Driver, id: string) =>
-  d.stage?.parts.flatMap((p) => p.processor?.controls ?? []).find((c) => c.parameter === id)?.label ?? (d.parameters?.find((p) => p.id === id)?.name ?? id).replace(/^.*· /, '');
+/** A parameter's word: its driver's for where it stands, else its own name past its group's. */
+const short = (d: Driver, id: string) => {
+  const p = d.parameters?.find((x) => x.id === id);
+  return p?.word ?? (p?.name ?? id).replace(/^.*· /, '');
+};
 /** A column's word before its control: `Level` as `level`, `EQ hi` as it is. */
 const wordOf = (label: string) => (/^.[A-Z]/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
 const some = (params: readonly FaceParam[], label?: string, part?: string): DeviceFaceGroup[] =>
@@ -118,10 +116,8 @@ const some = (params: readonly FaceParam[], label?: string, part?: string): Devi
 
 /** What an instrument's row is played by beside its program (a synth's macros, else all of its sound), by section: what another node shows is set there. */
 function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows): DeviceFaceGroup[] {
-  const part = d.stage?.parts.find((p) => p.id === r.id);
-  const channel = typeof part?.channel === 'object' ? part.channel.part : r.id;
   const elsewhere = new Set([...parametersIn({ ...g, nodes: g.nodes.filter((x) => x.id !== n.id) }), ...parametersOfNode(n)]);
-  const own = deviceKnobs(d.parameters ?? [], channel, r.label).filter((x) => !elsewhere.has(x.parameter.id));
+  const own = deviceKnobs(d.parameters ?? [], partOfRow(g, r.id), r.label).filter((x) => !elsewhere.has(x.parameter.id));
   const played = own.some((x) => x.parameter.played);
   const sections = new Map<string, FaceParam[]>();
   for (const x of own) {
@@ -142,16 +138,9 @@ function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows)
 function rowParams(d: Driver, n: GraphNode, r: Row, k: DeviceStageKnows): FaceParam[] {
   const cells = (n.columns ?? []).flatMap((c) => {
     const id = c.is === 'channel' ? undefined : r.cells?.[c.id];
-    const program = id === undefined ? undefined : programBy(d, id);
-    return id === undefined ? [] : paramOf(d, id, program ? 'plays' : wordOf(c.label), k, program);
+    return id === undefined ? [] : paramOf(d, id, c.is === 'patch' ? 'plays' : wordOf(c.label), k);
   });
-  return [
-    ...cells,
-    ...(r.parameters ?? []).flatMap((id) => {
-      const program = programBy(d, id);
-      return paramOf(d, id, program ? 'plays' : short(d, id), k, program);
-    }),
-  ];
+  return [...cells, ...(r.parameters ?? []).flatMap((id) => paramOf(d, id, d.parameters?.find((p) => p.id === id)?.programs ? 'plays' : short(d, id), k))];
 }
 
 /** How much of each row goes out by a row named as one of its node's columns: a mixer's send. */

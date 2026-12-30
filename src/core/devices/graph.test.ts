@@ -1,29 +1,38 @@
-// Every driver's inside as one graph (decision 207): what its stage says, said by nodes, rows and wires that stand.
+// Every driver's inside as one graph (decision 207): nodes, rows and wires that stand, and what is read from them.
 import { describe, expect, it } from 'vitest';
-import { edgesOf, endText, follow, graphProblems, parametersIn, type Graph } from '../graph';
-import { DRIVERS, CIRCUIT_TRACKS_DRIVER as CT, deviceGraph, driverOf, graphOfStage, parametersOfStage } from './index';
+import { edgesOf, endText, follow, parametersIn, type Graph } from '../graph';
+import { DRIVERS, CIRCUIT_TRACKS_DRIVER as CT, deviceGraph, deviceGraphProblems, driverOf, graphReadings, soundingParts, type Driver } from './index';
 
-const staged = DRIVERS.filter((d) => d.stage && !d.stage.filled).map((d) => [d.id, d] as const);
+const staged = DRIVERS.filter((d) => deviceGraph(d)).map((d) => [d.id, d] as const);
 const into = (g: Graph, to: string) => edgesOf(g).filter((e) => e.to.some((x) => endText(x).startsWith(to)));
 
 describe('a device’s inside as a graph (decision 207)', () => {
-  it.each(staged)('%s stands: every wire joins, no port is taken twice, every parameter its own', (_, d) => {
-    const own = new Set((d.parameters ?? []).map((p) => p.id));
-    expect(graphProblems(deviceGraph(d)!, own)).toEqual([]);
-    expect(graphProblems(graphOfStage(d)!, own)).toEqual([]);
+  it('is declared by every driver of a device whose inside is documented, this computer’s a setup’s', () => {
+    expect(staged.map(([id]) => id).sort()).toEqual(['circuit-tracks', 'ep-133', 'microcell-protocell', 'nts-1-mk2', 'zoom-livetrak-l6', 'zoom-livetrak-l6max', 'zoom-ms-70cdr']);
+    expect(DRIVERS.filter((d) => d.graph === 'setup').map((d) => d.id)).toEqual(['local']);
   });
-  it.each(staged)('%s names every parameter its stage does, and is heard where its stage says', (_, d) => {
+  it.each(staged)('%s: every part that sounds in it and every input read to is heard at an output', (_, d) => {
     const g = deviceGraph(d)!;
-    const shown = new Set(parametersIn(g));
-    expect(parametersOfStage(d.stage!).filter((p) => !shown.has(p))).toEqual([]);
-    const outs = d.stage!.to.map((k) => `#${k.split('.')[0]}`);
-    for (const p of d.stage!.parts) {
-      const at = g.nodes.find((n) => n.role === 'instrument' && n.rows.some((r) => r.id === p.id));
-      if (at) expect(follow(g, { node: at.id, row: p.id })).toEqual(expect.arrayContaining(outs));
-      if (p.plays.kind === 'input') expect(follow(g, { row: p.plays.stream.split('.')[0]! })).toEqual(expect.arrayContaining(outs));
-      for (const x of d.stage!.sources)
-        if (x.streams && p.from.includes(x.id) && p.plays.kind === 'own') expect(follow(g, { row: x.streams[0]!.split('.')[0]! })).toEqual(expect.arrayContaining(outs));
-    }
+    const heard = (at: Parameters<typeof follow>[1]) => follow(g, at).some((x) => x.startsWith('#'));
+    for (const n of g.nodes.filter((x) => x.role === 'instrument'))
+      for (const r of n.rows.filter((x) => soundingParts(g).includes(x.id))) expect(heard({ node: n.id, row: r.id })).toBe(true);
+    if (d.graph !== 'setup') for (const at of Object.keys(d.graph!.read ?? {}).filter((x) => x.startsWith('#'))) expect(heard({ row: at.slice(1) }), at).toBe(true);
+  });
+  it('says what it names that is not there', () => {
+    const l6max = driverOf('zoom-livetrak-l6max')!;
+    const own = l6max.graph as Exclude<Driver['graph'], 'setup' | undefined>;
+    const problems = (g: Partial<typeof own>) => deviceGraphProblems({ ...l6max, graph: { ...own, ...g } });
+    expect(problems({ read: { '#aux-9': { seen: 'x' }, efx: { seen: 'x', to: ['#gone'] } } })).toEqual(['#aux-9 was read and is not in it', '#gone was read and is not in it']);
+    expect(problems({ nodes: [], wires: [], read: {} })).toEqual(['nothing is in it']);
+    expect(problems({ wires: [...own.wires, '#input-1 > nowhere'] }).length).toBeGreaterThan(0);
+    const channels = { id: 'channels', title: 'Channels', role: 'router', columns: [{ id: 'channel', label: 'Ch', is: 'channel' }], rows: [{ id: 'a', label: 'A', cells: { channel: 'gone' } }] } as const; // prettier-ignore
+    expect(problems({ nodes: [...own.nodes, channels] })).toEqual(['a is on the channel of gone, which is no part of it']);
+  });
+  it('is read for the effects an input passes through: the L6max’s by each channel’s send, the EP-133’s by the one way documented', () => {
+    const [efx] = graphReadings(driverOf('zoom-livetrak-l6max')!).effects!;
+    expect([efx!.id, efx!.from.length, efx!.to, Object.keys(efx!.sends!)]).toEqual(['efx', 8, ['master.audio.out'], efx!.from]);
+    const ep = graphReadings(driverOf('ep-133')!);
+    expect([ep.effects!.map((e) => [e.id, e.from, e.to]), ep.through]).toEqual([[['fx', ['input.audio.in'], ['output.audio.out']]], undefined]);
   });
 });
 
@@ -56,12 +65,8 @@ describe('the Circuit Tracks as a graph (decision 207)', () => {
     expect(follow(g, { node: 'sequencer', row: 'midi2' })).toEqual(['#midi-out']);
     expect(follow(g, { row: 'inputs', path: ['audio', '2'] })).toEqual(['mixer/midi2', '#outputs', '#headphones']);
   });
-  it('says its sidechain and each drum’s sound, which its stage had no place for', () => {
-    expect(
-      parametersIn(g)
-        .filter((p) => !parametersOfStage(CT.stage!).includes(p) && !/^drums\.drum[1-4]\.(pitch|decay|distortion|eq)$/.test(p))
-        .sort(),
-    ).toEqual([...[1, 2, 3, 4].map((n) => `drums.drum${n}.patch`), 'project.sidechain.Synth 1 source', 'project.sidechain.Synth 2 source']);
+  it('says its sidechain and each drum’s sound', () => {
+    expect(parametersIn(g)).toEqual(expect.arrayContaining(['project.sidechain.Synth 1 source', 'drums.drum4.patch', 'drums.drum4.pitch', 'drums.drum4.eq']));
   });
   it('opens its mixer, where its effects come back said not to be known', () => {
     const inner = node('mixer').graph!;

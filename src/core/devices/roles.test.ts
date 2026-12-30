@@ -130,7 +130,7 @@ describe('what a stage says of its device (decision 198)', () => {
     expect(tracks.through?.every((t) => t.seen.endsWith('Inputs 1 and 2 "can be mixed with the internally-generated sounds"'))).toBe(true);
   });
   it('names no mix where no control of its own sets a strip, and leaves what passes unknown where no part is played outside nor is an input', () => {
-    for (const d of DRIVERS.filter((x) => x.stage?.parts.every((p) => p.plays.kind === 'own'))) expect([d.id, d.mix, d.through]).toEqual([d.id, undefined, undefined]);
+    for (const d of DRIVERS.filter((x) => x.graph && x.graph !== 'setup' && !x.graph.read)) expect([d.id, d.mix, d.through]).toEqual([d.id, undefined, undefined]);
   });
   it('passes what comes into an input of its own to its outputs, a pedal’s all it says', () => {
     const pedal = driverOf('zoom-ms-70cdr')!;
@@ -139,9 +139,9 @@ describe('what a stage says of its device (decision 198)', () => {
   });
   it('is refused where the driver declares it as well', () => {
     const hardware = { id: 'twice', name: 'Twice', jacks: tracks.jacks, remoteControl: tracks.remoteControl } as unknown as Hardware;
-    const stage = { id: 'stage', gives: { stage: tracks.stage!, parameters: tracks.parameters! } };
-    expect(stackOf(hardware, [stage]).mix).toEqual(tracks.mix);
-    expect(() => stackOf(hardware, [stage, { id: 'mix', gives: { mix: tracks.mix! } }])).toThrow(/its mix is declared and its stage says it/);
-    expect(() => stackOf({ ...hardware, through: tracks.through! }, [stage])).toThrow(/declared to pass and its stage says it/);
+    const inside = { id: 'inside', gives: { graph: tracks.graph!, parameters: tracks.parameters! } };
+    expect(stackOf(hardware, [inside]).mix).toEqual(tracks.mix);
+    expect(() => stackOf(hardware, [inside, { id: 'mix', gives: { mix: tracks.mix! } }])).toThrow(/its mix is declared and its graph says it/);
+    expect(() => stackOf({ ...hardware, through: tracks.through! }, [inside])).toThrow(/declared to pass and its graph says it/);
   });
 });

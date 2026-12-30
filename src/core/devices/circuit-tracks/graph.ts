@@ -2,13 +2,12 @@
 // 2026-12-25): four of many notes, two of them its synths' and two its MIDI tracks', and four of one sample a step, a drum
 // each, each track with a length and a rate of its own. What comes in on MIDI is taken apart by channel: a channel for each of
 // the first four and one for all four drums, by note, settable on the device; the project's own channel sets its mix and
-// its effects. Its mixer has eight rows, with the reverb, the delay and the master filter inside it. Facts as its stage has
-// them (stage.ts); its sidechain, which that had no place for, beside them. Read, not run; how it routes MIDI is only
-// drawn as far as its guides say it.
-import { audio, clock, midi, notes, type Column, type Graph, type GraphNode, type Row } from '../sdk';
+// its effects. Its mixer has eight rows, with the reverb, the delay and the master filter inside it. Read, not run; how it
+// routes MIDI is only drawn as far as its guides say it.
+import { channelRouter, clock, effectNode, notes, SOUND, type Column, type DeviceGraph, type Graph, type Row } from '../sdk';
 import { CIRCUIT_DRUM_NOTES } from './face';
+import { GUIDE } from './jacks';
 
-const SOUND = [audio()];
 const TRACKS = [
   { id: 'synth1', label: 'Synth 1' },
   { id: 'synth2', label: 'Synth 2' },
@@ -44,23 +43,16 @@ const BUSES = [
   { id: 'reverb', label: 'Reverb' },
   { id: 'delay', label: 'Delay' },
 ];
-const effect = (id: string, title: string, parameters: readonly string[]): GraphNode => ({
-  id,
-  title,
-  role: 'effect',
-  rows: [{ id: 'audio', label: 'Audio', in: SOUND, out: SOUND }],
-  parameters,
-});
 
 /** The Mixer opened: its channels onto three buses, two of them through an effect. */
 const MIXER: Graph = {
   ports: [...STRIPS, MAIN],
   nodes: [
     { id: 'channels', title: 'Channels', role: 'mixer', columns: COLUMNS, rows: [...STRIPS, ...BUSES.map(({ id, label }) => ({ id, label, out: SOUND }))] },
-    effect('reverb', 'Reverb', ['project.reverb.Type', 'project.reverb.Decay', 'project.reverb.Damping']),
-    effect('delay', 'Delay', ['project.delay.Time', 'project.delay.Time sync', 'project.delay.Feedback', 'project.delay.Width']),
+    effectNode('reverb', 'Reverb', ['project.reverb.Type', 'project.reverb.Decay', 'project.reverb.Damping']),
+    effectNode('delay', 'Delay', ['project.delay.Time', 'project.delay.Time sync', 'project.delay.Feedback', 'project.delay.Width']),
     { id: 'sum', title: 'Sum', role: 'mixer', rows: [...BUSES.map(({ id, label }) => ({ id, label, in: SOUND })), { id: 'mix', label: 'Mix', out: SOUND }] },
-    effect('filter', 'Master filter', ['project.master.Frequency', 'project.master.Resonance']),
+    effectNode('filter', 'Master filter', ['project.master.Frequency', 'project.master.Resonance']),
   ],
   wires: [
     ...STRIPS.map((r) => `#${r.id} > channels/${r.id}`),
@@ -75,22 +67,22 @@ const MIXER: Graph = {
 };
 
 /** Its jacks are its ports, put there by the framework (`deviceGraph`). */
-export const CIRCUIT_TRACKS_GRAPH: Omit<Graph, 'ports'> = {
+export const CIRCUIT_TRACKS_GRAPH: DeviceGraph = {
+  seen: 'Novation\'s Circuit Tracks User Guide v3, "Mixer", pp. 88-89, and its Programmer\'s Reference Guide v3, pp. 10-12: one reverb and one delay on the project, a send a track; where they come back, before or after the master filter, is not said there; one sequencer of eight tracks, by the owner. Read, not run',
+  read: {
+    '#inputs': { seen: `${GUIDE}: Inputs 1 and 2 "can be mixed with the internally-generated sounds"` },
+    mixer: { seen: 'Novation\'s Circuit Tracks User Guide v3, "Mixer", pp. 88-89: eight tracks, each its level and pan; read, not run' },
+  },
   nodes: [
-    {
-      id: 'channels',
-      title: 'Channels',
-      role: 'router',
-      columns: [{ id: 'channel', label: 'Ch', is: 'channel' }],
-      says: 'Each part’s channel is set on the device, in its Setup view; here it is the one said on this device’s page, or as it ships.',
-      rows: [
-        { id: 'midi', label: 'MIDI', in: [midi()] },
+    channelRouter(
+      [
         { id: 'transport', label: 'Clock', out: [clock] },
         ...TRACKS.map((t) => ({ ...t, out: [notes], cells: { channel: t.id } })),
         ...DRUMS.map((d, i) => ({ ...d, out: [notes], cells: { channel: 'drums' }, says: `note ${CIRCUIT_DRUM_NOTES[i]}` })),
         { id: 'project', label: 'Project', cells: { channel: 'project' }, says: 'mix, effects' },
       ],
-    },
+      { says: 'Each part’s channel is set on the device, in its Setup view; here it is the one said on this device’s page, or as it ships.' },
+    ),
     {
       id: 'sequencer',
       title: 'Sequencer',

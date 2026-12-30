@@ -49,3 +49,15 @@ export function pulseRate(rate: PulseRate, parameters: readonly DeviceParameter[
   const v = valueOf(parameters, state, r.parameter);
   return v === undefined ? undefined : r.ppqn[v.value];
 }
+
+/** A clock of a device's own as it is run from here: a parameter each. */
+export interface DeviceTransport {
+  /** A switch: on, it runs. */
+  readonly play: string;
+  /** What lets go everything held, pressed as it is stopped. */
+  readonly silence?: string;
+  /** Where it comes from: its first choice the device's own, any other one it follows. */
+  readonly source?: string;
+  /** What else it is set by, each by a word. */
+  readonly controls: readonly { readonly parameter: string; readonly label: string }[];
+}

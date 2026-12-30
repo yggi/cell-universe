@@ -14,7 +14,7 @@ import { NTS_1_CONTROL } from './remote';
 import { readNtsProgram } from './program';
 import { NTS_1_PART } from './parameters';
 import { nts1Model } from './model';
-import { NTS_1_STAGE } from './stage';
+import { NTS_1_GRAPH } from './graph';
 
 export const NTS_1_LINE = 'korg-nts-1-mk2';
 
@@ -162,7 +162,7 @@ export const NTS_1_MK2_STOCK: Firmware = {
   ],
   adds: [
     // its inside (decision 196), its audio in's way to its audio out among it (decision 198): nothing sent
-    { id: 'stage', gives: { stage: NTS_1_STAGE } },
+    { id: 'inside', gives: { graph: NTS_1_GRAPH } },
     { id: 'clock', gives: { clock: NTS_1_CLOCK, parameters: NTS_1_CLOCK_PARAMETERS } },
     {
       id: 'control-surface',
