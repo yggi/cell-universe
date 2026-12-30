@@ -334,6 +334,7 @@ export const PROTECTED = new Set([
   'port',
   'firmware',
   'roles',
+  'set',
 ]);
 
 /** A key of the page's own set, changed or taken out (undefined); quiet, since the field shows it. */

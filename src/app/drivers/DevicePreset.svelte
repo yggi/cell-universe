@@ -2,13 +2,15 @@
   // A device preset's page (decision 145): the controls it sets, each by its driver's name and in its words, and sent to a
   // device of its driver that is plugged in as a setup's load is (decision 074): asked once, with an Undo. A setup chooses
   // it as what a device loads, after the program its slot recalls.
-  import { driverOf, presetFor, valueWords, type DevicePage, type ItemPage } from '../../core';
+  import { driverOf, presetDriver, presetFor, valueWords, type DevicePage, type LibraryPage } from '../../core';
   import { devices } from '../devices.svelte';
   import { setups } from '../setups.svelte';
+  import { session } from '../session.svelte';
   import { notify } from '../notify.svelte';
 
-  let { page }: { page: ItemPage } = $props();
-  const driver = $derived(driverOf(page.engine ?? ''));
+  let { page }: { page: LibraryPage } = $props();
+  const forDriver = $derived(presetDriver(page, (n) => session.library?.pages.get(n)));
+  const driver = $derived(driverOf(forDriver ?? ''));
   const values = $derived(driver ? presetFor(page, driver.parameters ?? []) : {});
   const rows = $derived((driver?.parameters ?? []).filter((p) => values[p.id] !== undefined));
   const online = $derived(devices.pages().filter((p): p is DevicePage => p.driver === driver?.id && !!devices.foundFor(p)));
@@ -23,7 +25,7 @@
 
 <section class="preset" aria-label="{page.title}'s values">
   {#if !driver}
-    <p class="soft">Its driver, {page.engine}, isn’t one this app knows.</p>
+    <p class="soft">{forDriver ? `Its driver, ${forDriver}, isn’t one this app knows.` : 'The device it sets isn’t in the library.'}</p>
   {:else}
     <p class="head">
       <span class="soft small">{rows.length} of {driver.name}’s controls; the rest are left as they are when it is sent.</span>

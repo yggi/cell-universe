@@ -140,12 +140,10 @@ export const partOf = (c: MixerControl): MixerPart => (c.strip ? `ch-${c.strip}`
 /** The engine a mixer preset's page names: the processor its values set. */
 export const L6MAX_ENGINE = 'livetrak-l6max';
 
-/** A preset's values from its page's `parameters`: each a control of the map, an integer 0–127; anything else passed by. */
-export function presetValues(meta: Readonly<Record<string, unknown>>): Record<string, number> {
-  const given = meta.parameters;
-  if (!given || typeof given !== 'object' || Array.isArray(given)) return {};
+/** A preset's values of those its page gives (`givenBy`): each a control of the map, an integer 0–127; anything else passed by. */
+export function presetValues(given: Readonly<Record<string, unknown>>): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const [id, v] of Object.entries(given as Record<string, unknown>)) if (BY_ID.has(id) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 127) out[id] = v;
+  for (const [id, v] of Object.entries(given)) if (BY_ID.has(id) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 127) out[id] = v;
   return out;
 }
 

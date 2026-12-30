@@ -7,6 +7,7 @@ import { pageLines, readPage, writePage, type Frontmatter, type Problem } from '
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 import { cablesYaml, plugOf, routesOf, type JacksOf } from './cables';
+import { setOf, type SetValue } from './layer';
 import { crossingsOf, mixOf, pageV10, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors';
 import { writePiece } from '@yggi/cells';
@@ -58,9 +59,9 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /**
  * The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, a repository
- * (version 3), a setup (version 4), and a chain and a play (version 8, decision 184).
+ * (version 3), a setup (version 4), a chain and a play (version 8, decision 184), and a layer (version 16's, read from 15, decision 210).
  */
-export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup', 'chain', 'play'] as const;
+export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup', 'chain', 'play', 'layer'] as const;
 
 /**
  * A device's roles (decision 102): what it does with audio, events and light, several at once. A device page's `roles`
@@ -624,7 +625,7 @@ export interface ProsePage extends Common {
   readonly kind: 'prose';
 }
 
-export type LibraryPage = ItemPage | DevicePage | RepositoryPage | SetupPage | BundlePage | CratePage | ChainPage | PlayPage | ProsePage;
+export type LibraryPage = ItemPage | DevicePage | RepositoryPage | SetupPage | BundlePage | CratePage | ChainPage | PlayPage | LayerPage | ProsePage;
 
 /** A chain kept as a page (decision 184): events, an instrument or layers, audio; read whole by `chainOf` from its `meta`. */
 export interface ChainPage extends Common {
@@ -636,6 +637,12 @@ export interface PlayPage extends Common {
   readonly kind: 'play';
   /** The setup it is played with, where it names one (decision 129). */
   readonly setup?: string;
+}
+
+/** A layer (decision 210): values laid over other pages, each at its address; a device preset is one. */
+export interface LayerPage extends Common {
+  readonly kind: 'layer';
+  readonly set: readonly SetValue[];
 }
 
 export const isItem = (page: LibraryPage | undefined): page is ItemPage => !!page && (ITEM_KINDS as readonly string[]).includes(page.kind);
@@ -910,6 +917,15 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
       return { problems: [{ line: lineOf('kind'), message: `a ${kind} is a kind of cell-universe/8; this library is in ${format}, upgrade it first` }] };
     const setup = kind === 'play' && typeof fm.setup === 'string' ? linkedPage(fm.setup) : undefined;
     result = { ...common(), kind, ...(setup ? { setup } : {}) };
+  } else if (kind === 'layer') {
+    // version 15 reads one too: nothing writes them before version 16 (decision 210)
+    if (!formatAtLeast(format, 'cell-universe/15'))
+      return { problems: [{ line: lineOf('kind'), message: `a layer is a kind of cell-universe/16; this library is in ${format}, upgrade it first` }] };
+    if (fm.set !== undefined && fm.set !== null && (typeof fm.set !== 'object' || Array.isArray(fm.set)))
+      bad('set', '`set` is a map of values by address (`"[[devices/l6max]].level-1": 96`)');
+    const { set, unread } = setOf(fm.set);
+    for (const k of unread) bad('set', `\`set\` holds ${JSON.stringify(k)}: a value is set at an address, \`"[[devices/l6max]].level-1"\``);
+    result = { ...common(), kind, set };
   } else if (kind === 'repository') {
     const mode = text('mode') ?? 'remote';
     if (!(REPOSITORY_MODES as readonly string[]).includes(mode)) bad('mode', `\`mode\` is ${JSON.stringify(mode)}: one of ${REPOSITORY_MODES.join(', ')}`);
@@ -1214,6 +1230,7 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
     for (const p of new Set((page.changes ?? []).map((c) => c.page))) out.push({ key: 'changes', page: p });
     for (const p of page.stage ?? []) out.push({ key: 'stage', page: p });
   }
+  if (page.kind === 'layer') for (const p of new Set(page.set.map((s) => s.page))) out.push({ key: 'set', page: p });
   // a check's capture kept with its owner (decision 111): its setup's or its device's
   if (page.kind === 'data')
     for (const key of ['setup', 'device'] as const) {

@@ -305,6 +305,35 @@ try {
     const undone = await cfg(n);
     expect(undone.length === loaded.length, `Undo sends back what it held before the load: ${undone.length} messages`);
     await shot(field, '5-chromafield-program');
+    // its page as a layer, the same values at the device's address (decision 210): shown and sent as before
+    const kept = await field.evaluate(async () => {
+      const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors')).getDirectoryHandle('presets');
+      const file = await dir.getFileHandle('glow-test.md');
+      const [head, rows] = (await (await file.getFile()).text()).split('\n---\n')[0].split('\nparameters:\n');
+      const set = rows.split('\n').map((r) => r.replace(/^ {2}(.+): /, '  "[[devices/chromafield]].$1": '));
+      const w = await file.createWritable();
+      await w.write(
+        `${head
+          .replace('kind: processor', 'kind: layer')
+          .split('\n')
+          .filter((l) => !/^(engine|stream|source):/.test(l))
+          .join('\n')}\nset:\n${set.join('\n')}\n---\n`,
+      );
+      await w.close();
+      return set.length;
+    });
+    await field.goto(`http://localhost:${port}/#/processors/processors/presets/glow-test`);
+    await field.reload();
+    const values = field.getByRole('region', { name: "Glow test's values" });
+    await values.getByRole('button', { name: 'Send to ChromaField' }).waitFor({ timeout: 15000 });
+    expect((await values.getByRole('row').count()) === kept, `the preset's page as a layer: ${kept} values, ${await values.getByRole('row').count()} shown`);
+    n = await at();
+    await values.getByRole('button', { name: 'Send to ChromaField' }).click();
+    await field.getByRole('button', { name: 'Load', exact: true }).click({ timeout: 5000 });
+    await field.waitForTimeout(500);
+    // (nothing of it known after the reload, so every value is sent, four messages each)
+    expect((await cfg(n)).length === kept * 4, `the layer sent as a preset is: ${(await cfg(n)).length} messages for ${kept} values`);
+    await shot(field, '5-preset-layer');
     // the Circuit Tracks' channels passed as played (AS_PLAYED) to ChromaField: what the matrix keeps
     await field.evaluate(() => localStorage.setItem('cell-universe.patch', JSON.stringify([{ from: 'devices/circuit-tracks', to: 'devices/chromafield', channel: 0 }])));
     await field.reload();

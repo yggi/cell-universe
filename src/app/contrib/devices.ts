@@ -1,6 +1,6 @@
 // What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
-import { driverOf, isDevicePreset, speaksMidi, voicesOf, type ItemPage } from '../../core';
+import { driverOf, isDevicePreset, speaksMidi, voicesOf, type LibraryPage } from '../../core';
 import { devices } from '../devices.svelte';
 import Drivers from '../Drivers.svelte';
 import AudioOutput from '../AudioOutput.svelte';
@@ -109,7 +109,7 @@ export const deviceProvider: Provider = {
       when: (s) => isDevicePreset(s.page),
       order: 20,
       component: DevicePreset,
-      props: (s) => ({ page: s.page as ItemPage }),
+      props: (s) => ({ page: s.page as LibraryPage }),
     }),
     block({
       id: 'drums',

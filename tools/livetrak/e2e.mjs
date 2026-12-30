@@ -379,6 +379,38 @@ try {
   out = await sentSince(beforeSend);
   expect(out.length === 1 && out[0][1] === 0xb2 && out[0][2] === 58, `CH 2's send to AUX 2 is CC 58 on channel 3: ${JSON.stringify(out)}`);
   await shot(page, '13-aux-2');
+
+  step('the preset’s page as a layer, its values at its device’s address (decision 210): listed, shown and sent as before');
+  await page.evaluate(async (device) => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors');
+    const w = await (await dir.getFileHandle('podcast.md')).createWritable();
+    const at = (id, v) => `  "[[devices/${device}]].${id}": ${v}`;
+    await w.write(
+      ['---', 'kind: layer', 'title: Podcast', 'tags: [mixer-preset, zoom-livetrak-l6max]', 'set:', at('level-1', 100), at('eq-hi-2', 90), at('eq-hi-3', 80), '---', ''].join('\n'),
+    );
+    await w.close();
+  }, name);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~control/livetrak-mixer`);
+  await page.reload();
+  const listed = mixer.getByRole('list', { name: 'Mixer presets' }).getByRole('button', { name: 'Podcast', exact: true });
+  await listed.waitFor({ timeout: 15000 });
+  await listed.click();
+  await page.getByText("3 of the L6max's controls").waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).waitFor({ timeout: 10000 });
+  const beforeLayer = (await sentSince(0)).length;
+  await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).click();
+  await page.waitForTimeout(500);
+  out = await sentSince(beforeLayer);
+  expect(
+    JSON.stringify(out.slice(-3)) ===
+      JSON.stringify([
+        [CONTROL, 0xb2, 2, 90],
+        [CONTROL, 0xb2, 3, 80],
+        [CONTROL, 0xb2, 81, 100],
+      ]),
+    `the layer sent: ${JSON.stringify(out)}`,
+  );
+  await shot(page, '14-layer');
 } finally {
   await browser.close();
   process.kill(-vite.pid);

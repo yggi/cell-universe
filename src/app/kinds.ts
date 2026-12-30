@@ -95,6 +95,14 @@ export const KIND: { readonly [K in PageKind]: KindShown } = {
     table: false,
     about: 'What perform plays: parts, each filled by a chain, ending in the mix; a performance of a score is one.',
   },
+  layer: {
+    code: 'LAY',
+    icon: 'layer',
+    group: 'transform',
+    view: 'processors',
+    table: false,
+    about: 'Values laid over other pages while it is on: a device preset sets its device’s.',
+  },
   data: { code: 'DAT', icon: 'file', group: 'other', view: 'data', table: true, about: 'A file of unknown use, kept as it is.' },
   prose: { code: 'TXT', icon: 'note', group: 'other', view: 'data', table: true },
 };

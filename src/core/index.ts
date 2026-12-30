@@ -4,6 +4,7 @@ export * from './format/page';
 export * from './format/library';
 export * from './format/cables';
 export * from './format/audition';
+export * from './format/layer';
 export * from './events/arrange';
 export {
   crossingsOf,
