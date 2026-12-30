@@ -9,7 +9,7 @@ import { setups } from '../../setups.svelte';
 import { traffic } from '../../traffic.svelte';
 
 /** A node's link into the setup, and its words; none where it has no seam. */
-export function seamOf(n: GraphNode): { readonly href: string; readonly words: string } | undefined {
+export function seamOf(n: Pick<GraphNode, 'kind' | 'page'>): { readonly href: string; readonly words: string } | undefined {
   const page = n.page ? pageNamed(n.page) : undefined;
   if (n.kind === 'device') return { href: hrefOf('setups', setups.loadedPage()?.name ?? 'now'), words: 'in the setup' };
   if ((n.kind === 'output' || n.kind === 'audio' || n.kind === 'main') && page?.kind === 'device') return { href: tierHref(page, 'edit/audio'), words: 'its jacks' };

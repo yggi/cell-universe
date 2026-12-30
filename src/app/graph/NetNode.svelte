@@ -12,6 +12,7 @@
   const line = $derived(data.plain ? data.rows[0] : undefined);
   /** The whole of it as a place; none for a jack, nor for several nodes in turn. */
   const whole = $derived(data.jack || data.chain ? undefined : { node: data.id });
+  const told = $derived(data.jack ? undefined : view.about?.({ node: data.id }));
   const isChosen = (at: { readonly node: string; readonly row?: string } | undefined) => !!at && at.node === view.chosen?.node && at.row === view.chosen.row;
   const grid = $derived(`minmax(0, 1fr) ${data.columns.map((c) => `${c.wide}px`).join(' ')}`);
   const plugged = $derived(data.jack ? view.plugged?.(data) : undefined);
@@ -39,7 +40,12 @@
   style:height="{data.h}px"
   style:--head="{NET_HEAD}px"
   style:--row="{NET_ROW}px"
+  class:warn={told?.verdict === 'warn'}
+  class:look={told?.verdict === 'look'}
+  style:--part={told?.colour}
   data-node={data.id}
+  data-role={data.role}
+  data-verdict={told?.verdict}
 >
   {#each data.rows as r (r.id)}{@render ports(r)}{/each}
   <header>
@@ -50,12 +56,20 @@
         </small>{/if}
     {:else}
       <small class="role">
-        {data.role ?? ''}{#if data.chain}&nbsp;· {data.rows.length} in turn{/if}
+        {told?.word ?? data.role ?? ''}{#if data.chain}&nbsp;· {data.rows.length} in turn{/if}
       </small>
-      {#if whole}<button type="button" class="title nodrag" aria-pressed={isChosen(whole)} title="What is set on {data.title}" onclick={() => view.choose(whole)}>
+      {#if whole && view.choose}<button type="button" class="title nodrag" aria-pressed={isChosen(whole)} title="What is set on {data.title}" onclick={() => view.choose?.(whole)}>
           <strong>{data.title}</strong>{#if under}<span class="under">{under}</span>{/if}
-        </button>{:else}<strong>{data.title}</strong>{/if}
-      {#if data.opens}<button type="button" class="opens nodrag" aria-label="Open {data.title}" title="What is inside it" onclick={() => view.enter(data.id)}>open</button>{/if}
+        </button>{:else}<span class="title still">
+          {#if told?.href}<a class="nodrag" href={told.href}><strong>{data.title}</strong></a>{:else}<strong>{data.title}</strong>{/if}
+          {#if told?.verdict}<span class="under said" title={told.says}>{told.verdict === 'warn' ? '⚠' : '?'} {told.says}</span>{:else if under}<span class="under">
+              {under}
+            </span>{/if}
+        </span>{/if}
+      {#if told?.seam}<a class="opens nodrag" href={told.seam.href} title={told.seam.words} data-seam>{told.seam.word}</a>{/if}
+      {#if data.opens && view.enter}<button type="button" class="opens nodrag" aria-label="Open {data.title}" title="What is inside it" onclick={() => view.enter?.(data.id)}>
+          open
+        </button>{/if}
     {/if}
   </header>
   {#if data.columns.length}
@@ -67,27 +81,37 @@
     <ul>
       {#each data.rows as r (r.id)}
         {@const at = placeOf(data, r)}
-        {@const press = at ? () => view.choose(at) : undefined}
+        {@const press = at && view.choose ? () => view.choose?.(at) : undefined}
+        {@const own = at && view.about?.(at)}
+        {@const href = press || (at?.node === data.id && !at.row) ? undefined : own?.href}
         <li
           class:inner={r.inner}
           class:unheard={!view.heard(r.when)}
-          class:idle={!r.in && !r.out}
+          class:idle={!r.in && !r.out && !r.within}
           class:own={!!r.out && !r.in && data.role === 'mixer'}
           class:end={!r.in && !data.columns.length && !r.note}
           class:chosen={isChosen(at)}
+          class:warn={own?.verdict === 'warn'}
+          class:look={own?.verdict === 'look'}
+          style:--part={own?.colour}
+          title={own?.says}
           data-row={r.id}
+          data-verdict={own?.verdict}
         >
           <svelte:element
-            this={press ? 'button' : 'div'}
+            this={press ? 'button' : href ? 'a' : 'div'}
+            {href}
             type={press ? 'button' : undefined}
-            role={press ? undefined : 'presentation'}
+            role={press || href ? undefined : 'presentation'}
             class="row nodrag"
             style:grid-template-columns={grid}
-            aria-pressed={at ? isChosen(at) : undefined}
+            aria-pressed={press && at ? isChosen(at) : undefined}
             onclick={press}
           >
             <span class="name">
-              <span>{r.label}</span>{#if noteShown(r, data.columns)}<em>{r.note}</em>{/if}
+              {#if own?.colour}<i class="dot"></i>{/if}<span>{r.label}</span>{#if own?.verdict}<em class="said">
+                  {own.verdict === 'warn' ? '⚠' : '?'}
+                </em>{:else if noteShown(r, data.columns)}<em>{r.note}</em>{/if}
             </span>
             {#each data.columns as c (c.id)}
               <span class="cell" data-cell={c.id}>
@@ -100,7 +124,7 @@
       {/each}
     </ul>
   {/if}
-  {#if data.aliases}<button type="button" class="fold nodrag" style:height="{NET_FOLD}px" onclick={() => view.aliases()}>{data.aliases}</button>{/if}
+  {#if data.aliases}<button type="button" class="fold nodrag" style:height="{NET_FOLD}px" onclick={() => view.aliases?.()}>{data.aliases}</button>{/if}
 </div>
 
 <style>
@@ -174,6 +198,56 @@
     gap: 8px;
     min-width: 0;
   }
+  .title.still {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .title.still::before {
+    content: none;
+  }
+  .still strong {
+    max-width: none;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .node[style*='--part'] {
+    border-top-color: var(--part);
+  }
+  .node:is(.warn, .look),
+  li:is(.warn, .look) {
+    --said: var(--look);
+  }
+  .node.warn,
+  li.warn {
+    --said: var(--warn);
+  }
+  .node:is(.warn, .look) {
+    border-color: var(--said);
+  }
+  .under.said,
+  em.said {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--said);
+  }
+  /* (in the row's margin, so no name or note is narrower for it) */
+  .dot {
+    position: absolute;
+    left: 4px;
+    top: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--part);
+  }
   /* (the whole head is its title's to press) */
   .title::before {
     content: '';
@@ -227,6 +301,7 @@
     padding: 0;
   }
   li {
+    position: relative;
     box-sizing: border-box;
     height: var(--row);
     border-top: 1px solid var(--line);

@@ -1,6 +1,6 @@
 # 207 · One graph under setups, devices and plays
 
-**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 to 3 built · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
+**Date:** 2026-12-24 · **Status:** accepted (the owner, 2026-12-24, on [the proposal](https://claude.ai/artifact/AqadjPSbbLtxsXKNAht9uj): "the foundation seems pretty solid. open an issue tracking the work and go ahead with the first steps"); steps 1 to 3 built, step 4 begun · Builds on [053](053-jacks-bundles-and-modes.md), [189](189-the-stage-as-a-graph.md), [193](193-groups-a-split-its-parts-and-a-join.md), [196](196-a-device-is-a-stage.md), [198](198-a-devices-mix-read-from-its-stage.md) and [201](201-open-changes-kept-on-a-page-or-as-a-layer.md)
 
 ## Context
 
@@ -42,6 +42,12 @@ A new kind of thing meant a new field, and a case for it in the layout, the face
     Which programs a parameter's values choose, and its word beside others, are the parameter's (`programs`, `word`).
     The clock a device can be run by is its driver's `transport`.
     An inside that a setup fills is `graph: 'setup'`, this computer's.
+16. **A play is said as a graph too** (`playGraphOf`, `src/core/perform/play-graph.ts`), from its places, which stay what they are (decision 193).
+    The score is a sequencer, Arrange a router of a row a part, a part's processors and effects each a node in turn, the mixer a row a part with a column a send, the output its one jack.
+    What the one structure asks of it: instruments a part plays together are one node, its layers rows, their sound out as one; a controller that plays several parts has a row for each; what a shared effect gives comes back into the mixer at a row of its own, as a device's does, since sound merges only there.
+    What a place is besides its wires (its page, its part and colour, what readiness says) stands beside the graph by its address, and the views ask for it (`NetView.about`, `NetView.wire`), so a verdict or a lit wire lays nothing out anew.
+    A play gives each node its column by what it is (`NetOptions.ranks`), its instruments in one however many processors a part has.
+    What this computer plays, only read, is drawn so first (`ComputerStage`); a play's own stage, where it is edited, is still its graph of decision 189 and its rack.
 
 ![The Circuit Tracks: its channels, one sequencer of eight tracks, two instruments, the mixer](207/circuit-tracks.png)
 
@@ -54,6 +60,12 @@ The app on fakes of the three devices, 2026-12-25.
 ![The Circuit Tracks as a grid: a line a track, what leaves its line named](207/circuit-tracks-grid.png)
 
 ![The LiveTrak L6max as a grid: channels 7 and 8 with the two inputs their switches choose between](207/l6max-grid.png)
+
+![What this computer plays, the seed's band with an effect its parts share, as a net](207/play.png)
+
+![The same as a grid: a line a part from its controller to its strip](207/play-grid.png)
+
+The app in Chromium playing the seed's band, 2026-12-30.
 
 ## Alternatives
 
@@ -75,4 +87,5 @@ The app on fakes of the three devices, 2026-12-25.
 - The NTS-1 mk2's separate USB cables are not in its driver, so its USB shows one.
 - Not in the graph yet: a jack's modes and what passes through a device from jack to jack, a stage a setup fills (this computer's), a track's steps, length and rate.
 - That MIDI coming in goes to a synth through the Circuit Tracks' sequencer's track, not beside it, is read from the owner's model, not from its guide; not yet checked on hardware.
+- A play's own processors on every part, two in turn, are two nodes on what this computer plays, where decision 189's graph has them on one: a chain of nodes with a row a part is still to be drawn as one before the play's stage moves over.
 - The steps left and what is open are on the tracking issue.

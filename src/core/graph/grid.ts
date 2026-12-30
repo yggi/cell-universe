@@ -53,8 +53,10 @@ const at = (node: string, row: string) => `${node} ${row}`;
 /** Which rows are one place of a node: a chain's all, what a switch chooses between with what comes of it, else each its own. */
 function placesOf(n: NetNode): NetRow[][] {
   if (n.chain) return [[...n.rows]];
+  // (what has no way in or out is told where the row it is one of stands: an instrument's layers)
+  const layers = (id: string) => n.rows.filter((r) => r.within === id);
   const outs = n.rows.filter((r) => r.out);
-  return outs.length === 1 && n.rows.some((r) => r.when) ? [[...n.rows]] : n.rows.map((r) => [r]);
+  return outs.length === 1 && n.rows.some((r) => r.when) ? [[...n.rows]] : n.rows.filter((r) => r.within === undefined).map((r) => [r, ...layers(r.id)]);
 }
 
 /** The name most of a line's rows have, the first of them where none is had more often. */
@@ -95,7 +97,10 @@ export function gridOf(net: Net): Grid {
 
   // a node a column, but nodes alike and side by side in one, where no line has two of them
   const alike = (a: NetNode, b: NetNode) =>
-    a.x === b.x && a.role === b.role && a.columns.map((c) => c.id).join() === b.columns.map((c) => c.id).join() && !found.some((l) => l.has(a.id) && l.has(b.id));
+    (a.x === b.x || (a.rank !== undefined && a.rank === b.rank)) &&
+    a.role === b.role &&
+    a.columns.map((c) => c.id).join() === b.columns.map((c) => c.id).join() &&
+    !found.some((l) => l.has(a.id) && l.has(b.id));
   const columns: NetNode[][] = [];
   for (const n of nodes) {
     const with_ = columns.find((c) => c.every((x) => alike(x, n)));
