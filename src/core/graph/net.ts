@@ -19,6 +19,8 @@ export interface NetRow {
   readonly out?: SignalKind;
   /** One of the row over it: drawn a step in. */
   readonly inner?: true;
+  /** The row over it, by id, where it is one of that and has no way in or out of its own. */
+  readonly within?: string;
   readonly cells: Readonly<Record<string, string>>;
   /** A word on it where no column tells it. */
   readonly note?: string;
@@ -42,6 +44,8 @@ export interface NetNode {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+  /** The column it was given (`NetOptions.ranks`): what stands in one is one column of the grid. */
+  readonly rank?: number;
   readonly columns: readonly NetColumn[];
   readonly rows: readonly NetRow[];
   /** Whether a graph is inside it. */
@@ -87,6 +91,8 @@ export interface NetOptions {
   readonly notes?: Readonly<Record<string, string>>;
   /** What a node is called now, by its id. */
   readonly titles?: Readonly<Record<string, string>>;
+  /** The column of each node, by its id, where what it is says more of that than how far its signal has come: a play's instruments in one, however many processors a part has. */
+  readonly ranks?: Readonly<Record<string, number>>;
 }
 
 /** Sizes, in the graph's units (pixels at zoom 1). */
@@ -143,13 +149,18 @@ function edgesLeft(g: Graph, alias: Readonly<Record<string, string>>, all: boole
   return edges;
 }
 
-/** Effects one after another, one row and one wire between them, by the first: drawn as one node. */
+/** What stands in turn as one node, and what that is called. */
+const IN_TURN: Partial<Record<FeatureRole, string>> = { effect: 'Effects', processor: 'Processors' };
+
+/** Effects, or processors, one after another, one row and one wire between them, by the first: drawn as one node. */
 function chainsOf(g: Graph, edges: readonly Edge[], passed: ReadonlySet<string>): string[][] {
-  const single = new Set(g.nodes.filter((n) => !passed.has(n.id) && !n.graph && n.role === 'effect' && n.rows.length === 1 && n.rows[0]!.in && n.rows[0]!.out).map((n) => n.id));
+  const single = new Map(
+    g.nodes.filter((n) => !passed.has(n.id) && !n.graph && n.role && IN_TURN[n.role] && n.rows.length === 1 && n.rows[0]!.in && n.rows[0]!.out).map((n) => [n.id, n.role]),
+  );
   const next = new Map<string, string>();
   for (const e of edges) {
     const [a, b] = [e.from[0]?.node, e.to[0]?.node];
-    if (e.from.length === 1 && e.to.length === 1 && a !== undefined && b !== undefined && a !== b && single.has(a) && single.has(b)) next.set(a, b);
+    if (e.from.length === 1 && e.to.length === 1 && a !== undefined && b !== undefined && a !== b && single.has(a) && single.get(a) === single.get(b)) next.set(a, b);
   }
   const fed = new Set(next.values());
   return [...next.keys()].filter((id) => !fed.has(id)).map((id) => {
@@ -180,7 +191,7 @@ function drafted(g: Graph, o: NetOptions): { readonly nodes: Draft[]; readonly l
         of: { node: n.id, row: r.id },
         ...(r.in ? { in: r.in[0]!.kind } : {}),
         ...(r.out ? { out: r.out[0]!.kind } : {}),
-        ...(r.of !== undefined && n.rows.some((x) => x.id === r.of) ? { inner: true as const } : {}),
+        ...(r.of !== undefined && n.rows.some((x) => x.id === r.of) ? { inner: true as const, ...(r.in || r.out ? {} : { within: r.of }) } : {}),
         cells: r.cells ?? {},
         ...(note ? { note } : {}),
         ...(r.when ? { when: r.when } : {}),
@@ -194,8 +205,8 @@ function drafted(g: Graph, o: NetOptions): { readonly nodes: Draft[]; readonly l
       const columns = steps.flatMap((s) => s.columns ?? []).filter((c, i, all) => all.findIndex((x) => x.id === c.id) === i);
       nodes.set(n.id, {
         id: `chain-${n.id}`,
-        title: 'Effects',
-        role: 'effect',
+        title: IN_TURN[n.role!]!,
+        role: n.role!,
         columns,
         rows: steps.map((s) => ({ ...rowsOf(s)[0]!, id: s.id, label: title(s) })),
         chain: true,
@@ -288,7 +299,12 @@ function returns(nodes: readonly Draft[], lines: readonly Line[]): ReadonlySet<L
 }
 
 /** Each node's column: one past the furthest that feeds it; what nothing feeds just before the first it feeds, the jacks out last. */
-function columnsBy(nodes: readonly Draft[], lines: readonly Line[]): Map<string, number> {
+function columnsBy(nodes: readonly Draft[], lines: readonly Line[], given: NetOptions['ranks']): Map<string, number> {
+  if (given) {
+    const of = (n: Draft) => (n.jack ? (n.jack.side === 'in' ? -1 : Infinity) : (given[n.chain ? n.rows[0]!.id : n.id] ?? 0));
+    const used = [...new Set(nodes.map(of))].sort((a, b) => a - b);
+    return new Map(nodes.map((n) => [n.id, used.indexOf(of(n))]));
+  }
   const back = returns(nodes, lines);
   const on = lines.filter((l) => !back.has(l));
   const rank = new Map(nodes.map((n) => [n.id, 0]));
@@ -310,8 +326,8 @@ export const noteShown = (r: Pick<NetRow, 'note' | 'cells'>, columns: readonly C
 type Sized = Omit<NetNode, 'x' | 'y'>;
 function sized(n: Draft, o: NetOptions): Sized {
   const { columns: declared, ...rest } = n;
-  // (an effect's one row says nothing its title doesn't)
-  const plain = n.rows.length === 1 && !n.chain && (!!n.jack || n.role === 'effect');
+  // (an effect's one row says nothing its title doesn't, nor does one called as its node is)
+  const plain = n.rows.length === 1 && !n.chain && (!!n.jack || n.role === 'effect' || n.rows[0]!.label === n.title);
   const columns = (plain ? [] : declared)
     .filter((c) => o.columns?.has(`${n.id}/${c.id}`) || n.rows.some((r) => r.cells[c.id] !== undefined))
     .map((c) => ({ ...c, wide: WIDE[c.is] }));
@@ -331,8 +347,8 @@ function sized(n: Draft, o: NetOptions): Sized {
 /** A graph's net: its nodes placed, a wire for each pair of ends. */
 export function netOf(g: Graph, o: NetOptions = {}): Net {
   const { nodes: drafts, lines } = drafted(g, o);
-  const rank = columnsBy(drafts, lines);
-  const nodes = drafts.map((n) => sized(n, o));
+  const rank = columnsBy(drafts, lines, o.ranks);
+  const nodes = drafts.map((n) => ({ ...sized(n, o), ...(o.ranks && !n.jack ? { rank: rank.get(n.id)! } : {}) }));
   if (!nodes.length) return { nodes: [], wires: [], width: 0, height: 0 };
   const by = new Map(nodes.map((n) => [n.id, n]));
   const columns: Sized[][] = [];

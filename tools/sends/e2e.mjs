@@ -132,6 +132,31 @@ try {
   if (!/Space/.test(await node.innerText()) || !(await perform.locator('[data-node="mix"] [data-send="Space"] .fader').count()))
     fail.push('the graph’s effect has not its name, or the mixer no column of what is sent to it');
   await shot(page, 'sends-graph');
+  // (played, it is what this computer plays: the same play as a net and as a grid, what its effect gives back into the mixer, decision 207)
+  await page.setViewportSize({ width: 1800, height: 1100 });
+  await play();
+  await page
+    .locator('header.bar [aria-label="Playing"]')
+    .waitFor({ timeout: 30000 })
+    .catch(() => fail.push('the band is not played'));
+  await page.evaluate(() => (location.hash = '#/setups/now/~cables/patch'));
+  const now = page.locator('[data-computer-stage]');
+  await now
+    .locator('[data-node="send-0-0"]')
+    .waitFor({ timeout: 30000 })
+    .catch(() => fail.push('what this computer plays has not the band’s effect'));
+  const wires = await now.locator('g[data-wire]').evaluateAll((all) => all.map((x) => x.getAttribute('data-wire')));
+  if (!wires.includes('mix/send-0>send-0-0/send-0') || !wires.includes('send-0-0/send-0>mix/send-0-return'))
+    fail.push(`the effect is not between the mixer’s send and its return: ${wires}`);
+  if (!(await now.locator('[data-node="mix"] [data-row] [data-cell="send-0"] .bar').count())) fail.push('the mixer has no column of what each part sends');
+  if (process.env.SHOTS) await now.screenshot({ path: `${process.env.SHOTS}/now-net.png` });
+  await now.getByRole('button', { name: 'Grid', exact: true }).click();
+  const drums = await now.locator('[data-line="Drums"] [data-node]').evaluateAll((all) => all.map((x) => x.getAttribute('data-node')));
+  if (drums[0] !== 'arrange' || drums.at(-1) !== 'mix') fail.push(`the drums’ line on the grid goes through ${drums}`);
+  if (process.env.SHOTS) await now.screenshot({ path: `${process.env.SHOTS}/now-grid.png` });
+  await now.getByRole('button', { name: 'Net', exact: true }).click();
+  await page.locator('header.bar [aria-label="Playing"] button[aria-label="Stop"]').click();
+  await go('scores/scores/seed/band-a-minor');
   await perform.getByRole('button', { name: 'Grid', exact: true }).click();
   await page.setViewportSize({ width: 420, height: 900 });
   await page.waitForTimeout(500);

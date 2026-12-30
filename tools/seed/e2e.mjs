@@ -1637,14 +1637,23 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the computer’s stage draws no graph'));
     const features = await computer
-      .locator('[data-node]')
+      .locator('[data-node][data-role]')
       .evaluateAll((all) =>
         all.map(
-          (x) => `${x.getAttribute('data-kind')} ${x.querySelector('.title')?.textContent?.trim()}${x.getAttribute('data-verdict') ? ` ${x.getAttribute('data-verdict')}` : ''}`,
+          (x) => `${x.getAttribute('data-role')} ${x.querySelector('strong')?.textContent?.trim()}${x.getAttribute('data-verdict') ? ` ${x.getAttribute('data-verdict')}` : ''}`,
         ),
       )
       .catch(() => []);
-    if (features.join('|') !== 'source Circuit Tracks|events Arpeggiator|instrument Saw bass|mix Mixer') fail.push(`the computer's stage: ${JSON.stringify(features)}`);
+    if (features.join('|') !== 'controller Circuit Tracks|processor Arpeggiator|instrument Saw bass|mixer Mixer') fail.push(`the computer's stage: ${JSON.stringify(features)}`);
+    // (and read across, a line for the part from its keys to its strip: the same graph, decision 207)
+    const drawn = page.locator('[data-computer-stage]').getByRole('group', { name: 'How it is drawn' });
+    await drawn.getByRole('button', { name: 'Grid' }).click();
+    const across = await page
+      .locator('[data-computer-stage] [data-stage-grid] [data-line="Circuit Tracks"] [data-node]')
+      .evaluateAll((all) => all.map((x) => x.getAttribute('data-node')));
+    if (across.length !== 4) fail.push(`the part's line on the grid goes through ${JSON.stringify(across)}`);
+    await shot(page, '9a-chain-grid');
+    await drawn.getByRole('button', { name: 'Net' }).click();
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 60, 100]));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0x90, 64, 100]));
     const waited = await page
@@ -1712,7 +1721,7 @@ try {
     if (!/keys → Arpeggiator → Circuit Tracks/.test(words)) fail.push(`the arpeggiator's chain reads ${JSON.stringify(words)}`);
     // the computer's stage meets the setup there (decision 189, setups and stages step 4): the Circuit Tracks' node links
     // to its place in the setup, and the wire into it is lit while the keys' notes pass to it
-    const ctNode = page.locator('[data-computer-stage] [data-node="device-devices/circuit-tracks"]');
+    const ctNode = page.locator('[data-computer-stage] [data-node="device-devices%2Fcircuit-tracks"]');
     const seam = await ctNode
       .locator('[data-seam]')
       .getAttribute('href', { timeout: 10000 })
@@ -2115,7 +2124,7 @@ try {
     await page.evaluate(() => (location.hash = '#/setups/now/~cables/patch'));
     const saved = page.locator(`[data-computer-stage] [data-stage-now="${at}#saved"]`);
     await saved.waitFor({ timeout: 10000 }).catch(() => fail.push('the tree’s ▶ is not said on the current setup’s stage'));
-    if (!(await page.locator('[data-computer-stage] [data-stage-graph] [data-kind="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords as saved');
+    if (!(await page.locator('[data-computer-stage] [data-stage-graph] [data-node="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords as saved');
     await shot(page, '15b-tree-play-now');
     await page.locator('header.bar [aria-label="Playing"]').getByRole('button', { name: 'Stop' }).click();
     // (the current setup's stage, step 4: what plays now beside its live parts, a tree of its own, its page closed)
@@ -2140,7 +2149,7 @@ try {
           })}`,
         ),
       );
-    if (!(await now.locator('[data-stage-graph] [data-kind="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords playing');
+    if (!(await now.locator('[data-stage-graph] [data-node="score"]').count())) fail.push('the current setup’s stage draws no tree for the chords playing');
     await shot(page, '16-stage-now');
     await page
       .locator('header.bar [aria-label="Playing"] button[aria-label="Stop"]')

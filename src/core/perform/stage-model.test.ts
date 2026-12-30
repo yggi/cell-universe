@@ -76,10 +76,13 @@ describe('the current setup’s stage (decision 201)', () => {
   const live = { every: [], parts: [part('keys', 'Keys', voice('Synth 1', 'devices/ct'))], mixed: false, main: [{ name: 'c', title: 'Compressor' }] };
   it('is the setup’s live stage where nothing plays', () => expect(stageNowOf(live, undefined).input).toBe(live));
   it('joins the play’s tree to the live parts’, the setup’s main chain kept, a device voice both play said', () => {
-    const play = { every: [], parts: [part('ch1', 'Channel 1', voice('Synth 1', 'devices/ct'))], mixed: true, main: [], score: { title: 'x' } };
+    const sends = [{ name: 'effect:Space', title: 'Space', back: true, rows: [{ part: 'ch1', label: 'Channel 1', colour: 'x', level: 0.4 }] }];
+    const play = { sends, every: [], parts: [part('ch1', 'Channel 1', voice('Synth 1', 'devices/ct'))], mixed: true, main: [], score: { title: 'x' } };
     const now = stageNowOf(live, { key: 'melody', title: 'Melody', page: 'melody', input: play });
     expect(now.input.parts.map((p) => p.id)).toEqual(['play:ch1', 'keys']);
     expect(now.input.score?.title).toBe('Melody');
+    // (what each part sends goes with the part, by the id it has here)
+    expect(now.input.sends?.[0]?.rows?.[0]).toMatchObject({ part: 'play:ch1', level: 0.4 });
     expect(now.input.main.map((m) => m.title)).toEqual(['Compressor']);
     expect(now.lines.map((l) => l.says)).toContain('Melody: Channel 1 and the live Keys both play Circuit Tracks’s Synth 1');
     const graph = stageGraphOf(now.input);

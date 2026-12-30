@@ -176,7 +176,7 @@ export function stageNowOf(live: StageGraphIn, playing: StagePlaying | undefined
     ...(p.groups ? { groups: p.groups.map((g) => ({ ...g, id: `play:${g.id}`, parts: g.parts.map((x) => `play:${x}`) })) } : {}),
     mixed: p.mixed || live.mixed,
     main: live.main.length ? live.main : p.main,
-    ...(p.sends ? { sends: p.sends } : {}),
+    ...(p.sends ? { sends: p.sends.map((s) => ({ ...s, ...(s.rows ? { rows: s.rows.map((r) => ({ ...r, part: `play:${r.part}` })) } : {}) })) } : {}),
     ...((live.output ?? p.output) ? { output: live.output ?? p.output } : {}),
     ...((live.outputPage ?? p.outputPage) ? { outputPage: live.outputPage ?? p.outputPage } : {}),
   };

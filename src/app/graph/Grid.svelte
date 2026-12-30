@@ -32,11 +32,14 @@
       'minmax(0, 1fr)',
     ].join(' '),
   );
+  const told = (node: string, row?: string) => view.about?.({ node, ...(row === undefined ? {} : { row }) });
   const isChosen = (at: { readonly node: string; readonly row?: string } | undefined) => !!at && at.node === view.chosen?.node && at.row === view.chosen.row;
   const plugged = (e: GridEnd) => {
     const jack = jacks.get(e.node);
     return (jack && view.plugged?.(jack)) || [];
   };
+  /** Nodes of one line each in one column: each named where it stands, the column by what they are. */
+  const named = (c: GridColumn) => c.nodes.length > 1 && c.nodes.every((n) => n.plain);
   const several = (c: GridColumn) => c.nodes.length > 1;
 </script>
 
@@ -57,21 +60,28 @@
       {#each columns as c (c.id)}
         <div class="node" role="columnheader" style:grid-column="span {c.span}" data-column={c.id}>
           <div class="titles">
-            {#each c.nodes as n (n.id)}
-              <div class="title" data-title={n.id}>
-                <small class="role">
-                  {n.role ?? ''}{#if n.chain}&nbsp;· {n.rows.length} in turn{/if}
-                </small>
-                {#if n.chain}<strong>{n.title}</strong>
-                {:else}
-                  <button type="button" aria-pressed={isChosen({ node: n.id })} title="What is set on {n.title}" onclick={() => view.choose({ node: n.id })}>
-                    <strong>{n.title}</strong>
-                  </button>
-                {/if}
-                {#if n.opens}<button type="button" class="more" aria-label="Open {n.title}" title="What is inside it" onclick={() => view.enter(n.id)}>open</button>{/if}
-                {#if n.aliases}<button type="button" class="more" onclick={() => view.aliases()}>{n.aliases}</button>{/if}
-              </div>
-            {/each}
+            {#if named(c)}<div class="title"><small class="role">{told(c.nodes[0]!.id)?.word ?? c.nodes[0]!.role ?? ''}</small><strong>{c.nodes.length} side by side</strong></div>
+            {:else}
+              {#each c.nodes as n (n.id)}
+                <div class="title" data-title={n.id}>
+                  <small class="role">
+                    {told(n.id)?.word ?? n.role ?? ''}{#if n.chain}&nbsp;· {n.rows.length} in turn{/if}
+                  </small>
+                  {#if n.chain || !view.choose}
+                    {@const href = n.chain ? undefined : told(n.id)?.href}
+                    {#if href}<a {href}><strong>{n.title}</strong></a>{:else}<strong>{n.title}</strong>{/if}
+                  {:else}
+                    <button type="button" aria-pressed={isChosen({ node: n.id })} title="What is set on {n.title}" onclick={() => view.choose?.({ node: n.id })}>
+                      <strong>{n.title}</strong>
+                    </button>
+                  {/if}
+                  {#if n.opens && view.enter}<button type="button" class="more" aria-label="Open {n.title}" title="What is inside it" onclick={() => view.enter?.(n.id)}>
+                      open
+                    </button>{/if}
+                  {#if n.aliases}<button type="button" class="more" onclick={() => view.aliases?.()}>{n.aliases}</button>{/if}
+                </div>
+              {/each}
+            {/if}
           </div>
           {#if c.values.length}
             <div class="values" aria-hidden="true">
@@ -89,21 +99,27 @@
           <div class="place" class:empty={!cell} role="cell" style:grid-column="span {c.span}" data-node={cell?.node.id}>
             {#each cell?.rows ?? [] as r (r.row.id)}
               {@const at = placeOf(cell!.node, r.row)}
+              {@const press = view.choose && at}
+              {@const own = at && view.about?.(at)}
               <svelte:element
-                this={at ? 'button' : 'div'}
-                type={at ? 'button' : undefined}
-                role={at ? undefined : 'presentation'}
+                this={press ? 'button' : 'div'}
+                type={press ? 'button' : undefined}
+                role={press ? undefined : 'presentation'}
                 class="row"
                 class:unheard={!view.heard(r.row.when)}
                 class:chosen={isChosen(at)}
-                aria-pressed={at ? isChosen(at) : undefined}
-                aria-label={at ? `${several(c) || r.label ? '' : `${l.label}, `}${cell!.node.title}${r.label ? ` ${r.label}` : ''}` : undefined}
-                onclick={at ? () => view.choose(at) : undefined}
+                class:warn={own?.verdict === 'warn'}
+                class:look={own?.verdict === 'look'}
+                title={own?.says}
+                aria-pressed={press ? isChosen(press) : undefined}
+                aria-label={press ? `${several(c) || r.label ? '' : `${l.label}, `}${cell!.node.title}${r.label ? ` ${r.label}` : ''}` : undefined}
+                onclick={press ? () => view.choose?.(press) : undefined}
                 data-row={r.row.id}
+                data-verdict={own?.verdict}
               >
                 {#if c.lead || !valued(r, c)}
                   <span class="lead" class:whole={!valued(r, c)}>
-                    {#if r.label}<span>{r.label}</span>{/if}
+                    {#if r.label}{#if own?.href && !press}<a href={own.href}>{r.label}</a>{:else}<span>{r.label}</span>{/if}{/if}
                     {#if r.row.note}<em>{r.row.note}</em>{/if}
                     {#if r.ends.length}<span class="ends">{@render ends(r.ends)}</span>{/if}
                     {#if bare(r) && !valued(r, c)}<span class="through" title="It goes through">•</span>{/if}
@@ -231,6 +247,20 @@
     border-radius: 4px;
     font: 10px var(--mono);
     color: var(--soft);
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .row.warn {
+    color: var(--warn);
+  }
+  .row.look {
+    color: var(--look);
   }
   .title .more:hover {
     color: var(--text);
