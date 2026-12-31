@@ -11,7 +11,8 @@
   import { playableOf } from './contrib/index';
   import { instrument } from './instrument.svelte';
   import { closesDraft, drafts } from './drafts.svelte';
-  import { auditionOf, type Audition } from '../core/format/audition';
+  import type { Audition } from '../core/format/audition';
+  import { keptAudition } from './kept-audition';
   import { hands } from './hands.svelte';
   import { devices } from './devices.svelte';
   import { Dot, FrontPanel, PanelModule, Segmented } from '@yggi/cell-ui/ui';
@@ -68,7 +69,7 @@
   $effect(() => {
     const at = `${page.name}#its audition`;
     const p = page;
-    const saved = auditionOf(p.meta) ?? {};
+    const saved = keptAudition(p) ?? {};
     const now = instrument.auditionNow(p);
     if (!instrument.changed(p)) return void drafts.say(at, undefined);
     drafts.say(at, {
@@ -83,7 +84,7 @@
     });
   });
   closesDraft(() => `${page.name}#its audition`);
-  const kept = $derived(JSON.stringify(page.meta.audition ?? null));
+  const kept = $derived(JSON.stringify(keptAudition(page) ?? null));
   // its audition as the stage starts it, anew as what it is heard over changes (not as a knob turns: those are retuned),
   // as its page keeps another, or as it is taken back to what it keeps
   let seed = $state.raw<{ readonly stage: AuditionStage; readonly title: string; readonly at: string } | null>(null);

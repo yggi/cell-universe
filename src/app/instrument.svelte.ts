@@ -7,12 +7,9 @@
 // and played by the stage every page that plays shares (decision 185 step 6), its transport, lanes and mix.
 import {
   WITH_SETUP_TAG,
-  auditionOf,
   auditionPlay,
-  auditionYaml,
   isItem,
   sameAudition,
-  withKey,
   type Audition,
   auditionStage,
   isReady,
@@ -34,7 +31,7 @@ import { allOn, openPerformance, perform, playsLive, savePerformance, turnLive }
 import { setups } from './setups.svelte';
 import { turnedOf } from './device/voice-turned.svelte';
 import { hands } from './hands.svelte';
-import { editPage } from './pages.svelte';
+import { keepAuditionOf, keptAudition } from './kept-audition';
 import { playback } from './playback.svelte';
 import { timed } from './player';
 import { takesDrums, targets, type AuditionTarget } from './targets.svelte';
@@ -199,7 +196,7 @@ class InstrumentPlay {
   open(page: LibraryPage): void {
     if (this.#opened.has(page.name)) return;
     this.#opened.add(page.name);
-    this.#take(page, auditionOf(page.meta));
+    this.#take(page, keptAudition(page));
   }
 
   /** Its audition as this visit has it, as its page would keep it. */
@@ -217,17 +214,16 @@ class InstrumentPlay {
   }
 
   /** Whether this visit's audition differs from what its page keeps. */
-  changed = (page: LibraryPage): boolean => !sameAudition(this.auditionNow(page), auditionOf(page.meta));
+  changed = (page: LibraryPage): boolean => !sameAudition(this.auditionNow(page), keptAudition(page));
 
-  /** This visit's audition kept on its page, as `audition:` (format: decision 190 step 4); or the one given (some of its changes, decision 201). */
+  /** This visit's audition kept, on its page or on the page below it (decisions 190 and 210); or the one given (some of its changes, decision 201). */
   keepAudition(page: LibraryPage, a: Audition = this.auditionNow(page)): Promise<boolean> {
-    const yaml = auditionYaml(a);
-    return editPage('Keeping its audition…', page, (t) => withKey(t, 'audition', yaml), `${page.title} opens with this audition now.`);
+    return keepAuditionOf('Keeping its audition…', page, a, `${page.title} opens with this audition now.`);
   }
 
   /** Its audition taken back to what its page keeps: heard so, its stage made anew. */
   revertAudition(page: LibraryPage): void {
-    this.setAudition(page, auditionOf(page.meta));
+    this.setAudition(page, keptAudition(page));
   }
 
   /** Its audition set for this visit (some of its changes reverted, decision 201): heard so, its stage made anew. */

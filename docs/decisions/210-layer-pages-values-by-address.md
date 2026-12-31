@@ -29,11 +29,15 @@ One graph has layers over it ([207](207-one-graph.md)); the pages have no word f
    A page under it twice stands where it is lowest.
    `was`, beside `set`, keeps what each value was when it was kept: without it a page that moved under its layer couldn't be told from one that didn't ([201](201-open-changes-kept-on-a-page-or-as-a-layer.md), point 7).
    What is set on a device goes out after the setup's `loads`, as the last word.
-6. **A play becomes a layer and keeps its `parts` and `mix`** as they are written now (the owner's choice); the values other pages set on it are at addresses.
-7. **Opening a layer sends nothing**: Send, or a setup's Load, does.
-8. **Version 16 comes in four parts, and a library is written as version 15 until the last is in**: the page and device presets; a setup's `layers` and `set`, for `base`, `stage` and `changes`; auditions as pages of their own; plays, and the upgrade.
-   This reader takes a layer in a library of version 15 already, and `layers` and `set` on a setup; `presetsAsLayers` and `setupsAsLayers` (`src/core/format/layer.ts`) are the upgrade's parts for presets and setups, which nothing calls yet.
-   A setup that writes `layers` already keeps to it when it is changed.
+6. **An audition is a layer below its page**, `instruments/saw-bass/audition`, which its page opens by itself: `over`, `with`, `along` and `level` as the key `audition:` had them, its knobs values in `set` at the instrument's addresses.
+   Its level stays a key of its own: it is the part's in the mix, not a parameter of the instrument, which may have a knob of that name.
+   It belongs to the page above it: shown under it, in no list of its own, and moved, copied and deleted with it.
+   One left saying nothing is deleted.
+7. **A play becomes a layer and keeps its `parts` and `mix`** as they are written now (the owner's choice); the values other pages set on it are at addresses.
+8. **Opening a layer sends nothing**: Send, or a setup's Load, does.
+9. **Version 16 comes in four parts, and a library is written as version 15 until the last is in**: the page and device presets; a setup's `layers` and `set`, for `base`, `stage` and `changes`; auditions as pages of their own; plays, and the upgrade.
+   This reader takes a layer in a library of version 15 already, `layers` and `set` on a setup, and an audition's page; `presetsAsLayers`, `setupsAsLayers` (`src/core/format/layer.ts`) and `auditionsAsPages` (`audition.ts` beside it) are the upgrade's parts for presets, setups and auditions, which nothing calls yet.
+   A setup that writes `layers` already keeps to it when it is changed, and a page with an audition below it keeps its audition there.
 
 ## Alternatives
 

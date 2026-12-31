@@ -15,6 +15,10 @@ import {
   withQuery,
   withTags,
   withTitle,
+  withAuditions,
+  auditionName,
+  auditionPageOf,
+  relinked,
   type DevicePage,
   type LibraryFile,
   type LibraryPage,
@@ -170,7 +174,10 @@ export const duplicate = (page: LibraryPage) => {
       const f = copyOf(page, await text(page.name), taken, now());
       if ('problem' in f) throw new Error(f.problem);
       name = f.path.slice(0, -3);
-      return { say: `Copied ${page.title}.`, write: [f] };
+      // (its audition with it, decision 210: how the copy is heard is its own from here)
+      const heard = auditionPageOf(page.name, (n) => session.library?.pages.get(n));
+      const as = heard && (await text(heard.name));
+      return { say: `Copied ${page.title}.`, write: [f, ...(as !== undefined ? [{ path: `${auditionName(name)}.md`, data: relinked(as, page.name, name) ?? as }] : [])] };
     },
     { made: () => route.go(viewOf(page.kind), name) },
   );
@@ -241,15 +248,15 @@ export async function removeAll(pages: readonly LibraryPage[]): Promise<boolean>
   const names = new Set(pages.map((p) => p.name));
   const yes = await dialogs.ask({ title: `Delete ${pages.length} page${pages.length === 1 ? '' : 's'}?`, ...deletionList(pages), confirm: 'Delete', danger: true });
   if (!yes) return false;
-  return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: pages.flatMap(filesOf) }), {
+  return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: withAuditions(session.library, pages).flatMap(filesOf) }), {
     made: () => route.page && names.has(route.page) && route.go(route.view),
   });
 }
 
 /** The page and its attachment deleted, kept in the history for its Undo. */
 export function remove(page: LibraryPage): Promise<boolean> {
-  const paths = filesOf(page);
-  return change('Deleting…', () => ({ say: `Deleted ${page.title}${paths.length > 1 ? ' and its file' : ''}.`, remove: paths }), {
+  const paths = withAuditions(session.library, [page]).flatMap(filesOf);
+  return change('Deleting…', () => ({ say: `Deleted ${page.title}${filesOf(page).length > 1 ? ' and its file' : ''}.`, remove: paths }), {
     made: () => route.page === page.name && route.go(route.view),
   });
 }

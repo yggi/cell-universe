@@ -2,6 +2,7 @@
 // slots set, a bundle made in a layout, a page moved to another name. Each a write of whole pages through the session.
 import {
   readEntry,
+  auditionPageOf,
   filesOf,
   layoutOf,
   LAYOUTS,
@@ -222,7 +223,8 @@ export async function move(page: LibraryPage, to: string): Promise<boolean> {
       const linking = new Map<string, string>();
       for (const r of refs) if (!linking.has(r.from.name)) linking.set(r.from.name, await text(r.from.name));
       const known = files();
-      const plan = movePlan(page, there, { own: await text(page.name), linking }, (p) => known.has(p));
+      const audition = auditionPageOf(page.name, (n) => session.library?.pages.get(n));
+      const plan = movePlan(page, there, { own: await text(page.name), linking, ...(audition ? { audition: await text(audition.name) } : {}) }, (p) => known.has(p));
       if ('problem' in plan) throw new Error(`Not moved: ${plan.problem}.`);
       const out = [];
       for (const w of plan.write) out.push({ path: w.path, data: typeof w.data === 'string' ? w.data : await readBytes(session.store!, w.data.copyOf) });
