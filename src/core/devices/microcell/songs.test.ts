@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { splitPlay } from '../../perform/song-split';
 import { modelLink } from '../model';
+import type { Song } from '../../perform/song';
+import { joinSong } from '../../perform/song-join';
 import {
+  backOnTrack,
   cardName,
   FIFTH_DRIVER,
   FIFTH_MANIFEST_TEXT,
@@ -10,12 +13,19 @@ import {
   listCard,
   mostAtOnce,
   readCardFile,
+  readSong,
+  settingsKept,
   songChannel,
   songFiles,
   songFolder,
   songJack,
+  songsAmong,
+  songSettings,
+  songSound,
   songTracks,
   trackControls,
+  trackName,
+  trackNamed,
   writeCardFile,
   type Manifest,
 } from './index';
@@ -94,5 +104,86 @@ describe('a play’s parts on a brain’s tracks (decision 222)', () => {
       controls: { 'clock.bpm': 90, 't1.route': 5 },
     });
     expect(await writeCardFile(link, `${folder}/notes.txt`, Uint8Array.of(1))).toMatch(/a song's folder keeps/);
+  });
+});
+
+describe('a song taken from its card (decision 223)', () => {
+  const bass = { name: 'Bass', drums: false, instrument: 'Saw bass', notes: [{ at: 0, length: 1, key: 40, velocity: 90 }] };
+  const split = splitPlay(
+    {
+      title: 'Night band',
+      bar: 4,
+      length: 4,
+      loops: true,
+      tempos: [{ at: 0, bpm: 90 }],
+      parts: [
+        { ...bass, controls: { ...trackControls(tracks, { on: 'cells' }, { level: 0.5, pan: -1, channel: 1 }), cutoff: 90, k2: 12 } },
+        {
+          name: 'Keys',
+          drums: false,
+          controls: trackControls(tracks, { on: 'sam', program: 4 }, { level: 0.25, pan: 0, channel: 2 }),
+          notes: [{ at: 1, length: 1, key: 64, velocity: 90 }],
+        },
+        { name: 'Lead', drums: false, controls: trackControls(tracks, { on: 'gear', jack: 'bus-c', channel: 2 }, plain), notes: [{ at: 2, length: 1, key: 74, velocity: 90 }] },
+      ],
+    },
+    8,
+    { 'clock.swing': 50, 'sam.reverb_time': 30 },
+  );
+  if ('problem' in split) throw new Error(split.problem);
+  const files = songFiles('Night band', split, new Map([['Saw bass', Uint8Array.of(1)]]));
+
+  it('is a folder with its song.json, a scene kept by itself one too', () => {
+    const paths = [...files.keys(), '/scenes/Verse/song.json', '/scenes/Verse/clips/bass-1.json', '/songs/half/clips/bass-1.json', '/sets/Old.json'];
+    expect(songsAmong(paths).map((s) => [s.name, s.folder, s.files.length])).toEqual([
+      ['Night band', '/songs/Night band', files.size],
+      ['Verse', '/scenes/Verse', 2],
+    ]);
+  });
+
+  it('is read as it was written, a file that is none named', () => {
+    const got = readSong('/songs/Night band', files);
+    if ('problem' in got) throw new Error(got.problem);
+    expect(got.clips).toEqual(split.clips);
+    expect(joinSong(got.song as Song, got.clips)).toMatchObject({ tracks: [{ track: 1 }, { track: 2 }, { track: 3 }], loops: true });
+    const clip = [...files.keys()].find((p) => p.includes('/clips/'))!;
+    expect(readSong('/songs/Night band', new Map([...files, [clip, Uint8Array.of(123)]]))).toEqual({ problem: `${clip.slice(18)} can’t be read` });
+  });
+
+  it('says what each track plays on, and how loud', () => {
+    expect(songSound(tracks, split.song, 1)).toEqual({ route: 'CEL', channel: 1, instrument: 'Saw bass', label: 'Saw bass', level: 0.505, pan: -1 });
+    expect(songSound(tracks, split.song, 2)).toMatchObject({ route: 'SAM', label: 'SAM2695', pan: 0 });
+    expect(songSound(tracks, split.song, 3)).toEqual({ route: 'EXT', jack: 'bus-c', channel: 2, label: 'Bus C', level: 1, pan: 0 });
+    expect(songSound(tracks, { ...split.song, controls: { 't1.route': 99 } }, 1)).toBeUndefined();
+  });
+
+  it('keeps on its play what its notes don’t hold, and puts it back on the track', () => {
+    const set = songSettings(tracks, split.song);
+    expect(set).toMatchObject({ 't1.cutoff': 90, 'sam.reverb_time': 30 });
+    for (const k of ['t1.mute', 't1.swing', 't1.prob_bias', 't1.resonance', 'clock.swing', 'clock.bpm']) expect(set).not.toHaveProperty([k]);
+    const kept = settingsKept(set);
+    expect(kept.globals).toEqual({ 'sam.reverb_time': 30 });
+    expect(settingsKept({ 't1.cutoff': 'x', 't1.mute': 1 }).track(1)).toEqual({});
+
+    // unchanged here, each track is set as the song had it
+    const was = songSound(tracks, split.song, 1)!;
+    const now = trackControls(tracks, { on: 'cells' }, { ...was, channel: 1 });
+    const of = (n: number) => Object.fromEntries(Object.entries(split.song.controls!).flatMap(([k, v]) => (k.startsWith(`t${n}.`) ? [[k.slice(3), v]] : [])));
+    expect(backOnTrack(tracks, now, kept.track(1), { ...was, own: false })).toEqual(of(1));
+    // its strip moved, a knob of its instrument turned: those as they are here
+    const moved = backOnTrack(tracks, trackControls(tracks, { on: 'cells' }, { level: 1, pan: 0, channel: 1 }), kept.track(1), { level: 1, pan: 0, own: false, turned: true });
+    expect(moved).toMatchObject({ volume: 105, pan: 64, cutoff: 90 });
+    expect(moved).not.toHaveProperty('k2');
+    // on another sound now: nothing of the old one
+    const sam = trackControls(tracks, { on: 'sam', program: 1 }, plain);
+    expect(backOnTrack(tracks, sam, kept.track(1), { ...plain, own: false })).toEqual(sam);
+    // its synth's track, stood in for here: on its out again, with no control of a sound of the device's
+    expect(backOnTrack(tracks, sam, kept.track(3), { level: 1, pan: 0, own: true })).toEqual(of(3));
+  });
+
+  it('names a part for its track and what stands in for it', () => {
+    expect([trackName(4, 'kit_808', 'Drum kit'), trackName(1, 'Saw bass')]).toEqual(['T4 kit_808 (Drum kit)', 'T1 Saw bass']);
+    expect(trackNamed('T4 kit_808 (Drum kit)')).toEqual({ track: 4, label: 'kit_808', standIn: 'Drum kit' });
+    expect([trackNamed('T1 Saw bass'), trackNamed('Bass')]).toEqual([{ track: 1, label: 'Saw bass' }, undefined]);
   });
 });

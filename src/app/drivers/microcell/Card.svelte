@@ -1,10 +1,12 @@
 <script lang="ts">
   // The files on a device's card (decision 218): folder by folder, backed up into the library in one press, and a backup
-  // put back whole or file by file; those a backup has and the card doesn't are shown among them.
+  // put back whole or file by file; those a backup has and the card doesn't are shown among them. A song on it is taken
+  // into the library as a score and a play (decision 223).
   import { untrack } from 'svelte';
-  import { cardPlace, type DevicePage } from '../../../core';
+  import { cardPlace, songsAmong, type DevicePage } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { card, givesOf } from './card.svelte';
+  import { takeSong } from './songs';
 
   let { page }: { page: DevicePage } = $props();
   const folders = $derived(givesOf(page)?.folders ?? []);
@@ -12,6 +14,7 @@
   const now = $derived(card.of(page));
   const files = $derived(now.files ?? []);
   const backups = $derived(card.backups(page));
+  const songs = $derived(songsAmong(files.map((f) => f.path)));
   let chosen = $state('');
   const backup = $derived(backups.find((b) => b.page.name === chosen) ?? backups[0]);
   const ready = $derived(online && !now.busy && !!now.room?.there);
@@ -59,6 +62,13 @@
     {@const shown = rows(folder)}
     {#if shown.length}
       <h3>{title(folder)}</h3>
+      {#each songs.filter((s) => s.folder.startsWith(`${folder}/`)) as s (s.folder)}
+        <div class="bar song">
+          <span class="name">{s.name}</span>
+          <span class="soft small">{count(s.files.length)}</span>
+          <button type="button" class="small" disabled={!ready} aria-label="Take {s.name}" onclick={() => void takeSong(page, s)}>Take as a score</button>
+        </div>
+      {/each}
       <ul>
         {#each shown as r (r.path)}
           {@const { name } = cardPlace(r.path, folders)}

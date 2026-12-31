@@ -15,6 +15,7 @@ import {
   writeCardFile,
   type BundlePage,
   type CardListing,
+  type CardSong,
   type CardRoom,
   type DeviceFile,
   type DevicePage,
@@ -152,6 +153,31 @@ class Card {
       const missed = unread.length + (leftOut ?? 0);
       return `${plural(got.size)} of ${page.title}’s card ${kept.since ? 'unchanged since the last backup' : 'backed up'}.${missed ? ` Not in it: ${plural(missed)} that could not be read from here.` : ''}`;
     });
+  }
+
+  /** A folder of its card read whole, kept as it is, and handed to `take`, which says what became of it (decision 223). */
+  takeFolder(page: DevicePage, from: CardSong, take: (files: ReadonlyMap<string, Uint8Array>) => Promise<string>): Promise<boolean> {
+    return this.#task(page, `Taking ${from.name} from ${page.title}…`, async (link) => {
+      const files = new Map<string, Uint8Array>();
+      for (const [i, path] of from.files.entries()) {
+        this.#set(page.name, { busy: `Reading ${i + 1} of ${from.files.length}…` });
+        const bytes = await readCardFile(link, path);
+        if (typeof bytes === 'string') throw new Error(`Nothing taken: ${path} could not be read (${bytes}).`);
+        files.set(path, bytes);
+      }
+      await this.#keep(page, files);
+      return take(files);
+    });
+  }
+
+  /** A file of its card as the library last kept it, by its path; undefined where it never did. */
+  async keptFile(page: DevicePage, which: (path: string) => boolean): Promise<Uint8Array | undefined> {
+    for (const { files } of this.backups(page))
+      for (const [path, hash] of files) {
+        const item = which(path) ? session.pages.find((p): p is ItemPage => isItem(p) && p.hash === hash && !!p.attachment) : undefined;
+        if (item) return fileOf(item);
+      }
+    return undefined;
   }
 
   /** The files of a backup, or those at `paths`, put on the card where it doesn't hold them as they are there; what is on it besides stays. */

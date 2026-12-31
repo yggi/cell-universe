@@ -190,7 +190,20 @@ try {
   expect((await sent(0x5d)) === before, 'nothing written');
   await write({ 'plays/night-band.md': PLAY(0.9) });
   await page.close();
-  page = await tab(files);
+  // (and a scene kept on fifth itself, its drums on an instrument it has built in, turned down)
+  const drums = song.scenes[Object.keys(song.scenes)[0]].play.t4;
+  const verse = {
+    format: 'microcell-song',
+    version: 1,
+    name: 'Verse',
+    controls: { 'clock.bpm': 90, 'clock.swing': 58, 't4.route': 5, 't4.channel': 10, 't4.volume': 60, 't4.k3': 99, 'sam.reverb_time': 30 },
+    instruments: { t4: 'kit_808' },
+    clips: { 'steps-1': song.clips[drums] },
+    scenes: { verse: { bars: 4, play: { t4: 'steps-1' } } },
+    order: ['verse'],
+  };
+  const SCENE = { '/scenes/Verse/song.json': JSON.stringify(verse), '/scenes/Verse/clips/steps-1.json': String.fromCharCode(...files[`/songs/Night band/clips/${drums}.json`]) };
+  page = await tab({ ...files, ...SCENE });
   dialog = page.getByRole('dialog');
   await open();
   await send();
@@ -212,8 +225,81 @@ try {
   const panel = page.getByRole('region', { name: 'Card' });
   await panel.locator('li').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
-  expect((await panel.locator('li').count()) === Object.keys(files).length, `its files listed: ${await panel.locator('li').allInnerTexts()}`);
+  expect((await panel.locator('li').count()) === Object.keys(files).length + 2, `its files listed: ${await panel.locator('li').allInnerTexts()}`);
   await shot(page, '3-card');
+
+  step('taken back from there: a score and a play, its tracks the parts, what stands in said');
+  await panel.getByRole('button', { name: 'Take Night band' }).click();
+  await page
+    .getByText(/Night band is in the library as a score and a play\. Here .* for SAM2695 on T3/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await shot(page, '4-taken');
+  const kept = await page.evaluate(async () => {
+    let at = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+    const read = async (path) => {
+      let d = at;
+      const parts = path.split('/');
+      for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+      return (await (await d.getFileHandle(parts.at(-1))).getFile()).text();
+    };
+    return [await read('processors/performances/night-band.md'), await read('scores/fifth/night-band.md')];
+  });
+  if (process.env.SONG) writeFileSync(`${process.env.SONG}/taken.md`, kept.join('\n=====\n'));
+  expect(/to: "?\[\[instruments\/seed\/saw-bass\]\]/.test(kept[0]), 'the bass on the library’s Saw bass');
+  expect(/voice: synth2/.test(kept[0]), 'the cabled synth its own');
+  expect(/&sections step=4n /.test(kept[1]) && /^&song over=&sections /m.test(kept[1]), 'the score’s sections and their order');
+
+  step('and sent again: each track as it was');
+  await send();
+  await dialog.getByRole('button', { name: 'Replace' }).click();
+  await page
+    .getByText(/Night band is on fifth|fifth already has Night band as it is/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  await page.waitForTimeout(500);
+  const last = { ...files, ...(await written()) };
+  const back = text(last['/songs/Night band/song.json']);
+  expect(
+    JSON.stringify(Object.entries(back.controls).sort()) === JSON.stringify(Object.entries(song.controls).sort()),
+    `its controls as they were:\n${JSON.stringify(back.controls)}\n${JSON.stringify(song.controls)}`,
+  );
+  expect(JSON.stringify(back.instruments) === JSON.stringify(song.instruments), `its instruments: ${JSON.stringify(back.instruments)}`);
+  // (a gate as the ticks it sounds for: 99 % and 92 % of an eighth's 12 are both 11)
+  const clip = (c) => ({ ...c, name: '', steps: c.steps?.map((x) => ({ ...x, gate: Math.floor(([24, 12, 6, 3, 8, 4][c.rate] * x.gate) / 100) })) });
+  const bare = (from, all) => {
+    const scene = from.scenes[from.order[0]];
+    return JSON.stringify([from.order.length, scene.bars, Object.entries(scene.play).map(([t, c]) => [t, clip(text(all[`/songs/Night band/clips/${c}.json`]))])]);
+  };
+  expect(bare(back, last) === bare(song, files), `its scene, note for note: ${bare(back, last).slice(0, 400)}\n${bare(song, files).slice(0, 400)}`);
+  await shot(page, '5-back');
+
+  step('a scene made on fifth taken: its built-in kit stood in for here, and itself again there');
+  await page.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/microcell-card`);
+  await panel.getByRole('button', { name: 'Take Verse' }).click();
+  await page
+    .getByText(/Verse is in the library as a score and a play\. Here .* for kit_808 on T4\. Not in it: how the knobs of T4’s instrument are turned/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await shot(page, '6-verse');
+  await send();
+  await dialog.getByText(/as the song “Verse”: 1 scene on 1 track/).waitFor({ timeout: 20000 });
+  expect(!/instead/.test(await dialog.innerText()), `nothing said to play on another sound: ${await dialog.innerText()}`);
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await page
+    .getByText(/Verse is on fifth/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  const all = await written();
+  const there = text(all['/songs/Verse/song.json']);
+  expect(there.instruments.t1 === 'kit_808' && !Object.keys(all).some((p) => /Verse\/instruments/.test(p)), `its own kit, by name: ${JSON.stringify(there.instruments)}`);
+  expect(
+    [there.controls['t1.volume'], there.controls['t1.channel'], there.controls['t1.k3'], there.controls['sam.reverb_time'], there.controls['clock.bpm']].join() ===
+      '60,10,99,30,90',
+    `set as it was: ${JSON.stringify(there.controls)}`,
+  );
 } catch (e) {
   fail.push(e instanceof Error ? e.message : String(e));
   for (const c of browser.contexts()) for (const p of c.pages()) await shot(p, `failed-${Date.now()}`);
@@ -225,4 +311,4 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a play sent to fifth as a song: asked, written whole, sent over itself, undone, on its Card page');
+console.log('✓ a play sent to fifth as a song: asked, written whole, sent over itself, undone, on its Card page, taken back and sent again; a scene made there taken');
