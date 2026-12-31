@@ -54,11 +54,13 @@ import type {
   Screen,
   SettingGroup,
   Side,
+  SubPageId,
   Subject,
 } from './types';
 import { DO_GROUPS } from './types';
+import { deviceProbe } from '../device-probe.svelte';
 import type { IconName } from '../icons';
-import type { DeviceTool, LibraryPage, Role, Setting } from '../../core';
+import type { DevicePage, DeviceTool, LibraryPage, Role, Setting } from '../../core';
 import { driverFor, REMOTE_TOOL, toolsOf } from '../../core';
 import { devices } from '../devices.svelte';
 import { isIcon } from '../icons';
@@ -124,7 +126,16 @@ function toolHolds(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
 function doingOf(b: AnyBlock, s: Subject): Doing | undefined {
   if (b.do) return b.do as Doing;
   const t = toolOfBlock(b, s);
-  return t ? { group: t.group, label: t.label, roles: t.roles, ...(t.icon && isIcon(t.icon) ? { icon: t.icon } : {}), ...(t.hint ? { brief: () => t.hint } : {}) } : undefined;
+  return t
+    ? {
+        group: t.group,
+        ...(t.page ? { page: t.page } : {}),
+        label: t.label,
+        roles: t.roles,
+        ...(t.icon && isIcon(t.icon) ? { icon: t.icon } : {}),
+        ...(t.hint ? { brief: () => t.hint } : {}),
+      }
+    : undefined;
 }
 
 function fits(d: AnyAction | AnySection | AnyBlock | AnyGlance, s: Subject): boolean {
@@ -182,6 +193,8 @@ export function glanceOf(s: Subject): GlanceCell[] {
 export interface Activity {
   readonly id: string;
   readonly group: DoGroup;
+  /** The sub-page it is a section of (decision 215); none for one with a sub-page of its own. */
+  readonly page?: SubPageId;
   readonly label: string;
   readonly icon?: IconName;
   readonly brief?: string;
@@ -202,6 +215,7 @@ export function activitiesHere(s: Subject): Activity[] {
           {
             id: b.id,
             group: d.group,
+            ...(d.page ? { page: d.page } : {}),
             label: d.label,
             ...(d.icon ? { icon: d.icon } : {}),
             ...briefOf(d.brief, s),
@@ -248,62 +262,104 @@ export function tiersHere(s: Subject): DeviceTier[] {
   return (['control', 'edit', 'manage'] as const).filter((t) => done.has(t));
 }
 
-/**
- * Where an address an earlier decision wrote went (each kept as a redirect, decision 147): 091's `do` to `control`, a
- * `do/<id>` or 130's `control/<id>` to its tier's; 087's sides `on` and `for` to Edit's General, Controls to Edit's
- * MIDI, Firmware to Manage's Device; else as it is.
- */
-export function movedTier(s: Subject, tier: string): string {
-  return asTier(s, movedTo(s, tier));
+/** A sub-page of a tier (decision 215): what the tabs, the tree and the table are all drawn from, so none says otherwise. */
+export interface SubPage {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: IconName;
+  /** What it holds: one thing alone, or its sections in their order, each at an address of its own. */
+  readonly sections: readonly Activity[];
+  /** Its address: its tier's where it is what the tier itself shows, else `<tier>/<id>`. */
+  readonly at: string;
 }
 
-/**
- * A tier is its first sub-page (one view, one address): `control/play` is `control`, the
- * sub-page's own sections (`edit/general/x`) kept.
- */
-function asTier(s: Subject, tier: string): string {
-  const [top, id, ...rest] = tier.split('/');
-  if (!id || rest.length || !['control', 'edit', 'manage'].includes(top!)) return tier;
-  return firstOf(s, top as DoGroup)?.id === id ? top! : tier;
+/** The sub-page a tier itself is: Play the device's inside, Manage what it is; Edit is none, so it opens its first. */
+const TIER_ITSELF: Readonly<Record<string, DeviceTier>> = { play: 'control', driver: 'manage' };
+const SUB_PAGES: Readonly<Record<SubPageId, { readonly label: string; readonly icon: IconName }>> = {
+  voices: { label: 'Voices', icon: 'instrument' },
+  sequences: { label: 'Sequences', icon: 'score' },
+  controls: { label: 'Controls', icon: 'midi' },
+  midi: { label: 'MIDI', icon: 'midi' },
+};
+const SOUNDING: readonly Role[] = ['synthesizer', 'sampler', 'acoustic'];
+
+/** A tier's sub-pages, in the order of the first thing on each. */
+export function subPagesHere(s: Subject, tier: DeviceTier, all: readonly Activity[] = activitiesHere(s)): SubPage[] {
+  const by = new Map<string, Activity[]>();
+  for (const a of all) if (a.block && a.group === tier) by.set(a.page ?? a.id, [...(by.get(a.page ?? a.id) ?? []), a]);
+  return [...by].map(([id, sections]) => {
+    const own = sections[0]!.page ? SUB_PAGES[sections[0]!.page] : undefined;
+    const icon = own?.icon ?? sections[0]!.icon;
+    // a device that sounds of nothing keeps no voices there: what the library has on it and for it
+    const silent = id === 'voices' && s.type === 'page' && s.page.kind === 'device' && !plays(s.page as DevicePage);
+    const label = silent ? 'Library' : (own?.label ?? sections[0]!.label);
+    return { id, label, ...(icon ? { icon } : {}), sections, at: TIER_ITSELF[id] === tier ? tier : `${tier}/${id}` };
+  });
 }
+/** A device that sounds, or one no driver knows, which may. */
+const plays = (p: DevicePage) => !!driverFor(p)?.generic || deviceProbe.roles(p).some((r) => SOUNDING.includes(r.role));
 
-/** A tier's first sub-page, which is the tier itself. */
-export const firstOf = (s: Subject, tier: DoGroup): Activity | undefined => activitiesHere(s).find((a) => a.block && tierOfActivity(a) === tier);
-
-/** A sub-page's address: its tier's where it is the tier's first (`control`), else `control/<id>`. */
+/** Where a thing done with a device is: its sub-page's address where it is that page's first, else its section's. */
 export function addressOf(s: Subject, a: Pick<Activity, 'id' | 'group'>): string {
-  const t = tierOfActivity(a);
-  return firstOf(s, t)?.id === a.id ? t : `${t}/${a.id}`;
+  const p = subPagesHere(s, a.group).find((x) => x.sections.some((y) => y.id === a.id));
+  return !p ? `${a.group}/${a.id}` : p.sections[0]!.id === a.id ? p.at : `${p.at}/${a.id}`;
 }
 
-function movedTo(s: Subject, tier: string): string {
-  const FOLDED: Readonly<Record<string, string>> = {
-    on: 'edit/general',
-    for: 'edit/general',
-    'edit/controls': 'edit/midi',
-    'control/controls': 'edit/midi',
-    'do/controls': 'edit/midi',
-    'manage/firmware': 'manage/driver',
-    'do/firmware': 'manage/driver',
-    // its voices, a view of its Remote, and this computer's keys are its Play page (decision 214)
-    'control/remote/voices': 'control/play',
-    'control/remote/setup': 'control/play',
-    'control/keys': 'control/play',
-  };
-  const has = (id: string) => activitiesHere(s).some((a) => a.id === id);
-  if (FOLDED[tier] === 'control/play' && !has('play')) return 'control';
-  if (FOLDED[tier]) return FOLDED[tier]!;
-  // its programs, set on its Play page where its graph shows them all (decision 214)
-  if (tier === 'control/programs' && !has('programs')) return 'control';
-  // a sequencer's Start · stop is its Sequence (decision 163)
-  if (tier === 'control/run' && has('sequence')) return 'control/sequence';
-  if (tier === 'do') return 'control';
-  const [top, ...rest] = tier.split('/');
-  const id = rest.join('/');
-  if (!id || !['do', 'control', 'edit', 'manage', 'on', 'for'].includes(top!)) return tier;
-  const a = activitiesHere(s).find((x) => x.id === id);
-  return a ? `${tierOfActivity(a)}/${id}` : top === 'do' ? `control/${id}` : top === 'on' || top === 'for' ? 'edit/general' : tier;
+/** What an address shows: its sub-page, the section of it, and what follows it (a place on Play). */
+export function shownAt(s: Subject, tier: string): { readonly page: SubPage; readonly section: Activity; readonly rest?: string } | undefined {
+  const [top, id, ...rest] = tier.split('/');
+  const pages = subPagesHere(s, top as DeviceTier);
+  const page = id === undefined ? (pages.find((p) => p.at === top) ?? pages[0]) : pages.find((p) => p.id === id);
+  if (!page) return undefined;
+  const section = page.sections.find((x) => x.id === rest[0]);
+  return { page, section: section ?? page.sections[0]!, ...(rest.length && !section ? { rest: rest.join('/') } : {}) };
 }
+
+/**
+ * Where an address an earlier decision wrote went, each kept as a redirect (decisions 147 and 215); a thing done with it
+ * by its id wherever it now stands; what is its outside, its cables and jacks, its own page (null); else as it is.
+ */
+export function movedTier(s: Subject, tier: string): string | null {
+  const all = activitiesHere(s);
+  const at = (id: string) => {
+    const a = all.find((x) => x.id === id && x.block);
+    return a && addressOf(s, a);
+  };
+  const [top, id, ...rest] = tier.split('/');
+  // a tier is its own page, or opens its first
+  const itself = (t: string) => subPagesHere(s, t as DeviceTier, all).find((p) => p.at === t)?.at ?? subPagesHere(s, t as DeviceTier, all)[0]?.at ?? t;
+  if (tier === 'do') return itself('control');
+  if (tier === 'on' || tier === 'for') return itself('edit');
+  if (id === undefined) return ['control', 'edit', 'manage'].includes(top!) ? itself(top!) : tier;
+  if (!['do', 'control', 'edit', 'manage', 'on', 'for'].includes(top!)) return tier;
+  // its voices, a view of its Remote, are its Play page (decision 214)
+  if (id === 'remote' && rest.length) return itself('control');
+  // where it is already, a section and a place of it kept
+  const now = shownAt(s, tier);
+  if (now && now.page.id === id) {
+    if (now.page.at === top && !rest.length) return top;
+    return rest[0] === now.page.sections[0]!.id && rest.length === 1 ? now.page.at : tier;
+  }
+  const gone = MOVED[id]?.(rest[0], at, s);
+  if (gone !== undefined) return gone;
+  return at(rest.at(-1) ?? id) ?? at(id) ?? (top === 'do' ? itself('control') : top === 'on' || top === 'for' ? itself('edit') : tier);
+}
+
+type At = (id: string) => string | undefined;
+/** Sub-pages that are no more, by id: where what each held is now. */
+const MOVED: Readonly<Record<string, (section: string | undefined, at: At, s: Subject) => string | null | undefined>> = {
+  // its setups and its checks are Manage's, what is on it and for it its voices' (decision 215)
+  general: (_, at) => at('voices') ?? at('driver'),
+  names: (_, at) => at('driver'),
+  // its cables and jacks are its own page's (decision 214), this computer's ports and interfaces its Manage's
+  midi: (section, at) => (section === 'controls' || section === 'templates' ? (at(section) ?? at('controls')) : section ? (at(section) ?? null) : null),
+  audio: (_, at) => at('audio') ?? null,
+  // this computer's keys are its Play page (decision 214), and its programs where its graph shows them all
+  keys: (_, at) => at('play'),
+  programs: (_, at) => at('play'),
+  // what starts it is Play's, what it plays Edit's (decision 215)
+  sequence: (_, at) => at('sequences') ?? at('run'),
+};
 
 /** What a subject takes when pages are dropped on it, asked while dragging (decision 038). */
 export function takesHere(s: Subject): AnyTake[] {

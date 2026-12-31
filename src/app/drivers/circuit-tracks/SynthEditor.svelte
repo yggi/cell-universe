@@ -3,7 +3,7 @@
   // (on the face, on the cards, or on the device), each change sent live by its CC or NRPN, the mod matrix's last slots by
   // the whole patch; a knob turned on the device moves its field here. Changes are marked against the patch as it was
   // read or loaded; the device keeps them only when saved there, or here with Keep. Its two synths' cards above it, what
-  // each holds and what can be done with it (Load, Revert, Keep), moved here from Edit › General.
+  // each holds and what can be done with it (Load, Revert, Keep), moved here from Edit › Voices.
   import type { DevicePage } from '../../../core';
   import { devices } from '../../devices.svelte';
   import PatchEditor from './PatchEditor.svelte';

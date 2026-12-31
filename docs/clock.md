@@ -53,7 +53,7 @@ Decided in [decision 080](decisions/080-the-clock-followed-led-sent-and-kept-on-
 
 ## Said by hand
 
-A device's clock switches are menus nothing hears: the person says them on its Edit › Settings, and a setup's Use › Settings lists each it needs along its clock's path, unchecked while only the factory's value is assumed ([decision 153](decisions/153-a-devices-state-said-checked-by-hand-and-its-program-changed.md)).
+A device's clock switches are menus nothing hears: the person says them on its Manage › Settings, and a setup's Use › Settings lists each it needs along its clock's path, unchecked while only the factory's value is assumed ([decision 153](decisions/153-a-devices-state-said-checked-by-hand-and-its-program-changed.md)).
 
 ## Left
 

@@ -1,10 +1,11 @@
 <script lang="ts">
-  // A device's Edit › MIDI › Controls: its controls by where their names come from. Learned and added: what the person
+  // A device's Edit › Controls (decision 215): its controls by where their names come from. Learned and added: what the person
   // heard and named in the MIDI log (decision 027), with its driver's documented controls folded under them. Configurable
   // on it: its templates (a Circuit Tracks' MIDI templates, a controller's custom modes), what each control sends. Routed
   // in cell-universe: a setup's controls (decision 129), this device's turning an instrument's knob, or another's turning
   // one of its voices'. Each shown by its name where one is known, its address after.
   import { addressText, driverFor, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
+  import Names from '../describe/Names.svelte';
   import DeviceControls from '../DeviceControls.svelte';
   import { controlNamed, namesOf } from '../names.svelte';
   import { pageHref, tierHref } from '../route.svelte';
@@ -19,6 +20,7 @@
   const setUpFor = $derived(templatesFor(page));
   /** How many CCs it is known to take by name, which a template set up for it gives its controls. */
   const known = $derived(namesOf(page).all.filter((c) => c.kind === 'cc').length);
+  const named = $derived(namesOf(page).all.length);
   const loaded = $derived(setups.loaded);
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
   /** Every setup's controls that start or end on it, the loaded setup's first. */
@@ -37,9 +39,13 @@
 </script>
 
 <div class="controls-page">
-  <Section title="Learned and added" level={3}>
-    <DeviceControls {page} />
-  </Section>
+  {#if !driverFor(page)?.host}<Names {page} keys={['controls']} />{/if}
+  <!-- what each learned one does, and its driver's own -->
+  {#if named || driverFor(page)?.host}
+    <Section title="What turning each does" level={3}>
+      <DeviceControls {page} />
+    </Section>
+  {/if}
 
   <Section title="Configurable on it" count={store ? (read?.templates.length ?? 0) : setUpFor.length} level={3}>
     {#if !store}
@@ -56,11 +62,11 @@
         </p>
       {/each}
     {:else if !read?.templates.length}
-      <p class="soft small">Its {store.label} aren’t read yet: <a href={tierHref(page, 'edit/midi/templates')}>{store.label}</a>.</p>
+      <p class="soft small">Its {store.label} aren’t read yet: <a href={tierHref(page, 'edit/controls/templates')}>{store.label}</a>.</p>
     {:else}
       {#each sameTemplates(read.templates) as g (g.templates[0]!.index)}
         <p class="line">
-          <a href={tierHref(page, 'edit/midi/templates')}>
+          <a href={tierHref(page, 'edit/controls/templates')}>
             {g.templates.length === 1 ? templateTitle(g.templates[0]!, store.label) : `${store.label} ${numbersText(g.templates.map((t) => t.index + 1))}`}
           </a>
           {#if g.templates.length > 1 && g.templates.some((t) => t.name)}<span class="small">

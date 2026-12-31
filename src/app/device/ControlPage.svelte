@@ -1,21 +1,28 @@
 <script lang="ts">
-  // A device's Control or Edit part (decisions 130 and 134): the tool open, alone, filling what is left under the head
-  // and the parts' row; the tools themselves are tabs in that row, and what is run rather than opened is the head's.
-  // A group with no tool lists what is done in it.
+  // A sub-page of a device's tier (decisions 130, 134 and 215), filling what is left under the head and the tabs: the one
+  // thing it holds, or its sections, each an address (`edit/voices/samples`), one shown at a time. A tier with none lists
+  // what is done in it.
   import type { DevicePage, LibraryPage } from '../../core';
+  import { Segmented } from '@yggi/cell-ui/ui';
   import Blocks from '../Blocks.svelte';
-  import { activitiesHere, type DoGroup } from '../contrib';
+  import { shownAt, addressOf, type DoGroup } from '../contrib';
+  import { tierHref } from '../route.svelte';
   import DoPage from './DoPage.svelte';
 
   let { page, group, tool }: { page: LibraryPage; group: DoGroup; tool?: string | undefined } = $props();
-  const tools = $derived(activitiesHere({ type: 'page', page }).filter((a) => a.group === group && a.block));
-  // a tool's own sections follow its id (`midi/templates`): the tool is the first segment
-  const chosen = $derived(tools.find((t) => t.id === tool?.split('/')[0]) ?? tools[0]);
+  const subject = $derived({ type: 'page' as const, page });
+  const at = $derived(shownAt(subject, tool ? `${group}/${tool}` : group));
+  const go = (id: string) => location.replace(tierHref(page, addressOf(subject, { id, group })));
 </script>
 
-{#if chosen}
+{#if at}
   <div class="tool">
-    {#key chosen.id}<Blocks subject={{ type: 'page', page }} only={chosen.id} panels />{/key}
+    {#if at.page.sections.length > 1}
+      <div class="sections">
+        <Segmented label="{at.page.label}: its sections" options={at.page.sections.map((s) => ({ value: s.id, label: s.label }))} value={at.section.id} onchange={go} small />
+      </div>
+    {/if}
+    {#key at.section.id}<Blocks {subject} only={at.section.id} panels />{/key}
   </div>
 {:else}
   <div class="tool scroll"><DoPage page={page as DevicePage} groups={[group]} /></div>
@@ -28,6 +35,11 @@
     gap: 0.8rem;
     flex: 1;
     min-height: 0;
+  }
+  .sections {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
   }
   .scroll {
     overflow: auto;

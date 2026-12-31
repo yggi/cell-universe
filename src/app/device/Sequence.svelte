@@ -1,14 +1,12 @@
 <script lang="ts">
-  // A sequencer's Play › Sequence (decision 163): what plays on it of its own, under its own clock. Its clock first: the
-  // run started, stopped and continued while this computer leads it, else who leads it (`Run.svelte`, decision 147).
-  // Then its sequences as its driver says it holds them, unit within unit (a Circuit Tracks' project, scene and pattern):
+  // A sequencer's Edit › Sequences (decisions 163 and 215): what plays on it of its own; what starts it is Play's (`Run.svelte`).
+  // Its sequences as its driver says it holds them, unit within unit (a Circuit Tracks' project, scene and pattern):
   // the pages that keep its largest, each opened for what it holds (a project's patterns kept as scores). Then what of
   // it isn't read yet, its arpeggiators among them, said rather than guessed (decision 004).
   import { driverFor, type DevicePage } from '../../core';
   import { Section } from '@yggi/cell-ui/ui';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
-  import Run from './Run.svelte';
 
   let { page }: { page: DevicePage } = $props();
   const sequencer = $derived(driverFor(page)?.sequencer);
@@ -17,9 +15,6 @@
 </script>
 
 <div class="sequence">
-  <Section title="Its clock" level={3}>
-    <Run {page} />
-  </Section>
   {#if sequencer}
     <Section title="Its sequences" level={3} count={kept.length}>
       <p class="units" title="What it holds, unit within unit">

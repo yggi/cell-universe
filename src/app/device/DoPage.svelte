@@ -3,7 +3,7 @@
   // performing, Edit while preparing, Manage never in front of an audience), each thing in it with how it stands; a thing with a page of its own opens there, an
   // action runs from here. A group with nothing in it for this device is left out.
   import type { DevicePage } from '../../core';
-  import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity, type DoGroup } from '../contrib';
+  import { activitiesHere, addressOf, DO_GROUPS, type Activity, type DoGroup } from '../contrib';
   import { Act, Card } from '@yggi/cell-ui/ui';
   import { ICONS } from '../icons';
   import { tierHref } from '../route.svelte';
@@ -27,7 +27,7 @@
       {#each g.items as a (a.id)}
         <div class="item">
           {#if a.block}
-            <Act label={a.label} glyph={a.icon && ICONS[a.icon]} href={tierHref(page, `${tierOfActivity(a)}/${a.id}`)} />
+            <Act label={a.label} glyph={a.icon && ICONS[a.icon]} href={tierHref(page, addressOf(subject, a))} />
           {:else}
             <Act label={a.label} glyph={a.icon && ICONS[a.icon]} onclick={() => run(a)} disabled={session.busy && !a.action?.idle} />
           {/if}

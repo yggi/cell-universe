@@ -6,7 +6,7 @@
   import { clocks } from '../clock.svelte';
   import Icon from '../Icon.svelte';
   import ClockDeck from '../side/ClockDeck.svelte';
-  import { hrefOf, tierHref } from '../route.svelte';
+  import { hrefOf, pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
 
@@ -39,7 +39,7 @@
   {:else if follows}
     <p>It follows {leader}’s clock: started and stopped there. <a href={hrefOf('setups')}>Make this computer lead it</a></p>
   {:else}
-    <p>It follows no clock the app runs on. <a href={tierHref(page, 'edit/midi')}>Its clock</a> · <a href={hrefOf('setups')}>Setups</a></p>
+    <p>It follows no clock the app runs on. <a href={pageHref(page)}>Its cables</a> · <a href={hrefOf('setups')}>Setups</a></p>
   {/if}
 </section>
 

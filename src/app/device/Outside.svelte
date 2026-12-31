@@ -200,7 +200,7 @@
               </td>
             </tr>
           {:else}
-            <tr><td colspan="4" class="soft">No jacks are known of it: name them on its Edit › Names.</td></tr>
+            <tr><td colspan="4" class="soft">No jacks are known of it: name them on its Manage page.</td></tr>
           {/each}
         </tbody>
       </table>

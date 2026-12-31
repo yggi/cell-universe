@@ -53,7 +53,7 @@
   <p class="soft small">
     {left ? `${left} of ${lines.length} to check on the devices themselves` : lines.length === 1 ? 'Checked' : `All ${lines.length} checked`}: nothing here sends or hears them.
     What you say is kept in each device's state, and its history keeps it for later. Each device's own are on its
-    {#if lines[0] && deviceOf(lines[0])}<a href={tierHref(deviceOf(lines[0])!, 'edit/menus')}>Edit › Settings</a>{:else}Edit › Settings{/if}.
+    {#if lines[0] && deviceOf(lines[0])}<a href={tierHref(deviceOf(lines[0])!, 'manage/menus')}>Manage › Settings</a>{:else}Manage › Settings{/if}.
   </p>
   <Table columns={COLUMNS} rows={lines} key={(l) => `${l.device}:${l.parameter.id}`} {cell} label="What {page.title} needs set by hand" />
 {/if}

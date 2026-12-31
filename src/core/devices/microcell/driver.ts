@@ -420,7 +420,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                   {
                     id: 'pins',
                     label: 'Pins',
-                    group: 'control' as const,
+                    group: 'edit' as const,
+                    page: 'controls' as const,
                     icon: 'link',
                     roles: ['control', 'synthesizer'] as const,
                     hint: 'its bare pins as they stand, what each plays, and the channels’ instruments',
@@ -449,6 +450,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                     id: 'program-editor',
                     label: 'Program editor',
                     group: 'edit' as const,
+                    page: 'voices' as const,
                     icon: 'edit',
                     roles: spec.light ? (['visual'] as const) : (['synthesizer'] as const),
                     hint: 'an engine’s preset controls, read, set, kept and loaded',
@@ -476,7 +478,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                   {
                     id: 'cells-slots',
                     label: 'Instruments',
-                    group: 'control' as const,
+                    group: 'edit' as const,
+                    page: 'voices' as const,
                     icon: 'cells',
                     roles: ['synthesizer'] as const,
                     hint: 'what plays and its knobs, its slots, an instrument sent to one',

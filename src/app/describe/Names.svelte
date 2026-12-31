@@ -1,7 +1,7 @@
 <script lang="ts">
-  // A device's Edit › Names (decision 213): what its page says of it, a table a list: its jacks, its channels, its programs
-  // and its controls, each row opened to be changed, taken out with its cross. A channel its driver has stands among them,
-  // to be called otherwise. Under them, for one no driver knows, the port here it is on.
+  // What a device's page says of it by name (decision 213), a table a list, those asked for: its jacks and its channels on
+  // its Manage page, its programs on Edit › Voices, its controls on Edit › Controls (decision 215); each row opened to be
+  // changed, taken out with its cross. A channel its driver has stands among them, to be called otherwise.
   import { driverFor, driverOf, saidOf, saidRows, type DevicePage, type SaidEntry, type SaidKey, type SaidRow, type YamlValue } from '../../core';
   import { Section, Table, type TableColumn } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
@@ -10,7 +10,7 @@
   import { session } from '../session.svelte';
   import { askEntry, carried, dropEntry, freePorts, KEY_WORDS, setPort } from './describe.svelte';
 
-  let { page }: { page: DevicePage } = $props();
+  let { page, keys }: { page: DevicePage; keys: readonly SaidKey[] } = $props();
   const plain = $derived(!!driverOf(page.driver)?.generic);
   const said = $derived(saidOf(page.meta));
   const parts = $derived(driverFor(page)?.remoteControl?.parts ?? []);
@@ -82,6 +82,20 @@
   }
   const linesOf = (key: SaidKey): Line[] => {
     const lines = saidRows(page.meta, key).map((row): Line => ({ id: String(row.at), row, cells: cellsOf(key, row), unread: !row.read }));
+    // its driver's jacks stand there too, said by its driver and not changed here
+    if (key === 'jacks')
+      return [
+        ...lines,
+        ...(driverOf(page.driver)?.jacks ?? [])
+          .filter((j) => !said.jacks.some((s) => s.id === j.id))
+          .map((j): Line => {
+            const ways = (way: 'in' | 'out') => {
+              const all = [...new Set(j.modes.flatMap((m) => m.streams.filter((s) => s.direction === way).map((s) => s.signal)))];
+              return all.length ? `${all.join(', ')} ${way}` : '';
+            };
+            return { id: `its:${j.id}`, cells: { name: j.label, carries: [ways('in'), ways('out')].filter(Boolean).join(' · '), more: `${j.connector} · its driver’s` } };
+          }),
+      ];
     if (key !== 'parts' || plain) return lines;
     return [
       ...lines,
@@ -97,7 +111,7 @@
 </script>
 
 <div class="names">
-  {#each ['jacks', 'parts', 'programs', 'controls'] as const as key (key)}
+  {#each keys as key (key)}
     {@const lines = linesOf(key)}
     <Section title={TITLES[key]} count={lines.length} level={3}>
       {#snippet actions()}
@@ -115,7 +129,7 @@
         empty={EMPTY[key]}
         onselect={(id) => {
           const l = lines.find((x) => x.id === id);
-          if (l && !session.busy) void askEntry(page, key, l.row, l.from);
+          if (l && (l.row ?? l.from) && !session.busy) void askEntry(page, key, l.row, l.from);
         }}
       >
         {#snippet cell(l, c)}
@@ -138,7 +152,8 @@
       </Table>
     </Section>
   {/each}
-  {#if plain}
+  <!-- for one no driver knows, the port here it is on -->
+  {#if plain && keys.includes('jacks')}
     <Section title="Port here" level={3}>
       <div class="port">
         <select aria-label="The MIDI port here it is on" value={page.port ?? ''} disabled={session.busy} onchange={(e) => void setPort(page, e.currentTarget.value || undefined)}>

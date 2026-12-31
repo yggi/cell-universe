@@ -41,7 +41,7 @@ try {
   await page.locator('article.cell-ui-fold.fresh').filter({ hasText: 'Circuit Tracks' }).getByRole('button', { name: /^Add/ }).click();
   await page.waitForTimeout(800);
   // the Scarlett, which no driver of its own claims, is this computer's: kept from its Edit › Audio (decision 167)
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/audio`);
   await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
   await page.waitForTimeout(800);
 

@@ -17,9 +17,9 @@
     side?: Side | null;
     only?: string;
     panels?: boolean;
-    /** These blocks alone, in their order (a device's Edit › Samples, decision 147). */
+    /** These blocks alone, in their order (a device's Edit › Voices › Samples, decision 147). */
     ids?: readonly string[];
-    /** These left out (those Edit › General leaves to Samples). */
+    /** These left out (those Edit › Voices leaves to Samples). */
     skip?: readonly string[];
   } = $props();
   const all = $derived(blocksHere(subject).filter((b) => !skip.includes(b.id)));

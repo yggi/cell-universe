@@ -12,6 +12,9 @@ import {
   sidesHere,
   tiersHere,
   movedTier,
+  addressOf,
+  shownAt,
+  subPagesHere,
   columnsFor,
   holdingScreens,
   screenOf,
@@ -104,30 +107,29 @@ describe('what the providers offer where', () => {
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
     expect(ids(blocksHere(page('devices/ct')))).toEqual([
-      'general',
-      // (its inside and its keys on its Play page, decision 214, not over its own)
+      'voices',
+      // (its inside and its keys on its Play page, decision 214, not its own)
       'play',
       'driver',
-      'names',
-      'midi',
-      'probe',
-      'audio',
-      'history',
-      'samples',
-      // the Circuit engine it holds (decision 167)
-      'engines',
+      'firmware',
       'menus',
+      'samples',
+      'probe',
+      'sequences',
+      'history',
+      'controls',
+      'engines',
+      'templates',
       'ct-synths',
       'samples-held',
       'for-it',
       'documents',
       'sample-routes',
       'ct-patches',
-      // (its projects' alone: its synths' are on its Play page)
       'programs',
       'ct-editor',
       'drums',
-      'sequence',
+      'run',
     ]);
     // at a glance (decision 158): the driver's synths and its samples in the slots' place, then its setups
     expect(glanceOf(page('devices/ct')).map((c) => c.label)).toEqual(['Synth 1 · ch 1', 'Synth 2 · ch 2', 'Samples', 'Used in']);
@@ -142,19 +144,20 @@ describe('what the providers offer where', () => {
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
       ['control', 'play', 'page'],
-      ['control', 'ct-patches', 'page'],
       ['control', 'programs', 'page'],
-      ['control', 'sequence', 'page'],
-      ['edit', 'general', 'page'],
-      ['edit', 'names', 'page'],
-      ['edit', 'midi', 'page'],
-      ['edit', 'audio', 'page'],
+      ['control', 'run', 'page'],
+      ['edit', 'voices', 'page'],
       ['edit', 'samples', 'page'],
-      ['edit', 'menus', 'page'],
+      ['edit', 'sequences', 'page'],
+      ['edit', 'controls', 'page'],
+      ['edit', 'templates', 'page'],
+      ['edit', 'ct-patches', 'page'],
       ['edit', 'ct-editor', 'page'],
       ['edit', 'ct-new-patch-for', 'action'],
       ['edit', 'ct-compose-for', 'action'],
       ['manage', 'driver', 'page'],
+      ['manage', 'firmware', 'page'],
+      ['manage', 'menus', 'page'],
       ['manage', 'probe', 'page'],
       ['manage', 'history', 'page'],
       ['manage', 'engines', 'page'],
@@ -169,27 +172,68 @@ describe('what the providers offer where', () => {
     const ct = page('devices/ct');
     expect(tiersHere(ct)).toEqual(['control', 'edit', 'manage']);
     expect(activitiesHere(ct).find((a) => a.id === 'ct-new-patch-for')?.roles).toEqual(['synthesizer']);
-    expect(activitiesHere(ct).find((a) => a.id === 'midi')?.roles).toEqual(['control', 'sequencer']);
-    expect(movedTier(ct, 'do')).toBe('control');
-    expect(movedTier(ct, 'do/controls')).toBe('edit/midi');
-    expect(movedTier(ct, 'control/controls')).toBe('edit/midi');
-    expect(movedTier(ct, 'edit/controls')).toBe('edit/midi');
-    // its inside is Play's first, so Play itself; its voices, once a view of its Remote, are there (decision 214)
-    expect(movedTier(ct, 'control/play')).toBe('control');
-    expect(movedTier(ct, 'control/remote/voices')).toBe('control');
-    expect(movedTier(ct, 'control/ct-patches')).toBe('control/ct-patches');
-    expect(movedTier(ct, 'control')).toBe('control');
-    expect(movedTier(ct, 'do/firmware')).toBe('manage');
-    expect(movedTier(ct, 'manage/firmware')).toBe('manage');
-    expect(movedTier(ct, 'on')).toBe('edit');
-    expect(movedTier(ct, 'for')).toBe('edit');
-    // a tier is its first sub-page: its address the tier's, its sections kept
-    expect(movedTier(ct, 'edit/general')).toBe('edit');
-    expect(movedTier(ct, 'edit/midi/templates')).toBe('edit/midi/templates');
-    expect(movedTier(ct, 'on/history')).toBe('manage/history');
-    // a sequencer's Start · stop is its Sequence (decision 163)
-    expect(movedTier(ct, 'control/run')).toBe('control/sequence');
+    const moved = Object.fromEntries(
+      [
+        ...['do', 'control', 'control/play', 'control/remote/voices', 'control/keys', 'control/play/mixer', 'control/run', 'control/sequence', 'control/ct-patches'],
+        ...['on', 'for', 'edit', 'edit/general', 'edit/voices', 'edit/samples', 'edit/ct-editor', 'edit/voices/voices', 'edit/voices/ct-editor'],
+        ...['do/controls', 'control/controls', 'edit/controls', 'edit/midi/controls', 'edit/midi/templates', 'edit/controls/templates'],
+        ...['edit/midi', 'edit/audio', 'edit/names', 'edit/menus', 'do/firmware', 'manage/firmware', 'manage/driver', 'manage', 'on/history'],
+      ].map((t) => [t, movedTier(ct, t)]),
+    );
+    expect(moved).toEqual({
+      // its inside is Play itself, a place of it kept (decisions 214 and 215); what starts it beside it, what it plays Edit's
+      do: 'control',
+      control: 'control',
+      'control/play': 'control',
+      'control/remote/voices': 'control',
+      'control/keys': 'control',
+      'control/play/mixer': 'control/play/mixer',
+      'control/run': 'control/run',
+      'control/sequence': 'edit/sequences',
+      'control/ct-patches': 'edit/voices/ct-patches',
+      // Edit opens its first page, each with its sections, the first at the page's own address
+      on: 'edit/voices',
+      for: 'edit/voices',
+      edit: 'edit/voices',
+      'edit/general': 'edit/voices',
+      'edit/voices': 'edit/voices',
+      'edit/samples': 'edit/voices/samples',
+      'edit/ct-editor': 'edit/voices/ct-editor',
+      'edit/voices/voices': 'edit/voices',
+      'edit/voices/ct-editor': 'edit/voices/ct-editor',
+      'do/controls': 'edit/controls',
+      'control/controls': 'edit/controls',
+      'edit/controls': 'edit/controls',
+      'edit/midi/controls': 'edit/controls',
+      'edit/midi/templates': 'edit/controls/templates',
+      'edit/controls/templates': 'edit/controls/templates',
+      // its cables are its own page's
+      'edit/midi': null,
+      'edit/audio': null,
+      'edit/names': 'manage',
+      'edit/menus': 'manage/menus',
+      'do/firmware': 'manage/firmware',
+      'manage/firmware': 'manage/firmware',
+      'manage/driver': 'manage',
+      manage: 'manage',
+      'on/history': 'manage/history',
+    });
     expect(tiersHere(page('packs/a'))).toEqual([]);
+  });
+
+  it('gives its tabs, its tree and its table one list of sub-pages, each with its sections (decision 215)', () => {
+    const ct = page('devices/ct');
+    const pages = (t: 'control' | 'edit' | 'manage') => subPagesHere(ct, t).map((p) => [p.at, p.label, p.sections.map((x) => x.id)]);
+    expect(pages('edit')).toEqual([
+      ['edit/voices', 'Voices', ['voices', 'samples', 'ct-patches', 'ct-editor']],
+      ['edit/sequences', 'Sequences', ['sequences']],
+      ['edit/controls', 'Controls', ['controls', 'templates']],
+    ]);
+    expect(pages('control')[0]).toEqual(['control', 'Play', ['play']]);
+    expect(pages('manage')[0]).toEqual(['manage', 'Device', ['driver']]);
+    // every one of them at an address that shows it
+    for (const t of ['control', 'edit', 'manage'] as const)
+      for (const p of subPagesHere(ct, t)) for (const x of p.sections) expect(shownAt(ct, addressOf(ct, x))).toMatchObject({ page: { id: p.id }, section: { id: x.id } });
   });
 
   it('offers a repository its removal, and nothing a repository can’t be', () => {
@@ -297,7 +341,7 @@ describe('a driver’s tools and their views (decision 146)', () => {
     // offline, with nothing heard yet, the patch editor stands with its synths' cards as last read, as the patches tool does
     expect(editor).toMatchObject({ id: 'ct-editor', group: 'edit', label: 'Patch editor' });
     const patches = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patches');
-    expect(patches).toMatchObject({ id: 'ct-patches', group: 'control', label: 'Patches', icon: 'import', roles: ['synthesizer'] });
+    expect(patches).toMatchObject({ id: 'ct-patches', group: 'edit', page: 'voices', label: 'Patches', icon: 'import', roles: ['synthesizer'] });
     // the remote needs the device there
     expect(activitiesHere({ type: 'page', page: ct }).some((a) => a.tool === 'remote')).toBe(false);
   });

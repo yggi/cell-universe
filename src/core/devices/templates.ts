@@ -2,7 +2,7 @@
  * A controller's configurable controls (its MIDI templates, its custom modes): sets of what each of its knobs, faders or
  * pads sends, chosen and edited on the device or by its maker's tool, which the device keeps. A driver that reads them
  * declares how (`TemplateStore`): the slot of its read state they come in, and how its bytes are told as templates. The
- * app shows them on Edit › MIDI › Templates for every such driver, names what each control sends in the MIDI log, and keeps a
+ * app shows them on Edit › Controls › Templates for every such driver, names what each control sends in the MIDI log, and keeps a
  * template as a page of its own (a `data` page of format `midi-template`, its controls in its frontmatter in the shape a
  * device page keeps learned controls, the device's own bytes beside it). Pure.
  */

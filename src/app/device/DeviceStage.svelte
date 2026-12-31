@@ -48,6 +48,7 @@
     chosen = $bindable(),
     part,
     onpart,
+    keep = false,
   }: {
     page: DevicePage;
     chosen?: NodeAt | undefined;
@@ -55,6 +56,8 @@
     part?: string | undefined;
     /** A place of a part pressed. */
     onpart?: ((part: string) => void) | undefined;
+    /** The place chosen as it opens stays, till another part is played. */
+    keep?: boolean;
   } = $props();
 
   // (the setup its graph is drawn in: the loaded one where it holds the device, else what is plugged in now)
@@ -150,10 +153,13 @@
   };
   // (as the part played changes or its graph is first known, never as a place is pressed or shut)
   const drawable = $derived(!!whole);
+  // svelte-ignore state_referenced_locally
+  let kept = keep;
   $effect(() => {
     if (part === undefined || !drawable) return;
     untrack(() => {
       if (!whole || partAt(chosen) === part) return;
+      if (kept) return void (kept = false);
       const n = whole.nodes.find((x) => x.role === 'instrument' && x.rows.some((r) => partOfRow(whole, r.id) === part));
       const r = n?.rows.find((x) => partOfRow(whole, x.id) === part);
       if (!n || !r) return;

@@ -1,6 +1,7 @@
 // What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
-import { driverFor, isDevicePreset, speaksMidi, voicesOf, type LibraryPage } from '../../core';
+import { hasSamplesPage } from '../device/tiers';
+import { driverFor, isDevicePreset, speaksMidi, voicesOf, type DevicePage, type LibraryPage } from '../../core';
 import { devices } from '../devices.svelte';
 import { addByHand } from '../describe/describe.svelte';
 import Drivers from '../Drivers.svelte';
@@ -129,10 +130,26 @@ export const deviceProvider: Provider = {
       side: 'for',
       on: 'page',
       // where a drum score's drums land on its pads (decision 070), set while it is away too
-      when: (s) => s.page.kind === 'device' && voicesOf(driverFor(s.page)?.remoteControl, channelsSet(s.page)).some((v) => v.role === 'drums' && !!v.pads?.length),
+      when: (s) => s.page.kind === 'device' && landsDrums(s.page as DevicePage),
+      order: 46,
+      component: Drums,
+      props: (s) => ({ page: s.page }),
+    }),
+    // the same map a section of its voices, where it has no samples to stand beside (decision 215)
+    block({
+      id: 'drum-map',
+      side: 'do',
+      do: { group: 'edit', page: 'voices', label: 'Drums', icon: 'list', roles: ['synthesizer', 'sampler'] },
+      on: 'page',
+      when: (s) => s.page.kind === 'device' && !hasSamplesPage(s.page as DevicePage) && landsDrums(s.page as DevicePage),
       order: 46,
       component: Drums,
       props: (s) => ({ page: s.page }),
     }),
   ],
 };
+
+/** It plays drums on pads of its own, so a drum score's drums land on some of them. */
+function landsDrums(p: DevicePage): boolean {
+  return voicesOf(driverFor(p)?.remoteControl, channelsSet(p)).some((v) => v.role === 'drums' && !!v.pads?.length);
+}

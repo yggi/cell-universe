@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Edit › MIDI › Templates: its configurable controls' templates as its last read brought them (a Circuit
+  // A device's Edit › Controls › Templates: its configurable controls' templates as its last read brought them (a Circuit
   // Tracks' 8 MIDI templates, a controller's custom modes), every driver's told alike (`core/devices/templates.ts`): one
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
   // pages kept for its driver listed. Read only: nothing here is sent to the device.
