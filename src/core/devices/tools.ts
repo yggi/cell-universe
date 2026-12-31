@@ -10,11 +10,16 @@ import type { Role } from './roles';
 /** The Do side's groups (decision 091): played or set live, a sound edited or made, what it holds kept and given back. */
 export type ToolGroup = 'control' | 'edit' | 'manage';
 
+/** The pages of Edit, by what of a device each changes (decision 215): what it plays with, what it plays, what plays and sets it. */
+export type EditPage = 'voices' | 'sequences' | 'controls';
+
 export interface DeviceTool {
   /** Its id, the same in the app's view for it and on the look's part that opens it. */
   readonly id: string;
   readonly label: string;
   readonly group: ToolGroup;
+  /** The page of Edit it is a section of (decision 215); none for one with a page of its own. */
+  readonly page?: EditPage;
   /** The app's icon by name; one it lacks draws none. */
   readonly icon?: string;
   /** The device's roles it serves (decision 130): a role's card offers it. */

@@ -422,7 +422,7 @@ try {
   const readded = await fileOf(page, 'setups/clocked.md');
   check(!!readded && /devices:.*circuit-tracks/s.test(readded), 'offered over the matrix, it is added back');
 
-  step("this computer's own page, from the devices' view: always here, its clock, keys and recorders in Use, its output in Edit, its driver in Manage (decision 150)");
+  step("this computer's own page, from the devices' view: always here, its clock, keys and recorders in Play, its output and its driver in Manage (decisions 150 and 215)");
   await page.goto(`http://localhost:${port}/#/devices`);
   const known = page.getByRole('region', { name: 'Known' });
   await known.getByText('This computer', { exact: true }).first().waitFor({ timeout: 5000 });
@@ -449,16 +449,16 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/record`);
   await page.getByText('In the background', { exact: true }).first().waitFor({ timeout: 5000 });
   check((await page.getByRole('heading', { name: /^Takes/ }).count()) > 0, 'its Record holds the sample and background recorders and the takes');
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/audio`);
   await page.getByText('Its output', { exact: true }).first().waitFor({ timeout: 5000 });
   check(true, 'its audio holds where its sound is heard');
-  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/driver`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
   await page.getByText('Web MIDI').first().waitFor({ timeout: 5000 });
   check((await page.getByText('+ Property').count()) === 0, 'its Manage lists what this browser offers, and it has no properties to edit');
   // its patchbay, engines and library, each a fact of a layer (decision 167)
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/midi/patchbay`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/midi`);
   await page.getByRole('region', { name: 'Patchbay' }).getByText('Keys', { exact: true }).first().waitFor({ timeout: 5000 });
-  check(true, 'its Edit › MIDI › Patchbay draws the patch, its keys a row');
+  check(true, 'its Manage › MIDI draws the patch, its keys a row');
   await page.goto(`http://localhost:${port}/#/devices/computer/~manage/engines`);
   await page.getByText('rendered here, by this computer’s code').first().waitFor({ timeout: 5000 });
   check((await page.getByRole('heading', { name: /^Cells/ }).count()) > 0, 'its Manage › Engines lists cells, rendered here');
@@ -466,7 +466,7 @@ try {
   await page.getByText('Repositories it reads').first().waitFor({ timeout: 5000 });
   check(true, 'its Manage › Library says where the library is kept and what it reads');
   // its own page kept (decision 167): a device page of driver local, its notes and tags like any device's, still once and first
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
   await page.getByRole('region', { name: 'Its page' }).getByRole('button', { name: 'Keep a page' }).click();
   await page.waitForTimeout(800);
   const hostKept = await fileOf(page, 'devices/this-computer.md');

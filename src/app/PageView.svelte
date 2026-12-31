@@ -23,7 +23,7 @@
   import { overview } from './setups/overview.svelte';
   import { setups } from './setups.svelte';
   import { isSetupTier, movedSetupTier } from './setups/tiers';
-  import { tierHref, route } from './route.svelte';
+  import { pageHref, tierHref, route } from './route.svelte';
 
   let { page }: { page: LibraryPage } = $props();
 
@@ -53,7 +53,7 @@
   // an address an earlier decision wrote, moved where it went, in place of it in the history
   $effect(() => {
     const moved = device && tier ? movedTier(subject, tier) : setup && tier ? movedSetupTier(tier) : tier;
-    if (moved && moved !== tier) location.replace(tierHref(page, moved));
+    if (moved !== tier) location.replace(moved === null ? pageHref(page) : tierHref(page, moved));
   });
   const top = $derived(tier ? tier.split('/')[0]! : null);
   const sub = $derived(tier && tier.includes('/') ? tier.slice(tier.indexOf('/') + 1) : undefined);

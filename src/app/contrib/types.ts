@@ -4,7 +4,7 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, NodeAt, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
+import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, EditPage, NodeAt, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -92,9 +92,14 @@ export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string;
   { id: 'manage', label: 'Manage', icon: 'settings', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
 ];
 
-/** What a block of a device's Do side is (decision 091): a page of its own under the device's Do, in its group. */
+/** The sub-pages of several sections (decision 215): Edit's, by what each changes, and this computer's MIDI. */
+export type SubPageId = EditPage | 'midi';
+
+/** What a block of a device's Do side is (decision 091): a page of its own under the device's Do, in its group, or a section of one. */
 export interface Doing<T extends SubjectType = SubjectType> {
   readonly group: DoGroup;
+  /** The sub-page it is a section of, among others there (decision 215); none for one with a sub-page of its own. */
+  readonly page?: SubPageId;
   readonly label: string;
   readonly icon?: IconName;
   /** A line on the Do page: how it stands now. */

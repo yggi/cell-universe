@@ -49,6 +49,7 @@ export * from './package';
 export * from './packages';
 export * from './flows';
 export * from './graph';
+export * from './features';
 export * from './said';
 export * from './describe';
 export * from './names';

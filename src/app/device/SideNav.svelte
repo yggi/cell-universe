@@ -2,11 +2,11 @@
   // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, named as the device
   // is (the tab says whose page this is, the head's title scrolled away), then Play, Edit and
   // Manage by when each is safe (Play while performing, Edit while preparing, Manage never in front of an audience). A
-  // tier is its first sub-page (one view, one address): the open tier draws its icon and its name, then its other
-  // sub-pages; a folded tier is its icon alone, a tap from its first sub-page, so every sub-page is two taps from the
-  // overview. Wider than its room, the row scrolls sideways inside itself alone.
+  // tier is a page itself (Play its inside, Manage what it is) or opens its first sub-page (Edit): the open tier draws its
+  // icon and its name, then its sub-pages (decision 215); a folded tier is its icon alone, so every sub-page is two taps
+  // from the overview. Wider than its room, the row scrolls sideways inside itself alone.
   import type { LibraryPage } from '../../core';
-  import { activitiesHere, DO_GROUPS, TIER_LABELS, tiersHere, type DeviceTier } from '../contrib';
+  import { DO_GROUPS, shownAt, subPagesHere, TIER_LABELS, tiersHere, type DeviceTier } from '../contrib';
   import Icon from '../Icon.svelte';
   import { pageHref, tierHref, route } from '../route.svelte';
 
@@ -14,9 +14,7 @@
   const subject = $derived({ type: 'page' as const, page });
   const tiers = $derived(tiersHere(subject));
   const at = $derived(route.tier?.split('/')[0] ?? null);
-  const sub = $derived(route.tier?.includes('/') ? route.tier.slice(route.tier.indexOf('/') + 1) : null);
-  const subs = $derived(activitiesHere(subject).filter((a) => a.block));
-  const subsOf = (t: DeviceTier) => subs.filter((a) => a.group === t);
+  const now = $derived(route.tier ? shownAt(subject, route.tier)?.page.at : undefined);
   const when = (t: DeviceTier) => DO_GROUPS.find((g) => g.id === t)!;
   // the sub-page open kept in sight as the row scrolls
   let row = $state<HTMLElement>();
@@ -31,19 +29,19 @@
     <a href={pageHref(page)} aria-current={at === null ? 'page' : undefined} title="Its overview">{page.title}</a>
     {#each tiers as t (t)}
       {@const open = at === t}
-      {@const own = open ? subsOf(t).slice(1) : []}
+      {@const own = open ? subPagesHere(subject, t).filter((p) => p.at !== t) : []}
       <span class="part" class:open class:grouped={open}>
         <a
           class="name group"
           href={tierHref(page, t)}
           title="{when(t).label}: {when(t).when}"
           aria-label={TIER_LABELS[t]}
-          aria-current={open && !own.some((a) => sub?.split('/')[0] === a.id) ? 'page' : undefined}
+          aria-current={open && !own.some((p) => p.at === now) ? 'page' : undefined}
         >
           <Icon name={when(t).icon} size="1.15em" />{#if open}<span class="word">{TIER_LABELS[t]}</span>{/if}
         </a>
-        {#each own as a (a.id)}
-          <a class="tool" href={tierHref(page, `${t}/${a.id}`)} aria-current={sub?.split('/')[0] === a.id ? 'page' : undefined}>{a.label}</a>
+        {#each own as p (p.id)}
+          <a class="tool" href={tierHref(page, p.at)} aria-current={p.at === now ? 'page' : undefined}>{p.label}</a>
         {/each}
       </span>
     {/each}

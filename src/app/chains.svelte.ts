@@ -32,6 +32,7 @@ import { Hands, hands } from './hands.svelte';
 import { HOST_PAGE } from './host-page';
 import { instrument } from './instrument.svelte';
 import { session } from './session.svelte';
+import { takesOf } from './drivers/microcell/slots.svelte';
 import { liveSteps, stepRecording } from './step-recording.svelte';
 
 const pageOf = (name: string) => session.library?.pages.get(name);
@@ -65,11 +66,21 @@ const liveRun = (name: string): LiveProcessor | undefined => {
   return e && e.live(parametersOf(e.engine, e.meta));
 };
 
-/** A patch's chains and what stops one, its pages titled. */
-export const chainsIn = (patch: readonly PatchRoute[]) => chainsOf(patch, endKind, titleOf, runsHere);
+/** How many processors of cells in a row a device runs before its gear (its manifest's `chains`, decision 217), 0 none. */
+const runsOn = (name: string): number => {
+  const p = pageOf(name);
+  return p?.kind === 'device' ? (takesOf(p)?.chains?.links ?? 0) : 0;
+};
 
-/** The processor of cells a chain's notes go through into its instrument, where one does: its last, as the instrument's keys do. */
-const cellsThrough = (c: Chain): string | undefined => [...(c.through ?? [])].reverse().find((t) => !runsHere(t));
+/** A patch's chains and what stops one, its pages titled. */
+export const chainsIn = (patch: readonly PatchRoute[]) => chainsOf(patch, endKind, titleOf, runsHere, runsOn);
+
+/**
+ * The processor of cells a chain's notes go through here into its instrument, where one does: its last, as the
+ * instrument's keys do. None where the chain's processors of cells are the device's to play (decision 217): its notes
+ * go to it as the processors run here leave them.
+ */
+const cellsThrough = (c: Chain): string | undefined => (c.there ? undefined : [...(c.through ?? [])].reverse().find((t) => !runsHere(t)));
 
 /**
  * A note through a chain's processors that run here, in their order (decision 183): each takes what the one before gave,

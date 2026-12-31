@@ -81,7 +81,7 @@ try {
   expect(JSON.stringify(chosen) === JSON.stringify([['protocell Config', [0xc0, FIRST]]]), `chosen as program ${FIRST} on its configuration port: ${JSON.stringify(chosen)}`);
 
   step('its own knobs on the device’s page, turned by NRPN on its configuration port');
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-slots`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/voices/microcell-slots`);
   await panel.getByRole('heading', { name: 'Saw bass' }).waitFor({ timeout: 10000 });
   const knob = panel.locator('.knobs input').first();
   await knob.waitFor({ timeout: 5000 });
@@ -147,7 +147,7 @@ try {
   {
     const phone = await withProtocell({});
     await phone.setViewportSize({ width: 390, height: 800 });
-    await phone.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-slots`);
+    await phone.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/voices/microcell-slots`);
     await phone.getByRole('region', { name: 'Instruments' }).getByText('clarinet').waitFor({ timeout: 10000 });
     const wide = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(wide <= 0, `no wider than the phone: ${wide} px over`);

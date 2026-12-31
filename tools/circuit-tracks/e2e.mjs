@@ -47,7 +47,7 @@ try {
   step('its page: the face, the synths read, the editor');
   // each part of it a page of its own (decisions 091, 134 and 147): what its synths hold on the patch editor's cards, its face under Use
   const at = (part) => page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks${part ? `/~${part}` : ''}`);
-  await at('edit/ct-editor');
+  await at('edit/voices/ct-editor');
   await page.getByText('Wobble Bass').first().waitFor({ timeout: 20000 });
   await page.getByText('Glass Pad').first().waitFor({ timeout: 5000 });
   await at('control/ct-face');
@@ -58,7 +58,7 @@ try {
 
   step('its MIDI templates on Edit › MIDI › Templates: read with a Read, each knob what it sends, one kept as a page');
   {
-    await at('edit/midi/templates');
+    await at('edit/controls/templates');
     // read already as it connected (decision 173), else read here
     const tab8 = page.getByRole('tab', { name: '8' });
     if (
@@ -97,7 +97,7 @@ try {
 
   step("its samples, shared with every sampler (decision 047): the loaded pack's listed, then pulled, in one file session each, opened and closed");
   {
-    await at('edit/samples');
+    await at('edit/voices/samples');
     const files = () => window.__sent.filter((b) => b[6] === 3).map((b) => b[7]);
     await page
       .getByRole('button', { name: 'More' })
@@ -130,11 +130,12 @@ try {
     const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
-    for (const want of ['Circuit Tracks', 'Play', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
-    // a tier is its first sub-page (decision 156), Play's its inside with its Remote a tab beside it (decision 214), and what is open says its name
+    for (const want of ['Circuit Tracks', 'Play', 'Remote', 'Start · stop', 'Edit', 'Manage'])
+      if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    // a tier is a page itself or opens its first (decision 215), Play's its inside with its Remote a tab beside it (decision 214), and what is open says its name
     const open = await row.locator('a[aria-current="page"]').innerText();
     if (open.trim() !== 'Remote') fail.push(`the open tier not named: ${open}`);
-    if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
+    if (tabs.includes('Voices')) fail.push('Edit’s pages laid out while Play is open');
     if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
     await page.getByRole('button', { name: 'Full screen' }).click();
     const whole = page.getByRole('dialog', { name: 'Circuit Tracks', exact: true });
@@ -185,7 +186,7 @@ try {
     .click();
   await page.waitForTimeout(300);
   await shot(page, '5-synth2');
-  await at('edit/ct-editor');
+  await at('edit/voices/ct-editor');
   const editor = page.locator('section.synth-editor');
   await editor.waitFor({ timeout: 10000 });
   const before = await page.evaluate(() => window.__sent.length);
@@ -289,7 +290,7 @@ try {
   if ((await own.getByRole('slider').first().inputValue()) !== was) fail.push('Reset did not put the slider back');
 
   step('its Patches tool: the patch pages listed, the new one loaded into Synth 2 from its row (decision 130)');
-  await at('control/ct-patches');
+  await at('edit/voices/ct-patches');
   // grouped by category with nothing searched, then found by a search, kept for the device (decision 165)
   await page
     .getByRole('table', { name: /^Patches in the library: / })
@@ -359,7 +360,7 @@ try {
   await shot(page, '13-programs');
 
   step('Edit › Settings (decision 153): its clock switches set on the device, MIDI Clock Rx said off, nothing sent');
-  await at('edit/menus');
+  await at('manage/menus');
   const beforeSay = await page.evaluate(() => window.__sent.length);
   await page.getByLabel('What MIDI Clock Rx is set to on Circuit Tracks').selectOption({ label: 'off' });
   await page

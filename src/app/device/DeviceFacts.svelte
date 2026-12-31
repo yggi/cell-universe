@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a device is and how it stands, on its Manage › Device (decision 214): its card (decision 081), then its last
+  // What a device is and how it stands, on its Manage page (decision 214): its card (decision 081), then its last
   // change, what is on it and for it and its documents kept, each a link, and its roles said. This computer's: its
   // engines and its setups, since nothing is kept on it or for it as a device's page is (decision 150).
   import { changeWords, documentOf, driverFor, engineOf, historyOf, snapshotsOf, type DevicePage } from '../../core';
@@ -25,7 +25,7 @@
     isHostDevice(page)
       ? [
           { text: `${engines.length} ${engines.length === 1 ? 'engine' : 'engines'}: ${engines.join(', ')}`, href: tierHref(page, 'manage/engines') },
-          { text: `${session.pages.filter((p) => p.kind === 'setup').length} setups`, href: tierHref(page, 'edit/general') },
+          { text: `${session.pages.filter((p) => p.kind === 'setup').length} setups`, href: tierHref(page, 'manage') },
         ]
       : [
           {
@@ -35,8 +35,8 @@
                 ? `unchanged since ${when(spans.at(-1)!.from)}`
                 : 'no history yet',
           },
-          { text: `On it ${devices.holdingOf(page)?.placements.length ?? 0}`, href: tierHref(page, 'edit/general') },
-          { text: `For it ${forIt.length - kept}`, href: tierHref(page, 'edit/general') },
+          { text: `On it ${devices.holdingOf(page)?.placements.length ?? 0}`, href: tierHref(page, 'edit/voices') },
+          { text: `For it ${forIt.length - kept}`, href: tierHref(page, 'edit/voices') },
           ...(docs.length ? [{ text: `${kept} of ${docs.length} documents kept` }] : []),
         ],
   );

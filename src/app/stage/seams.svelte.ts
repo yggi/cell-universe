@@ -4,7 +4,7 @@
 import { LIT_MS, type NodeKind } from '../../core';
 import { passedOf } from '../setups/flow.svelte';
 import { pageNamed } from '../remotes.svelte';
-import { hrefOf, tierHref } from '../route.svelte';
+import { hrefOf, pageHref } from '../route.svelte';
 import { setups } from '../setups.svelte';
 import { traffic } from '../traffic.svelte';
 
@@ -12,7 +12,7 @@ import { traffic } from '../traffic.svelte';
 export function seamOf(n: { readonly kind: NodeKind; readonly page?: string }): { readonly href: string; readonly words: string } | undefined {
   const page = n.page ? pageNamed(n.page) : undefined;
   if (n.kind === 'device') return { href: hrefOf('setups', setups.loadedPage()?.name ?? 'now'), words: 'in the setup' };
-  if ((n.kind === 'output' || n.kind === 'audio' || n.kind === 'main') && page?.kind === 'device') return { href: tierHref(page, 'edit/audio'), words: 'its jacks' };
+  if ((n.kind === 'output' || n.kind === 'audio' || n.kind === 'main') && page?.kind === 'device') return { href: pageHref(page), words: 'its jacks' };
   return undefined;
 }
 

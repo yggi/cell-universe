@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A device's Edit › Settings (decision 153): what only its own menus set, which nothing here sends or hears, each where
+  // A device's Manage › Settings (decisions 153 and 215): what only its own menus set, which nothing here sends or hears, each where
   // it is set on the device, as it leaves the factory, as known now and how, and as its history last kept it; the person
   // says what each is set to, kept in its state as said (nothing is sent). A setup's Use › Settings checks the ones it needs.
   import { holdsOf, knownWords, valueWords, type DevicePage, type DeviceParameter } from '../../core';

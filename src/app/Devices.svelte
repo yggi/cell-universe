@@ -107,8 +107,8 @@
 
 <p class="soft small">
   {#if devices.ignoredCount}{devices.ignoredCount} said not to be yours: <button class="link" onclick={() => devices.ignore(undefined)}>offer them again</button>.{/if}
-  Audio interfaces no driver claims and MIDI ports no device speaks for are this computer's own: <a href={tierHref(host, 'edit/audio')}>its interfaces</a>,
-  <a href={tierHref(host, 'edit/midi')}>its ports</a>.
+  Audio interfaces no driver claims and MIDI ports no device speaks for are this computer's own: <a href={tierHref(host, 'manage/audio')}>its interfaces</a>,
+  <a href={tierHref(host, 'manage/midi/ports')}>its ports</a>.
 </p>
 
 <style>

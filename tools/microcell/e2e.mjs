@@ -121,7 +121,7 @@ try {
   });
 
   step('read: it runs 0.1.0');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~manage`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~manage/firmware`);
   await page.getByRole('button', { name: /^Read/ }).first().click();
   const firmware = page.locator('section.firmware');
   await firmware.getByText('microcell-chipcell@0.1.0').first().waitFor({ timeout: 10000 });
@@ -249,7 +249,7 @@ try {
     );
     // its program edited (cell-universe#301): read as it holds it, a factory preset set with its Undo, kept, loaded back
     n = await at();
-    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/microcell-program`);
+    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/voices/microcell-program`);
     const editor = field.getByRole('region', { name: 'Program editor' });
     await editor.waitFor({ timeout: 10000 });
     await field.waitForTimeout(800);
@@ -286,7 +286,7 @@ try {
     await editor.getByLabel("The preset's name").fill('Glow test');
     await editor.getByRole('button', { name: 'Keep as preset' }).click();
     await field.waitForURL(/processors/, { timeout: 5000 }).catch(() => fail.push('the preset not kept as a page'));
-    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/microcell-program`);
+    await field.goto(`http://localhost:${port}/#/devices/devices/chromafield/~edit/voices/microcell-program`);
     await editor.waitFor({ timeout: 10000 });
     await field.waitForTimeout(800);
     await factory(0);
@@ -412,7 +412,7 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push("fifth's learned face is gone after a reload"));
     // forgotten on Manage: the controls its driver keeps again
-    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/driver`);
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage`);
     await fifth
       .getByRole('button', { name: 'Forget it' })
       .click({ timeout: 10000 })

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // This computer's own MIDI ports on its Edit › MIDI (decision 167): the ports no device found speaks for, a system's
+  // This computer's own MIDI ports on its Manage › MIDI (decision 167): the ports no device found speaks for, a system's
   // Midi Through or a program's virtual port, once listed as "other MIDI ports" under the devices.
   import { devices } from '../devices.svelte';
   import { Section } from '@yggi/cell-ui/ui';
