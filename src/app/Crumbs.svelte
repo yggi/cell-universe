@@ -10,7 +10,7 @@
   import KindTag from './KindTag.svelte';
   import { ownerOf } from './relations.svelte';
   import { route, VIEWS, viewOf, hrefOf, pageHref, tierHref } from './route.svelte';
-  import { activitiesHere, TIER_LABELS } from './contrib';
+  import { shownAt, TIER_LABELS } from './contrib';
   import { session } from './session.svelte';
   import { SETUP_TIERS, setupSubs, isSetupTier } from './setups/tiers';
 
@@ -64,7 +64,7 @@
         out.push({ label: page.title, href: pageHref(page) });
         const top = route.tier!.split('/')[0]!;
         const side = page.kind === 'setup' ? SETUP_TIERS.find((t) => t.id === top)?.label : SIDES[top];
-        if (route.tier!.includes('/') && side) out.push({ label: side, href: tierHref(page, top) });
+        if (partLabel !== side && side) out.push({ label: side, href: tierHref(page, top) });
       }
     }
     return out;
@@ -80,10 +80,10 @@
       return setupSubs(page as SetupPage, top).find((s) => s.id === rest.join('/'))?.label ?? rest.join('/');
     }
     if (!route.tier.includes('/')) return SIDES[route.tier];
-    // a tool's section after its id (`midi/templates`): the tool's label, then the section's word
-    const [id, ...section] = route.tier.slice(route.tier.indexOf('/') + 1).split('/');
-    const label = activitiesHere({ type: 'page', page }).find((a) => a.id === id)?.label ?? id;
-    return section.length ? `${label} › ${section.join(' › ').replace(/^./, (c) => c.toUpperCase())}` : label;
+    const at = shownAt({ type: 'page', page }, route.tier);
+    if (!at) return route.tier.slice(route.tier.indexOf('/') + 1);
+    // a section's own word after its page's, where it is not the page's first
+    return at.section === at.page.sections[0] ? at.page.label : `${at.page.label} › ${at.section.label}`;
   });
   const here = $derived(
     partLabel

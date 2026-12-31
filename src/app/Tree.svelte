@@ -2,7 +2,7 @@
   import { typing, TreeEntry, Chip, Count, Dot, TreeView, type TreeNode } from '@yggi/cell-ui/ui';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
-  import { activitiesHere, dropOn, holdingScreens, TIER_LABELS, tierOfActivity, tiersHere, takesHere, type DoGroup, type Subject } from './contrib';
+  import { activitiesHere, dropOn, holdingScreens, subPagesHere, TIER_LABELS, tiersHere, takesHere, type DoGroup, type Subject } from './contrib';
   import { selection } from './selection.svelte';
   // The library as one tree (decision 017, its sidebar one tree since 032): searched and filtered at its top, then the
   // devices with what each holds (the bundles laid out for its driver, its snapshots, the instruments of its engines),
@@ -135,7 +135,7 @@
     };
     /**
      * A device's tiers, each a branch under it (decisions 091, 130 and 147): Play, Edit and Manage, each sub-page a row;
-     * Edit's General holds what is on it as last read (the library's pages kept for its slots, in their order) and the
+     * Edit's Voices holds what is on it as last read (the library's pages kept for its slots, in their order) and the
      * pages made or kept for it. Each tier is there while something is done in it, so the person always finds them.
      */
     const deviceKids = (p: LibraryPage, id: string, within: ReadonlySet<string>): Node[] => {
@@ -144,33 +144,33 @@
       const node = (x: LibraryPage, at: string) => pageNode(x, at, ownerOf(x)?.name === p.name, true, 1, within);
       const kids = (list: readonly LibraryPage[], at: string) => list.map((x) => node(x, at)).filter((x): x is Node => !!x);
       const held = p.kind === 'device' ? devices.onIt(p).flatMap((x) => (x.page && !within.has(x.page.name) ? [x.page] : [])) : [];
-      const done = activitiesHere({ type: 'page', page: p });
+      const subject = { type: 'page' as const, page: p };
+      const done = activitiesHere(subject);
+      const host = p.kind === 'device' && !!driverFor(p as DevicePage)?.unclaimed?.audio;
       const tier = (where: DoGroup): Node => {
-        const here = done.filter((a) => tierOfActivity(a) === where);
-        const own = here.filter((a) => a.block);
-        // a tier is its first sub-page (one view, one row): the rest are its rows, then what stood under the first
-        const under = (a: (typeof own)[number], at: string) =>
-          a.id === 'general'
-            ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)]
-            : a.id === 'audio' && p.kind === 'device' && driverFor(p as DevicePage)?.unclaimed?.audio
-              ? kids(devices.interfacePages().sort(byTitle), `${at}/interfaces`)
-              : [];
-        const nodes = own.slice(1).map((a): Node => {
-          const at = `${id}/${where}/${a.id}`;
-          const below = under(a, at);
-          return {
-            id: at,
-            label: a.label,
-            data: { t: 'part', page: p, part: `${where}/${a.id}`, label: a.label, ...(a.icon ? { icon: a.icon } : {}) },
-            ...(below.length ? { children: below } : {}),
-          };
-        });
-        const children = [...nodes, ...(own[0] ? under(own[0], `${id}/${where}`) : [])];
+        // the sub-pages its tabs show (decision 215), one the tier itself is being the tier's row
+        const nodes = subPagesHere(subject, where, done)
+          .filter((x) => x.at !== where)
+          .map((x): Node => {
+            const at = `${id}/${x.at}`;
+            const below =
+              x.id === 'voices'
+                ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)]
+                : x.id === 'audio' && host
+                  ? kids(devices.interfacePages().sort(byTitle), `${at}/interfaces`)
+                  : [];
+            return {
+              id: at,
+              label: x.label,
+              data: { t: 'part', page: p, part: x.at, label: x.label, ...(x.icon ? { icon: x.icon } : {}), ...(below.length ? { count: below.length } : {}) },
+              ...(below.length ? { children: below } : {}),
+            };
+          });
         return {
           id: `${id}/${where}`,
           label: TIER_LABELS[where],
-          data: { t: 'part', page: p, part: where, label: TIER_LABELS[where], count: children.length },
-          ...(children.length ? { children } : {}),
+          data: { t: 'part', page: p, part: where, label: TIER_LABELS[where], count: nodes.length },
+          ...(nodes.length ? { children: nodes } : {}),
         };
       };
       return tiersHere({ type: 'page', page: p }).map(tier);
@@ -246,7 +246,7 @@
     // the home first (decision 089), the way back from anywhere in the library
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
     // the devices here (or expected and missed) first, the others folded under Offline (decision 096)
-    // this computer first, always here (decision 167); its own interfaces are its ports, rows of its Edit › Audio
+    // this computer first, always here (decision 167); its own interfaces are its ports, rows of its Manage › Audio
     const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverFor(p as DevicePage)) && !driverFor(p as DevicePage)?.host).sort(byTitle);
     const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
     const away = mine.filter((p) => !here.includes(p));
@@ -352,7 +352,12 @@
     }
     if (!route.page) return null;
     if (route.tier) {
-      for (const n of nodes.values()) if (n.data.t === 'part' && n.data.page.name === route.page && n.data.part === route.tier) return n.id;
+      // (a section of a sub-page, or a place of it, is its sub-page's row)
+      const parts = [...nodes.values()].flatMap((n) =>
+        n.data.t === 'part' && n.data.page.name === route.page && `${route.tier}/`.startsWith(`${n.data.part}/`) ? [{ id: n.id, part: n.data.part }] : [],
+      );
+      const at = parts.sort((a, b) => b.part.length - a.part.length)[0];
+      if (at) return at.id;
     }
     const c = chosen && nodes.get(chosen);
     if (c && c.data.t === 'page' && c.data.page.name === route.page) return c.id;

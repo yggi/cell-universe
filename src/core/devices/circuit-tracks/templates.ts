@@ -182,7 +182,7 @@ export function partReplies(bytes: Uint8Array): Uint8Array[] {
   return out;
 }
 
-/** Its 8 MIDI templates, as Edit › MIDI › Templates shows them and the log names what they send. */
+/** Its 8 MIDI templates, as Edit › Controls › Templates shows them and the log names what they send. */
 export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
   label: 'MIDI templates',
   slot: 'midi-templates',

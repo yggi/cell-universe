@@ -38,7 +38,7 @@ try {
   await fresh.waitFor({ timeout: 30000 });
   await fresh.getByRole('button', { name: /^Add/ }).click();
   await page.waitForTimeout(800);
-  await page.goto(`http://localhost:${port}/#/devices/computer/~edit/audio`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage/audio`);
   await page.getByRole('list', { name: 'Its interfaces' }).getByRole('listitem').filter({ hasText: 'Scarlett 2i2 USB' }).getByRole('button', { name: 'Keep a page' }).click();
   await page.waitForTimeout(800);
 
@@ -225,15 +225,17 @@ try {
     await me.waitFor({ timeout: 5000 });
   }
 
-  step('its uses: a table, Play, Edit and Manage by its roles');
-  const table = page.getByRole('table', { name: 'What is done with it, by role' });
-  const heads = (await table.locator('thead th').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase());
-  for (const r of ['synthesizer', 'sampler', 'sequencer']) expect(heads.includes(r), `a column for its ${r}: ${heads.join(' | ')}`);
-  const sides = (await table.locator('tbody th').allInnerTexts()).map((t) => t.trim().toLowerCase());
-  expect(sides.join('|') === 'play|edit|manage', `Play, Edit and Manage down its side: ${sides.join(' | ')}`);
-  const synth = heads.indexOf('synthesizer');
-  const useCell = await table.locator('tbody tr').first().locator('td').nth(synth).innerText();
-  expect(/^\s*Play[\s\S]*Patches/.test(useCell), `the synthesizer's Play holds its Play page, then Patches: ${useCell.replace(/\n/g, ' ')}`);
+  step('what it has: a feature a row, Play, Edit and Manage along its head (decision 215)');
+  const table = page.getByRole('table', { name: 'What it has, by feature' });
+  const heads = (await table.locator('thead th').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  expect(heads.join('|') === 'Play|Edit|Manage', `the tiers along its head: ${heads.join(' | ')}`);
+  const row = (name) => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${name}`) }) });
+  const cell = async (name, tier) => (await row(name).locator('td').nth(tier).innerText()).replace(/\s+/g, ' ');
+  for (const f of ['Sequencer', 'Synths', 'Sampler', 'Mixer', 'The device']) expect((await row(f).count()) === 1, `a row for ${f}`);
+  expect(/Synth 1, Synth 2/.test(await cell('Synths', 0)), `its synths played: ${await cell('Synths', 0)}`);
+  expect(/Patches[\s\S]*Patch editor/.test(await cell('Synths', 1)), `its patches and their editor: ${await cell('Synths', 1)}`);
+  expect(/Channels 1, 2/.test(await cell('Synths', 2)), `its channels: ${await cell('Synths', 2)}`);
+  expect(/Samples/.test(await cell('Sampler', 1)) && !/Patches/.test(await cell('Sampler', 1)), `its samples at its sampler alone: ${await cell('Sampler', 1)}`);
   await shot(page, '1-page');
 
   step('its Start and clock: a moment over the table, its plate and its Sequencer lit');
@@ -245,16 +247,16 @@ try {
       await new Promise((r) => setTimeout(r, 20));
     }
   });
-  const line = page.getByRole('region', { name: 'Its uses' }).locator('p.moment');
-  await page.waitForFunction(() => /Circuit Tracks (started|stopped)/.test(document.querySelector('[aria-label="Its uses"] p.moment')?.textContent ?? ''), null, {
+  const line = page.getByRole('region', { name: 'What it has' }).locator('p.moment');
+  await page.waitForFunction(() => /Circuit Tracks (started|stopped)/.test(document.querySelector('[aria-label="What it has"] p.moment')?.textContent ?? ''), null, {
     timeout: 10000,
   });
   expect(/Circuit Tracks started/.test(await line.innerText()), `the moment said: ${await line.innerText()}`);
   expect(await graph.locator('.node.moment[data-node="devices/circuit-tracks"]').count(), 'its node lit');
-  const lit = await table.locator('thead th.moment').allInnerTexts();
+  const lit = await table.locator('tbody th.moment').allInnerTexts();
   expect(
     lit.some((t) => /sequencer/i.test(t)),
-    `its Sequencer's head lit: ${lit.join(' | ')}`,
+    `its Sequencer's row lit: ${lit.join(' | ')}`,
   );
   await shot(page, '2-moment');
 
@@ -388,6 +390,15 @@ try {
     await page.waitForURL(/~control$/, { timeout: 5000 });
     await play.waitFor({ timeout: 10000 });
     expect(true, 'the old address of its voices leads to its Play page');
+    // a feature's place in the table opens it on Play; its cables' old address is its own page (decision 215)
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~edit/midi`);
+    await page.waitForURL(/circuit-tracks$/, { timeout: 5000 });
+    await row('Mixer').locator('td').first().getByRole('link').first().click();
+    await page.waitForURL(/~control\/play\/mixer$/, { timeout: 5000 });
+    await page.getByRole('region', { name: 'Mixer’s face' }).waitFor({ timeout: 5000 });
+    expect(true, 'the table opens the Mixer on Play, its face under its inside');
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
+    await play.waitFor({ timeout: 10000 });
   }
 
   step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");

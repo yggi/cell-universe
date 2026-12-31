@@ -1,5 +1,5 @@
 // A device's configurable controls' templates as its driver tells them (`core/devices/templates.ts`), from this visit's
-// read or the page its last snapshot kept of them, fetched once and kept here: what Edit › MIDI › Templates shows and
+// read or the page its last snapshot kept of them, fetched once and kept here: what Edit › Controls › Templates shows and
 // the MIDI log names what they send by.
 import {
   driverFor,

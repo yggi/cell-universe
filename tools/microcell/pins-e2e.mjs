@@ -40,7 +40,7 @@ try {
   expect((await sysex(page, 0x36)).length === 0, 'its pins not asked for before their page is shown');
 
   step('its pins as they stand');
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-pins`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/controls/microcell-pins`);
   const pins = page.getByRole('region', { name: 'Pins', exact: true });
   await pins.waitFor({ timeout: 10000 });
   const row = (n) => pins.getByRole('row').filter({ hasText: new RegExp(`^\\s*${n}\\b`) });
@@ -168,7 +168,7 @@ try {
 
   step('on a phone');
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-pins`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/controls/microcell-pins`);
   await row(9).waitFor({ timeout: 10000 });
   await page.waitForTimeout(1000);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

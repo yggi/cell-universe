@@ -14,7 +14,7 @@
   let { page }: { page: DevicePage } = $props();
   const d = $derived(deviceAtAGlance(page));
   const holding = $derived(devices.holdingOf(page));
-  // what its read said, its templates counted left out: they are Edit › MIDI › Templates', its Control card's link
+  // what its read said, its templates counted left out: they are Edit › Controls › Templates', its Control card's link
   const facts = $derived((holding?.facts ?? []).filter(([label]) => label !== driverFor(page)?.templates?.label));
   // its look's parts open its tools (decision 146)
   const opens = $derived(toolHrefs(page));

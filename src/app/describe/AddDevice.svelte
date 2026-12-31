@@ -161,7 +161,7 @@
     </ul>
     <div class="new"><button type="button" class="small" onclick={addPart} disabled={parts.length >= 16}>+ channel</button></div>
   </Field>
-  <p class="soft">Names of its programs and controls come later, on its Edit › Names page.</p>
+  <p class="soft">Names of its programs and controls come later, on its Edit page.</p>
 </div>
 
 <style>

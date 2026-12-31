@@ -217,7 +217,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
           says: 'the whole patch by Replace Current Patch, into working memory only; what the synth plays is read and kept as a snapshot first, and Undo loads it back',
         },
         // every patch page, loaded into a synth in a tap (decisions 130 and 146)
-        tools: [{ id: 'patches', label: 'Patches', group: 'control', icon: 'import', roles: ['synthesizer'], hint: 'every patch page, loaded into a synth in a tap' }],
+        tools: [{ id: 'patches', label: 'Patches', group: 'edit', page: 'voices', icon: 'import', roles: ['synthesizer'], hint: 'every patch page, loaded into a synth in a tap' }],
       },
     },
     {
@@ -230,7 +230,9 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
         via: "the Programmer's Reference Guide, pp. 3–8 (decision 045)",
       },
       // its patch editor over the synth chosen, with the device or on what it was last heard playing (decision 146)
-      gives: { tools: [{ id: 'patch-editor', label: 'Patch editor', group: 'edit', icon: 'edit', roles: ['synthesizer'], hint: 'the synth chosen, every parameter' }] },
+      gives: {
+        tools: [{ id: 'patch-editor', label: 'Patch editor', group: 'edit', page: 'voices', icon: 'edit', roles: ['synthesizer'], hint: 'the synth chosen, every parameter' }],
+      },
     },
     {
       id: 'templates-read',

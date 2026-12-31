@@ -130,7 +130,7 @@ try {
   );
 
   step('on the device’s page: the one that plays, stopped, played again');
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/microcell-slots`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/voices/microcell-slots`);
   const plays = page.getByRole('region', { name: 'Plays' });
   const night = plays.locator('li button.name', { hasText: 'Night band' });
   await night.waitFor({ timeout: 10000 });

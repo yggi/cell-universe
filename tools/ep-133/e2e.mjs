@@ -119,8 +119,8 @@ try {
 
   step('where its drums land: the pads read, the map guessed from their sounds, a kick heard where it lands (decision 070)');
   {
-    // where its drums land is on Edit › Samples (decisions 147 and 151)
-    await at('edit/samples');
+    // where its drums land is on Edit › Voices › Samples (decisions 147 and 215)
+    await at('edit/voices/samples');
     const drums = page.getByRole('region', { name: 'Drums' });
     let from = (await fileOps(page)).length;
     await drums.getByRole('button', { name: 'Read the pads' }).click();
@@ -179,7 +179,7 @@ try {
   }
 
   step('its samples listed');
-  await at('edit/samples');
+  await at('edit/voices/samples');
   await page
     .getByRole('button', { name: 'More' })
     .first()
@@ -195,7 +195,7 @@ try {
   await firmware.getByText('te-ep-133@2.5.1', { exact: true }).waitFor({ timeout: 10000 });
   if (!/\bread\b/.test(await firmware.innerText())) fail.push(`its firmware not said read: ${await firmware.innerText()}`);
   await shot(page, '3-listed');
-  await at('edit/samples');
+  await at('edit/voices/samples');
 
   step('one slot pulled alone');
   let from = (await fileOps(page)).length;

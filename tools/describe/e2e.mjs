@@ -66,7 +66,7 @@ try {
   await at('');
   await main.locator('article.cell-ui-fold', { hasText: 'MIDI Box' }).first().getByRole('button', { name: 'Add to the library' }).click({ timeout: 40000 });
   await page.waitForTimeout(1200);
-  await at('/devices/midi-box/~edit/names');
+  await at('/devices/midi-box/~manage');
   await section('Jacks').getByRole('button', { name: 'Add a jack' }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('Out');
   await dialog.getByRole('group', { name: 'Sends out' }).getByLabel('MIDI').check();
@@ -76,9 +76,9 @@ try {
   await section('Jacks').getByText('passes on USB').waitFor();
 
   step('a setup made of what is plugged in');
-  await at('/devices/midi-box/~edit/midi');
+  await at('/devices/midi-box');
   await main.getByRole('button', { name: 'Make a setup of what is plugged in' }).click();
-  await main.getByText('Cables in').first().waitFor();
+  await main.getByRole('button', { name: 'Make a setup of what is plugged in' }).waitFor({ state: 'detached' });
 
   step('a synth added by hand: its name, a cable from the box, its jacks and channels');
   await at('');
@@ -104,12 +104,15 @@ try {
     .waitFor();
   await shot('3-its-page');
 
-  step('its programs and controls named on its Names page');
-  await at('/devices/attic-synth/~edit/names');
+  step('its programs named on its Voices, its controls on its Controls');
+  await at('/devices/attic-synth/~edit/voices');
   await section('Programs').getByRole('button', { name: 'Add a program' }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('epiano');
   await dialog.getByLabel('Program', { exact: true }).fill('1');
   await answer('Add');
+  await section('Programs').getByText('epiano').waitFor();
+  await shot('4-its-programs');
+  await at('/devices/attic-synth/~edit/controls');
   await section('Controls').getByRole('button', { name: 'Add a control' }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('waveform');
   await dialog.getByLabel('CC number').fill('10');
@@ -131,10 +134,15 @@ try {
   await shot('5-names');
 
   step('a channel renamed keeps what is named on it; one taken out is put back by Undo');
+  await at('/devices/attic-synth/~manage');
+  await shot('5-its-manage');
   await section('Channels').getByText('synth1', { exact: true }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('lead');
   await answer('Keep');
+  await section('Channels').getByText('lead').first().waitFor();
+  await at('/devices/attic-synth/~edit/controls');
   await section('Controls').getByText('lead').first().waitFor();
+  await at('/devices/attic-synth/~manage');
   let text = await pageText('attic-synth');
   expect(/id: synth1/.test(text) && /name: lead/.test(text) && /part: synth1/.test(text), `its id kept: ${text}`);
   await section('Channels').getByRole('button', { name: 'Take lead out' }).click();

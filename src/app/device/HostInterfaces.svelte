@@ -1,5 +1,5 @@
 <script lang="ts">
-  // This computer's own audio interfaces on its Edit › Audio (decision 167): every interface no driver of its own claims
+  // This computer's own audio interfaces on its Manage › Audio (decision 167): every interface no driver of its own claims
   // (the built-in speaker and microphone, a Scarlett), the soundcard's (decision 046), its ports as a setup draws them
   // (decision 078). Each plugged in or not, which ways it goes, and its page where one is kept, as a route's end needs;
   // one not kept is offered a page here, no longer as a new device.

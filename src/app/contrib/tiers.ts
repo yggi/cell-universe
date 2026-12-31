@@ -1,18 +1,23 @@
-// A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, Names (decision 213), MIDI and Audio and a
-// sampler's Samples and its Settings (decision 153); Play's own page, its inside and its keys (decision 214), its Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
-// Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
+// A device's sub-pages every driver gets by what it declares (decisions 147 and 215): Play's own page, its inside and its keys
+// (decision 214), its Programs (decision 153), Start · stop and Record; Edit's by what each changes, Voices, Sequences and
+// Controls, each of sections its driver's tools join; Manage's what it is, its Firmware, Settings, Probe, History and Engines,
+// and this computer's Audio, MIDI and Library. Each a block of the Do side in its tier, its roles named so its page's table
+// puts it at the features it is for.
 import { deviceGraph, driverFor, foundByPorts, hostLeads, running, type DevicePage } from '../../core';
 import { parametersIn } from '../../core/graph';
-import Names from '../describe/Names.svelte';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
 import Engines from '../device/Engines.svelte';
-import General from '../device/General.svelte';
+import Firmware from '../blocks/Firmware.svelte';
+import HostAudio from '../device/HostAudio.svelte';
+import HostPorts from '../device/HostPorts.svelte';
+import Controls from '../device/Controls.svelte';
+import Patchbay from '../device/Patchbay.svelte';
+import Templates from '../device/Templates.svelte';
+import Voices from '../device/Voices.svelte';
 import Library from '../device/Library.svelte';
-import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
 import MenuSettings from '../device/MenuSettings.svelte';
-import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
 import Play from '../device/Play.svelte';
 import { devicePlayable } from '../device/play.svelte';
@@ -20,7 +25,7 @@ import Programs from '../device/Programs.svelte';
 import Run from '../device/Run.svelte';
 import Sequence from '../device/Sequence.svelte';
 import Samples from '../device/Samples.svelte';
-import { hasAudioPage, hasMidiPage, hasSamplesPage } from '../device/tiers';
+import { hasMidiPage, hasSamplesPage } from '../device/tiers';
 import { devices } from '../devices.svelte';
 import { programs } from '../programs.svelte';
 import { clocks } from '../clock.svelte';
@@ -52,74 +57,65 @@ export const tiersProvider: Provider = {
             href: tierHref(p, 'control/run'),
             ...(leads ? { brief: true as const } : {}),
           },
-          { label: 'Plays on', value: output.label || 'the system’s default', href: tierHref(p, 'edit/audio'), brief: true },
-          { label: 'Interfaces', value: `${n} interface${n === 1 ? '' : 's'}`, says: 'its own, no driver claims them', href: tierHref(p, 'edit/audio') },
+          { label: 'Plays on', value: output.label || 'the system’s default', href: tierHref(p, 'manage/audio'), brief: true },
+          { label: 'Interfaces', value: `${n} interface${n === 1 ? '' : 's'}`, says: 'its own, no driver claims them', href: tierHref(p, 'manage/audio') },
         ];
       },
     }),
   ],
   blocks: [
+    // what is on it and for it, and its programs by name: the first of Edit's Voices, its driver's own tools beside it
     block({
-      id: 'general',
+      id: 'voices',
       side: 'do',
-      do: { group: 'edit', label: 'General', icon: 'list' },
+      do: { group: 'edit', page: 'voices', label: 'On it and for it', icon: 'list', roles: ['synthesizer', 'sampler', 'visual'] },
       on: 'page',
       order: 1,
-      when: (s) => isDevice(s.page),
-      component: General,
-      props: page,
-    }),
-    // what its page says of it: its jacks, channels, programs and controls by name (decisions 212 and 213)
-    block({
-      id: 'names',
-      side: 'do',
-      do: { group: 'edit', label: 'Names', icon: 'tag' },
-      on: 'page',
-      order: 1.5,
       when: (s) => isDevice(s.page) && !driverFor(s.page)?.host,
-      component: Names,
+      component: Voices,
       props: page,
-    }),
-    block({
-      id: 'midi',
-      side: 'do',
-      do: { group: 'edit', label: 'MIDI', icon: 'midi', roles: ['control', 'sequencer'] },
-      on: 'page',
-      order: 2,
-      when: (s) => isDevice(s.page) && hasMidiPage(s.page),
-      component: MidiPage,
-      props: page,
-    }),
-    block({
-      id: 'audio',
-      side: 'do',
-      do: { group: 'edit', label: 'Audio', icon: 'plug', roles: ['mixer', 'effect', 'interface'] },
-      on: 'page',
-      order: 3,
-      when: (s) => isDevice(s.page) && hasAudioPage(s.page),
-      component: Jacks,
-      props: (s) => ({ page: s.page as DevicePage, signal: 'audio' }),
     }),
     block({
       id: 'samples',
       side: 'do',
-      do: { group: 'edit', label: 'Samples', icon: 'list', roles: ['sampler'] },
+      do: { group: 'edit', page: 'voices', label: 'Samples', icon: 'list', roles: ['sampler'] },
       on: 'page',
-      order: 4,
+      order: 2,
       when: (s) => isDevice(s.page) && hasSamplesPage(s.page),
       component: Samples,
       props: page,
     }),
-    // what only its own menus set, said by the person (decision 153)
+    // what it plays of its own, as its driver reads it (decision 163)
     block({
-      id: 'menus',
+      id: 'sequences',
       side: 'do',
-      do: { group: 'edit', label: 'Settings', icon: 'settings' },
+      do: { group: 'edit', page: 'sequences', label: 'Its sequences', icon: 'score', roles: ['sequencer'] },
+      on: 'page',
+      order: 3,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.sequencer,
+      component: Sequence,
+      props: page,
+    }),
+    // what sets it and what it sends, by name, learned, or routed in a setup
+    block({
+      id: 'controls',
+      side: 'do',
+      do: { group: 'edit', page: 'controls', label: 'Controls by name', icon: 'midi', roles: ['control'] },
+      on: 'page',
+      order: 4,
+      when: (s) => isDevice(s.page) && hasMidiPage(s.page),
+      component: Controls,
+      props: page,
+    }),
+    block({
+      id: 'templates',
+      side: 'do',
+      do: { group: 'edit', page: 'controls', label: 'Templates', icon: 'midi', roles: ['control'] },
       on: 'page',
       order: 5,
-      when: (s) => isDevice(s.page) && (driverFor(s.page)?.parameters ?? []).some((p) => p.address.kind === 'menu'),
-      component: MenuSettings,
-      props: page,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.templates,
+      component: Templates,
+      props: (s) => ({ page: s.page as DevicePage, store: driverFor(s.page as DevicePage)!.templates! }),
     }),
     block({
       id: 'record',
@@ -154,26 +150,15 @@ export const tiersProvider: Provider = {
       component: Programs,
       props: (s) => ({ page: s.page as DevicePage, only: programsApart(s.page as DevicePage) }),
     }),
-    // a run of its own it leads (decision 167): this computer's clock deck, started and stopped
+    // what starts and stops it (decisions 147 and 167): this computer's clock deck, or the run of the clock it follows
     block({
       id: 'run',
       side: 'do',
       do: { group: 'control', label: 'Start · stop', icon: 'play', roles: ['sequencer'] },
       on: 'page',
       order: 55,
-      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.clock?.leads,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.clock,
       component: Run,
-      props: page,
-    }),
-    // a sequencer's own (decision 163): its clock, then its sequences as its driver reads them
-    block({
-      id: 'sequence',
-      side: 'do',
-      do: { group: 'control', label: 'Sequence', icon: 'play', roles: ['sequencer'] },
-      on: 'page',
-      order: 55,
-      when: (s) => isDevice(s.page) && !driverFor(s.page)?.clock?.leads && (!!driverFor(s.page)?.clock || !!driverFor(s.page)?.sequencer),
-      component: Sequence,
       props: page,
     }),
     block({
@@ -186,7 +171,60 @@ export const tiersProvider: Provider = {
       component: Manage,
       props: page,
     }),
-    // its snapshots as spans (decision 087), a list that grows with every Read: a page of its own, not Edit › General's;
+    // what it runs, each release and what it lets the app do, and an update where its driver says how (decisions 077 and 161)
+    block({
+      id: 'firmware',
+      side: 'do',
+      do: { group: 'manage', label: 'Firmware', icon: 'import' },
+      on: 'page',
+      order: 1.2,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.firmware,
+      component: Firmware,
+      props: page,
+    }),
+    // what only its own menus set, said by the person (decision 153)
+    block({
+      id: 'menus',
+      side: 'do',
+      do: { group: 'manage', label: 'Settings', icon: 'settings' },
+      on: 'page',
+      order: 1.4,
+      when: (s) => isDevice(s.page) && (driverFor(s.page)?.parameters ?? []).some((p) => p.address.kind === 'menu'),
+      component: MenuSettings,
+      props: page,
+    }),
+    // this computer's own interfaces and where it plays, its ports and what goes between them (decision 167)
+    block({
+      id: 'audio',
+      side: 'do',
+      do: { group: 'manage', label: 'Audio', icon: 'plug', roles: ['mixer', 'effect', 'interface'] },
+      on: 'page',
+      order: 1.6,
+      when: (s) => isDevice(s.page) && (!!driverFor(s.page)?.output || !!driverFor(s.page)?.unclaimed?.audio),
+      component: HostAudio,
+      props: page,
+    }),
+    block({
+      id: 'patchbay',
+      side: 'do',
+      do: { group: 'manage', page: 'midi', label: 'Patchbay', icon: 'midi', roles: ['control'] },
+      on: 'page',
+      order: 1.7,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.patchbay,
+      component: Patchbay,
+      props: () => ({}),
+    }),
+    block({
+      id: 'ports',
+      side: 'do',
+      do: { group: 'manage', page: 'midi', label: 'Ports', icon: 'midi', roles: ['control'] },
+      on: 'page',
+      order: 1.8,
+      when: (s) => isDevice(s.page) && !!driverFor(s.page)?.unclaimed?.midi,
+      component: HostPorts,
+      props: () => ({}),
+    }),
+    // its snapshots as spans (decision 087), a list that grows with every Read: a page of its own;
     // where its driver reads it, or a snapshot was kept
     block({
       id: 'history',
