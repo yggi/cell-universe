@@ -8,6 +8,7 @@
 import {
   backOnTrack,
   cardName,
+  chainKept,
   gmProgramFor,
   INSTRUMENT_NAME,
   isItem,
@@ -124,6 +125,21 @@ export async function sendSong(page: DevicePage, play: LibraryPage): Promise<boo
       }
     };
 
+    /** The processors its own tracks pass their notes through, by name, and the songs that say which (decision 223). */
+    const processors = new Map<string, Uint8Array>();
+    const folder = `${songFolder(play.title)}/song.json`;
+    const songs = heard.parts.some((p) => trackNamed(p.name))
+      ? (await card.keptFiles(page, (path) => path.endsWith('/song.json')))
+          .sort((a, b) => Number(b.path === folder) - Number(a.path === folder))
+          .flatMap(({ data }) => {
+            try {
+              return [JSON.parse(new TextDecoder().decode(data)) as unknown];
+            } catch {
+              return [];
+            }
+          })
+      : [];
+
     const parts: SplitPart[] = [];
     for (const part of heard.parts) {
       const { target, voicing } = part;
@@ -162,7 +178,12 @@ export async function sendSong(page: DevicePage, play: LibraryPage): Promise<boo
       const set = trackControls(tracks, voice, { level: part.level, pan: part.pan, channel: songChannel(ITS_OWN, part.drums) });
       const turned = !!voicing.knobs && Object.keys(voicing.knobs).length > 0;
       const controls = was ? backOnTrack(tracks, set, kept.track(was.track), { level: part.level, pan: part.pan, own, turned }) : set;
-      parts.push({ name: part.name, drums: part.drums, controls, ...(instrument ? { instrument } : {}), notes });
+      const chain = was ? chainKept(songs, was.track, controls) : undefined;
+      for (const name of chain ?? []) {
+        const code = name && !processors.has(name) ? await card.keptFile(page, (path) => path.endsWith(`/processors/${name}.celb`)) : undefined;
+        if (name && code) processors.set(name, code);
+      }
+      parts.push({ name: part.name, drums: part.drums, controls, ...(instrument ? { instrument } : {}), ...(chain ? { processors: chain } : {}), notes });
     }
 
     const text = isItem(heard.source) && heard.source.cells ? cellsBlockOf(await cells.textOf(heard.source))?.text : undefined;
@@ -191,7 +212,7 @@ export async function sendSong(page: DevicePage, play: LibraryPage): Promise<boo
     return await card.putSong(page, {
       title: play.title,
       folder: songFolder(play.title),
-      files: songFiles(play.title, split, instruments),
+      files: songFiles(play.title, split, instruments, processors),
       scenes: Object.keys(split.song.scenes).length,
       tracks: new Set(Object.values(split.song.scenes).flatMap((s) => Object.keys(s.play ?? {}))).size,
       left: [...new Set([...left, ...split.left, ...(drafts.has(play.name) ? ['changes not saved yet'] : [])])],

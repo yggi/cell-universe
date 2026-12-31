@@ -34,6 +34,8 @@ export interface Song {
   readonly laps?: number;
   readonly controls?: Readonly<Record<string, number>>;
   readonly instruments?: Readonly<Record<string, string>>;
+  /** The processors a track's notes pass first, in order (minor 1); null a link its controls say. */
+  readonly processors?: Readonly<Record<string, readonly (string | null)[]>>;
   readonly clips?: Readonly<Record<string, SongClip>>;
   readonly scenes: Readonly<Record<string, SongScene>>;
   readonly order: readonly SongEntry[];

@@ -6,6 +6,7 @@ import { joinSong } from '../../perform/song-join';
 import {
   backOnTrack,
   cardName,
+  chainKept,
   FIFTH_DRIVER,
   FIFTH_MANIFEST_TEXT,
   fifthModel,
@@ -179,6 +180,29 @@ describe('a song taken from its card (decision 223)', () => {
     expect(backOnTrack(tracks, sam, kept.track(1), { ...plain, own: false })).toEqual(sam);
     // its synth's track, stood in for here: on its out again, with no control of a sound of the device's
     expect(backOnTrack(tracks, sam, kept.track(3), { level: 1, pan: 0, own: true })).toEqual(of(3));
+  });
+
+  it('knows the processors of a track by name from the songs kept of its card', () => {
+    const song = { controls: { 't4.p1': 1, 't4.p2': 70, 't4.p3': 64 }, processors: { t4: [null, 'Echo', 'Arp'] } };
+    const other = { controls: { 't4.p2': 70 }, processors: { t4: [null, 'Else'] } };
+    expect(chainKept([song, other], 4, { p1: 1, p2: 70, p3: 64, volume: 70 })).toEqual([null, 'Echo', 'Arp']);
+    expect(chainKept([other, song], 4, { p2: 70 })).toEqual([null, 'Else']);
+    // another slot now, another track, nothing kept: only its control says
+    for (const [track, controls] of [
+      [4, { p2: 71 }],
+      [1, { p2: 70 }],
+      [4, { p2: 0 }],
+    ] as const)
+      expect(chainKept([song, null, {}], track, controls)).toBeUndefined();
+
+    const notes = [{ at: 0, length: 1, key: 60, velocity: 100 }];
+    const sent = splitPlay(
+      { title: 'x', bar: 4, length: 4, loops: true, tempos: [], parts: [{ name: 'a', drums: false, controls: { p2: 70 }, processors: [null, 'Echo'], notes }] },
+      8,
+    );
+    if ('problem' in sent) throw new Error(sent.problem);
+    expect(sent.song.processors).toEqual({ t1: [null, 'Echo'] });
+    expect([...songFiles('x', sent, new Map(), new Map([['Echo', new Uint8Array([1])]])).keys()]).toContain('/songs/x/processors/Echo.celb');
   });
 
   it('names a part for its track and what stands in for it', () => {

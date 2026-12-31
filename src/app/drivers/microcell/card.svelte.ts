@@ -172,12 +172,22 @@ class Card {
 
   /** A file of its card as the library last kept it, by its path; undefined where it never did. */
   async keptFile(page: DevicePage, which: (path: string) => boolean): Promise<Uint8Array | undefined> {
+    return (await this.keptFiles(page, which, 1))[0]?.data;
+  }
+
+  /** The files of its card the library kept, the newest backup's first: at most `most` of them. */
+  async keptFiles(page: DevicePage, which: (path: string) => boolean, most = Infinity): Promise<{ readonly path: string; readonly data: Uint8Array }[]> {
+    const out: { path: string; data: Uint8Array }[] = [];
+    const seen = new Set<string>();
     for (const { files } of this.backups(page))
       for (const [path, hash] of files) {
-        const item = which(path) ? session.pages.find((p): p is ItemPage => isItem(p) && p.hash === hash && !!p.attachment) : undefined;
-        if (item) return fileOf(item);
+        if (out.length >= most) return out;
+        const item = which(path) && !seen.has(path + hash) ? session.pages.find((p): p is ItemPage => isItem(p) && p.hash === hash && !!p.attachment) : undefined;
+        seen.add(path + hash);
+        const data = item && (await fileOf(item));
+        if (data) out.push({ path, data });
       }
-    return undefined;
+    return out;
   }
 
   /** The files of a backup, or those at `paths`, put on the card where it doesn't hold them as they are there; what is on it besides stays. */
