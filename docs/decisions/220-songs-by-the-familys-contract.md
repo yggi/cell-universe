@@ -23,4 +23,4 @@ What starts when, and where in a clip, has to be the same here, on the device an
 
 ## Gaps
 
-- Nothing sends or takes a song yet: the split, the join and fifth's player are the next steps.
+- Nothing takes a song yet: the join is a later step (a play is sent as one since [222](222-a-play-sent-to-a-brain-as-a-song.md)).

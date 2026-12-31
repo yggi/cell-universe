@@ -91,6 +91,7 @@ export * from './perform/stage-model';
 export * from './perform/device-net';
 export * from './perform/device-faces';
 export * from './perform/rig';
+export { splitPlay, type SplitPart, type SplitPlay, type SplitSong } from './perform/song-split';
 export * from './devices';
 export * from './setups';
 export * from './soundcheck';

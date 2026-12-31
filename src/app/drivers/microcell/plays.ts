@@ -7,6 +7,7 @@ import { cells } from '../../cells.svelte';
 import { drafts } from '../../drafts.svelte';
 import { notify } from '../../notify.svelte';
 import { playOnCells } from '../../perform.svelte';
+import { sendSong, songTakers } from './songs';
 import { playTakers, slots, takesOf, whichDevice } from './slots.svelte';
 
 /** A play's page sent to a device, as it is saved. */
@@ -39,8 +40,11 @@ export async function sendPlay(page: DevicePage, play: LibraryPage): Promise<boo
   }
 }
 
-/** A play's page sent to the device that keeps plays; which, asked where several do. */
+/** The devices plugged in that play a play alone: kept whole in a slot, or as a song on a card (decision 222). */
+export const playDevices = (): DevicePage[] => [...new Set([...playTakers(), ...songTakers()])];
+
+/** A play's page sent to the device that plays it alone; which, asked where several do. */
 export async function sendPlayToDevice(play: LibraryPage): Promise<boolean> {
-  const page = await whichDevice(play, playTakers());
-  return page ? sendPlay(page, play) : false;
+  const page = await whichDevice(play, playDevices());
+  return page ? (songTakers().some((p) => p.name === page.name) ? sendSong(page, play) : sendPlay(page, play)) : false;
 }

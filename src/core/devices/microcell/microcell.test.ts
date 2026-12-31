@@ -350,7 +350,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
     expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.fifth.hash, 16));
     expect(m.device).toBe('fifth');
-    expect(m.controls).toHaveLength(285);
+    expect(m.controls).toHaveLength(403);
     expect(m.layouts?.face).toBeDefined();
   });
 
@@ -371,7 +371,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     const state = await readFifth(unit(own));
     expect(state.problems).toEqual([]);
     expect(state.manifest).toBe(theirs);
-    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/its own: 285 controls, read from it/);
+    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/its own: 403 controls, read from it/);
     // kept here under its hash: not asked again
     const kept = await FIFTH_DRIVER.read!(unit(own), { keptManifest: (h) => (h === fnv1a(theirs) ? theirs : undefined) });
     expect(kept.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/kept in this browser/);
@@ -456,11 +456,11 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     expect(driverOf(FIFTH_DRIVER.id)).toBe(FIFTH_DRIVER);
   });
 
-  it('draws the face its screen draws: its eleven pages, its own node types as labels, on the channel given', () => {
+  it('draws the face its screen draws: its thirteen pages, its own node types as labels, on the channel given', () => {
     const read = manifestFace(m);
     expect(read.problems).toEqual([]);
     const face = read.face!;
-    expect(face.choices.map((c) => c.id)).toEqual(['play', 'sound', 'tone', 'steps', 'euclid', 'cells', 'mixer', 'l6', 'fx', 'keys', 'routes']);
+    expect(face.choices.map((c) => c.id)).toEqual(['play', 'song', 'touch', 'sound', 'tone', 'steps', 'euclid', 'cells', 'mixer', 'l6', 'fx', 'keys', 'routes']);
     expect(faceProblems(face)).toEqual([]);
     const labels = JSON.stringify(face.parts);
     expect(labels).toContain('on its screen');

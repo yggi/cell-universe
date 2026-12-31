@@ -91,10 +91,16 @@ export async function panelOfPage(
   return m.type === 'panel' ? { knobs: m.knobs, members: m.members, heads: m.heads, range: m.range } : fail(m);
 }
 
-/** An instrument's page as a device takes it (decision 192): its bytecode and what a reader of it needs, or why not (thrown). */
-export async function encodeOf(name: string, page: string, title: string) {
-  const m = await ask({ type: 'encode', name, page, title });
+/** An instrument's page as a device takes it (decision 192): its bytecode and what a reader of it needs, its knobs resting at `knobs`, or why not (thrown). */
+export async function encodeOf(name: string, page: string, title: string, knobs?: Readonly<Record<string, number>>) {
+  const m = await ask({ type: 'encode', name, page, title, ...(knobs ? { knobs } : {}) });
   return m.type === 'encode' ? m.piece : fail(m);
+}
+
+/** A score's sections, by its text of cells: when each begins, in seconds, and what it is called; none where nothing in it arranges any. */
+export async function sectionsOf(text: string) {
+  const m = await ask({ type: 'sections', text });
+  return m.type === 'sections' ? m.sections : fail(m);
 }
 
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */

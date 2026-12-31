@@ -48,10 +48,22 @@ export interface Backup {
   readonly files: ReadonlyMap<string, string>;
 }
 
+/** A song to send: its folder's files by path, in the order they are written, and what is said of it before it goes. */
+export interface SongToSend {
+  readonly title: string;
+  readonly folder: string;
+  readonly files: ReadonlyMap<string, Uint8Array>;
+  readonly scenes: number;
+  readonly tracks: number;
+  readonly left: readonly string[];
+  readonly instead: readonly string[];
+}
+
 const said = <T>(x: T | string): T => {
   if (typeof x === 'string') throw new Error(x);
   return x;
 };
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const plural = (n: number) => `${n} file${n === 1 ? '' : 's'}`;
 const hashOf = async (bytes: Uint8Array) => `sha256:${await sha256(bytes)}`;
 
@@ -198,6 +210,80 @@ class Card {
       return todo.length
         ? `${plural(done.length)} put back on ${page.title}’s card.`
         : `${page.title}’s card already holds ${same.size === 1 ? 'it as it was' : 'them as they were'}.`;
+    });
+  }
+
+  /**
+   * A song's folder put on the card (decision 222), its files in the order given; one there by its name is replaced, what
+   * differs in it kept first and what the new one has no use for erased. All of it, or the folder as it was.
+   */
+  async putSong(page: DevicePage, song: SongToSend): Promise<boolean> {
+    const { title, folder, files } = song;
+    await this.read(page);
+    const { room, files: there, problem } = this.of(page);
+    if (!there || !room || problem) {
+      notify(`Not sent: ${problem || 'its card could not be read'}.`, 'error');
+      return false;
+    }
+    if (!room.there) {
+      notify(`Not sent: ${page.title} has no card it can read.`, 'error');
+      return false;
+    }
+    const sizes = [...files.values()].map((b) => b.length);
+    if (Math.max(...sizes) > givesOf(page)!.largest || sizes.reduce((a, b) => a + b, 0) > room.free) {
+      notify(
+        `${title} can’t be sent to ${page.title}: ${Math.max(...sizes) > givesOf(page)!.largest ? 'a part of it is larger than a file it takes' : 'its card is full'}.`,
+        'error',
+      );
+      return false;
+    }
+    const over = there.filter((f) => f.path.startsWith(`${folder}/`)).map((f) => f.path);
+    const name = folder.split('/').at(-1)!;
+    const yes = await allowed(over.length ? 'destructive' : 'persistent', {
+      title: `Send “${title}” to ${page.title}?`,
+      body: [
+        `It is kept on its card as the song “${name}”: ${counted(song.scenes, 'scene')} on ${counted(song.tracks, 'track')}, played without this app from then on.`,
+        ...(over.length ? ['The song there by that name is read back and kept in the library before it is replaced.'] : []),
+        ...(song.instead.length ? [`On its own General MIDI sounds instead: ${song.instead.join(', ')}.`] : []),
+        ...(song.left.length ? [`Not in it: ${song.left.join(', ')}.`] : []),
+      ].join(' '),
+      confirm: over.length ? 'Replace' : 'Send',
+    });
+    if (!yes) return false;
+    return this.#task(page, `Sending ${title}…`, async (link) => {
+      const was = new Map<string, Uint8Array>();
+      for (const path of over) was.set(path, said(await readCardFile(link, path)));
+      const same = (path: string) => {
+        const [a, b] = [was.get(path), files.get(path)];
+        return !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+      };
+      const todo = [...files].filter(([path]) => !same(path));
+      const gone = over.filter((path) => !files.has(path));
+      const lost = new Map([...was].filter(([path]) => !same(path)));
+      if (lost.size) await this.#keep(page, lost);
+      const done: { path: string; was: Uint8Array | null }[] = [];
+      let why: string | null = null;
+      for (const [path, bytes] of todo) {
+        this.#set(page.name, { busy: `Sending ${done.length + 1} of ${todo.length}…` });
+        why = await writeCardFile(link, path, bytes);
+        if (why) break;
+        done.push({ path, was: was.get(path) ?? null });
+      }
+      for (const path of why ? [] : gone) {
+        why = await eraseCardFile(link, path);
+        if (why) break;
+        done.push({ path, was: was.get(path)! });
+      }
+      if (why) {
+        const stuck: string[] = [];
+        for (const d of [...done].reverse()) if (d.was ? await writeCardFile(link, d.path, d.was) : await eraseCardFile(link, d.path)) stuck.push(d.path);
+        await this.#look(page, link);
+        throw new Error(`${page.title} didn’t take ${title}: ${why}. ${stuck.length ? `Left on its card: ${stuck.join(', ')}` : 'Its card is as it was'}.`);
+      }
+      // (undone from the last on: its song.json goes before what it names)
+      if (done.length) this.#undoable(page, `${title} sent to ${page.title} as a song`, [...done].reverse());
+      await this.#look(page, link);
+      return done.length ? `${title} is on ${page.title}: choose “${name}” on its Songs screen to play it.` : `${page.title} already has ${title} as it is.`;
     });
   }
 
