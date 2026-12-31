@@ -23,8 +23,10 @@ export interface ChangesGroup {
   readonly title: string;
   /** What of it changed: "its stage", "its notes". */
   readonly kind: string;
-  /** Its page is open now: its changes can be kept or reverted here; else only gone to. */
+  /** Its page is open now. */
   readonly open: boolean;
+  /** Its page is closed and its changes are held where they can be kept or reverted from here all the same; else only gone to. */
+  readonly held?: boolean | undefined;
   /** Its page keeps its changes in place; else only as a page of its own, on its page. */
   readonly keeps: boolean;
   /** Listed alone: kept and reverted on its page, never from the list (what a device holds, edited live). */

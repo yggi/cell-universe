@@ -79,10 +79,21 @@ export interface ClosedDraft {
 /** What a page has open, by what of it changed; none where that was let go of. */
 type Kinds = Readonly<Partial<Record<DraftKind, readonly SetupChange[]>>>;
 
+/** How what a draft keeps is read from its page and written to it, where that page isn't open. */
+export interface PageWay {
+  readonly saved: (page: LibraryPage) => unknown;
+  readonly write: (page: LibraryPage, value: unknown) => unknown;
+  /** What this visit still has of it let go of, so the page opens as it is kept. */
+  readonly anew?: (page: LibraryPage) => void;
+}
+
 /** What of the drafts isn't written to the library yet, by page, kept in this browser. */
 const UNWRITTEN = 'drafts.unwritten';
 /** How long after the last change a draft is written, in ms: a knob's drag settles first. */
 const WRITE_AFTER = 800;
+
+/** What is left of a draft's changes: nothing, where only the file they were made on is. */
+const leftOf = (changes: readonly SetupChange[]): readonly SetupChange[] => (draftSet(changes).length ? changes : []);
 
 const placeIn = (kind: DraftKind, saved: unknown) => (path: string) => (kind === 'its stage' ? playPlace(saved as Performance, path) : path);
 const pathIn = (kind: DraftKind, saved: unknown) => (place: string) => (kind === 'its stage' ? playPath(saved as Performance, place) : draftPath(kind, place));
@@ -100,6 +111,8 @@ function readKept(): Record<string, ClosedDraft> {
 }
 
 class Drafts {
+  /** How each kind is kept on a page that isn't open, given by `draft-pages.ts`: what writes a page reads the drafts itself. */
+  ways: Readonly<Partial<Record<DraftKind, PageWay>>> = {};
   /** The drafts of the pages open now. */
   of = $state.raw<Readonly<Record<string, Draft>>>({});
   /** The drafts of pages closed, as last said: listed until their page opens and says them again, or they are kept or reverted. */
@@ -303,12 +316,20 @@ class Drafts {
   }
 
   /** Every draft's open changes, by its key, the open pages' first: `draft` absent for a page closed. */
-  get all(): { readonly key: string; readonly page: string; readonly title: string; readonly kind: string; readonly draft?: Draft; readonly changes: OpenChange[] }[] {
+  get all(): {
+    readonly key: string;
+    readonly page: string;
+    readonly title: string;
+    readonly kind: string;
+    readonly draft?: Draft;
+    readonly kept?: boolean;
+    readonly changes: OpenChange[];
+  }[] {
     return [
       ...Object.entries(this.of).map(([key, draft]) => ({ key, page: draft.page, title: draft.title, kind: draft.kind, draft, changes: this.changesOf(key) })),
       ...Object.entries(this.#allClosed)
         .filter(([key]) => !(key in this.of))
-        .map(([key, d]) => ({ key, page: d.page, title: d.title, kind: d.kind, changes: [...d.changes] })),
+        .map(([key, d]) => ({ key, page: d.page, title: d.title, kind: d.kind, changes: [...d.changes], ...(d.kept ? { kept: true } : {}) })),
     ].filter((x) => x.changes.length);
   }
 
@@ -327,10 +348,34 @@ class Drafts {
       await d.write(apply(d.saved, picked));
       n += picked.length;
     }
+    for (const x of this.#closedOf(ids)) {
+      const [page, way] = [session.library?.pages.get(x.page), this.ways[x.kind]];
+      if (!page || !way) continue;
+      const saved = way.saved(page);
+      const wrote = await way.write(page, overDraft(x.kind, saved, x.picked, this.#pathOf(x.kind, page)));
+      // (a write that failed said so: what it was to keep stays open)
+      if (wrote === false) continue;
+      this.forget(x.ids);
+      way.anew?.(page);
+      n += x.picked.length;
+    }
     return n;
   }
 
-  /** The picked changes reverted on their pages (a closed page's are kept or reverted once it opens). */
+  /** The picked changes of drafts whose page is closed, as each draft holds them. */
+  #closedOf(ids: ReadonlySet<string>): { readonly page: string; readonly kind: DraftKind; readonly ids: ReadonlySet<string>; readonly picked: readonly SetupChange[] }[] {
+    return Object.values(this.#shut).flatMap((d) => {
+      const mine = d.changes.filter((c) => ids.has(c.id));
+      if (!mine.length) return [];
+      const kind = d.kind as DraftKind;
+      const paths = new Set(mine.map((c) => pathText(c.path)));
+      const pathOf = this.#pathOf(kind, session.library?.pages.get(d.page));
+      const held = draftSet(this.#kept.get(d.page)?.find(([k]) => k === kind)?.[1] ?? []);
+      return [{ page: d.page, kind, ids: new Set(mine.map((c) => c.id)), picked: held.filter((c) => paths.has(pathText(pathOf(c.path) ?? []))) }];
+    });
+  }
+
+  /** The picked changes reverted, on their pages where those are open, else on their drafts. */
   revert(ids: ReadonlySet<string>): number {
     let n = 0;
     for (const [key, d] of Object.entries(this.of)) {
@@ -339,6 +384,12 @@ class Drafts {
       if (!picked.length) continue;
       d.set(unapply(d.now, picked));
       n += picked.length;
+    }
+    for (const x of this.#closedOf(ids)) {
+      this.forget(x.ids);
+      const page = session.library?.pages.get(x.page);
+      if (page) this.ways[x.kind]?.anew?.(page);
+      n += x.picked.length;
     }
     return n;
   }
@@ -378,12 +429,7 @@ class Drafts {
       const kind = d.kind as DraftKind;
       const held = this.#kept.get(d.page)?.find(([k]) => k === kind)?.[1] ?? [];
       const pathOf = this.#pathOf(kind, session.library?.pages.get(d.page));
-      if (gone.size)
-        this.#set(
-          d.page,
-          kind,
-          held.filter((c) => !gone.has(pathText(pathOf(c.path) ?? []))),
-        );
+      if (gone.size) this.#set(d.page, kind, leftOf(held.filter((c) => !gone.has(pathText(pathOf(c.path) ?? [])))));
     }
     this.closed = next;
     this.#keep();

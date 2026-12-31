@@ -201,6 +201,11 @@ class InstrumentPlay {
     this.#take(page, drafts.taken<Audition>(page.name, 'its audition', keptAudition(page) ?? {}) ?? keptAudition(page));
   }
 
+  /** Its audition kept or reverted while its page is closed: the page opens as it is kept, not as this visit left it. */
+  closed(name: string): void {
+    this.#opened.delete(name);
+  }
+
   /** Its audition as this visit has it, as its page would keep it. */
   auditionNow(page: LibraryPage): Audition {
     const b = this.backing[page.name];

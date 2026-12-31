@@ -2140,7 +2140,8 @@ try {
     await group.waitFor({ timeout: 5000 }).catch(() => fail.push('the open changes list no group for the chords’ stage'));
     const said = await group.locator('li').allInnerTexts();
     if (!said.some((t) => /Its tempo/.test(t)) || !said.some((t) => /Its swing/.test(t))) fail.push(`the chords’ open changes: ${said.join(' | ')}`);
-    await pane.getByRole('button', { name: 'Pick none' }).click();
+    // (a change left open on a page closed since is listed too, not picked)
+    for (const box = pane.locator('li input[type=checkbox]:checked').first(); await box.count();) await box.uncheck();
     await group.getByRole('checkbox', { name: 'Its tempo' }).check();
     await pane.getByRole('button', { name: /^Revert/ }).click();
     await page.waitForTimeout(300);
@@ -2224,8 +2225,9 @@ try {
       .locator(`[data-group="${at}#its stage"]`)
       .waitFor({ timeout: 5000 })
       .catch(() => fail.push('the chords’ swing is not open'));
-    await pane.getByRole('textbox', { name: 'The layer’s title' }).fill('Swung');
-    await pane.getByRole('button', { name: /as a layer$/ }).click();
+    await pane.getByRole('combobox', { name: 'Save to' }).selectOption('#setup');
+    await pane.getByRole('textbox', { name: 'Its title' }).fill('Swung');
+    await pane.getByRole('button', { name: /^Save/ }).click();
     await perform
       .locator('[data-layered]')
       .waitFor({ timeout: 10000 })

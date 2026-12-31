@@ -1,7 +1,8 @@
 // A page's draft kept in the library, end to end (decision 211), run by hand, not by verify: it needs Chromium and takes
-// about 30 s. The seed's chords kept as a play; its tempo and its first voice moved without keeping them: written on the
+// about 45 s. The seed's chords kept as a play; its tempo and its first voice moved without keeping them: written on the
 // play's draft below it, the play as saved, taken up again once this browser remembers nothing, listed while its page is
-// closed, reverted one by one, and the draft gone once nothing is open or all of it is kept. The saw bass's cutoff
+// closed, reverted one by one, and the draft gone once nothing is open or all of it is kept. The open changes saved from the list:
+// on the play while it is closed, as a new layer, a new setup and into the one loaded, each saying what is heard then. The saw bass's cutoff
 // turned likewise, on the draft of its page.
 // SHOTS=<dir> keeps pictures.
 //   node tools/drafts/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -128,6 +129,72 @@ try {
   if ((await slide('Tempo').inputValue()) !== '0.9') fail.push('the tempo kept is not the play’s after a reload');
   const open = await page.evaluate(async () => (await import('/src/app/drafts.svelte.ts')).drafts.all.map((x) => x.key));
   if (open.some((k) => k.startsWith(play))) fail.push(`still open after it was kept: ${open.join(', ')}`);
+
+  step('a closed page’s changes: one reverted and one kept on the page from the list, the page not opened');
+  await slide('Tempo').fill('1.4');
+  await slide('Swing').fill('0.7');
+  await till(`${play}/draft`, (t) => !!t?.includes('.tempo": 1.4') && t.includes('.swing": 0.7'));
+  await anew('scores/scores/seed/bassline-octaves');
+  await chip.click({ timeout: 20000 });
+  const picks = async (...names) => {
+    await group.waitFor({ timeout: 10000 });
+    for (const box = pane.locator('li input[type=checkbox]:checked').first(); await box.count();) await box.uncheck();
+    for (const name of names) await group.getByRole('checkbox', { name }).check();
+  };
+  const saveTo = pane.getByRole('combobox', { name: 'Save to' });
+  const save = pane.getByRole('button', { name: /^Save/ });
+  const says = () => pane.locator('.heard').allInnerTexts();
+  await picks('Its tempo');
+  await pane.getByRole('button', { name: /^Revert/ }).click();
+  await till(`${play}/draft`, (t) => !!t && !t.includes('tempo') && t.includes('.swing": 0.7'));
+  await picks('Its swing');
+  if (!/Heard as now/.test((await says()).join())) fail.push(`kept on its page, it says ${await says()}`);
+  await save.click();
+  await till(play, (t) => /swing: 0\.7/.test(t ?? '') && /tempo: 0\.9/.test(t ?? ''));
+  await till(`${play}/draft`, (t) => t === undefined);
+
+  step('a new layer below the play: said to stop being heard, the play as saved again');
+  await page.goto(`http://localhost:${port}/#/${at}`);
+  await slide('Tempo').fill('1.5');
+  await picks('Its tempo');
+  await saveTo.selectOption('#layer');
+  await pane.getByRole('textbox', { name: 'Its title' }).fill('Fast');
+  if (!/stops being heard/.test((await says()).join())) fail.push(`a new layer says ${await says()}`);
+  await shot(page, '4-save-to');
+  await save.click();
+  await till(`${play}/fast`, (t) => /kind: layer/.test(t ?? '') && t.includes('.tempo": 1.5'));
+  await till(`${play}/draft`, (t) => t === undefined);
+  if ((await slide('Tempo').inputValue()) !== '0.9') fail.push(`after a layer that isn’t on the tempo reads ${await slide('Tempo').inputValue()}`);
+
+  step('a new setup, loaded, and the next change into it: both heard as they were');
+  await slide('Tempo').fill('1.25');
+  await picks('Its tempo');
+  await saveTo.selectOption('#setup');
+  await pane.getByRole('textbox', { name: 'Its title' }).fill('Live');
+  await save.click();
+  await till('setups/live', (t) => !!t?.includes('.tempo": 1.25'));
+  await slide('Swing').fill('0.55');
+  await picks('Its swing');
+  await saveTo.selectOption('setups/live');
+  if (!/Heard as now/.test((await says()).join())) fail.push(`into the loaded setup it says ${await says()}`);
+  await save.click();
+  await till('setups/live', (t) => !!t?.includes('.tempo": 1.25') && t.includes('.swing": 0.55'));
+  await till(`${play}/draft`, (t) => t === undefined);
+  if ((await slide('Tempo').inputValue()) !== '1.25' || (await slide('Swing').inputValue()) !== '0.55') fail.push('what is saved into the loaded setup is not heard as it was');
+
+  step('kept on the play while the setup sets it too: taken out there, heard as it was');
+  await slide('Tempo').fill('1.2');
+  await picks('Its tempo');
+  await saveTo.selectOption('#pages');
+  if (!/Take 1 out of Live/.test((await says()).join())) fail.push(`with the setup over it, it says ${await says()}`);
+  await shot(pane, '5-hidden');
+  await save.click();
+  await till(play, (t) => /tempo: 1\.2/.test(t ?? ''));
+  await till('setups/live', (t) => !!t && !t.includes('tempo') && t.includes('.swing": 0.55'));
+  await page.waitForTimeout(500);
+  if ((await slide('Tempo').inputValue()) !== '1.2') fail.push(`kept on the play the tempo reads ${await slide('Tempo').inputValue()}`);
+  await till(`${play}/draft`, (t) => t === undefined);
+  await page.keyboard.press('Escape');
 
   step('an instrument’s cutoff turned: on its draft, turned so as it opens again');
   await page.goto(`http://localhost:${port}/#/instruments/instruments/seed/saw-bass`);

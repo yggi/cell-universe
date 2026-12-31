@@ -34,8 +34,16 @@ The owner's model has a change make a draft below the page that holds the value 
    What a device holds, edited live, is kept nowhere: it is heard from the device.
 8. **A library that isn't upgraded to version 16 keeps its drafts in the browser**, and writes them once it is.
 
+9. **One list saves them all, where the person says** ([save-to.png](211/save-to.png)): the open changes' list ticks any, of open pages and closed ones alike, and saves them to their own pages, a new layer, a new setup on the one loaded (loaded then), or a setup or layer there is, those on now first.
+   A new layer stands below the page its values are of, `processors/performances/night/fast`, or in `layers/` where they are of several.
+   A stage and a mix go to any of them; an audition, a recipe and a template's controls to their own pages alone, since no setup reads them.
+10. **Before it saves, it says what is heard then** (`src/core/setups/heard.ts`): as now; no more, where that layer isn't on; or another value, where a layer above sets it too, which it offers to take out there, ticked.
+    What is heard no more goes back to what its page says.
+
 ## Alternatives
 
+- **A place for each change** in the list: the same reached by ticking and saving twice, with a menu a row.
+- **A new layer laid over the loaded setup by itself**: heard at once, but it changes a setup nobody named; a new setup or the loaded one itself does that when asked.
 - **The values written into the page itself, as they change**: no draft at all, but then nothing says what was saved, and the page as saved can't be played, kept or gone back to.
 - **A draft a kind** (`draft-stage`, `draft-mix`): nothing to tell apart inside one, more pages below each.
 - **An audition's draft below the audition's page**: nearer to the page that holds the value, but an instrument that has no audition yet would have a draft of nothing.
@@ -46,4 +54,3 @@ The owner's model has a change make a draft below the page that holds the value 
 - An edit survives the browser and reaches every device the library is synced to, which writes a small file as knobs are turned.
 - The YAML subset's quoted key may start with `#` too, since a feature's panel toggle is kept as `#panel` in the values a draft or a setup's layer writes.
 - An audition and a draft are in no table: an audition was, among the layers.
-- Still to come: the open changes' dialog keeping, reverting and placing a closed page's changes too, each to its page, a layer above it, a new layer or nowhere.
