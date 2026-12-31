@@ -66,6 +66,7 @@ import {
   type RouteChannels,
   type Plugged,
   type SetupClock,
+  auditionedBy,
   type SetupPage,
   type SetupAbsence,
   type SetupRange,
@@ -199,13 +200,13 @@ class Setups {
       ...(session.library?.format ? { format: session.library.format } : {}),
       jacksOf: this.jacksOf,
       // (a page that writes its layers as version 16 does keeps to it, decision 210)
-      layered: !!page && (page.meta.layers !== undefined || page.meta.set !== undefined),
-      placeOf: this.#placeOf,
+      layered: session.layered || (!!page && (page.meta.layers !== undefined || page.meta.set !== undefined)),
+      placeOf: this.placeOf,
     };
   }
 
   /** A place a layer sets in a play, a voice by its part's name, where the play is a page of its own. */
-  #placeOf = (page: string, path: string): string => {
+  placeOf = (page: string, path: string): string => {
     const p = this.#pageOf(page);
     return p && isPerformancePage(p) ? playPlace(performanceOf(p.meta), path) : path;
   };
@@ -415,6 +416,21 @@ class Setups {
     );
   }
 
+  /** What may be laid over a setup besides the one it stands on (decision 210): layer pages, presets among them, plays, and other setups. */
+  overs(page: SetupPage): LibraryPage[] {
+    const has = new Set([page.name, ...(page.layers ?? [])]);
+    const setups = new Set(this.bases(page).map((p) => p.name));
+    return [...(session.library?.pages.values() ?? [])]
+      .filter((p) => !has.has(p.name) && (p.kind === 'play' || (p.kind === 'layer' && auditionedBy(p) === undefined) || setups.has(p.name)))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  /** The layers under a setup set, bottom first, with an Undo (decision 210). */
+  setLayers(page: SetupPage, layers: readonly string[], say: string) {
+    const own = this.#setupOf(page.name) ?? page;
+    return editPage('Changing its layers…', page, this.#layersTo(own, { layers, ...(own.changes ? { changes: own.changes } : {}) }), say);
+  }
+
   /** What a setup says must be absent set, with an Undo (decision 168): a device that must not be plugged in, a route that must not be heard. */
   setAbsent(page: SetupPage, absent: readonly SetupAbsence[], say: string) {
     const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, absent }).absent;
@@ -457,11 +473,11 @@ class Setups {
     const from = this.#pageOf(this.folded(top).from.changes?.get(key) ?? top.name);
     const say = (title: string) => `${title} leaves ${change.path} as its page says.`;
     // (a layer page under the setup: the value taken out of its own `set`)
-    if (from?.kind === 'layer')
+    if (from?.kind === 'layer' || from?.kind === 'play')
       return editPage(
         'Changing what it changes…',
         from,
-        (t) => withKey(t, 'set', setYaml(from.set.filter((s) => s.page !== change.page || s.at !== change.path))),
+        (t) => withKey(t, 'set', setYaml((from.set ?? []).filter((s) => s.page !== change.page || s.at !== change.path))),
         say(from.title),
       );
     const at = from?.kind === 'setup' ? from : top;

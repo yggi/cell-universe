@@ -305,23 +305,13 @@ try {
     const undone = await cfg(n);
     expect(undone.length === loaded.length, `Undo sends back what it held before the load: ${undone.length} messages`);
     await shot(field, '5-chromafield-program');
-    // its page as a layer, the same values at the device's address (decision 210): shown and sent as before
+    // its page a layer, its values at the device's address (decision 210)
     const kept = await field.evaluate(async () => {
       const dir = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors')).getDirectoryHandle('presets');
-      const file = await dir.getFileHandle('glow-test.md');
-      const [head, rows] = (await (await file.getFile()).text()).split('\n---\n')[0].split('\nparameters:\n');
-      const set = rows.split('\n').map((r) => r.replace(/^ {2}(.+): /, '  "[[devices/chromafield]].$1": '));
-      const w = await file.createWritable();
-      await w.write(
-        `${head
-          .replace('kind: processor', 'kind: layer')
-          .split('\n')
-          .filter((l) => !/^(engine|stream|source):/.test(l))
-          .join('\n')}\nset:\n${set.join('\n')}\n---\n`,
-      );
-      await w.close();
-      return set.length;
+      const text = await (await (await dir.getFileHandle('glow-test.md')).getFile()).text();
+      return text.includes('kind: layer') ? text.split('\n').filter((l) => l.startsWith('  "[[devices/chromafield]].')).length : 0;
     });
+    expect(kept > 0, 'the preset kept is no layer over ChromaField');
     await field.goto(`http://localhost:${port}/#/processors/processors/presets/glow-test`);
     await field.reload();
     const values = field.getByRole('region', { name: "Glow test's values" });

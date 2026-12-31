@@ -4,7 +4,7 @@
 //   set:
 //     "[[devices/l6max]].level-1": 96
 //     "[[devices/l6max]].aux-1-1": 32
-import { linkedPage, linkTo, setOfChanges, setupChangesOf } from './library';
+import { linkedPage, linkTo, rewrite, setOfChanges, setupChangesOf } from './library';
 import { readPage, writePage } from './page';
 import type { YamlValue } from './yaml';
 
@@ -62,6 +62,21 @@ export const DEVICE_PRESET_TAG = 'device-preset';
 export const MIXER_PRESET_TAG = 'mixer-preset';
 const PRESET_TAGS: readonly string[] = [DEVICE_PRESET_TAG, MIXER_PRESET_TAG];
 
+/** A preset's page as a layer: its values set on the device it is kept from. */
+export const presetLayer = (o: {
+  readonly title: string;
+  readonly added: string;
+  readonly tags: readonly string[];
+  readonly device: string;
+  readonly values: Readonly<Record<string, number>>;
+}): { [key: string]: YamlValue } => ({
+  kind: 'layer',
+  title: o.title,
+  tags: o.tags,
+  added: o.added,
+  set: setYaml(Object.entries(o.values).map(([at, value]) => ({ page: o.device, at, value }))),
+});
+
 /**
  * A library's preset pages written as layers, a part of version 16 (decision 210): each processor page tagged a preset,
  * its `parameters` set on the device its `source` names, else on the library's one device of its driver; one whose device
@@ -115,5 +130,16 @@ export function setupsAsLayers(texts: Readonly<Record<string, string>>, placeOf:
       ...(Object.keys(was).length ? { was } : {}),
     };
     return [{ path, data: writePage({ ...page, frontmatter: next }) }];
+  });
+}
+
+/** A library's plays written as layers, a part of version 16 (decision 210): their `kind`, and `parts` where a play has none, since they say which layer is a play. The files to write. */
+export function playsAsLayers(texts: Readonly<Record<string, string>>): { path: string; data: string }[] {
+  return Object.entries(texts).flatMap(([path, text]) => {
+    const page = readPage(text);
+    if ('problems' in page || page.frontmatter.kind !== 'play') return [];
+    const data = rewrite(text, 'kind', () => 'layer');
+    if (page.frontmatter.parts !== undefined && data !== undefined) return [{ path, data }];
+    return [{ path, data: writePage({ ...page, frontmatter: { ...page.frontmatter, kind: 'layer', parts: [] } }) }];
   });
 }

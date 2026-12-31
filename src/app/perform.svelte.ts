@@ -175,7 +175,10 @@ export function performancePlan(score: ItemPage, p: Performance, title: string, 
       write: [
         {
           path: `${at}.md`,
-          data: writePage({ frontmatter: performanceFrontmatter(name, now(), score.name, p, tags), body: `\nHow [[${score.name}]] is performed: each part on its voices.\n` }),
+          data: writePage({
+            frontmatter: performanceFrontmatter(name, now(), score.name, p, tags, session.layered ? 'layer' : 'play'),
+            body: `\nHow [[${score.name}]] is performed: each part on its voices.\n`,
+          }),
         },
       ],
     },
@@ -223,7 +226,11 @@ export async function updatePerformance(page: LibraryPage, score: string, p: Per
         {
           path: `${page.name}.md`,
           data: writePage({
-            frontmatter: { ...withoutVersion7(page.meta as Record<string, YamlValue>), ...performanceFrontmatter(page.title, added, score, p), tags: [...page.tags] },
+            frontmatter: {
+              ...withoutVersion7(page.meta as Record<string, YamlValue>),
+              ...performanceFrontmatter(page.title, added, score, p, [], session.layered || page.meta.kind === 'layer' ? 'layer' : 'play'),
+              tags: [...page.tags],
+            },
             body: page.body,
           }),
         },

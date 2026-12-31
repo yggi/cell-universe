@@ -91,6 +91,10 @@ describe('effects a play’s parts share by sends (decision 197)', () => {
     expect(FORMATS).toContain('cell-universe/12');
     expect(FORMATS).toContain('cell-universe/13');
     const v12 = { 'universe.md': '---\nformat: cell-universe/12\n---\n', 'plays/a.md': '---\nkind: play\ntitle: A\n---\n' };
-    expect(migrateLibrary(v12)).toEqual([{ path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` }]);
+    // (and version 16's: a play a layer, decision 210)
+    expect(migrateLibrary(v12)).toEqual([
+      { path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` },
+      { path: 'plays/a.md', data: '---\nkind: layer\ntitle: A\nparts: []\n---\n' },
+    ]);
   });
 });

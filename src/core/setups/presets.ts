@@ -7,7 +7,7 @@
  * recalls (the parameter that `recalls`) is left out: a setup's `slot` recalls it before the preset, so a preset kept
  * on a program is loaded with that program's slot, and one kept on a patch beside that patch. Pure.
  */
-import { DEVICE_PRESET_TAG, MIXER_PRESET_TAG } from '../format/layer';
+import { DEVICE_PRESET_TAG, MIXER_PRESET_TAG, presetLayer } from '../format/layer';
 import { linkTo, type LibraryPage } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import { driverOf, L6MAX_ENGINE } from '../devices';
@@ -34,7 +34,7 @@ export function recalledWords(state: ParameterState, parameters: readonly Device
   });
 }
 
-/** A device preset's page: a processor of its driver's engine, its values by parameter id, linked to its device. */
+/** A device preset's page: a layer over its device (decision 210); in a library before version 16 a processor of its driver's engine, its values by parameter id. */
 export function devicePresetFrontmatter(o: {
   readonly title: string;
   readonly added: string;
@@ -42,11 +42,14 @@ export function devicePresetFrontmatter(o: {
   readonly device: string;
   readonly values: Readonly<Record<string, number>>;
   readonly tags?: readonly string[];
+  readonly layered?: boolean;
 }): { [key: string]: YamlValue } {
+  const tags = [DEVICE_PRESET_TAG, ...(o.tags ?? []).filter((t) => t !== DEVICE_PRESET_TAG)];
+  if (o.layered) return presetLayer({ ...o, tags: [...new Set([...tags, o.driver])] });
   return {
     kind: 'processor',
     title: o.title,
-    tags: [DEVICE_PRESET_TAG, ...(o.tags ?? []).filter((t) => t !== DEVICE_PRESET_TAG)],
+    tags,
     added: o.added,
     engine: o.driver,
     // what it shapes: the sound the device makes, as the L6max's mixer preset's is
