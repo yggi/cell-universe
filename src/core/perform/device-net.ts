@@ -35,7 +35,10 @@ export interface DeviceStageKnows {
 }
 
 /** Which program a parameter's value chooses, and its name; `assumed` where only what it ships with is known. */
-export function programNow(p: DeviceParameter, k: DeviceStageKnows): { readonly program: number; readonly name: string; readonly assumed: boolean } | undefined {
+export function programNow(
+  p: DeviceParameter,
+  k: Pick<DeviceStageKnows, 'value' | 'programs'>,
+): { readonly program: number; readonly name: string; readonly assumed: boolean } | undefined {
   const known = k.value(p.id);
   const value = known ?? p.initial;
   if (!p.programs || p.domain.kind !== 'range' || value === undefined) return undefined;
@@ -92,6 +95,22 @@ export function cellOf(d: Driver, column: Pick<Column, 'is'>, parameter: string,
   return value === undefined ? { is: 'unread' } : { is: 'words', words: valueWords(p, value), ...(known === undefined ? { ships: true as const } : {}) };
 }
 
+/** The parameter that chooses what an instrument's row plays, where one does. */
+const programOf = (d: Driver, n: GraphNode, r: Row) => d.parameters?.find((p) => p.id === r.cells?.[n.columns?.find((c) => c.is === 'patch')?.id ?? '']);
+
+/** The rows of a device's instruments that play another's now, each by the row it plays. */
+export function aliasesOf(d: Driver, k: Pick<DeviceStageKnows, 'value' | 'programs'>): Readonly<Record<string, string>> {
+  const instruments = (deviceGraph(d)?.nodes ?? []).filter((n) => n.role === 'instrument');
+  return Object.fromEntries(
+    instruments.flatMap((n) =>
+      n.rows.flatMap((r) => {
+        const p = programOf(d, n, r);
+        return p?.programs?.as !== undefined && programNow(p, k)?.program === p.programs.none ? [[r.id, p.programs.as] as const] : [];
+      }),
+    ),
+  );
+}
+
 /** A device's places now, for its net: the parts that play another's instrument as that one by another name, an empty place of a chain passed, and what its pieces are called. */
 export function deviceNet(
   d: Driver,
@@ -102,19 +121,13 @@ export function deviceNet(
 } {
   const nodes = deviceGraph(d)?.nodes ?? [];
   const instruments = nodes.filter((n) => n.role === 'instrument');
-  /** The parameter that chooses what an instrument's row plays, where one does. */
-  const programOf = (n: GraphNode, r: Row) => d.parameters?.find((p) => p.id === r.cells?.[n.columns?.find((c) => c.is === 'patch')?.id ?? '']);
-  const alias = instruments.flatMap((n) =>
-    n.rows.flatMap((r) => {
-      const p = programOf(n, r);
-      return p?.programs?.as !== undefined && programNow(p, k)?.program === p.programs.none ? [[r.id, p.programs.as] as const] : [];
-    }),
-  );
+  const alias = aliasesOf(d, k);
   const words: Record<string, string> = {};
   const notes: Record<string, string> = {};
   const titles: Record<string, string> = {};
   for (const [part, said] of Object.entries(k.voices ?? {})) {
-    if (instruments.some((n) => n.rows.some((r) => r.id === part && programOf(n, r)))) words[`voices/${part}/program`] = said;
+    const n = instruments.find((x) => x.rows.some((r) => r.id === part && programOf(d, x, r)));
+    if (n) words[`${n.id}/${part}/${n.columns!.find((c) => c.is === 'patch')!.id}`] = said;
     else notes[`voices/${part}`] = said;
   }
   for (const [part, p] of Object.entries(k.processors ?? {})) if (p.title) words[`processors/${part}/processor`] = p.title;
@@ -126,7 +139,7 @@ export function deviceNet(
     else notes[`${id}/audio`] = e.sub;
   }
   return {
-    alias: Object.fromEntries(alias),
+    alias,
     passed: new Set(Object.entries(k.effects ?? {}).flatMap(([id, e]) => (e === 'none' ? [id] : []))),
     columns: new Set(Object.values(k.processors ?? {}).some((p) => p.steps) ? ['processors/steps'] : []),
     notes,

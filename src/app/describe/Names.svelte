@@ -13,6 +13,7 @@
   let { page, keys }: { page: DevicePage; keys: readonly SaidKey[] } = $props();
   const plain = $derived(!!driverOf(page.driver)?.generic);
   const said = $derived(saidOf(page.meta));
+  const driversParts = $derived(driverOf(page.driver)?.remoteControl?.parts ?? []);
   const parts = $derived(driverFor(page)?.remoteControl?.parts ?? []);
   const label = (id: YamlValue | undefined) => parts.find((p) => p.id === id)?.label ?? String(id ?? '');
 
@@ -99,8 +100,9 @@
     if (key !== 'parts' || plain) return lines;
     return [
       ...lines,
-      ...(driverOf(page.driver)?.remoteControl?.parts ?? [])
-        .filter((p) => !said.parts.some((s) => s.id === p.id))
+      // (where its notes go to a port of their own, the channels there: the other parts are its controls' alone)
+      ...driversParts
+        .filter((p) => (!!p.port || !driversParts.some((x) => x.port)) && !said.parts.some((s) => s.id === p.id))
         .map((p): Line => ({ id: `its:${p.id}`, from: { id: p.id, name: p.label }, cells: { name: p.label, channel: String(p.channel), plays: '', more: 'its driver’s' } })),
     ];
   };
@@ -126,7 +128,7 @@
         columns={COLUMNS[key]}
         rows={lines}
         key={(l) => l.id}
-        empty={EMPTY[key]}
+        empty={key === 'programs' && !plain ? 'None named here: they go by the device’s own names, or their numbers.' : EMPTY[key]}
         onselect={(id) => {
           const l = lines.find((x) => x.id === id);
           if (l && (l.row ?? l.from) && !session.busy) void askEntry(page, key, l.row, l.from);

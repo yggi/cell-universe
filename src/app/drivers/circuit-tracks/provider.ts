@@ -132,8 +132,27 @@ async function useInSetup(page: ItemPage): Promise<void> {
   if (await setups.setLoad(setup, device.name, part, { preset: page.name })) route.go('setups', setup.name);
 }
 
+/** What a synth plays, by its patch's name: its working memory, else what it was last read holding. */
+function playedBy(page: DevicePage, n: Synth): string | undefined {
+  const { body } = memory.of(page).synths[n];
+  const read = body ? patchOf(body) : null;
+  return (read && !('problem' in read) ? read.name : undefined) ?? devices.holdingOf(page)?.placements.find((x) => x.slot === `synth-${n + 1}`)?.name;
+}
+
 export const circuitTracks: Provider = {
   id: 'circuit-tracks',
+  // its synths' patches by name on its inside, which no program number tells (decision 219)
+  stageNodes: {
+    when: isCircuit,
+    knows: (page) => ({
+      voices: Object.fromEntries(
+        ([0, 1] as const).flatMap((n) => {
+          const name = playedBy(page, n);
+          return name ? [[`synth${n + 1}`, name]] : [];
+        }),
+      ),
+    }),
+  },
   // a patch page played from it (decision 123): plugged in, loaded into a synth, then keys on that synth
   playables: (page) => (isPatch(page) ? patchPlayable(page, () => bodyOf(page)) : undefined),
   // what each synth plays, at a glance (decision 158): its working memory, else what it was last read holding
@@ -148,12 +167,10 @@ export const circuitTracks: Provider = {
         if (!isCircuit(s.page)) return [];
         const page = s.page;
         const mem = memory.of(page);
-        const held = devices.holdingOf(page);
         const channels = channelsFor(page);
         return ([0, 1] as const).map((n) => {
           const m = mem.synths[n];
-          const read = m.body ? patchOf(m.body) : null;
-          const name = (read && !('problem' in read) ? read.name : undefined) ?? held?.placements.find((x) => x.slot === `synth-${n + 1}`)?.name;
+          const name = playedBy(page, n);
           return {
             label: `Synth ${n + 1} · ch ${channels[n ? 'synth2' : 'synth1']}`,
             value: name ?? '—',
@@ -174,7 +191,7 @@ export const circuitTracks: Provider = {
       replaces: 'slots',
       order: 20,
       component: WorkingMemory,
-      props: (s) => ({ page: s.page }),
+      props: (s) => ({ page: s.page, away: true }),
     }),
     block({
       id: 'ct-face',
@@ -190,12 +207,12 @@ export const circuitTracks: Provider = {
     }),
     block({
       id: 'ct-patches',
-      side: 'do',
-      // every patch page, loaded into a synth in a tap (decision 130): the driver's patches tool (decision 146)
-      tool: 'patches',
+      side: 'for',
+      // every patch page, loaded into a synth in a tap (decision 130), beside what the synths hold (decision 219)
+      replaces: 'for-it',
       on: 'page',
       when: (s) => isCircuit(s.page),
-      order: 35,
+      order: 21,
       component: Patches,
       props: (s) => ({ page: s.page }),
     }),

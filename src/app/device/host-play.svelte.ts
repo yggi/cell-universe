@@ -16,7 +16,7 @@ const PATCH = '';
 
 /** What its keys can play by hand: a cells instrument, or a device's voice it can reach; its own first. */
 function voices(): AuditionTarget[] {
-  const all = targets().filter((t) => t.role !== 'passed' && (t.cells || (t.kind === 'midi' && t.channel && t.output?.())));
+  const all = targets().filter((t) => t.role !== 'passed' && !t.shares && (t.cells || (t.kind === 'midi' && t.channel && t.output?.())));
   const own = hostVoices(all);
   return [...own, ...all.filter((t) => !own.includes(t))];
 }

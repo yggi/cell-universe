@@ -41,6 +41,7 @@
   import DeviceClock from './DeviceClock.svelte';
   import Programs from './Programs.svelte';
   import { deviceStage } from './node-set.svelte';
+  import { recallState } from './recall';
   import { untrack } from 'svelte';
 
   let {
@@ -80,14 +81,15 @@
   /** A parameter's value as something told it, not as it is assumed. */
   const known = (id: string) => (held.values[id]?.how === 'assumed' ? undefined : held.values[id]?.value);
   const brings = $derived(DRIVER_PROVIDERS.map((p) => p.stageNodes).find((x) => x?.when(page)));
+  const more = $derived(brings?.knows?.(page));
   const knows: DeviceStageKnows = $derived({
     id: page.name,
-    value: known,
+    value: (id: string) => more?.told?.[id] ?? known(id),
     channels: channelsSet(page),
     wires,
     controllers,
     title: (n: string) => (isHost(n) ? 'This computer' : setups.title(n)),
-    ...brings?.knows?.(page),
+    ...more,
   });
   const whole = $derived(driver && deviceGraph(driver));
   /** The nodes gone into, outermost first: what is inside the last is drawn. */
@@ -112,18 +114,20 @@
   const alias = $derived(new Set(Object.keys(now?.alias ?? {})));
   const net = $derived(same(graph && now && netOf(graph, { ...now, all })));
   /** A net, a grid or a rack, this device's own choice. */
-  const how = $derived(drawn.of(page.name, whole?.nodes.length ?? 0));
+  const how = $derived(
+    drawn.of(
+      page.name,
+      whole?.nodes.length ?? 0,
+      whole?.nodes.reduce((n, x) => n + x.rows.length, 0),
+    ),
+  );
   const parts = $derived(whole ? soundingParts(whole) : []);
   const used = $derived(parts.filter((p) => !alias.has(p)));
   const online = $derived((void devices.found, devices.online(page)));
   $effect(() => {
-    const control = driver?.remoteControl;
-    if (!online || !control?.recall) return;
+    if (!online) return;
     const at = page;
-    untrack(async () => {
-      const got = await devices.recall(at, control, channelsSet(at));
-      if (typeof got !== 'string') states.read(at, got.messages);
-    });
+    untrack(() => void recallState(at));
   });
   // (by its name: a library read again makes its page anew)
   const name = $derived(page.name);

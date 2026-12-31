@@ -9,7 +9,6 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
-import { pickIn } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -145,8 +144,9 @@ try {
   await plays.locator('li.on button.name[aria-pressed="true"]').waitFor({ timeout: 10000 });
 
   step('sent again from here over itself, what it held kept first');
-  await pickIn(plays.getByRole('button', { name: /A play to send/ }), 'Night band');
-  await plays.getByRole('button', { name: 'Send the play' }).click();
+  const library = page.getByRole('region', { name: 'To load' });
+  await library.getByRole('button', { name: 'Plays', exact: true }).click();
+  await library.getByRole('button', { name: 'Load Night band' }).click();
   await dialog.getByText(/play 1, in place of “Night band”, which is read back and kept/).waitFor({ timeout: 20000 });
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page
@@ -169,7 +169,7 @@ try {
 
   step('left: the channels on their own instruments again; erased, and undone');
   from = await log();
-  await plays.getByRole('button', { name: 'Leave the play' }).click();
+  await page.getByRole('button', { name: 'Leave the play' }).click();
   await page
     .getByText(/channels have their own instruments again/)
     .first()
@@ -196,7 +196,7 @@ try {
   await plays.locator('li.on').waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'clarinet' }).click();
-  await page.getByRole('heading', { name: 'clarinet' }).waitFor({ timeout: 10000 });
+  await page.getByRole('row').filter({ hasText: 'clarinet' }).getByText('channel 1', { exact: true }).waitFor({ timeout: 10000 });
 
   step('on a phone');
   await page.setViewportSize({ width: 390, height: 800 });

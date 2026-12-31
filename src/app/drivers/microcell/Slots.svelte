@@ -1,46 +1,39 @@
 <script lang="ts">
-  // A device's instruments of cells (decision 192): what plays now with the knobs it brought, its slots and its firmware's
-  // own programs, each chosen in a tap, and an instrument of the library sent to one.
+  // What a device of cells holds (decisions 192 and 217), the "On it" of its Edit › Voices: the instruments in its slots and
+  // its firmware's own, each with the channels that play it, played on the first by its name; and its whole plays (decision
+  // 206), played by it alone. What is sent to it stands beside it (`ForIt.svelte`), what plays now and its knobs on Play.
+  import { Section, Table, type TableColumn } from '@yggi/cell-ui/ui';
   import { untrack } from 'svelte';
-  import { isItem, isPerformancePage, playNumber, type DevicePage, type ItemPage } from '../../../core';
+  import { isItem, playNumber, slotWords, type DevicePage, type ItemPage } from '../../../core';
+  import { recallState } from '../../device/recall';
   import { devices } from '../../devices.svelte';
+  import { dialogs } from '../../dialogs.svelte';
   import { isCellsInstrument } from '../../instrument.svelte';
-  import PickList from '../../PickList.svelte';
-  import { pageChoice } from '../../pick.svelte';
-  import { everyPage } from '../../remotes.svelte';
-  import { manifestOf } from './program.svelte';
-  import { sendPlay } from './plays';
+  import { tierHref } from '../../route.svelte';
+  import { session } from '../../session.svelte';
+  import { kb, playedOn, programsHeld, type HeldProgram } from './held';
   import { slots, takesOf } from './slots.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const takes = $derived(takesOf(page));
-  const own = $derived(manifestOf(page)?.engines.find((e) => e.bank === takes?.bank)?.factory ?? []);
+  const takes = $derived(takesOf(page)!);
   const online = $derived(!!devices.foundFor(page));
   const now = $derived(slots.of(page));
-  const held = $derived(now.slots ?? []);
   const playing = $derived(now.playing);
-  const instruments = $derived(
-    everyPage()
-      .filter((p): p is ItemPage => isItem(p as ItemPage) && isCellsInstrument(p as ItemPage))
-      .sort((a, b) => a.title.localeCompare(b.title)),
-  );
-  // its whole plays (decision 206): the one chosen, and whether its clock runs
+  const idle = $derived(online && !now.busy);
+  const held = $derived(programsHeld(page));
+  const on = $derived(playedOn(page));
+  // its whole plays: the one chosen, and whether its clock runs
   const plays = $derived(now.plays ?? []);
-  const play = $derived(now.playing && takes ? playNumber(takes, now.playing.program) : undefined);
-  const running = $derived(play !== undefined && !!now.playing?.clock?.running);
-  const kept = $derived(
-    everyPage()
-      .filter((p) => isPerformancePage(p))
-      .sort((a, b) => a.title.localeCompare(b.title)),
-  );
-  let whole = $state('');
-  let chosen = $state('');
-  let to = $state('');
-  let refused = $state(false);
+  const play = $derived(playing ? playNumber(takes, playing.program) : undefined);
+  const running = $derived(play !== undefined && !!playing?.clock?.running);
 
   // read as it is opened, and as the device comes back
   $effect(() => {
-    if (online) untrack(() => void slots.read(page));
+    if (online)
+      untrack(async () => {
+        await slots.read(page);
+        await recallState(page);
+      });
   });
   // a program chosen on the unit, or elsewhere here: what plays asked again while the page is looked at
   $effect(() => {
@@ -48,210 +41,135 @@
     const t = setInterval(() => !document.hidden && void slots.refresh(page), 2000);
     return () => clearInterval(t);
   });
-  const kb = (n: number) => (n < 1000 ? `${n} B` : `${(n / 1000).toFixed(1)} kB`);
-  const send = () => {
-    const item = instruments.find((p) => p.name === chosen);
-    if (item) void slots.send(page, item, to === '' ? undefined : Number(to)).then((sent) => sent && ((chosen = ''), (to = '')));
+
+  const COLUMNS: readonly TableColumn[] = [
+    { id: 'name', label: 'Instrument' },
+    { id: 'from', label: 'From', width: '8rem' },
+    { id: 'on', label: 'Played on', width: '7.5rem' },
+    { id: 'acts', label: 'Change', quiet: true, align: 'end', width: '8.5rem' },
+  ];
+  const channels = (h: HeldProgram) => {
+    const n = on.get(h.program) ?? [];
+    return n.length ? `channel${n.length > 1 ? 's' : ''} ${n.join(', ')}` : '';
   };
+  async function replace(h: HeldProgram) {
+    const names = await dialogs.pick({
+      title: `What ${slotWords(takes, h.program)} of ${page.title} holds instead of “${h.name}”`,
+      fits: (p) => isItem(p as ItemPage) && isCellsInstrument(p as ItemPage),
+      confirm: 'Next',
+    });
+    const item = names?.[0] ? session.library?.pages.get(names[0]) : undefined;
+    if (item) await slots.send(page, item as ItemPage, h.program);
+  }
 </script>
 
-<section class="slots" aria-label="Instruments">
-  {#if !takes}
-    <p class="soft">{page.title} takes no instruments of cells.</p>
-  {:else}
-    {#if !online}<p class="soft small">Plug in {page.title} to see what it holds and send it an instrument.</p>{/if}
-    {#if now.problem}<p class="warn small">Not read: {now.problem}.</p>{/if}
-    {#if playing}
-      <div class="now" aria-label="What plays">
-        <h3>{playing.state === 'building' ? 'Building the sound…' : playing.name || 'Nothing plays'}</h3>
-        {#if playing.state === 'refused'}<p class="warn small">It can’t be played: {playing.why}.</p>{/if}
-        {#if playing.state === 'ready' && !playing.knobs.length}<p class="soft small">It has no knobs of its own.</p>{/if}
-        <div class="knobs">
-          {#each playing.knobs as k (k.nrpn)}
-            <label>
-              <span>{k.name}</span>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.005"
-                value={k.value / 16383}
-                disabled={!online || !!now.busy}
-                oninput={(e) => (refused = !slots.turn(page, k, e.currentTarget.valueAsNumber))}
-              />
-            </label>
-          {/each}
-        </div>
-        {#if refused}<p class="warn small">Not sent: a change here is past what Settings → Acting on devices allows without asking.</p>{/if}
-      </div>
-    {/if}
-    <form
-      onsubmit={(e) => {
-        e.preventDefault();
-        send();
-      }}
-    >
-      <span class="as-label small">
-        Send
-        <PickList
-          scope="cells-to-device"
-          label="An instrument to send"
-          disabled={!online || !!now.busy}
-          value={chosen}
-          none="an instrument of cells…"
-          choices={instruments.map((p) => pageChoice(p))}
-          onchoose={(v) => (chosen = v ?? '')}
-        />
-      </span>
-      <label class="small">
-        to
-        <select aria-label="The slot it goes to" bind:value={to} disabled={!online || !!now.busy}>
-          <option value="">its own name’s slot, or an empty one</option>
-          {#each held as s (s.slot)}<option value={String(s.slot)}>program {s.slot}, replacing {s.name}</option>{/each}
-        </select>
-      </label>
-      <button class="primary" disabled={!online || !chosen || !!now.busy}>{now.busy || 'Send'}</button>
-    </form>
-    <ul>
-      {#each held as s (s.slot)}
-        <li class:on={playing?.program === s.slot}>
-          <button type="button" class="name" disabled={!online || !!now.busy} onclick={() => void slots.choose(page, s.slot)} title="Play it">{s.name}</button>
-          <span class="soft small">program {s.slot} · {kb(s.size)}</span>
-          <button type="button" class="small" disabled={!online || !!now.busy} aria-label="Erase {s.name}" onclick={() => void slots.erase(page, s)}>Erase</button>
-        </li>
-      {:else}
-        {#if now.slots}<li class="soft small">Its slots are empty: an instrument sent here stays on it and plays without this app.</li>{/if}
-      {/each}
-    </ul>
-    {#if now.room}<p class="soft small">{takes.last - takes.first + 1 - held.length} slots free, room for {kb(now.room.free)}.</p>{/if}
-    {#if takes.wholes}
-      <section class="slots" aria-label="Plays">
-        <h3>Whole plays</h3>
-        <form
-          onsubmit={(e) => {
-            e.preventDefault();
-            const p = kept.find((x) => x.name === whole);
-            if (p) void sendPlay(page, p).then((sent) => sent && (whole = ''));
-          }}
-        >
-          <span class="as-label small">
-            Send
-            <PickList
-              scope="plays-to-device"
-              label="A play to send"
-              disabled={!online || !!now.busy}
-              value={whole}
-              none="a play…"
-              choices={kept.map((p) => pageChoice(p))}
-              onchoose={(v) => (whole = v ?? '')}
-            />
-          </span>
-          <button class="primary" aria-label="Send the play" disabled={!online || !whole || !!now.busy}>{now.busy || 'Send'}</button>
-          {#if play !== undefined}
-            <button type="button" disabled={!online || !!now.busy} onclick={() => void slots.stop(page, true)} title="Its channels on their own instruments again">
-              Leave the play
+<div class="held">
+  {#if !online}<p class="soft">Plug in {page.title} to see what its slots hold.</p>{/if}
+  {#if now.problem}<p class="warn">Not read: {now.problem}.</p>{/if}
+  {#if now.busy}<p class="soft" role="status">{now.busy}</p>
+  {:else if playing?.state === 'refused'}<p class="warn">It can’t play {playing.name || 'what is chosen'}: {playing.why}.</p>{/if}
+  <Section title="Instruments" count={held.length} level={3}>
+    {#snippet actions()}<a class="soft" href={tierHref(page, 'control/play/voices')}>What each channel plays</a>{/snippet}
+    <div role="region" aria-label="Instruments">
+      <Table label="Instruments on it" compact columns={COLUMNS} rows={held} key={(h) => String(h.program)}>
+        {#snippet cell(h: HeldProgram, c)}
+          {#if c.id === 'name'}
+            <button type="button" class="name" class:on={on.has(h.program)} disabled={!idle} onclick={() => void slots.choose(page, h.program)} title="Play it on channel 1">
+              {h.name}
             </button>
+          {:else if c.id === 'from'}<span class="soft">{h.slot ? `slot ${h.program} · ${kb(h.slot.size)}` : 'its firmware'}</span>
+          {:else if c.id === 'on'}{channels(h)}
+          {:else if h.slot}
+            {@const slot = h.slot}
+            <span class="acts">
+              <button type="button" class="ghost" disabled={!idle} aria-label="Replace {h.name}" onclick={() => void replace(h)}>Replace…</button>
+              <button type="button" class="ghost" disabled={!idle} aria-label="Erase {h.name}" onclick={() => void slots.erase(page, slot)}>Erase</button>
+            </span>
           {/if}
-        </form>
-        <ul>
-          {#each plays as s (s.slot)}
-            {@const n = playNumber(takes, s.slot)}
-            {@const on = play === n && running}
-            <li class:on={play === n}>
-              <button
-                type="button"
-                class="name"
-                disabled={!online || !!now.busy}
-                aria-pressed={on}
-                title={on ? 'Stop it' : 'Play it from the start'}
-                onclick={() => void (on ? slots.stop(page) : slots.choose(page, s.slot))}
-              >
-                {on ? '■' : '▶'}
-                {s.name}
-              </button>
-              <span class="soft small">play {n} · {kb(s.size)}</span>
-              <button type="button" class="small" disabled={!online || !!now.busy} aria-label="Erase {s.name}" onclick={() => void slots.erase(page, s)}>Erase</button>
-            </li>
-          {:else}
-            {#if now.plays}<li class="soft small">None yet: a play sent here is played by {page.title} alone, up to {takes.wholes.parts} instruments of cells at once.</li>{/if}
-          {/each}
-        </ul>
-      </section>
+        {/snippet}
+      </Table>
+    </div>
+    {#if now.slots && now.room}
+      <p class="soft">
+        {now.slots.length ? '' : 'Its slots are empty. '}{takes.last - takes.first + 1 - now.slots.length} slots free, room for {kb(now.room.free)}.
+      </p>
     {/if}
-    <h3>Built in</h3>
-    <ul>
-      {#each own as name, i (i)}
-        <li class:on={playing?.program === i}>
-          <button type="button" class="name" disabled={!online || !!now.busy} onclick={() => void slots.choose(page, i)} title="Play it">{name}</button>
-          <span class="soft small">program {i}</span>
-        </li>
-      {/each}
-    </ul>
+  </Section>
+  {#if takes.wholes}
+    <Section title="Whole plays" count={plays.length} level={3}>
+      {#snippet actions()}
+        {#if play !== undefined}
+          <button type="button" class="small" disabled={!idle} onclick={() => void slots.stop(page, true)} title="Its channels on their own instruments again">
+            Leave the play
+          </button>
+        {/if}
+      {/snippet}
+      <ul role="region" aria-label="Plays">
+        {#each plays as s (s.slot)}
+          {@const n = playNumber(takes, s.slot)}
+          {@const sounds = play === n && running}
+          <li class:on={play === n}>
+            <button
+              type="button"
+              class="name"
+              class:on={play === n}
+              disabled={!idle}
+              aria-pressed={sounds}
+              title={sounds ? 'Stop it' : 'Play it from the start'}
+              onclick={() => void (sounds ? slots.stop(page) : slots.choose(page, s.slot))}
+            >
+              {sounds ? '■' : '▶'}
+              {s.name}
+            </button>
+            <span class="soft">play {n} · {kb(s.size)}</span>
+            <button type="button" class="ghost" disabled={!idle} aria-label="Erase {s.name}" onclick={() => void slots.erase(page, s)}>Erase</button>
+          </li>
+        {:else}
+          {#if now.plays}<li class="soft">None yet: a play sent here is played by {page.title} alone, up to {takes.wholes.parts} instruments of cells at once.</li>{/if}
+        {/each}
+      </ul>
+    </Section>
   {/if}
-</section>
+</div>
 
 <style>
-  .slots {
+  .held {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 1rem;
+    min-width: 0;
   }
-  h3,
-  p {
-    margin: 0;
-  }
-  .now {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-  .knobs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 0.4rem 1rem;
-  }
-  .knobs label {
-    display: flex;
-    flex-direction: column;
-  }
-  form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.8rem;
-    align-items: center;
-  }
-  form label,
-  .as-label {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-  }
+  p,
   ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-    gap: 0.3rem 1rem;
     margin: 0;
     padding: 0;
-    list-style: none;
   }
   li {
     display: flex;
     gap: 0.6rem;
     align-items: center;
+    padding: 0.2rem 0;
   }
-  li .name {
+  li > .ghost {
+    margin-left: auto;
+  }
+  .name {
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  li.on .name {
+  .name.on {
     border-color: var(--accent);
     color: var(--accent);
   }
-  li button.small {
-    margin-left: auto;
+  .acts {
+    display: inline-flex;
+    gap: 0.2rem;
+    white-space: nowrap;
   }
-  .small {
+  .soft {
+    color: var(--soft);
     font-size: 0.85rem;
   }
   .warn {

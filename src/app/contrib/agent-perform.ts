@@ -24,7 +24,7 @@ import { fileOf } from '../page-file';
 import { lastPerformance, perform, performancePlan, performancesOf } from '../perform.svelte';
 import { playback } from '../playback.svelte';
 import { pageNamed } from '../remotes.svelte';
-import { targets as declared, type AuditionTarget } from '../targets.svelte';
+import { offered, targets as declared, type AuditionTarget } from '../targets.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
 
@@ -182,10 +182,10 @@ const scoreParts: AgentTool = {
     const list = declared();
     const kept = performancesOf(page.name);
     return said(
-      `${page.title}: ${parts.length} part${parts.length === 1 ? '' : 's'}, ${list.length} voices here, ${kept.length} kept performance${kept.length === 1 ? '' : 's'}.`,
+      `${page.title}: ${parts.length} part${parts.length === 1 ? '' : 's'}, ${offered(list).length} voices here, ${kept.length} kept performance${kept.length === 1 ? '' : 's'}.`,
       {
         parts: parts.map(partShown),
-        voices: list.map(targetShown),
+        voices: offered(list).map(targetShown),
         last: performanceShown(lastPerformance(page.name, parts, list)),
         kept: kept.map((k) => ({ name: k.name, title: k.title, ...performanceShown(performanceOf(k.meta)) })),
       },

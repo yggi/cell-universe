@@ -230,7 +230,10 @@ export interface StageNodes {
   readonly when: (page: DevicePage) => boolean;
   /** Followed while the stage is shown, `parts` those there now; stopped by what it returns. */
   readonly watch?: (page: DevicePage, parts: () => readonly string[]) => () => void;
-  readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors' | 'voices' | 'effects'>;
+  readonly knows?: (page: DevicePage) => Pick<DeviceStageKnows, 'programs' | 'processors' | 'voices' | 'effects'> & {
+    /** Parameters' values it was told otherwise than by the parameter itself, by id: a program chosen by its message. */
+    readonly told?: Readonly<Record<string, number>>;
+  };
   /** Whether anything of it runs by a clock now, whoever started it. */
   readonly running?: (page: DevicePage) => boolean;
   /** What it shows in a column of its own at a place (a sequence's steps). */

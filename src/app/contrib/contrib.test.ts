@@ -122,10 +122,9 @@ describe('what the providers offer where', () => {
       'templates',
       'ct-synths',
       'samples-held',
-      'for-it',
+      'ct-patches',
       'documents',
       'sample-routes',
-      'ct-patches',
       'programs',
       'ct-editor',
       'drums',
@@ -151,7 +150,6 @@ describe('what the providers offer where', () => {
       ['edit', 'sequences', 'page'],
       ['edit', 'controls', 'page'],
       ['edit', 'templates', 'page'],
-      ['edit', 'ct-patches', 'page'],
       ['edit', 'ct-editor', 'page'],
       ['edit', 'ct-new-patch-for', 'action'],
       ['edit', 'ct-compose-for', 'action'],
@@ -190,7 +188,7 @@ describe('what the providers offer where', () => {
       'control/play/mixer': 'control/play/mixer',
       'control/run': 'control/run',
       'control/sequence': 'edit/sequences',
-      'control/ct-patches': 'edit/voices/ct-patches',
+      'control/ct-patches': 'edit/voices',
       // Edit opens its first page, each with its sections, the first at the page's own address
       on: 'edit/voices',
       for: 'edit/voices',
@@ -225,7 +223,7 @@ describe('what the providers offer where', () => {
     const ct = page('devices/ct');
     const pages = (t: 'control' | 'edit' | 'manage') => subPagesHere(ct, t).map((p) => [p.at, p.label, p.sections.map((x) => x.id)]);
     expect(pages('edit')).toEqual([
-      ['edit/voices', 'Voices', ['voices', 'samples', 'ct-patches', 'ct-editor']],
+      ['edit/voices', 'Voices', ['voices', 'samples', 'ct-editor']],
       ['edit/sequences', 'Sequences', ['sequences']],
       ['edit/controls', 'Controls', ['controls', 'templates']],
     ]);
@@ -338,10 +336,9 @@ describe('a driver’s tools and their views (decision 146)', () => {
   it('a view of a tool is a Do page in the tool’s group, by its words, only where its driver has it', () => {
     const ct = lib.pages.get('devices/ct')!;
     const editor = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patch-editor');
-    // offline, with nothing heard yet, the patch editor stands with its synths' cards as last read, as the patches tool does
+    // offline, with nothing heard yet, the patch editor stands with its synths' cards as last read
     expect(editor).toMatchObject({ id: 'ct-editor', group: 'edit', label: 'Patch editor' });
-    const patches = activitiesHere({ type: 'page', page: ct }).find((a) => a.tool === 'patches');
-    expect(patches).toMatchObject({ id: 'ct-patches', group: 'edit', page: 'voices', label: 'Patches', icon: 'import', roles: ['synthesizer'] });
+    expect(activitiesHere({ type: 'page', page: ct }).some((a) => a.id === 'ct-patches')).toBe(false);
     // the remote needs the device there
     expect(activitiesHere({ type: 'page', page: ct }).some((a) => a.tool === 'remote')).toBe(false);
   });

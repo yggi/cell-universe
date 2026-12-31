@@ -14,7 +14,13 @@
   const plain = $derived(!!driverOf(page.driver)?.generic);
   const skip = $derived(voicesSkips(page));
   const on = $derived(blocksHere(subject).some((b) => b.side === 'on' && !skip.includes(b.id)));
-  const any = $derived(!!groupsOf(page).find((g) => g.key === 'for' && g.dir === 'in')?.pages.length || !!driverOf(page.driver)?.documents?.length);
+  /** What the library has for any device; a driver's own block says itself what it has. */
+  const EVERY = ['for-it', 'documents', 'drums'];
+  const any = $derived(
+    blocksHere(subject).some((b) => b.side === 'for' && !skip.includes(b.id) && !EVERY.includes(b.id)) ||
+      !!groupsOf(page).find((g) => g.key === 'for' && g.dir === 'in')?.pages.length ||
+      !!driverOf(page.driver)?.documents?.length,
+  );
 </script>
 
 <div class="voices">

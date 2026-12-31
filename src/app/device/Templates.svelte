@@ -2,28 +2,36 @@
   // A device's Edit › Controls › Templates: its configurable controls' templates as its last read brought them (a Circuit
   // Tracks' 8 MIDI templates, a controller's custom modes), every driver's told alike (`core/devices/templates.ts`): one
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
-  // pages kept for its driver listed. Read only: nothing here is sent to the device.
+  // pages kept for its driver listed. Where a cable of its setup leads a track of it to another device, what each control
+  // is there, by that device's names (decision 219). Read only: nothing here is sent to the device.
   import {
+    cabledTo,
     driverFor,
     freeTitle,
     isItem,
+    landsAs,
+    landsWords,
     templateFolder,
     templateFor,
     templatePageFiles,
     templateTitle,
+    voicesOf,
     type ControlTemplate,
     type DevicePage,
     type ItemPage,
+    type TemplateControl,
     type TemplateStore,
   } from '../../core';
   import { sha256 } from '../../web/codec';
   import { keep } from '../changes.svelte';
   import { devices } from '../devices.svelte';
   import { dialogs } from '../dialogs.svelte';
+  import { channelsSet } from '../drivers/channels';
+  import { setups } from '../setups.svelte';
   import { bring, newTemplateFor, templates } from '../templates.svelte';
   import { pageHref } from '../route.svelte';
   import { now, session } from '../session.svelte';
-  import { Section } from '@yggi/cell-ui/ui';
+  import { Section, Segmented } from '@yggi/cell-ui/ui';
   import TemplateTable from './TemplateTable.svelte';
 
   let { page, store }: { page: DevicePage; store: TemplateStore } = $props();
@@ -36,6 +44,31 @@
   let chosen = $state(0);
   const t = $derived(list.find((x) => x.index === chosen) ?? list[0]);
   const at = $derived(told?.at);
+
+  // the tracks its controls send on, each with the devices its cable leads to in the setup loaded, else in what is known now
+  const tracks = $derived.by(() => {
+    const graph = setups.graph(setups.around(page.name).setup);
+    const voices = voicesOf(driverFor(page)?.remoteControl, channelsSet(page));
+    return (store.trackParts ?? []).flatMap((id) => {
+      const v = voices.find((x) => x.part === id);
+      return v ? [{ id, label: v.label, channel: v.channel, to: cabledTo(graph, page.name, v.sentTo) }] : [];
+    });
+  });
+  let trackAsked = $state('');
+  const track = $derived(tracks.find((x) => x.id === trackAsked) ?? tracks[0]);
+  const ends = $derived(track?.to ?? []);
+  /** What a control is on the devices it reaches, by their names for it. */
+  const plays = (c: TemplateControl): string | undefined => {
+    if (c.kind !== 'cc' || c.number === undefined) return undefined;
+    const cc = { channel: c.channel === 'track' ? track!.channel : c.channel, number: c.number };
+    return ends
+      .flatMap((d) => {
+        const driver = driverFor(d);
+        const as = driver ? landsAs(driver, channelsSet(d), cc).map(landsWords).join(', ') : '';
+        return as ? [ends.length > 1 ? `${d.title}: ${as}` : as] : [];
+      })
+      .join(' · ');
+  };
 
   /** The pages kept of this driver's templates. */
   const kept = $derived(session.pages.filter((p): p is ItemPage => isItem(p) && p.format === 'midi-template' && p.meta.driver === page.driver));
@@ -107,7 +140,28 @@
     {#if t}
       {@const as = keptAs(t)}
       <Section title={templateTitle(t, store.label)} count={t.controls.filter((c) => c.kind !== 'off').length} level={3}>
-        <TemplateTable controls={t.controls} trackChannel={store.trackChannel} />
+        {#if ends.length && track}
+          <div class="track">
+            {#if tracks.length > 1}
+              <Segmented
+                small
+                label="The track they are sent on"
+                value={track.id}
+                onchange={(v) => (trackAsked = v)}
+                options={tracks.map((x) => ({ value: x.id, label: x.label }))}
+              />
+            {/if}
+            <span class="soft small">
+              Cabled to {#each ends as d, i (d.name)}{i ? ', ' : ''}<a href={pageHref(d)}>{d.title}</a>{/each}, channel {track.channel}: what each is there, by its own names.
+            </span>
+          </div>
+        {/if}
+        <TemplateTable
+          controls={t.controls}
+          trackChannel={ends.length && track ? `channel ${track.channel}` : store.trackChannel}
+          plays={ends.length ? plays : undefined}
+          playsLabel={ends.length === 1 ? `Is, on ${ends[0]!.title}` : undefined}
+        />
         <p class="acts">
           {#if as}
             Kept as <a href={pageHref(as)}>{as.title}</a>
@@ -146,6 +200,12 @@
 </div>
 
 <style>
+  .track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+  }
   .templates {
     display: flex;
     flex-direction: column;

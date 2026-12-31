@@ -2,12 +2,13 @@
 // on the channel set for its part, notes sent through the device's guarded sender (notes only, decision 020); a voice that
 // only passes notes on is offered too, said so, for gear its MIDI out reaches; a voice of drums lands as the person mapped
 // its pads (decision 070).
-import { drumMapped, driverFor, learnedControls, mostOf, voicesOf, type DevicePage, type Impact } from '../core';
+import { aliasesOf, deviceGraph, drumMapped, driverFor, learnedControls, mostOf, rowOfVoice, voicesOf, type DevicePage, type Impact } from '../core';
 import { verdictFor } from './impacts.svelte';
 import { deviceKnobs, learnedKnobs } from '../core/perform/device-knobs';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
 import { drums } from './drivers/drums.svelte';
+import { states } from './states.svelte';
 import type { AuditionTarget } from './targets.svelte';
 
 // what the person said yes to, this visit, by device and impact: a knob swept, or a performance started again, asks once
@@ -34,6 +35,18 @@ async function askOnce(page: DevicePage, messages: readonly number[][], context:
   return true;
 }
 
+/** The voices of a device that play another channel's instrument now, by id (a protocell's channel with none of its own). */
+export function sharedVoices(page: DevicePage): ReadonlySet<string> {
+  const driver = driverFor(page);
+  const graph = driver && deviceGraph(driver);
+  if (!graph) return new Set();
+  const { values } = states.of(page);
+  const alias = aliasesOf(driver, { value: (id) => (values[id]?.how === 'assumed' ? undefined : values[id]?.value) });
+  if (!Object.keys(alias).length) return new Set();
+  // (its first voices are what it is: a melody and drums, whatever they play)
+  return new Set(voicesOf(driver.remoteControl, channelsSet(page)).flatMap((v) => (v.id !== v.part && rowOfVoice(graph, v) in alias ? [v.id] : [])));
+}
+
 /** A device page's voices as targets, while MIDI reaches it: plugged in, or through a cable (decision 213), those whose notes get through it. */
 export function voiceTargets(page: DevicePage): AuditionTarget[] {
   if (!devices.takes(page)) return [];
@@ -41,6 +54,7 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
   const control = driver?.remoteControl;
   const lets = devices.reach(page, 'to')?.notesOn;
   const voices = voicesOf(control, channelsSet(page)).filter((v) => !lets || lets.includes(v.channel));
+  const shared = sharedVoices(page);
   return voices.map((placed) => {
     // a voice of drums as the person mapped its pads (decision 070)
     const voice = placed.role === 'drums' ? drumMapped(placed, drums.mapOf(page.name, placed)) : placed;
@@ -56,6 +70,7 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
       role: voice.role,
       about: `${voice.about} Channel ${voice.channel}.`,
       channel: voice.channel,
+      ...(shared.has(voice.id) ? { shares: true as const } : {}),
       voice,
       output: () => (devices.takes(page) ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', false, port) } : undefined),
       // its knobs (decisions 117 and 119): what its driver documents of its part's sound, its patch first, then the

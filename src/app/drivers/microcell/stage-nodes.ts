@@ -15,7 +15,9 @@ export const watchChannels = (page: DevicePage, parts: () => readonly string[]) 
 export function knownOfChannels(page: DevicePage) {
   const parts = manifestOf(page)?.stage?.parts ?? [];
   const names = Object.fromEntries((slots.of(page).slots ?? []).map((s) => [s.slot, s.name]));
+  const first = slots.first(page);
   return {
+    ...(first ? { told: { [first.parameter]: first.value } } : {}),
     programs: Object.fromEntries(parts.map((p) => [p.program, names])),
     processors: Object.fromEntries(
       parts.flatMap((p) => {

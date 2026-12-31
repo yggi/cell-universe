@@ -89,10 +89,17 @@ try {
   expect(routes.length === 2 && routes[1][5] === 0 && routes[1][10] === 3, `its route on channel 3: ${JSON.stringify(routes.at(-1))}`);
 
   step('a channel given an instrument of its own, whose knobs are then the ones offered');
-  const channels = pins.getByRole('region', { name: 'Channels' });
-  await channels.getByLabel('Another channel').selectOption('3');
-  await channels.getByLabel('What it plays').selectOption({ label: 'synthlead' });
-  await channels.getByLabel('What channel 3 plays').waitFor({ timeout: 5000 });
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control/play/voices`);
+  await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
+  const inside = page.locator('[data-stage-graph]');
+  await inside.getByRole('button', { name: /more, as Channel 1$/ }).click();
+  await inside.locator('[data-node="channels"] [data-row="ch3"] .row').click();
+  const plays = page.locator('[data-node-face="channels/ch3"]').locator('select').first();
+  await plays.waitFor({ timeout: 5000 });
+  await plays.selectOption({ label: 'synthlead' });
+  await page.waitForTimeout(500);
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/controls/microcell-pins`);
+  await row(9).click();
   await side.getByLabel('What pressure moves').getByRole('option', { name: 'bright, of synthlead' }).waitFor({ state: 'attached', timeout: 6000 });
 
   step('one learned, and a learning stopped');

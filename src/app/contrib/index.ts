@@ -357,6 +357,9 @@ const MOVED: Readonly<Record<string, (section: string | undefined, at: At, s: Su
   // this computer's keys are its Play page (decision 214), and its programs where its graph shows them all
   keys: (_, at) => at('play'),
   programs: (_, at) => at('play'),
+  // its slots are what is on it, among its voices (decision 219)
+  'microcell-slots': (_, at) => at('voices'),
+  'ct-patches': (_, at) => at('voices'),
   // what starts it is Play's, what it plays Edit's (decision 215)
   sequence: (_, at) => at('sequences') ?? at('run'),
 };

@@ -60,7 +60,7 @@ export const channelRouter = (rows: readonly Row[], more: Partial<Pick<GraphNode
 });
 
 /** What a row's cell says of the channel it is on: the device's part on it, or its number. */
-const channelCells = (g: Pick<Graph, 'nodes'>): [string, string][] =>
+export const channelCells = (g: Pick<Graph, 'nodes'>): [string, string][] =>
   g.nodes.flatMap((n) => {
     const c = n.columns?.find((x) => x.is === 'channel');
     return c ? n.rows.flatMap((r) => (r.cells?.[c.id] === undefined ? [] : [[r.id, r.cells[c.id]!] as [string, string]])) : [];
@@ -72,6 +72,13 @@ const ownChannels = (g: Driver['graph']) => (g && g !== 'setup' ? channelCells(g
 export function partOfRow(g: Pick<Graph, 'nodes'>, row: string): string {
   const cell = channelCells(g).find(([id]) => id === row)?.[1];
   return cell === undefined || fixedChannel(cell) !== undefined ? row : cell;
+}
+
+/** The place of a device's inside a voice plays at: the row its own channel always has, else its part's. */
+export function rowOfVoice(g: Pick<Graph, 'nodes'>, v: { readonly part: string; readonly channel: number }): string {
+  const cells = channelCells(g);
+  if (cells.some(([, cell]) => cell === v.part)) return v.part;
+  return cells.find(([, cell]) => fixedChannel(cell) === v.channel)?.[0] ?? v.part;
 }
 
 /** Many channels of sound as the stereo pairs they are used in, each of two (`1-2`). */

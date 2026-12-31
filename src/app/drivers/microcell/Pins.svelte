@@ -1,14 +1,14 @@
 <script lang="ts">
   // A device's bare pins on one page (decision 195): a row a pin as it stands now (how near a hand is, or how firmly it is
-  // pressed, how it is read, what it plays and where), the one chosen set beside the table or learned there, and under them the channels, each
-  // its instrument.
+  // pressed, how it is read, what it plays and where), the one chosen set beside the table or learned there. What
+  // each channel plays is its Play page's (decision 219).
   import { Chip, Dot, Field, Meter, NumberField, Segmented, Table } from '@yggi/cell-ui/ui';
   import { untrack } from 'svelte';
-  import { AS_CHANNEL_1, drumLabel, GM_DRUMS, KNOB_CC, knobRoute, learnEvery, noteName, pinsOf, programControlsOf, type DevicePage, type InputNow, type Pin } from '../../../core';
+  import { drumLabel, GM_DRUMS, KNOB_CC, knobRoute, learnEvery, noteName, pinsOf, type DevicePage, type InputNow, type Pin } from '../../../core';
   import { devices } from '../../devices.svelte';
+  import { tierHref } from '../../route.svelte';
   import { manifestOf } from './program.svelte';
   import { pins } from './pins.svelte';
-  import { slots, takesOf } from './slots.svelte';
 
   let { page }: { page: DevicePage } = $props();
   const manifest = $derived(manifestOf(page));
@@ -26,11 +26,6 @@
     if (!online) return;
     return untrack(() => pins.watch(page));
   });
-  // the instruments in its slots, for a channel to be given one
-  $effect(() => {
-    if (online) untrack(() => void slots.read(page));
-  });
-
   let chosen = $state<string | null>(null);
   const pin = $derived(all.find((p) => p.source === chosen) ?? all[0]);
   // (nothing where it can't be read: how a pin last stood is no longer how it stands)
@@ -84,16 +79,7 @@
     if (pins.setNamed(page, 'pins.learn', p.input + 1)) asked = p.source;
   }
 
-  // the channels, each its instrument
-  const given = $derived(manifest ? programControlsOf(manifest) : new Map());
   const channels = $derived(pins.channels(page));
-  const PARTS = 4;
-  let more = $state('');
-  const free = $derived([...given.keys()].filter((n: number) => !channels.includes(n)).sort((a: number, b: number) => a - b));
-  const programs = $derived([
-    ...(manifest?.engines.find((e) => e.bank === takesOf(page)?.bank)?.factory ?? []).map((name, i) => ({ program: i, name })),
-    ...(slots.of(page).slots ?? []).map((s) => ({ program: s.slot, name: s.name })),
-  ]);
   const channelWord = (n: number) => {
     const name = (playing(n) ?? (channels.includes(n) ? undefined : playing(1)))?.name;
     return `channel ${n}${name ? ` · ${name}` : ''}`;
@@ -238,46 +224,7 @@
       </aside>
     {/if}
   </div>
-
-  <section class="parts" aria-label="Channels">
-    <h2>Channels</h2>
-    <div class="four">
-      {#each channels as n (n)}
-        {@const c = given.get(n)!}
-        <label>
-          <span class="name">Channel {n}{n === 10 ? ' · drums' : ''}</span>
-          <select aria-label="What channel {n} plays" disabled={!read} value={pins.value(page, c)} onchange={(e) => pins.set(page, c, Number(e.currentTarget.value))}>
-            {#if n !== 1}<option value={AS_CHANNEL_1}>as channel 1</option>{/if}
-            {#each programs as p (p.program)}<option value={p.program}>{p.name}</option>{/each}
-          </select>
-        </label>
-      {/each}
-      {#if channels.length < PARTS}
-        <label>
-          <span class="name soft">One more, of its own</span>
-          <span class="acts">
-            <select aria-label="Another channel" disabled={!read} bind:value={more}>
-              <option value="">channel…</option>
-              {#each free as n (n)}<option value={String(n)}>channel {n}</option>{/each}
-            </select>
-            <select
-              aria-label="What it plays"
-              disabled={!read || !more}
-              value=""
-              onchange={(e) => {
-                const c = given.get(Number(more));
-                if (c && e.currentTarget.value !== '' && pins.set(page, c, Number(e.currentTarget.value))) more = '';
-              }}
-            >
-              <option value="">instrument…</option>
-              {#each programs as p (p.program)}<option value={String(p.program)}>{p.name}</option>{/each}
-            </select>
-          </span>
-        </label>
-      {/if}
-    </div>
-    <p class="soft">{PARTS} at most; every other channel plays channel 1’s. The keys they hold are shared.</p>
-  </section>
+  <p class="soft">What each channel plays is chosen on <a href={tierHref(page, 'control/play/voices')}>Play</a>.</p>
 </section>
 
 <style>
@@ -311,8 +258,7 @@
     color: var(--warn);
   }
   .bar,
-  .acts,
-  .name {
+  .acts {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 0.6rem;
@@ -365,20 +311,5 @@
   }
   select {
     max-width: 100%;
-  }
-  .parts {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-  .four {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-    gap: 0.8rem 1rem;
-  }
-  .four label {
-    display: grid;
-    gap: 0.35rem;
-    align-content: start;
   }
 </style>

@@ -75,7 +75,7 @@ export interface NoteResult {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The voices a soundcheck plays: every online device's, but one that only passes notes on. */
-export const voices = (): AuditionTarget[] => deviceTargets().filter((t) => t.role !== 'passed');
+export const voices = (): AuditionTarget[] => deviceTargets().filter((t) => t.role !== 'passed' && !t.shares);
 
 /** A driver's tracks for some count of channels it names, the most named: what a person may choose before the input is open. */
 export function namedTracks(driver: DevicePage['driver']): readonly TrackSpec[] {

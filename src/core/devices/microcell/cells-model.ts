@@ -48,6 +48,7 @@ export function cellsLibrary(
   let receiving: { slot: number; size: number; hash: number; name: string; code: number[]; next: number } | null = null;
   let bank = 0;
   let program = 0;
+  let control: number | undefined;
   let parts = 0;
   let building = 0;
   const dictionary = parseInt(takes.dictionary, 16);
@@ -95,6 +96,9 @@ export function cellsLibrary(
   const receive = (b: ArrayLike<number>): number[][] | null => {
     // a program of its bank chosen, a slot's or its own; an empty one leaves what plays
     if ((b[0]! & 0xf0) === 0xb0 && b[1] === 0) bank = b[2]!;
+    // (its first channel's control chooses one too, the later of the two standing)
+    const set = knobs.programOf?.(1);
+    if (set !== control) [control, program] = [set, set ?? program];
     if ((b[0]! & 0xf0) === 0xc0 && bank === takes.bank && (slots.has(b[1]!) || b[1]! < factory.length)) {
       program = b[1]!;
       knobs.endPlay?.();

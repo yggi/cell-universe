@@ -73,6 +73,9 @@ export function insideControls(m: Manifest): ReadonlyMap<string, Pick<DevicePara
   ]);
 }
 
+/** What sets all of its pins at once: where they go, their channel, their pressure and how near a hand is felt; each pin's own is on its pins' page. */
+const pinSettings = (m: Manifest): readonly string[] => m.controls.filter((c) => c.group === 'Pins' && c.id !== 'pins.learn').map((c) => c.id);
+
 /** The wire's end a stream's key is: `usb.midi.in` is `#usb/midi`. */
 const portOf = (stream: string) => `#${stream.split('.').slice(0, 2).join('/')}`;
 
@@ -97,7 +100,13 @@ export function manifestGraph(m: Manifest): DeviceGraph | undefined {
         ...(p.none === undefined ? {} : { parameters: [p.program] }),
       })),
     ),
-    ...own.map((x): GraphNode => ({ id: x.id, title: x.label, role: 'sequencer', rows: [{ id: 'midi', label: 'MIDI', out: [midi()], ...(x.sub ? { says: x.sub } : {}) }] })),
+    ...own.map((x): GraphNode => ({
+      id: x.id,
+      title: x.label,
+      role: 'controller',
+      ...(x.id === 'pins' ? { parameters: pinSettings(m) } : {}),
+      rows: [{ id: 'midi', label: 'MIDI', out: [midi()], ...(x.sub ? { says: x.sub } : {}) }],
+    })),
     ...(run
       ? [
           {
