@@ -76,6 +76,7 @@
       page: p.name,
       title: p.title,
       kind: 'its audition',
+      kept: true,
       saved,
       now,
       label: (c) => `Its audition: ${c.path.join(' ')}`,

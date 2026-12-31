@@ -318,7 +318,12 @@
   const layerOf = (name: string | undefined, p: Performance): Performance => (name && !seed ? overPlay(p, setups.layered(), name) : p);
   const start = (): Performance => {
     if (seed) return seed;
-    if (preset) return layerOf(subject ?? page?.name ?? preset.name, performanceOf(preset.meta));
+    // (a play opens with its draft, decision 211)
+    if (preset) {
+      const name = subject ?? page?.name ?? preset.name;
+      const saved = layerOf(name, performanceOf(preset.meta));
+      return drafts.taken(name, 'its stage', saved) ?? saved;
+    }
     const name = page?.name ?? key;
     const last = lastPerformance(name, scorePartsOf(file));
     return samePerformance(last, pageDefault(name, scorePartsOf(file))) ? layerOf(subject ?? page?.name, last) : last;
@@ -442,6 +447,7 @@
       page: marked,
       title: titleOf(marked),
       kind: 'its stage',
+      ...(on && !seed ? { kept: true } : {}),
       saved: was,
       now,
       label: (c) => performanceChangeLabel(c.path, now, was, names),

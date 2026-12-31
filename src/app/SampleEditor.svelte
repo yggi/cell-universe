@@ -298,8 +298,10 @@
   $effect.pre(() => {
     drawn = false;
     const n = untrack(() => decoded?.frames ?? page.frames ?? 1);
-    // (an edit left open on it, held in this browser while its recipe is as it was then: decision 201)
-    const held = untrack(() => drafts.held<Recipe>(`${page.name}#its recipe`, recipeKey(plain(page.recipe))));
+    // (an edit left open on it, its draft: decision 211)
+    const held = untrack(
+      () => drafts.taken(page.name, 'its recipe', plain(page.recipe), page.hash) ?? drafts.held<Recipe>(`${page.name}#its recipe`, recipeKey(plain(page.recipe))),
+    );
     const from = held ?? page.recipe;
     const fresh = untrack(() => seededSections(page.name, page.recipe, n)) ?? sectionsOf(page.recipe, n);
     // (what it opens as with nothing edited: the edit an open change only where it differs from this)
@@ -339,8 +341,8 @@
     sections = sectionsOf(r, frames);
     points = pointsOf(r, frames);
   }
-  // its edit an open change (decision 201): listed with every page's, kept as its recipe or reverted from there, held in
-  // this browser till then; a chop is a page of its own, never a draft of this one
+  // its edit an open change (decision 201): listed with every page's, kept as its recipe or reverted from there, on
+  // its draft till then (decision 211); a chop is a page of its own, never a draft of this one
   $effect(() => {
     const at = `${page.name}#its recipe`;
     const p = page;
@@ -348,12 +350,13 @@
     const now = plain(edited);
     // (an edit, against the page's recipe as this editor reads it: a de-click's fades are the recipe's own, not a change)
     const open = !chopped && !same(edited, unedited);
-    drafts.hold(at, recipeKey(saved), open ? now : undefined);
     if (!open) return void drafts.say(at, undefined);
     drafts.say(at, {
       page: p.name,
       title: p.title,
       kind: 'its recipe',
+      kept: true,
+      file: p.hash,
       saved,
       now,
       label: (c) => `Its recipe: ${c.path.join(' ')}`,

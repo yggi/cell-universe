@@ -1,12 +1,12 @@
 // Lifted from yggi/cells src/repository/yaml.ts @ 0db98db: the subset a library page's frontmatter is written in (docs/format.md).
-// One thing added here: a key that is an address, `"[[devices/l6max]].level-1"`, quoted (decision 210).
+// One thing added here: a key that is an address, `"[[devices/l6max]].level-1"`, quoted (decision 210), or a key an app marks its own by, `"#panel"` (decision 211).
 /**
  * YAML, the subset a fragment file's frontmatter is written in (decision 047, #143): parsed here, so cells takes no
  * dependency and stays pure. What a file may say, and what any YAML 1.2 parser reads the same:
  *
  * - **Block maps** (`key: value`, nested by indenting) and **block lists** (`- item`, a map's first entry on the dash
  *   line, or a list indented under its key or level with it). Keys are plain words: not quoted, not a number; the one
- *   quoted key is an address, which starts with a link (`"[[page]].at": 1`).
+ *   quoted keys are an address, which starts with a link (`"[[page]].at": 1`), and one that starts with `#`.
  * - **Scalars:** plain text, `"double"` (JSON's escapes) or `'single'` (`''` a quote) quoted strings, decimal numbers,
  *   `true` `false`, `null` `~`. A timestamp (`2026-10-18T21:00:00Z`) stays the string it is written as, and is written
  *   quoted, so a YAML 1.1 parser (js-yaml, SilverBullet's) reads it as a string too.
@@ -56,8 +56,8 @@ const INDICATOR = /^[-?:,[\]{}#&*!|>'"%@`]/;
 /** A key the subset reads: plain, starting with no indicator, without `: ` or ` #`, not a whole number (an object would reorder it). */
 const isKey = (key: string) => key !== '' && !INDICATOR.test(key) && !/: |:$| #|^\s|\s$/.test(key) && !/^[0-9]+$/.test(key) && !/[\n\r\t]/.test(key);
 
-/** A key that is an address, written quoted: it starts with a link, which a plain key can't. */
-const isAddress = (key: string) => key.startsWith('[[') && !/[\n\r\t]/.test(key);
+/** A key written quoted: an address, which starts with a link, or one that starts with `#`; a plain key can't. */
+const isQuoted = (key: string) => /^(\[\[|#)/.test(key) && !/[\n\r\t]/.test(key);
 
 /** A plain scalar's value; refuses what it doesn't read. */
 function plainValue(text: string, line: number, inFlow: boolean): string | number | boolean | null {
@@ -185,7 +185,7 @@ export function readYaml(text: string, firstLine = 1): { node: YamlNode } | { pr
         const current = lines[at]!;
         const rest = current.text.slice(1).trimStart();
         const column = indent + current.text.length - rest.length;
-        if (rest && (/^-( |$)/.test(rest) || /^("|')\[\[.*?\1:( |$)/.test(rest) || /^[^"'[{][^]*?(: |:$)/.test(rest))) {
+        if (rest && (/^-( |$)/.test(rest) || /^("|')(\[\[|#).*?\1:( |$)/.test(rest) || /^[^"'[{][^]*?(: |:$)/.test(rest))) {
           // a map's first entry, or a list, on the dash line: read as if indented to where it starts
           lines[at] = { line: current.line, indent: column, text: rest };
           items.push(block(column));
@@ -204,7 +204,7 @@ export function readYaml(text: string, firstLine = 1): { node: YamlNode } | { pr
         const { line, text } = lines[at]!;
         if (isItem(lines[at]!)) throw new Refusal(line, 'a list item where a key was expected');
         if (text[0] === '?') throw new Refusal(line, 'a complex key (?): keys are plain words');
-        const address = /^["']\[\[/.test(text) ? quoted(text, line) : undefined;
+        const address = /^["'](\[\[|#)/.test(text) ? quoted(text, line) : undefined;
         const colon = address ? (/^:( |$)/.test(text.slice(address.length)) ? address.length : -1) : text.search(/: |:$/);
         if (colon < 0) throw new Refusal(line, `no key: a line in a map is \`key: value\` (${text})`);
         const key = address?.value ?? text.slice(0, colon);
@@ -272,8 +272,8 @@ function blockLines(v: YamlValue, indent: string): string[] {
       return [`${indent}- ${first!.trimStart()}`, ...rest];
     });
   return Object.entries(v as { readonly [key: string]: YamlValue }).flatMap(([key, value]) => {
-    if (!isKey(key) && !isAddress(key)) throw new Error(`writeYaml: the key ${JSON.stringify(key)} is no key the subset reads (a plain word)`);
-    const k = isAddress(key) ? JSON.stringify(key) : key;
+    if (!isKey(key) && !isQuoted(key)) throw new Error(`writeYaml: the key ${JSON.stringify(key)} is no key the subset reads (a plain word)`);
+    const k = isQuoted(key) ? JSON.stringify(key) : key;
     const one = inline(value);
     return one !== null ? [`${indent}${k}: ${one}`] : [`${indent}${k}:`, ...blockLines(value, `${indent}  `)];
   });

@@ -26,14 +26,17 @@
   let mix = $state<Mix>({ tracks: [] });
   let title = $state('');
   // the draft follows the page's mix as it changes (kept, undone); the title only another page
-  // (a draft held in this browser over the same mix is taken up again; some of it kept, the rest stays open over it: decision 201)
+  // (its draft is taken up as it opens, decision 211; some of it kept, the rest stays open over it: decision 201)
   let base: Mix | undefined;
+  let baseOf = '';
   $effect.pre(() => {
     const was = $state.snapshot(kept) as Mix;
     untrack(() => {
-      const held = drafts.held<Mix>(`${page.name}#its mix`, JSON.stringify(was));
-      const mine = base ? diff('', base, $state.snapshot(mix)) : [];
+      const opens = baseOf !== page.name;
+      const held = opens ? (drafts.taken(page.name, 'its mix', was) ?? drafts.held<Mix>(`${page.name}#its mix`, JSON.stringify(was))) : undefined;
+      const mine = base && !opens ? diff('', base, $state.snapshot(mix)) : [];
       mix = structuredClone(held ?? apply(was, mine));
+      baseOf = page.name;
     });
     base = was;
   });
@@ -45,7 +48,6 @@
   // its mix's draft (decision 201): each strip's move a change of its own, kept or reverted one by one
   $effect(() => {
     const at = `${page.name}#its mix`;
-    drafts.hold(at, JSON.stringify($state.snapshot(kept)), dirty ? $state.snapshot(mix) : undefined);
     if (!dirty) return void drafts.say(at, undefined);
     const now = $state.snapshot(mix) as Mix;
     const p = page;
@@ -53,6 +55,7 @@
       page: p.name,
       title: p.title,
       kind: 'its mix',
+      kept: true,
       saved: $state.snapshot(kept),
       now,
       label: (c) => `Its mix: ${c.path.join(' ')}`,

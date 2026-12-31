@@ -4,7 +4,7 @@
  * back as it was written (decision 005).
  */
 import { slug, type LibraryFile, freeName } from '../format/names';
-import { auditionPageOf } from '../format/audition';
+import { withBelow } from '../format/draft';
 import { attachmentPath, linksOf, type Library, type LibraryPage } from '../format/library';
 import { pageLines, readPage, writePage } from '../format/page';
 import { writeYaml, type YamlValue } from '../format/yaml';
@@ -105,11 +105,6 @@ export function referencesTo(library: Library, name: string): { readonly from: L
   return out;
 }
 
-/** Pages and the auditions kept below them (decision 210), which go where their pages go. */
-export function withAuditions(library: Library | null | undefined, pages: readonly LibraryPage[]): LibraryPage[] {
-  return [...new Set(pages.flatMap((p) => [p, ...[auditionPageOf(p.name, (n) => library?.pages.get(n))].filter((x) => x !== undefined)]))];
-}
-
 /**
  * What deleting pages takes and leaves (the nag list, #229): the files that go, the pages they hold or name that stay
  * (a crate's members, a bundle's slots, a setup's devices, a copy's source), and the links from other pages left
@@ -122,7 +117,7 @@ export interface Deletion {
 }
 
 export function deletionOf(library: Library, chosen: readonly LibraryPage[]): Deletion {
-  const pages = withAuditions(library, chosen);
+  const pages = withBelow(library, chosen);
   const names = new Set(pages.map((p) => p.name));
   const stays: { page: LibraryPage; key: string }[] = [];
   const seen = new Set<string>();

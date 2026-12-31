@@ -66,6 +66,11 @@
     void session.library;
     remotes.sync();
   });
+  // drafts this browser still holds are written once the library that keeps them is open (decision 211)
+  $effect(() => {
+    void session.library;
+    drafts.settle();
+  });
   let treeDrawer = $state<HTMLDialogElement>();
   let contextDrawer = $state<HTMLDialogElement>();
   let main = $state<HTMLElement>();

@@ -1,12 +1,31 @@
 // Every page's open changes (decision 201), beside changes.svelte.ts (what was kept, its Undo): each editable page says
 // what it saved and what it holds now, and how to set the one and write the other; the changes are read from the two,
 // never kept by the page. The tree's mark, a page's changes bar and the open changes read them here. Folds in what
-// unsaved.svelte.ts was (decision 185 step 8).
+// unsaved.svelte.ts was (decision 185 step 8). What changes a page's own values is kept in the library, on the page's
+// draft below it (decision 211), by this browser till it is written there; what changes its text or its file stays here.
 
 import { untrack } from 'svelte';
 import { apply, changeId, diff, pathText, unapply, valueWords, type Change } from '../core/changes';
-import { mixPlace } from '../core/perform/play-place';
-import type { SetupChange } from '../core';
+import { mixPlace, playPath, playPlace } from '../core/perform/play-place';
+import { isPerformancePage, performanceOf, type Performance } from '../core/perform/performance';
+import {
+  draftChanges,
+  draftFile,
+  draftName,
+  draftSet,
+  draftOf,
+  draftPath,
+  draftText,
+  draftedBy,
+  isDraftKind,
+  overDraft,
+  type DraftKind,
+  type LibraryPage,
+  type SetupChange,
+} from '../core';
+import { changes as history } from './changes.svelte';
+import { keepJson, keptRecord } from './kept';
+import { session } from './session.svelte';
 
 /** What of a page a layer keeps (decision 201): a play's stage, a mix. */
 export const LAYERED: ReadonlySet<string> = new Set(['its stage', 'its mix']);
@@ -33,6 +52,10 @@ export interface Draft {
   readonly restart?: () => void;
   /** This written as what it saved (some changes kept on its page); absent where it keeps only as a page of its own. */
   readonly write?: (saved: unknown) => void | Promise<void>;
+  /** Whether it is kept in the library, on its page's draft (decision 211); the page takes it up with `taken` as it opens. */
+  readonly kept?: boolean;
+  /** The file it is an edit of, by its hash, where it is one: over another file it is let go of. */
+  readonly file?: string | undefined;
 }
 
 /** An open change as the lists show it. */
@@ -49,7 +72,20 @@ export interface ClosedDraft {
   readonly title: string;
   readonly kind: string;
   readonly changes: readonly OpenChange[];
+  /** Kept on its page's draft: listed while that holds it, this only how its changes were said. */
+  readonly kept?: boolean;
 }
+
+/** What a page has open, by what of it changed; none where that was let go of. */
+type Kinds = Readonly<Partial<Record<DraftKind, readonly SetupChange[]>>>;
+
+/** What of the drafts isn't written to the library yet, by page, kept in this browser. */
+const UNWRITTEN = 'drafts.unwritten';
+/** How long after the last change a draft is written, in ms: a knob's drag settles first. */
+const WRITE_AFTER = 800;
+
+const placeIn = (kind: DraftKind, saved: unknown) => (path: string) => (kind === 'its stage' ? playPlace(saved as Performance, path) : path);
+const pathIn = (kind: DraftKind, saved: unknown) => (place: string) => (kind === 'its stage' ? playPath(saved as Performance, place) : draftPath(kind, place));
 
 const KEPT = 'cell-universe.drafts';
 const HELD = 'cell-universe.held.';
@@ -69,9 +105,133 @@ class Drafts {
   /** The drafts of pages closed, as last said: listed until their page opens and says them again, or they are kept or reverted. */
   closed = $state.raw<Readonly<Record<string, ClosedDraft>>>(readKept());
 
+  /** What isn't written to the library yet: a page's changes as they are now, over what its draft there says. */
+  unwritten = $state.raw<Readonly<Record<string, Kinds>>>(keptRecord(UNWRITTEN) as Record<string, Kinds>);
+  /** The drafts this visit took up or said: a page that says nothing is open lets go of one of these alone, never of one another device wrote. */
+  readonly #mine = new Set<string>();
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the drafts written, which the library itself doesn't tell. */
+  #wrote = $state(0);
+  readonly #pages = $derived.by(() => {
+    void this.#wrote;
+    const out = new Map<string, Kinds>();
+    for (const p of session.library?.pages.values() ?? []) {
+      const of = draftedBy(p);
+      if (of !== undefined) out.set(of, Object.fromEntries(draftOf(p, of)));
+    }
+    return out;
+  });
+  /** The drafts kept of pages, each page's by what of it changed, those that hold something. */
+  readonly #kept = $derived.by(() => {
+    const out = new Map<string, readonly (readonly [DraftKind, readonly SetupChange[]])[]>();
+    for (const page of new Set([...this.#pages.keys(), ...Object.keys(this.unwritten)])) {
+      const kinds = (Object.entries({ ...this.#pages.get(page), ...this.unwritten[page] }) as [DraftKind, readonly SetupChange[]][]).filter(([, c]) => c.length);
+      if (kinds.length) out.set(page, kinds);
+    }
+    return out;
+  });
+  /** The drafts kept of pages that aren't open, as the lists show them: said as they last were here, else by their places. */
+  readonly #shut = $derived.by(() => {
+    const out: Record<string, ClosedDraft> = {};
+    for (const [name, kinds] of this.#kept)
+      for (const [kind, held] of kinds) {
+        const key = `${name}#${kind}`;
+        if (key in this.of) continue;
+        const page = session.library?.pages.get(name);
+        const said = new Map(this.closed[key]?.changes.map((c) => [c.id, c]));
+        const changes = draftSet(held).flatMap((c) => {
+          const path = this.#pathOf(kind, page)(c.path);
+          if (!path) return [];
+          const change = { page: name, path, was: c.was, now: c.value };
+          const id = changeId(change);
+          const words = kind === 'its stage' ? c.path.split('.').join(' ') : `${kind[0]!.toUpperCase()}${kind.slice(1)}: ${path.join(' ')}`;
+          return [{ ...change, id, label: said.get(id)?.label ?? words, detail: `${valueWords(c.was)} → ${valueWords(c.value)}`, waits: false }];
+        });
+        if (changes.length) out[key] = { page: name, title: page?.title ?? name, kind, changes, kept: true };
+      }
+    return out;
+  });
+  /** Every draft whose page isn't open. */
+  readonly #allClosed = $derived({ ...Object.fromEntries(Object.entries(this.closed).filter(([key, d]) => !d.kept && !(key in this.#shut))), ...this.#shut });
+
+  #pathOf(kind: DraftKind, page: LibraryPage | undefined): (place: string) => ReturnType<typeof draftPath> | undefined {
+    return kind === 'its stage' && page && isPerformancePage(page) ? pathIn(kind, performanceOf(page.meta)) : (place) => draftPath(kind, place);
+  }
+
+  /** Whether a page's draft is the library's to keep: a page of its own, in a library that writes layers; else it stays in this browser. */
+  #writes = (page: string): boolean => session.layered && !!session.store && !!session.library?.pages.has(page);
+
+  #set(page: string, kind: DraftKind, changes: readonly SetupChange[]): void {
+    const { [kind]: before, ...others } = this.unwritten[page] ?? {};
+    if (JSON.stringify(before ?? this.#pages.get(page)?.[kind] ?? []) === JSON.stringify(changes)) return;
+    // (let go of: said to the library where that may hold it, else simply gone)
+    const next: Kinds = changes.length || this.#writes(page) ? { ...others, [kind]: changes } : others;
+    this.#unwritten({ ...this.unwritten, [page]: next });
+    this.settle();
+  }
+
+  #unwritten(next: Readonly<Record<string, Kinds>>): void {
+    this.unwritten = Object.fromEntries(Object.entries(next).filter(([, k]) => Object.keys(k).length));
+    keepJson(UNWRITTEN, Object.keys(this.unwritten).length ? this.unwritten : undefined);
+  }
+
+  /** What isn't written yet written once the changes settle: asked as one is made, and as the library opens with some left from the last visit. */
+  settle(): void {
+    untrack(() => {
+      clearTimeout(this.#timer);
+      if (Object.keys(this.unwritten).some(this.#writes)) this.#timer = setTimeout(() => void this.#write(), WRITE_AFTER);
+    });
+  }
+
+  async #write(): Promise<void> {
+    // (after whatever changes the library now: a page kept writes its own first, decision 062's history)
+    await history.one(async () => {
+      for (const [page, kinds] of Object.entries(this.unwritten)) {
+        const of = session.library?.pages.get(page);
+        if (!of || !this.#writes(page)) continue;
+        const name = draftName(page);
+        const there = session.library?.pages.get(name);
+        try {
+          // (a page of the person's own that stands at that name stays theirs: the draft stays in this browser)
+          if (
+            there
+              ? there.kind !== 'layer'
+              : await session.textOf(name).then(
+                  () => true,
+                  () => false,
+                )
+          )
+            continue;
+          const was = there && (await session.textOf(name));
+          const text = draftText(of, new Map(Object.entries(kinds) as [DraftKind, readonly SetupChange[]][]), was);
+          if (text !== was) await session.writeAside(name, text);
+        } catch (e) {
+          // (kept in this browser, written with the next change)
+          console.warn(`The draft of ${page} was not written:`, e);
+          continue;
+        }
+        // (one changed again meanwhile is still to write)
+        const now = this.unwritten[page] ?? {};
+        this.#unwritten({ ...this.unwritten, [page]: Object.fromEntries(Object.entries(now).filter(([k, c]) => kinds[k as DraftKind] !== c)) });
+        this.#wrote++;
+      }
+    });
+  }
+
+  /** What a page opens with: what it saved with its draft's changes laid over it, where one is kept (decision 211). */
+  taken<T>(page: string, kind: DraftKind, saved: T, file?: string): T | undefined {
+    return untrack(() => {
+      const mine = this.#kept.get(page)?.find(([k]) => k === kind)?.[1];
+      if (!mine) return undefined;
+      if (draftFile(mine) !== undefined && draftFile(mine) !== file) return void this.#set(page, kind, []);
+      this.#mine.add(`${page}#${kind}`);
+      return overDraft(kind, saved, mine, pathIn(kind, saved));
+    });
+  }
+
   #keep(): void {
-    const all: Record<string, ClosedDraft> = { ...this.closed };
-    for (const [key, d] of Object.entries(this.of)) all[key] = { page: d.page, title: d.title, kind: d.kind, changes: this.changesOf(key) };
+    const all: Record<string, ClosedDraft> = Object.fromEntries(Object.entries(this.closed).filter(([key, d]) => !d.kept || key in this.#shut));
+    for (const [key, d] of Object.entries(this.of)) all[key] = { page: d.page, title: d.title, kind: d.kind, changes: this.changesOf(key), ...(d.kept ? { kept: true } : {}) };
     try {
       globalThis.localStorage?.setItem(KEPT, JSON.stringify(all));
     } catch {
@@ -93,8 +253,22 @@ class Drafts {
           this.of = rest;
         }
       } else this.of = { ...this.of, [key]: draft };
+      if (draft?.kept && isDraftKind(draft.kind)) {
+        this.#mine.add(key);
+        this.#set(draft.page, draft.kind, draftChanges(draft.kind, draft.saved, draft.now, diff(draft.page, draft.saved, draft.now), placeIn(draft.kind, draft.saved), draft.file));
+        // (held here by the page's whole state before drafts were pages)
+        this.hold(key, '', undefined);
+      } else if (!draft && this.#mine.delete(key)) this.#letGo(key);
       this.#keep();
     });
+  }
+
+  /** A draft kept of a page let go of: nothing of it is open. */
+  #letGo(key: string): void {
+    const at = key.lastIndexOf('#');
+    const kind = key.slice(at + 1);
+    if (isDraftKind(kind)) this.#set(key.slice(0, at), kind, []);
+    this.hold(key, '', undefined);
   }
 
   /** A page closed with its draft still open: listed as it was, till the page opens again. */
@@ -105,20 +279,20 @@ class Drafts {
       const changes = this.changesOf(key);
       const { [key]: _, ...rest } = this.of;
       this.of = rest;
-      if (changes.length) this.closed = { ...this.closed, [key]: { page: d.page, title: d.title, kind: d.kind, changes } };
+      if (changes.length) this.closed = { ...this.closed, [key]: { page: d.page, title: d.title, kind: d.kind, changes, ...(d.kept ? { kept: true } : {}) } };
       this.#keep();
     });
   }
 
   /** Whether a page has a change open, in any of its drafts. */
   has(page: string): boolean {
-    return Object.values(this.of).some((d) => d.page === page) || Object.values(this.closed).some((d) => d.page === page);
+    return Object.values(this.of).some((d) => d.page === page) || Object.values(this.#allClosed).some((d) => d.page === page);
   }
 
   /** A draft's open changes, each said. */
   changesOf(key: string): OpenChange[] {
     const d = this.of[key];
-    if (!d) return [...(this.closed[key]?.changes ?? [])];
+    if (!d) return [...(this.#allClosed[key]?.changes ?? [])];
     return diff(d.page, d.saved, d.now).map((c) => ({
       ...c,
       id: changeId(c),
@@ -132,7 +306,7 @@ class Drafts {
   get all(): { readonly key: string; readonly page: string; readonly title: string; readonly kind: string; readonly draft?: Draft; readonly changes: OpenChange[] }[] {
     return [
       ...Object.entries(this.of).map(([key, draft]) => ({ key, page: draft.page, title: draft.title, kind: draft.kind, draft, changes: this.changesOf(key) })),
-      ...Object.entries(this.closed)
+      ...Object.entries(this.#allClosed)
         .filter(([key]) => !(key in this.of))
         .map(([key, d]) => ({ key, page: d.page, title: d.title, kind: d.kind, changes: [...d.changes] })),
     ].filter((x) => x.changes.length);
@@ -198,6 +372,18 @@ class Drafts {
     for (const [key, d] of Object.entries(this.closed)) {
       const left = d.changes.filter((c) => !ids.has(c.id));
       if (left.length) next[key] = { ...d, changes: left };
+    }
+    for (const d of Object.values(this.#shut)) {
+      const gone = new Set(d.changes.filter((c) => ids.has(c.id)).map((c) => pathText(c.path)));
+      const kind = d.kind as DraftKind;
+      const held = this.#kept.get(d.page)?.find(([k]) => k === kind)?.[1] ?? [];
+      const pathOf = this.#pathOf(kind, session.library?.pages.get(d.page));
+      if (gone.size)
+        this.#set(
+          d.page,
+          kind,
+          held.filter((c) => !gone.has(pathText(pathOf(c.path) ?? []))),
+        );
     }
     this.closed = next;
     this.#keep();

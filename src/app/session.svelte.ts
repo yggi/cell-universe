@@ -8,6 +8,7 @@ import {
   withKey,
   spaceUrl,
   mirrorPageOf,
+  readEntry,
   repositoryPage,
   rewrite,
   type Library,
@@ -22,7 +23,7 @@ import {
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
 import { backendFile, backendLazyFiles, readBackendRecord, syncBackend } from '../web/backend';
 import { declaredBackend } from '../web/silverbullet';
-import { browserStore, load, readBytes, writeFiles, type Store } from '../web/store';
+import { browserStore, load, readBytes, removeFiles, writeFiles, type Store } from '../web/store';
 import { dialogs } from './dialogs.svelte';
 import { notify, type Notice } from './notify.svelte';
 import { keepJson, keptJson } from './kept';
@@ -264,10 +265,30 @@ class Session {
   /** The library read again from home; a change made here goes to the backend once changes settle. */
   async reload(): Promise<void> {
     await this.#load();
-    if (this.backend) {
-      clearTimeout(this.#settle);
-      this.#settle = setTimeout(() => void this.syncBackend(false), SETTLE_MS);
-    }
+    this.#sendSettled();
+  }
+
+  #sendSettled(): void {
+    if (!this.backend) return;
+    clearTimeout(this.#settle);
+    this.#settle = setTimeout(() => void this.syncBackend(false), SETTLE_MS);
+  }
+
+  /**
+   * A page the app keeps by itself (a draft, decision 211) written, or removed where it has no text: the rest of the
+   * library isn't read again and nothing that shows it starts anew, so it may be written while a knob is turned.
+   */
+  async writeAside(name: string, text: string | undefined): Promise<void> {
+    if (!this.store) throw new Error('No library is open.');
+    const path = `${name}.md`;
+    if (text === undefined) await removeFiles(this.store, [path]);
+    else await writeFiles(this.store, [{ path, data: text }]);
+    // (set in the library as it is, which tells no one: who writes aside says it itself)
+    const pages = this.library?.pages as Map<string, LibraryPage> | undefined;
+    const read = text === undefined ? undefined : readEntry(name, text, this.library?.format);
+    if (read && 'page' in read) pages?.set(name, read.page);
+    else pages?.delete(name);
+    this.#sendSettled();
   }
 
   async #load(): Promise<void> {
