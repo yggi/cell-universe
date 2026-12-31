@@ -68,7 +68,7 @@ try {
     .getByText(/protocell/)
     .first()
     .waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1500);
   await page.keyboard.press('Control+k');
   await page.keyboard.type('Add the seed');

@@ -35,7 +35,7 @@ try {
     .getByText(/protocell/)
     .first()
     .waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1000);
   expect((await sysex(page, 0x36)).length === 0, 'its pins not asked for before their page is shown');
 

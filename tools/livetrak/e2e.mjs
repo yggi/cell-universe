@@ -44,7 +44,7 @@ try {
     .first()
     .waitFor({ timeout: 30000 });
   expect((await page.getByText(/LiveTrak L6max/).count()) >= 1, 'the L6max found');
-  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1500);
   await shot(page, '1-devices');
 

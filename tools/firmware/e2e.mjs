@@ -106,7 +106,7 @@ try {
     .filter({ visible: true }) // (its icon's <title> says its name too, never visible, and may come first)
     .first()
     .waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1500);
   const name = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');

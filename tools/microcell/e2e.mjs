@@ -113,7 +113,7 @@ try {
     .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: /^Add/ }).first().click();
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(1500);
   const name = await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
@@ -198,7 +198,7 @@ try {
       .first()
       .waitFor({ timeout: 30000 });
     for (let i = 0; i < 2; i++) {
-      await field.getByRole('button', { name: /^Add/ }).first().click();
+      await field.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
       await field.waitForTimeout(1200);
     }
     const log = (n) => field.evaluate((from) => window.__fakes.log.slice(from).map((l) => [l.to, l.bytes]), n);
@@ -351,7 +351,7 @@ try {
     await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth' }]);
     await fifth.goto(`http://localhost:${port}/#/devices`);
     await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
-    await fifth.getByRole('button', { name: /^Add/ }).first().click();
+    await fifth.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
     await fifth
@@ -386,7 +386,7 @@ try {
     await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { manifest: theirs, version: '0.0.0-next.77' } }]);
     await fifth.goto(`http://localhost:${port}/#/devices`);
     await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
-    await fifth.getByRole('button', { name: /^Add/ }).first().click();
+    await fifth.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
     // read as it connects (added here), no click: its own manifest asked of it, its Pages out of reach
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth`);
