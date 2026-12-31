@@ -653,7 +653,7 @@ class Devices {
     page: DevicePage,
     state: DeviceState,
     at = now(),
-    options: { readonly part?: boolean } = {},
+    options: { readonly part?: boolean; readonly whole?: (slot: string) => boolean } = {},
   ): Promise<{ readonly files: readonly { path: string }[]; readonly name: string; readonly changes: readonly HeldChange[] | null; readonly since?: string }> {
     const last = this.lastSnapshot(page);
     const was = last ? holdsOf(last) : undefined;
@@ -662,7 +662,7 @@ class Devices {
         ? {
             ...state,
             facts: state.facts.length ? state.facts : Object.entries(was.facts).map(([label, value]) => ({ label, value })),
-            placements: [...was.placements.filter((p) => !state.placements.some((q) => q.slot === p.slot)), ...state.placements],
+            placements: [...was.placements.filter((p) => !options.whole?.(p.slot) && !state.placements.some((q) => q.slot === p.slot)), ...state.placements],
           }
         : state;
     const parameters = { ...(options.part && was ? was.parameters : {}), ...this.knownOf(page) };
@@ -689,7 +689,13 @@ class Devices {
     this.reading = page.name;
     let state: DeviceState;
     try {
-      state = await driver.read(link, { channels: channelsSet(page), keptManifest: keptManifest(page.driver, fnv1a), fetchText, ...options });
+      state = await driver.read(link, {
+        channels: channelsSet(page),
+        keptManifest: keptManifest(page.driver, fnv1a),
+        fetchText,
+        placed: this.lastSnapshot(page)?.placements ?? [],
+        ...options,
+      });
     } finally {
       link.close();
       this.reading = null;

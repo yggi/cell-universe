@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRIVERS, FORMAT, parseQuery, readEntry, readLibrary, runQuery, toolsOf, type LibraryPage } from '../../core';
+import { DRIVERS, FIFTH_DRIVER, FIFTH_MANIFEST, FORMAT, parseQuery, readEntry, readLibrary, runQuery, toolsOf, type LibraryPage } from '../../core';
 import { remotes } from '../remotes.svelte';
 import {
   areaIn,
@@ -327,7 +327,9 @@ describe('a layout’s areas (decision 138)', () => {
 
 describe('a driver’s tools and their views (decision 146)', () => {
   const blocks = PROVIDERS.flatMap((p) => p.blocks ?? []);
-  const declared = new Set(DRIVERS.flatMap((d) => toolsOf(d).map((t) => t.id)));
+  // a tool the kept manifest is too old to give is its learned driver's (decision 172): fifth's card, until a release's is kept
+  const gives = JSON.stringify({ ...FIFTH_MANIFEST, files: { folders: ['/sets'], largest: 1 } });
+  const declared = new Set([...DRIVERS, FIFTH_DRIVER.learn!(gives)!].flatMap((d) => toolsOf(d).map((t) => t.id)));
 
   it('every tool a driver declares has a view, and every view of a tool names one declared', () => {
     const viewed = new Set(blocks.flatMap((b) => (b.tool ? [b.tool] : [])));
