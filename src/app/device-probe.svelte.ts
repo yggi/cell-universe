@@ -155,7 +155,7 @@ class DeviceProbe {
       return out ? [{ kind: 'tone' as const, output: out.id, label: `A tone from ${p.title}'s output` }] : [];
     });
     const voices = deviceTargets()
-      .filter((t) => t.device !== page.name && t.role !== 'passed')
+      .filter((t) => t.device !== page.name && t.role !== 'passed' && !t.shares)
       .map((t) => ({ kind: 'voice' as const, id: t.id, label: `A note on ${t.group}: ${t.label}` }));
     return [...outputs, { kind: 'tone', output: '', label: "A tone from this computer's output" }, ...voices];
   }

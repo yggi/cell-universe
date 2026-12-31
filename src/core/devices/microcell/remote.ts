@@ -13,6 +13,7 @@ import { manifestFace } from './layout';
 import { chromaParts } from './parameters';
 import { channelsOf } from '../sdk';
 import { toWire, WIRE_MAX } from './parameters';
+import { programControlsOf } from './inputs';
 import { MICROCELL_DOC } from './protocol';
 import { readValues, valuesMessages } from './values';
 
@@ -151,6 +152,7 @@ export function microcellControl(m: Manifest, notes: MicrocellNotes): RemoteCont
     parts,
     voices(given): DeviceVoice[] {
       const ch = channelsOf({ parts }, given);
+      const taken = [ch[MELODY_PART]!, ch[DRUMS_PART]!];
       return [
         { id: MELODY_PART, label: 'Melody', part: MELODY_PART, channel: ch[MELODY_PART]!, role: 'pitched', about: notes.melody, seen: notes.channels },
         {
@@ -164,6 +166,19 @@ export function microcellControl(m: Manifest, notes: MicrocellNotes): RemoteCont
           drum: (key) => key,
           pads: MICROCELL_DRUMS,
         },
+        // every other channel with an instrument it may be given (decision 219): its melody's notes, on that channel
+        ...[...programControlsOf(m).keys()]
+          .filter((n) => !taken.includes(n))
+          .sort((a, b) => a - b)
+          .map((n): DeviceVoice => ({
+            id: `ch${n}`,
+            label: `Channel ${n}`,
+            part: MELODY_PART,
+            channel: n,
+            role: 'pitched',
+            about: 'the instrument that channel is given, or channel 1’s',
+            seen: notes.channels,
+          })),
       ];
     },
     face(given): DeviceFace {

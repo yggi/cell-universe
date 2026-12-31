@@ -94,6 +94,9 @@ try {
     await page.evaluate(() => (location.hash = '#/devices/devices/circuit-tracks/~control'));
     const graph = page.getByRole('region', { name: 'Its inside' });
     const flow = graph.locator('[data-stage-graph]');
+    // (more rows than a net is read with on a page: a grid until one is chosen, decision 219)
+    await graph.locator('[data-stage-grid]').waitFor({ timeout: 10000 });
+    await graph.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });
     const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\n/g, ' ');
     const tracks = await said('sequencer');
@@ -233,7 +236,7 @@ try {
   const cell = async (name, tier) => (await row(name).locator('td').nth(tier).innerText()).replace(/\s+/g, ' ');
   for (const f of ['Sequencer', 'Synths', 'Sampler', 'Mixer', 'The device']) expect((await row(f).count()) === 1, `a row for ${f}`);
   expect(/Synth 1, Synth 2/.test(await cell('Synths', 0)), `its synths played: ${await cell('Synths', 0)}`);
-  expect(/Patches[\s\S]*Patch editor/.test(await cell('Synths', 1)), `its patches and their editor: ${await cell('Synths', 1)}`);
+  expect(/Patch editor[\s\S]*On it and for it/.test(await cell('Synths', 1)), `its patches and their editor: ${await cell('Synths', 1)}`);
   expect(/Channels 1, 2/.test(await cell('Synths', 2)), `its channels: ${await cell('Synths', 2)}`);
   expect(/Samples/.test(await cell('Sampler', 1)) && !/Patches/.test(await cell('Sampler', 1)), `its samples at its sampler alone: ${await cell('Sampler', 1)}`);
   await shot(page, '1-page');

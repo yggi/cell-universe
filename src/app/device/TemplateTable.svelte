@@ -7,11 +7,13 @@
     controls,
     trackChannel = 'the channel of the track chosen',
     plays,
+    playsLabel = 'Plays',
   }: {
     controls: readonly TemplateControl[];
     trackChannel?: string;
     /** What a control plays on the device it is for, by that device's name for it. */
     plays?: ((c: TemplateControl) => string | undefined) | undefined;
+    playsLabel?: string | undefined;
   } = $props();
   const channelText = (c: TemplateControl) => (c.channel === 'track' ? trackChannel : `channel ${c.channel}`);
 </script>
@@ -19,7 +21,7 @@
 <table>
   <thead>
     <tr>
-      <th>Control</th>{#if plays}<th>Plays</th>{/if}<th>Sends</th><th>On</th><th>Range</th>
+      <th>Control</th>{#if plays}<th>{playsLabel}</th>{/if}<th>Sends</th><th>On</th><th>Range</th>
     </tr>
   </thead>
   <tbody>

@@ -123,7 +123,7 @@ class InstrumentPlay {
   backingVoices(page: LibraryPage): AuditionTarget[] {
     const own = this.voiceOf(page);
     const drums = this.drums(page);
-    return targets().filter((t) => t.role !== 'passed' && takesDrums(t) !== drums && t.id !== own?.id);
+    return targets().filter((t) => t.role !== 'passed' && !t.shares && takesDrums(t) !== drums && t.id !== own?.id);
   }
 
   /** Its accompaniment where one is on and its voice is still declared: the voice and the score (the first, else the one chosen). */

@@ -121,7 +121,11 @@ class ChannelCells {
       for (const channel of channels) {
         const k = key(page, channel);
         const plays = await piecePlaying(link, 1000, channel);
-        if (typeof plays !== 'string') (this.#playing.set(k, plays), this.#clock(page, channel, plays));
+        if (typeof plays !== 'string') {
+          this.#playing.set(k, plays);
+          this.#clock(page, channel, plays);
+          if (channel === 1) slots.heard(page, plays);
+        }
         if (this.#busy.has(k) || this.#drawn.has(k)) continue;
         const c = this.#choice(page, channel);
         const slot = c && processorSlot(takes, c.last + 1, c.option, channel);

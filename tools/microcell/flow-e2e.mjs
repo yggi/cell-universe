@@ -63,7 +63,7 @@ try {
   await placeAt('voices/ch1').waitFor({ timeout: 10000 });
 
   step('a level turned at the mixer');
-  expect((await face.count()) === 0, 'no face before a node is chosen');
+  expect((await face.getAttribute('data-node-face')) === 'voices/ch1', 'opened at the instrument its keys play');
   await open('mixer');
   const level = face.getByRole('group', { name: 'Channel 1', exact: true }).getByRole('slider');
   await level.focus();

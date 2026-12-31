@@ -1,10 +1,10 @@
 <script lang="ts">
   // The Circuit Tracks' patches (decision 130): every patch page in the library listed, each loaded into a synth in a tap
-  // (its working memory only, what it played kept first, decision 045), the synths above saying what each plays now and
-  // how to go back. Found by a search and by facets, category, genre and tag (decision 165), kept per device in this
+  // (its working memory only, what it played kept first, decision 045), the synths beside it (On it) saying what
+  // each plays now and how to go back (decision 219). Found by a search and by facets, category, genre and tag (decision 165), kept per device in this
   // browser; with none, grouped by category, each group a line that folds.
-  import { categoryName, isCircuitPatch, isItem, readPatchSysex, type DevicePage, type ItemPage } from '../../../core';
-  import { Chip, Dot, Facets, filtered, filtering, shown, type Facet, type Picked, Fold, PatchIcon, Table } from '@yggi/cell-ui/ui';
+  import { categoryName, isCircuitPatch, isItem, readPatchSysex, type DevicePage, type ItemPage, type LibraryPage } from '../../../core';
+  import { Dot, Section, Facets, filtered, filtering, shown, type Facet, type Picked, Fold, PatchIcon, Table } from '@yggi/cell-ui/ui';
   import { devices } from '../../devices.svelte';
   import { notify } from '../../notify.svelte';
   import { opened } from '../../opened.svelte';
@@ -14,13 +14,14 @@
   import { session } from '../../session.svelte';
   import { memory, type Synth } from './memory.svelte';
   import { categoryHue, sketches, sketchWords } from './sketches.svelte';
-  import WorkingMemory from './WorkingMemory.svelte';
+  import Rest from '../../blocks/ForIt.svelte';
 
   let { page }: { page: DevicePage } = $props();
 
   const online = $derived(!!devices.foundFor(page));
   const mem = $derived(memory.of(page));
   const patches = $derived(session.pages.filter((p): p is ItemPage => isItem(p) && isCircuitPatch(p)).sort((a, b) => a.title.localeCompare(b.title)));
+  const isPatch = (p: LibraryPage) => isItem(p) && isCircuitPatch(p);
   const categoryOf = (p: ItemPage): string => (typeof p.meta.category === 'number' ? (categoryName(p.meta.category) ?? String(p.meta.category)) : 'None');
   const genreOf = (p: ItemPage): string => (typeof p.meta.genre === 'number' && p.meta.genre > 0 ? String(p.meta.genre) : 'None');
   const FACETS: Facet<ItemPage>[] = [
@@ -69,8 +70,6 @@
   const COLUMNS = [
     { id: 'title', label: 'Patch' },
     { id: 'category', label: 'Category', width: '7rem' },
-    { id: 'genre', label: 'Genre', align: 'end' as const, width: '4rem' },
-    { id: 'tags', label: 'Tags', width: '10rem' },
     { id: 'load', label: 'Load into', align: 'end' as const, width: '12rem' },
   ];
 
@@ -97,12 +96,6 @@
         </span>
       {:else if c.id === 'category'}
         <span class="soft">{typeof p.meta.category === 'number' ? (categoryName(p.meta.category) ?? p.meta.category) : ''}</span>
-      {:else if c.id === 'genre'}
-        <span class="soft num">{typeof p.meta.genre === 'number' ? p.meta.genre : ''}</span>
-      {:else if c.id === 'tags'}
-        <span class="tags">
-          {#each p.tags as t (t)}<Chip>{t}</Chip>{/each}
-        </span>
       {:else}
         {@const in_ = playing(p)}
         <span class="load">
@@ -125,44 +118,48 @@
 {/snippet}
 
 <div class="patches">
-  <WorkingMemory {page} />
-  {#if patches.length}
-    <Facets
-      {facets}
-      bind:picked
-      bind:query
-      shown={found.length}
-      total={patches.length}
-      label="Find a patch"
-      noun="patches"
-      name={(f, v) => (f === 'genre' && v !== 'None' ? `Genre ${v}` : v)}
-    />
-    {#if !found.length}
-      <p class="soft">No patch fits: let go of a chip or the search.</p>
-    {:else if narrowed}
-      {@render list(found, 'Patches in the library')}
-    {:else}
-      {#each groups as [cat, ps] (cat)}
-        <Fold title={cat} sub="{ps.length} {ps.length === 1 ? 'patch' : 'patches'}" open label="{cat} patches">
-          {#snippet facts()}{firstFew(ps)}{/snippet}
-          {@render list(ps, `Patches in the library: ${cat}`)}
-        </Fold>
-      {/each}
-    {/if}
-  {:else}
-    <p class="soft">No Circuit Tracks patch in the library yet: keep what a synth plays, make a new patch, or import a pack.</p>
-  {/if}
+  <Section title="Patches in the library" count={patches.length} level={3}>
+    <div class="in">
+      {#if patches.length}
+        <Facets
+          {facets}
+          bind:picked
+          bind:query
+          shown={found.length}
+          total={patches.length}
+          label="Find a patch"
+          noun="patches"
+          name={(f, v) => (f === 'genre' && v !== 'None' ? `Genre ${v}` : v)}
+        />
+        {#if !found.length}
+          <p class="soft">No patch fits: let go of a chip or the search.</p>
+        {:else if narrowed}
+          {@render list(found, 'Patches in the library')}
+        {:else}
+          {#each groups as [cat, ps] (cat)}
+            <Fold title={cat} sub="{ps.length} {ps.length === 1 ? 'patch' : 'patches'}" open label="{cat} patches">
+              {#snippet facts()}{firstFew(ps)}{/snippet}
+              {@render list(ps, `Patches in the library: ${cat}`)}
+            </Fold>
+          {/each}
+        {/if}
+      {:else}
+        <p class="soft">No Circuit Tracks patch in the library yet: keep what a synth plays, make a new patch, or import a pack.</p>
+      {/if}
+    </div>
+  </Section>
+  <Rest {page} but={isPatch} title="Also for it" />
 </div>
 
 <style>
-  .patches {
+  .patches,
+  .in {
     display: flex;
     flex-direction: column;
     gap: 1rem;
   }
   .pt,
-  .load,
-  .tags {
+  .load {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;

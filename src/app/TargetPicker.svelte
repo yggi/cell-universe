@@ -7,7 +7,7 @@
   import { PickButton } from '../ui/pick';
   import OutputPicker from './OutputPicker.svelte';
   import { listPick } from './pick.svelte';
-  import type { AuditionTarget } from './targets.svelte';
+  import { offered, type AuditionTarget } from './targets.svelte';
 
   let {
     targets,
@@ -36,7 +36,7 @@
     listPick(
       'voice',
       label,
-      [...targets]
+      [...offered(targets, chosen?.id)]
         .sort((a, b) => Number(suggested.includes(b.id)) - Number(suggested.includes(a.id)))
         .map((t) => ({
           value: t.id,

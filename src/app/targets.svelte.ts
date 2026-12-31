@@ -46,6 +46,8 @@ export interface AuditionTarget {
   readonly cells?: () => Promise<string>;
   /** The page it is (an instrument's), so a picker links to it. */
   readonly page?: string;
+  /** Its channel has no instrument of its own now and plays another's: heard where a play names it, not offered (decision 219). */
+  readonly shares?: true;
   /** Words it is chosen by (its page's tags: `bass`, `pad`, `drums`), so a picker filters by them. */
   readonly tags?: readonly string[];
 }
@@ -75,6 +77,9 @@ export const declareTargets = (f: () => readonly AuditionTarget[]): void => {
 };
 /** Every target declared now. */
 export const targets = (): readonly AuditionTarget[] => source();
+
+/** The targets offered where one is chosen: those with a sound of their own, and the one chosen already. */
+export const offered = (list: readonly AuditionTarget[], now?: string): readonly AuditionTarget[] => list.filter((t) => !t.shares || t.id === now);
 
 /** The targets by what they belong to, in the order declared. */
 export function grouped(list: readonly AuditionTarget[]): { readonly group: string; readonly targets: readonly AuditionTarget[] }[] {

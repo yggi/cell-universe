@@ -425,8 +425,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                     group: 'edit' as const,
                     page: 'controls' as const,
                     icon: 'link',
-                    roles: ['control', 'synthesizer'] as const,
-                    hint: 'its bare pins as they stand, what each plays, and the channels’ instruments',
+                    roles: ['control'] as const,
+                    hint: 'its bare pins as they stand, what each plays and on which channel',
                     online: true,
                   },
                 ],
@@ -475,20 +475,7 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                 needs: ['midi'],
                 via: `SysEx 70 to 7D on its configuration port, ${CELLS_DOC}; asked first, what a slot held read and kept before it is overwritten (decision 004)`,
               },
-              gives: {
-                tools: [
-                  {
-                    id: 'cells-slots',
-                    label: 'Instruments',
-                    group: 'edit' as const,
-                    page: 'voices' as const,
-                    icon: 'cells',
-                    roles: ['synthesizer'] as const,
-                    hint: 'what plays and its knobs, its slots, an instrument sent to one',
-                    online: true,
-                  },
-                ],
-              },
+              gives: {},
             },
           ] satisfies Layer[])
         : []),
@@ -775,7 +762,7 @@ export const PROTOCELL_DRIVER: Driver = microcellDriver({
     body: '#1d2230',
     ink: '#3d465c',
     parts: [
-      { kind: 'rect', x: 8, y: 10, w: 20, h: 42, fill: '#10131b', round: 2, tool: 'cells-slots' },
+      { kind: 'rect', x: 8, y: 10, w: 20, h: 42, fill: '#10131b', round: 2 },
       { kind: 'rect', x: 31, y: 20, w: 14, h: 22, fill: '#4b3a78', round: 2 },
       { kind: 'rect', x: 52, y: 11, w: 40, h: 40, fill: '#2b2f3a', round: 20, tool: 'remote' },
     ],

@@ -289,8 +289,8 @@ try {
   if (!reset.length) fail.push('Reset put the slider back but sent nothing to Synth 1');
   if ((await own.getByRole('slider').first().inputValue()) !== was) fail.push('Reset did not put the slider back');
 
-  step('its Patches tool: the patch pages listed, the new one loaded into Synth 2 from its row (decision 130)');
-  await at('edit/voices/ct-patches');
+  step('its Voices: what its synths hold beside the patch pages, the new one loaded into Synth 2 from its row (decisions 130 and 219)');
+  await at('edit/voices');
   // grouped by category with nothing searched, then found by a search, kept for the device (decision 165)
   await page
     .getByRole('table', { name: /^Patches in the library: / })

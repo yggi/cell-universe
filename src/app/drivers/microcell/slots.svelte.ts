@@ -26,7 +26,6 @@ import {
   type DevicePage,
   type ItemPage,
   type ManifestCells,
-  type PieceKnob,
   type PiecePlaying,
   type PieceRoom,
   type PieceSlot,
@@ -41,6 +40,7 @@ import { dialogs } from '../../dialogs.svelte';
 import { verdictFor } from '../../impacts.svelte';
 import { notify } from '../../notify.svelte';
 import { session } from '../../session.svelte';
+import { states } from '../../states.svelte';
 import { channelsSet } from '../channels';
 import { allowed } from './allowed';
 import { manifestOf } from './program.svelte';
@@ -64,6 +64,8 @@ export interface SlotsState {
   readonly plays?: readonly PieceSlot[];
   readonly room?: PieceRoom;
   readonly playing?: PiecePlaying;
+  /** When that was asked (an ISO time). */
+  readonly asked?: string;
   readonly busy?: string;
   /** Why it could not be read. */
   readonly problem?: string;
@@ -76,7 +78,7 @@ class Slots {
     return this.#all[page.name] ?? {};
   }
   #set(name: string, s: SlotsState): void {
-    this.#all = { ...this.#all, [name]: { ...this.#all[name], ...s } };
+    this.#all = { ...this.#all, [name]: { ...this.#all[name], ...s, ...(s.playing ? { asked: new Date().toISOString() } : {}) } };
   }
 
   /** Over an open link: its slots, its room and what plays, kept as read. */
@@ -105,6 +107,25 @@ class Slots {
     } finally {
       this.#set(page.name, { busy: '' });
     }
+  }
+
+  /**
+   * What its first channel plays, as the value of the parameter that chooses it: as last asked, since a program change
+   * chooses it and no control tells; nothing where that control was turned since, or a whole play is chosen.
+   */
+  first(page: DevicePage): { readonly parameter: string; readonly value: number } | undefined {
+    const { playing, asked } = this.of(page);
+    const id = manifestOf(page)?.stage?.parts.find((p) => p.channel === 1)?.program;
+    const p = id === undefined ? undefined : driverFor(page)?.parameters?.find((x) => x.id === id);
+    if (!playing || !asked || !p?.programs || p.domain.kind !== 'range' || playing.program > p.programs.last) return undefined;
+    const turned = states.of(page).values[p.id];
+    if (turned && (turned.how === 'sent' || turned.how === 'heard') && turned.at > asked) return undefined;
+    return { parameter: p.id, value: Math.round((playing.program / p.programs.last) * p.domain.hi) };
+  }
+
+  /** What its first channel plays, as something else asked it. */
+  heard(page: DevicePage, playing: PiecePlaying): void {
+    if (!this.of(page).busy) this.#set(page.name, { playing });
   }
 
   /** What plays now, read again: a program was chosen on the unit itself. */
@@ -204,7 +225,7 @@ class Slots {
     }
     const slot = to ?? slotFor(title, slots, range);
     if (slot === null) {
-      notify(`Not sent: every slot of ${page.title} is taken. Erase one, or choose one to replace, on its Instruments page.`, 'warn');
+      notify(`Not sent: every slot of ${page.title} is taken. Erase one, or replace one, on its Edit › Voices.`, 'warn');
       return false;
     }
     const there = slots.find((s) => s.slot === slot);
@@ -296,24 +317,6 @@ class Slots {
       await this.#look(page, link);
       return `${slot.name} is erased from ${page.title}.`;
     });
-  }
-
-  /** A knob of what plays turned, 0 to 1, by its NRPN on the configuration port. */
-  turn(page: DevicePage, knob: PieceKnob, share: number): boolean {
-    const m = manifestOf(page);
-    const takes = takesOf(page);
-    const engine = m?.engines.find((e) => e.bank === takes?.bank);
-    const status = 0xb0 | ((channelsSet(page)[engine?.id ?? ''] ?? 1) - 1);
-    const value = Math.round(Math.max(0, Math.min(1, share)) * 16383);
-    const sent = [
-      [status, 99, knob.nrpn >> 7],
-      [status, 98, knob.nrpn & 0x7f],
-      [status, 6, value >> 7],
-      [status, 38, value & 0x7f],
-    ].every((data) => devices.play(page, data));
-    const { playing } = this.of(page);
-    if (sent && playing) this.#set(page.name, { playing: { ...playing, knobs: playing.knobs.map((k) => (k.nrpn === knob.nrpn ? { ...k, value } : k)) } });
-    return sent;
   }
 }
 

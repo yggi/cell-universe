@@ -2,14 +2,14 @@
 // group of pads), the same lines as a patch loaded into it (MIDI open, the device plugged in, notes allowed), each with its
 // fix, and once they hold, keys on that voice's channel. Its voices are its remote control's (decision 068), the passed
 // MIDI tracks (a Circuit Tracks' MIDI 1 and 2) played as a synth is, said to sound only on what they pass to; drums as their pads.
-import { driverFor, rendersHere, FIX_ALLOW, FIX_CONNECT, INSTRUMENTS, loadableReadiness, voicesOf, type DevicePage } from '../../core';
+import { deviceGraph, driverFor, rendersHere, FIX_ALLOW, FIX_CONNECT, INSTRUMENTS, loadableReadiness, rowOfVoice, voicesOf, type DevicePage, type DeviceVoice } from '../../core';
 import type { Playable } from '../contrib/types';
 import { deviceProbe } from '../device-probe.svelte';
 import { devices } from '../devices.svelte';
 import { channelsSet } from '../drivers/channels';
 import { drums } from '../drivers/drums.svelte';
 import { verdictFor } from '../impacts.svelte';
-import { voiceTargets } from '../device-targets';
+import { sharedVoices, voiceTargets } from '../device-targets';
 import { hostPlayable } from './host-play.svelte';
 
 /** The voice chosen on each device's page this visit, by its id. */
@@ -26,8 +26,14 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
   // an instrument, or a device of light: playing it is how it is seen (decision 164)
   if (!deviceProbe.roles(page).some((r) => INSTRUMENTS.includes(r.role) || r.role === 'visual')) return undefined;
   const control = driverFor(page)?.remoteControl;
-  const voices = voicesOf(control, channelsSet(page));
-  const voice = voices.find((v) => v.id === chosen[page.name]) ?? voices[0];
+  const every = voicesOf(control, channelsSet(page));
+  const voice = every.find((v) => v.id === chosen[page.name]) ?? every[0];
+  // (a channel that plays another's instrument is played once its place is pressed, and not listed)
+  const shared = sharedVoices(page);
+  const voices = every.filter((v) => !shared.has(v.id) || v === voice);
+  const driver = driverFor(page);
+  const inside = driver && deviceGraph(driver);
+  const placeOf = (v: DeviceVoice) => (inside ? rowOfVoice(inside, v) : v.part);
   if (!voice) return undefined;
   const takes = devices.takes(page);
   // where it has no port of its own, the cable it is reached through (decision 213)
@@ -74,9 +80,9 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
     },
     choices: { label: 'Voice', options: voices.map((v) => ({ value: v.id, label: v.label })), value: voice.id, choose: (id) => void (chosen[page.name] = id) },
     parts: {
-      now: voice.part,
+      now: placeOf(voice),
       choose: (id) => {
-        const to = id === voice.part ? undefined : voices.find((v) => v.part === id);
+        const to = id === placeOf(voice) ? undefined : every.find((v) => placeOf(v) === id);
         if (to) chosen[page.name] = to.id;
       },
     },

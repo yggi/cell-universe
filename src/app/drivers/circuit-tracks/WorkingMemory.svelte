@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hrefOf } from '../../route.svelte';
+  import { hrefOf, tierHref } from '../../route.svelte';
   // The Circuit Tracks' two synths as they play (decision 045): each one's patch in its working memory, where it came
   // from, whether it was edited since, and what can be done with it: edited below, a patch from the library loaded in
   // (asked first, what it played kept before), the one before brought back, kept as a page, read again. Without the
@@ -16,7 +16,7 @@
   import { PATCH_EDITOR, fieldValue } from '../../../core';
   import { closesDraft, drafts } from '../../drafts.svelte';
 
-  let { page }: { page: DevicePage } = $props();
+  let { page, away = false }: { page: DevicePage; /** Stood beside the library's patches: editing one opens the patch editor. */ away?: boolean } = $props();
 
   const online = $derived(!!devices.foundFor(page));
   const mem = $derived(memory.of(page));
@@ -95,7 +95,7 @@
 
 <div class="synths">
   {#each synths as x (x.n)}
-    <section class="synth" class:chosen={x.chosen} style:--tint={x.n ? '#94e49f' : '#8a63ff'} aria-label="Synth {x.n + 1}">
+    <section class="synth" class:chosen={x.chosen && !away} style:--tint={x.n ? '#94e49f' : '#8a63ff'} aria-label="Synth {x.n + 1}">
       <p class="label">
         Synth {x.n + 1} <span class="num soft">CH {channels[x.n ? 'synth2' : 'synth1']}</span>
         {#if x.s.edited}<span class="edited">edited</span>{/if}
@@ -111,10 +111,16 @@
       {/if}
       {#if online}
         <div class="actions">
-          <button type="button" class:primary={x.chosen} aria-pressed={x.chosen} onclick={() => memory.choose(page, x.n ? 'synth2' : 'synth1')} disabled={!x.s.body}>
-            <Icon name="edit" size="0.9em" />
-            {x.chosen ? 'Editing' : 'Edit'}
-          </button>
+          {#if away}
+            <button type="button" onclick={() => (memory.choose(page, x.n ? 'synth2' : 'synth1'), (location.hash = tierHref(page, 'edit/voices/ct-editor')))} disabled={!x.s.body}>
+              <Icon name="edit" size="0.9em" /> Edit
+            </button>
+          {:else}
+            <button type="button" class:primary={x.chosen} aria-pressed={x.chosen} onclick={() => memory.choose(page, x.n ? 'synth2' : 'synth1')} disabled={!x.s.body}>
+              <Icon name="edit" size="0.9em" />
+              {x.chosen ? 'Editing' : 'Edit'}
+            </button>
+          {/if}
           <button type="button" onclick={() => loadFromLibrary(x.n)} disabled={!!mem.busy || session.busy}><Icon name="import" size="0.9em" /> Load…</button>
           {#if x.s.before}<button type="button" onclick={() => memory.revert(page, x.n)} disabled={!!mem.busy || session.busy}>
               <Icon name="undo" size="0.9em" /> Revert

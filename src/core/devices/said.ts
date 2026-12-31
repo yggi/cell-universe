@@ -9,7 +9,7 @@ import type { DevicePage } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import { nameId } from '../midi/controls';
 import { midi, notes, type GraphNode, type Row } from '../graph';
-import { channelRouter, SOUND, type DeviceGraph } from './graph';
+import { channelCells, channelRouter, fixedChannel, SOUND, type DeviceGraph } from './graph';
 import type { Driver } from './driver';
 import { inp, jack, outp, streamKey, type Jack, type PortSignal, type Through } from './jacks';
 import { laidOver, type LayerGives } from './layers';
@@ -204,7 +204,8 @@ function parametersOf(base: readonly DeviceParameter[], said: SaidDevice, parts:
       seen: SEEN,
     };
   // (a part the page adds has programs, named or not, as any MIDI device's channel has)
-  for (const p of said.parts) if (has.has(p.id) && !base.some((x) => x.address.kind === 'program' && x.address.part === p.id) && !driverHas(base, p.id)) out.set(programId(p.id), program(p.id)); // prettier-ignore
+  // (not one whose driver plays its channels on a port of their own: it says itself how each is given its sound)
+  for (const p of parts.some((x) => x.port) ? [] : said.parts) if (has.has(p.id) && !base.some((x) => x.address.kind === 'program' && x.address.part === p.id) && !driverHas(base, p.id)) out.set(programId(p.id), program(p.id)); // prettier-ignore
   for (const n of said.programs.filter((p) => has.has(p.part))) {
     const p = program(n.part, n.bank);
     out.set(p.id, withNames(out.get(p.id) ?? p, new Map([[n.program - 1, n.name]])));
@@ -243,6 +244,8 @@ const driverHas = (base: readonly DeviceParameter[], part: string): boolean => b
 /** A driver's parts under the names given, and those the page adds, each on its channel. */
 function partsWith(base: readonly ControlPart[], said: readonly SaidPart[]): ControlPart[] {
   const over = new Map(said.map((p) => [p.id, p]));
+  // (a channel named on a device whose notes go to a port of their own is played there too)
+  const port = base.find((p) => p.port)?.port;
   return [
     ...base.map((p) => {
       const s = over.get(p.id);
@@ -250,7 +253,7 @@ function partsWith(base: readonly ControlPart[], said: readonly SaidPart[]): Con
     }),
     ...said
       .filter((p) => p.channel && !base.some((b) => b.id === p.id))
-      .map((p): ControlPart => ({ id: p.id, label: p.name ?? p.id, channel: p.channel!, channels: [1, 16], seen: SEEN })),
+      .map((p): ControlPart => ({ id: p.id, label: p.name ?? p.id, channel: p.channel!, channels: [1, 16], seen: SEEN, ...(port ? { port } : {}) })),
   ];
 }
 
@@ -258,8 +261,13 @@ function partsWith(base: readonly ControlPart[], said: readonly SaidPart[]): Con
 function voicesWith(base: RemoteControl | undefined, said: readonly SaidPart[], parts: readonly ControlPart[], given: Readonly<Record<string, number>>): DeviceVoice[] {
   const was = base?.voices?.(given) ?? [];
   const pads = (p: SaidPart) => [...p.notes].sort((a, b) => a.note - b.note).map((n) => ({ key: n.note, label: n.name }));
+  /** A voice of the driver's on a channel of its own (its id no part's), which a channel the page names is. */
+  const own = (v: DeviceVoice) => !base!.parts.some((p) => v.id === p.id || v.id.startsWith(`${p.id}:`));
+  const named = new Map(said.flatMap((s) => (base?.parts.some((p) => p.id === s.id) ? [] : was.filter((v) => own(v) && v.channel === given[s.id]).map((v) => [v.id, s] as const))));
   const known = was.map((v): DeviceVoice => {
-    const s = said.find((p) => p.id === v.part);
+    const called = named.get(v.id);
+    if (called) return { ...v, label: called.name ?? v.label };
+    const s = said.find((p) => p.id === v.part && !own(v));
     if (!s) return v;
     const label = s.name && (v.id === v.part || v.label === base!.parts.find((p) => p.id === v.part)?.label) ? s.name : v.label;
     const names = new Map(s.notes.map((n) => [n.note, n.name]));
@@ -267,7 +275,7 @@ function voicesWith(base: RemoteControl | undefined, said: readonly SaidPart[], 
   });
   const added = said.flatMap((s): DeviceVoice[] => {
     const part = parts.find((p) => p.id === s.id);
-    if (!part || base?.parts.some((p) => p.id === s.id)) return [];
+    if (!part || base?.parts.some((p) => p.id === s.id) || [...named.values()].includes(s)) return [];
     const drums = s.plays === 'pads';
     return [{ id: s.id, label: part.label, part: s.id, channel: given[s.id]!, role: drums ? 'drums' : 'pitched', about: "a channel named on the device's page", seen: SEEN, ...(drums && s.notes.length ? { pads: pads(s) } : {}) }]; // prettier-ignore
   });
@@ -332,15 +340,17 @@ function insideOf(said: SaidDevice, parts: readonly ControlPart[], jacks: readon
   return { seen: SEEN, nodes, wires };
 }
 
-/** A driver's graph with its rows under the names given to their parts, where the row was called what the part was. */
+/** A driver's graph with its rows under the names given to their parts, where the row was called what the part was, or has the channel the page names for itself. */
 function renamed(g: DeviceGraph, was: readonly ControlPart[], now: readonly ControlPart[]): DeviceGraph {
   const names = new Map(was.flatMap((p) => { const n = now.find((x) => x.id === p.id); return n && n.label !== p.label ? [[p.label, n.label] as const] : []; })); // prettier-ignore
+  const on = new Map(now.flatMap((p) => (p.label !== was.find((x) => x.id === p.id)?.label && (p.port || !was.some((x) => x.id === p.id)) ? [[p.channel, p.label] as const] : [])));
+  const rows = new Map(channelCells(g).flatMap(([id, cell]) => { const label = on.get(fixedChannel(cell) ?? 0); return label ? [[id, label] as const] : []; })); // prettier-ignore
   const rename = (n: GraphNode): GraphNode => ({
     ...n,
-    rows: n.rows.map((r) => ({ ...r, label: names.get(r.label) ?? r.label })),
+    rows: n.rows.map((r) => ({ ...r, label: rows.get(r.id) ?? names.get(r.label) ?? r.label })),
     ...(n.graph ? { graph: { ...n.graph, nodes: n.graph.nodes.map(rename) } } : {}),
   });
-  return names.size ? { ...g, nodes: g.nodes.map(rename) } : g;
+  return names.size || rows.size ? { ...g, nodes: g.nodes.map(rename) } : g;
 }
 
 /** A driver with a device's page laid over it: the same driver where the page says nothing of the device. */

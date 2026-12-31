@@ -195,7 +195,7 @@
   import { TRANSPOSE_FEATURE, choiceOf, shiftedBy, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
   import { playback } from '../playback.svelte';
   import TargetPicker from '../TargetPicker.svelte';
-  import { chosen, targets as declared, type AuditionTarget } from '../targets.svelte';
+  import { chosen, offered, targets as declared, type AuditionTarget } from '../targets.svelte';
   import { isAudioProcessor, isEventProcessor } from '../auditions.svelte';
   import { CHAIN_MOST, audioControls, chainPlays, chainTexts, eventControls, sequencerText, moveFeature, revalueFeature, featureTap } from '../audio-chain';
   import type { Control } from '@yggi/cells/edit';
@@ -1355,7 +1355,7 @@
 
   // one pick for every add (decision 191): what the stage offers anywhere, said as candidates, found in the play's scope
   const pickCandidates = $derived<Candidate[]>([
-    ...targets.map((t) => {
+    ...offered(targets).map((t) => {
       const at = t.page ? pageNamed(t.page) : undefined;
       return voiceCandidate(t, t.kind === 'midi' ? 'device' : t.kind === 'browser' ? 'computer' : at ? sourceOfPage(at) : 'mine');
     }),

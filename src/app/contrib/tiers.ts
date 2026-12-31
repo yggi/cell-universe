@@ -3,7 +3,7 @@
 // Controls, each of sections its driver's tools join; Manage's what it is, its Firmware, Settings, Probe, History and Engines,
 // and this computer's Audio, MIDI and Library. Each a block of the Do side in its tier, its roles named so its page's table
 // puts it at the features it is for.
-import { deviceGraph, driverFor, foundByPorts, hostLeads, running, type DevicePage } from '../../core';
+import { deviceGraph, driverFor, foundByPorts, hostLeads, running, type DevicePage, type ProgramSelect } from '../../core';
 import { parametersIn } from '../../core/graph';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
@@ -279,5 +279,8 @@ function programsApart(p: DevicePage): readonly string[] {
   const d = driverFor(p);
   const g = d && deviceGraph(d);
   const shown = new Set(g ? parametersIn(g) : []);
-  return programs.of(p).flatMap((x) => (shown.has(x.id) ? [] : [x.id]));
+  // (nor one that is a choice its graph has already, by another message: a protocell's preset is its first channel's instrument)
+  const lists = new Set((d?.parameters ?? []).flatMap((x) => (shown.has(x.id) && x.programs?.names ? [x.programs.names.join('\n')] : [])));
+  const again = (x: ProgramSelect) => lists.has(x.values.map((v) => v.label).join('\n'));
+  return programs.of(p).flatMap((x) => (shown.has(x.id) || again(x) ? [] : [x.id]));
 }

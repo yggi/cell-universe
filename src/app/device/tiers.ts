@@ -6,11 +6,8 @@ import { driverFor, speaksMidi, type DevicePage } from '../../core';
 /** The blocks a sampler's Samples sub-page shows, which Edit › Voices leaves to it: its drums' map among them. */
 export const SAMPLE_BLOCKS: readonly string[] = ['samples-held', 'sample-routes', 'slots', 'drums'];
 
-/**
- * The blocks of On it and For it that stand in a section of their own, never on Edit › Voices' first: a synth's cards on
- * its driver's patch editor, where a drum score's drums land.
- */
-export const ELSEWHERE: readonly string[] = ['ct-synths', 'drums'];
+/** The blocks of On it and For it that stand in a section of their own, never on Edit › Voices' first: where a drum score's drums land. */
+export const ELSEWHERE: readonly string[] = ['drums'];
 
 /** What Edit › Voices leaves to its other sections: the samples' blocks where it has Samples, and those standing elsewhere. */
 export const voicesSkips = (page: DevicePage): readonly string[] => [...(hasSamplesPage(page) ? SAMPLE_BLOCKS : []), ...ELSEWHERE];

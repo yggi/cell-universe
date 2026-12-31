@@ -5,6 +5,7 @@
 import { isItem, isPerformancePage, pinsOf, type DevicePage } from '../../../core';
 import { action, block, type Provider } from '../../contrib/types';
 import { isCellsInstrument } from '../../instrument.svelte';
+import ForIt from './ForIt.svelte';
 import Card from './Card.svelte';
 import { givesOf } from './card.svelte';
 import Pins from './Pins.svelte';
@@ -43,12 +44,21 @@ export const microcell: Provider = {
     }),
     block({
       id: 'microcell-slots',
-      side: 'do',
-      tool: 'cells-slots',
+      side: 'on',
       on: 'page',
       when: (s) => isMicrocell(s.page) && !!takesOf(s.page),
-      order: 35,
+      order: 1,
       component: Slots,
+      props: (s) => ({ page: s.page as DevicePage }),
+    }),
+    block({
+      id: 'microcell-for',
+      replaces: 'for-it',
+      side: 'for',
+      on: 'page',
+      when: (s) => isMicrocell(s.page) && !!takesOf(s.page),
+      order: 1,
+      component: ForIt,
       props: (s) => ({ page: s.page as DevicePage }),
     }),
     block({

@@ -11,7 +11,6 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fakeDevices } from '../fakes/devices.mjs';
-import { pickIn } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -81,12 +80,14 @@ try {
   expect(JSON.stringify(chosen) === JSON.stringify([['protocell Config', [0xc0, FIRST]]]), `chosen as program ${FIRST} on its configuration port: ${JSON.stringify(chosen)}`);
 
   step('its own knobs on the device’s page, turned by NRPN on its configuration port');
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/voices/microcell-slots`);
-  await panel.getByRole('heading', { name: 'Saw bass' }).waitFor({ timeout: 10000 });
-  const knob = panel.locator('.knobs input').first();
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control`);
+  const face = page.locator('[data-node-face="voices/ch1"]');
+  const knob = face.getByRole('slider').first();
   await knob.waitFor({ timeout: 5000 });
   await page.waitForTimeout(500);
-  await shot(page, '2-instruments');
+  await shot(page, '2-play');
+  const plays = face.locator('select').first();
+  expect((await plays.inputValue()) === 'Saw bass', `its first channel’s instrument the one chosen: ${await plays.inputValue()}`);
   const from = await page.evaluate(() => window.__fakes.log.length);
   await knob.focus();
   await page.keyboard.press('ArrowUp');
@@ -104,10 +105,17 @@ try {
     `the first knob set by NRPN 0x110: ${JSON.stringify(turned)}`,
   );
 
-  step('another in its place, from here: what it held kept in the library first; undone');
-  await pickIn(panel.getByRole('button', { name: /An instrument to send/ }), 'Soft pad');
-  await panel.getByLabel('The slot it goes to').selectOption(String(FIRST));
-  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  step('what it holds beside what the library has for it: another in its place, what it held kept first; undone');
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~edit/voices/microcell-slots`);
+  const row = (name) => panel.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
+  await row('Saw bass').getByText('channel 1', { exact: true }).waitFor({ timeout: 10000 });
+  const library = page.getByRole('region', { name: 'To load' });
+  await library.getByRole('row').filter({ hasText: 'Saw bass' }).getByText(`on it, slot ${FIRST}`).waitFor({ timeout: 10000 });
+  expect(await library.getByRole('button', { name: 'Load Sample kit' }).isDisabled(), 'one it can’t play not offered');
+  await shot(page, '2-voices');
+  await panel.getByRole('button', { name: 'Replace Saw bass' }).click();
+  await dialog.getByText('Soft pad', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByText(/in place of “Saw bass”, which is read back and kept/).waitFor({ timeout: 10000 });
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page.getByText(`Soft pad is program ${FIRST} of protocell`).first().waitFor({ timeout: 15000 });
@@ -122,11 +130,19 @@ try {
   });
   expect(kept.length === 1, `the bytecode it held kept in the library: ${kept}`);
   await page.getByRole('button', { name: 'Undo' }).last().click();
-  await panel.locator('li button.name', { hasText: 'Saw bass' }).waitFor({ timeout: 10000 });
+  await row('Saw bass').waitFor({ timeout: 10000 });
+
+  step('loaded from the library’s side, to an empty slot; undone');
+  await library.getByRole('button', { name: 'Load Soft pad' }).click();
+  await dialog.getByText(/an empty slot/).waitFor({ timeout: 10000 });
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await row('Soft pad').getByText('channel 1', { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await row('Soft pad').waitFor({ state: 'detached', timeout: 15000 });
 
   step('a built-in one chosen, then the slot erased');
   await panel.getByRole('button', { name: 'clarinet' }).click();
-  await panel.getByRole('heading', { name: 'clarinet' }).waitFor({ timeout: 10000 });
+  await row('clarinet').getByText('channel 1', { exact: true }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(300);
   await panel.getByRole('button', { name: 'Erase Saw bass' }).click();
   await dialog.getByRole('button', { name: 'Erase' }).click();
