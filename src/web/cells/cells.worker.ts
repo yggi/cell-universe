@@ -23,7 +23,7 @@ import {
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
 import { drumMembersOf, headFor, headsOf, isCollection, panelOf, rangeOf } from '../../core/cells/perform';
 import { encodeInstrument } from '../../core/cells/encode';
-import { sectionsIn } from '../../core/cells/sections';
+import { midiIn, sectionsIn } from '../../core/cells/sections';
 import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
@@ -105,6 +105,9 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'encode', id: m.id, piece: r });
     } else if (m.type === 'sections') {
       post({ type: 'sections', id: m.id, sections: sectionsIn(m.text, { resolve: resolverOf(withPages(layer, [])) }) });
+    } else if (m.type === 'midi') {
+      const r = midiIn(m.text, m.title, m.seconds, { resolve: resolverOf(withPages(layer, [])) });
+      post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'midi', id: m.id, bytes: r });
     } else if (m.type === 'panel') {
       // an instrument's knobs (its signature's optional shares) or a kit's members, read off what cells compiles (decision 105)
       const text = instrumentText(m.page);

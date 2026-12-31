@@ -49,7 +49,7 @@ export function cardModel(gives: ManifestFiles, options: Readonly<Record<string,
   const unreadable = (path: string, bytes: readonly number[]): string | null => {
     const folder = gives.folders.find((f) => path.startsWith(`${f}/`))!;
     // (a song's folder: what song_shelf.h keeps in one)
-    const inSong = folder === '/songs' ? path.split('/').slice(3).join('/') : undefined;
+    const inSong = folder === '/songs' || folder === '/scenes' ? path.split('/').slice(3).join('/') : undefined;
     if (inSong !== undefined && !/^(song\.json|clips\/[^/]+\.json|instruments\/[^/]+\.celb)$/.test(inSong))
       return "a song's folder keeps song.json, clips/<name>.json and instruments/<name>.celb";
     if (inSong?.endsWith('.celb')) return bytes.length ? null : 'no bytecode';

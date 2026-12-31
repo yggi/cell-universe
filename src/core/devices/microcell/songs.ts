@@ -2,13 +2,14 @@
  * A play's parts on a brain's tracks, and a song as files for its card (decision 222): what each track of fifth's is set
  * to for an instrument of cells, a synth on one of its MIDI outs or its SAM2695, from the controls its manifest declares;
  * the song's folder as yggi/microcell `lib/microcell_core/src/microcell/brain/song_shelf.h` @ fae8a12 reads it
- * (`/songs/<name>/`: `clips/`, `instruments/`, `song.json`, written last). Pure.
+ * (`/songs/<name>/`: `clips/`, `instruments/`, `song.json`, written last). And a song's folder read back (decision 223): its files, and what its tracks played on. Pure.
  */
 import { pieceName } from './cells';
 import type { Manifest } from './manifest';
 
-/** The folder a brain keeps its songs in. */
+/** The folder a brain keeps its songs in, and the one it keeps scenes in by themselves, each a song of one scene. */
 export const SONGS = '/songs';
+export const SCENES = '/scenes';
 /** A brain's routes by what it calls them (its `brain/routes.h`), and which of its jacks' outs is which. */
 const ROUTE_OF: Readonly<Record<string, string>> = { 'bus-b': 'L6M', 'bus-c': 'EXT', 'bus-d': 'D' };
 const DRUMS = 10;
@@ -122,4 +123,147 @@ export function songFiles(
     ...Object.entries(clips).map(([id, c]) => [`${at}/clips/${id}.json`, text(c)] as const),
     [`${at}/song.json`, text({ ...song, name: cardName(title) })] as const,
   ]);
+}
+
+/** A song's or a scene's folder on a card. */
+export interface CardSong {
+  readonly name: string;
+  readonly folder: string;
+  readonly files: readonly string[];
+}
+
+/** The songs among a card's files, each a folder with its `song.json`, in their paths' order. */
+export function songsAmong(paths: readonly string[]): CardSong[] {
+  const by = new Map<string, string[]>();
+  for (const path of paths) {
+    const [, top, name, ...rest] = path.split('/');
+    if (!rest.length || (`/${top}` !== SONGS && `/${top}` !== SCENES)) continue;
+    const folder = `/${top}/${name}`;
+    by.set(folder, [...(by.get(folder) ?? []), path]);
+  }
+  return [...by].filter(([folder, files]) => files.includes(`${folder}/song.json`)).map(([folder, files]) => ({ name: folder.split('/')[2]!, folder, files }));
+}
+
+/** What a song's file says of its tracks. */
+interface SongTold {
+  readonly controls?: Readonly<Record<string, number>>;
+  readonly instruments?: Readonly<Record<string, string>>;
+}
+
+/** A song's folder read: the song as it says it is, not yet checked, and its clips by their names; or why it can't be. */
+export function readSong(
+  folder: string,
+  files: ReadonlyMap<string, Uint8Array>,
+): { readonly song: unknown; readonly clips: Readonly<Record<string, unknown>> } | { readonly problem: string } {
+  const parsed = (path: string): unknown => JSON.parse(new TextDecoder().decode(files.get(path)));
+  const clips: Record<string, unknown> = {};
+  let at = `${folder}/song.json`;
+  try {
+    const song = parsed(at);
+    for (at of files.keys()) {
+      const id = at.startsWith(`${folder}/clips/`) ? at.slice(folder.length + 7).replace(/\.json$/, '') : undefined;
+      if (id) clips[id] = parsed(at);
+    }
+    return { song, clips };
+  } catch {
+    return { problem: `${at.slice(folder.length + 1)} can’t be read` };
+  }
+}
+
+/** What a track of a song plays on. */
+export interface SongSound {
+  readonly route: string;
+  /** The jack its route goes out of, where it is one of the device's outs. */
+  readonly jack?: string;
+  readonly channel: number;
+  /** Its instrument of cells, by its name in the song. */
+  readonly instrument?: string;
+  /** What it is in a few words: its instrument, or its route. */
+  readonly label: string;
+  readonly level: number;
+  readonly pan: number;
+}
+
+/** The routes to its own sounds. */
+const OWN_SOUNDS: ReadonlySet<string> = new Set(['SAM', 'CEL', 'CHP']);
+/** A route as it is said. */
+const ROUTE_LABEL: Readonly<Record<string, string>> = { SAM: 'SAM2695', L6M: 'L6max', EXT: 'Bus C', 'A+C': 'Bus A and C', D: 'Bus D', CEL: 'Cells', CHP: 'Chip' };
+
+/** A strip's level and pan for a track's volume and pan: `trackControls`' way back. A synth's of its own is its own to say. */
+function stripOf(tracks: SongTracks, route: string, volume: number | undefined, pan: number | undefined): { readonly level: number; readonly pan: number } {
+  const own = OWN_SOUNDS.has(route);
+  const share = own && volume !== undefined ? volume / (tracks.rest.volume ?? 100) : 1;
+  const three = (x: number) => Math.round(x * 1000) / 1000;
+  return { level: three(Math.min(1, route === 'CEL' ? share : share ** 2)), pan: own && pan !== undefined ? three(Math.max(-1, (pan - 64) / 63)) : 0 };
+}
+
+/** What a song's track plays on, by the device's routes; undefined where its route is none of them. */
+export function songSound(tracks: SongTracks, song: SongTold, track: number): SongSound | undefined {
+  const of = (k: string) => song.controls?.[`t${track}.${k}`];
+  const route = [...tracks.routes].find(([, v]) => v === (of('route') ?? 0))?.[0];
+  if (!route) return undefined;
+  const jack = Object.entries(ROUTE_OF).find(([, r]) => r === route)?.[0];
+  const instrument = route === 'CEL' ? song.instruments?.[`t${track}`] : undefined;
+  return {
+    route,
+    ...(jack ? { jack } : {}),
+    channel: of('channel') ?? track,
+    ...(instrument ? { instrument } : {}),
+    label: instrument ?? ROUTE_LABEL[route] ?? route,
+    ...stripOf(tracks, route, of('volume'), of('pan')),
+  };
+}
+
+/** What a song's notes have in them once they are written out, or its clips say: no setting of the device's any more. */
+const IN_ITS_NOTES = /^(t\d+\.(mute|solo|swing|prob_bias|length|rate)|clock\.\w+)$/;
+
+/**
+ * A song's settings as a play sets them on the device: every control its notes don't have in them, a track's where it
+ * isn't at rest, since every control of a track is sent with it (`trackControls`).
+ */
+export const songSettings = (tracks: SongTracks, song: SongTold): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(song.controls ?? {}).filter(
+      ([id, v]) => !IN_ITS_NOTES.test(id) && !(/^t\d+\./.test(id) && (tracks.rest[id.slice(id.indexOf('.') + 1)] === v || (/\.p\d$/.test(id) && !v))),
+    ),
+  );
+
+/** A play's part named for its track, and for what stands in here for a sound of the device's own: `T4 kit_808 (Drum kit)`. */
+export const trackName = (track: number, label: string, standIn?: string): string => `T${track} ${label}${standIn ? ` (${standIn})` : ''}`;
+export function trackNamed(name: string): { readonly track: number; readonly label: string; readonly standIn?: string } | undefined {
+  const m = /^T(\d+) (.+?)(?: \((.+)\))?$/.exec(name);
+  return m ? { track: Number(m[1]), label: m[2]!, ...(m[3] ? { standIn: m[3] } : {}) } : undefined;
+}
+
+/** What a play sets on a device, by control: its tracks' and the rest; empty where it sets nothing there. */
+export function settingsKept(values: Readonly<Record<string, unknown>>): {
+  readonly globals: Readonly<Record<string, number>>;
+  readonly track: (n: number) => Readonly<Record<string, number>>;
+} {
+  const all = Object.entries(values).filter((x): x is [string, number] => typeof x[1] === 'number' && !IN_ITS_NOTES.test(x[0]));
+  return {
+    globals: Object.fromEntries(all.filter(([at]) => !/^t\d+\./.test(at))),
+    track: (n) => Object.fromEntries(all.flatMap(([at, v]) => (at.startsWith(`t${n}.`) ? [[at.slice(at.indexOf('.') + 1), v]] : []))),
+  };
+}
+
+/**
+ * A track's controls with what a song taken from the device had on it (`kept`) back in their place. `own`: it plays the
+ * device's own sound again, whatever its route; else only what fits the route it has now. A strip moved here says the
+ * volume and the pan, a knob turned here (`turned`) the instrument's.
+ */
+export function backOnTrack(
+  tracks: SongTracks,
+  controls: Readonly<Record<string, number>>,
+  kept: Readonly<Record<string, number>>,
+  part: { readonly level: number; readonly pan: number; readonly own: boolean; readonly turned?: boolean },
+): Record<string, number> {
+  if (kept.route === undefined || (!part.own && kept.route !== controls.route)) return { ...controls };
+  const route = [...tracks.routes].find(([, v]) => v === kept.route)?.[0] ?? '';
+  const was = stripOf(tracks, route, kept.volume, kept.pan);
+  const moved = Math.abs(was.level - part.level) > 0.002 || Math.abs(was.pan - part.pan) > 0.002;
+  const skip = (k: string) => (moved && (k === 'volume' || k === 'pan')) || (part.turned && /^k\d$/.test(k));
+  const fits = kept.route === controls.route || OWN_SOUNDS.has(route);
+  const base = fits ? controls : Object.fromEntries(Object.entries(controls).filter(([k]) => GEAR.test(k) || (moved && (k === 'volume' || k === 'pan'))));
+  return { ...base, ...Object.fromEntries(Object.entries(kept).filter(([k]) => !skip(k))) };
 }

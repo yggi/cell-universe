@@ -103,6 +103,12 @@ export async function sectionsOf(text: string) {
   return m.type === 'sections' ? m.sections : fail(m);
 }
 
+/** A score's first seconds as a MIDI file, by its text of cells, a track a voice; or why not (thrown). */
+export async function midiOfText(text: string, title: string, seconds: number) {
+  const m = await ask({ type: 'midi', text, title, seconds });
+  return m.type === 'midi' ? m.bytes : fail(m);
+}
+
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
 export async function eventsOf(midi: Uint8Array, page: string, title: string) {
   const m = await ask({ type: 'events', midi, page, title });

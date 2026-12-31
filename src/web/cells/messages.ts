@@ -86,6 +86,8 @@ export type ToCells =
     }
   /** Where a score's text says its sections begin (decision 222). */
   | { readonly type: 'sections'; readonly id: number; readonly text: string }
+  /** A score's first seconds as a MIDI file, by its text (decision 223). */
+  | { readonly type: 'midi'; readonly id: number; readonly text: string; readonly title: string; readonly seconds: number }
   /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
   | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };
 
@@ -115,4 +117,5 @@ export type FromCells =
     }
   | { readonly type: 'encode'; readonly id: number; readonly piece: Piece }
   | { readonly type: 'sections'; readonly id: number; readonly sections: readonly { readonly at: number; readonly label: string }[] }
+  | { readonly type: 'midi'; readonly id: number; readonly bytes: Uint8Array }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };
