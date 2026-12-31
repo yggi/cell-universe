@@ -96,6 +96,12 @@ export interface ManifestCells {
    * only; `channel` + n what a host sent for channel n, the last option.
    */
   readonly processors?: { readonly own: number; readonly channel: number };
+  /**
+   * A chain of processors of cells before each of its parts' gear, where it runs them (decision 217; fifth, a track's):
+   * `links` in a row, each chosen by the control `control` names, `{track}` and `{link}` counted from 1, as the slot of a
+   * piece sent (0 none).
+   */
+  readonly chains?: { readonly links: number; readonly control: string };
   /** Its whole plays (decision 206), where it keeps any: `count` slots from `slot` + 1, each up to `parts` parts, one chosen by the control named. */
   readonly wholes?: { readonly slot: number; readonly count: number; readonly parts: number; readonly control: string };
 }

@@ -149,4 +149,56 @@ describe("a setup's chains (decision 133)", () => {
     expect(problems).toEqual([]);
     expect(chains.map((c) => chainWords(c, title))).toEqual(['This computer’s keys → up → keys-arpeggio → ct']);
   });
+
+  it('hands a chain of processors of cells in a row to a device that runs that many, and says one too long (decision 217)', () => {
+    const live = (p: string) => p.startsWith('processors/live/');
+    const k = (p: string): EndKind => (p.startsWith('processors/live/') ? 'processor' : kindOf(p));
+    const runsOn = (d: string) => (d === 'devices/ct' ? 2 : 0);
+    const two = chainsOf(
+      [
+        { from: 'devices/launchkey', to: 'processors/live/a', channel: 1 },
+        { from: 'processors/live/a', to: 'processors/seed/keys-arpeggio', channel: 0 },
+        { from: 'processors/seed/keys-arpeggio', to: 'processors/other', channel: 0 },
+        { from: 'processors/other', to: 'devices/ct', channel: 0 },
+      ],
+      k,
+      title,
+      live,
+      runsOn,
+    );
+    expect(two.problems).toEqual([]);
+    expect(two.chains).toEqual([
+      { from: 'devices/launchkey', channel: 1, through: ['processors/live/a', 'processors/seed/keys-arpeggio', 'processors/other'], to: 'devices/ct', there: true },
+    ]);
+    // (into an instrument, or a device that runs none, a processor of cells is still a chain's last)
+    const none = chainsOf(
+      [
+        { from: 'devices/launchkey', to: 'processors/seed/keys-arpeggio', channel: 1 },
+        { from: 'processors/seed/keys-arpeggio', to: 'processors/other', channel: 0 },
+        { from: 'processors/other', to: 'devices/launchkey', channel: 0 },
+      ],
+      k,
+      title,
+      live,
+      runsOn,
+    );
+    expect(none.chains).toEqual([]);
+    expect(none.problems).toEqual(['keys-arpeggio runs in cells: it passes into an instrument or a device, not on into other.']);
+    // (one run here after one of cells: not handed over, the device runs only cells')
+    const mixed = chainsOf(
+      [
+        { from: 'devices/launchkey', to: 'processors/seed/keys-arpeggio', channel: 1 },
+        { from: 'processors/seed/keys-arpeggio', to: 'processors/live/a', channel: 0 },
+        { from: 'processors/live/a', to: 'devices/ct', channel: 0 },
+      ],
+      k,
+      title,
+      live,
+      runsOn,
+    );
+    expect(mixed.chains).toEqual([]);
+    expect(mixed.problems).toEqual([
+      'keys-arpeggio runs in cells: it passes into an instrument or a device, not on into a (the device runs 2 of cells in a row, none after one run here).',
+    ]);
+  });
 });
