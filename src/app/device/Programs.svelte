@@ -11,12 +11,12 @@
   let { page }: { page: DevicePage } = $props();
   const selects = $derived(programs.of(page));
   const known = $derived(states.of(page));
-  const online = $derived(!!devices.foundFor(page));
+  const online = $derived(devices.takes(page));
   let picked = $state<Record<string, number>>({});
 </script>
 
 <section class="programs" aria-label="Programs">
-  {#if !online}<p class="soft">{page.title} is not plugged in: what is known stays, nothing loads.</p>{/if}
+  {#if !online}<p class="soft">What is known stays, nothing loads: {devices.whyNot(page)}.</p>{/if}
   {#each selects as s (s.id)}
     {@const now = known.values[s.id]}
     {@const value = picked[s.id] ?? now?.value ?? s.values[0]!.value}

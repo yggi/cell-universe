@@ -51,6 +51,8 @@ import {
   playsBy,
   isOwnInterface,
   fnv1a,
+  getsThrough,
+  type Reach,
 } from '../core';
 import { sha256 } from '../web/codec';
 import { connectMidi, midiGranted, type Midi, type Tapped } from '../web/local/midi';
@@ -281,9 +283,26 @@ class Devices {
     return this.found.find((f) => this.companion(f) === audio);
   }
 
-  /** Whether a device is plugged in, on its MIDI ports or its audio ports; this computer always is (decision 149's `host`). */
+  /** Whether a device is plugged in, on its MIDI ports or its audio ports, or MIDI reaches it through a cable (decision 213); this computer always is (decision 149's `host`). */
   online(page: DevicePage): boolean {
-    return !!driverFor(page)?.host || !!this.foundFor(page) || !!this.audioFor(page);
+    return !!driverFor(page)?.host || !!this.foundFor(page) || !!this.audioFor(page) || !!this.reach(page, 'to') || !!this.reach(page, 'from');
+  }
+
+  /** How MIDI gets to a device over the loaded setup's cables, or from it (decision 213): the setups', which know them. */
+  reachOf: (page: DevicePage, way: 'to' | 'from') => Reach | undefined = () => undefined;
+  /** The way MIDI goes to a device with no port of its own here, or from it, through the devices the loaded setup cables it to. */
+  reach(page: DevicePage, way: 'to' | 'from'): Reach | undefined {
+    return this.midi && !this.foundFor(page) ? this.reachOf(page, way) : undefined;
+  }
+  /** Whether MIDI can be sent to a device now: on a port of its own, or through a cable. */
+  takes(page: DevicePage): boolean {
+    return !!this.portsOf(page)?.output;
+  }
+  /** Why nothing is sent to a device now, in words. */
+  whyNot(page: DevicePage): string {
+    return page.port === undefined && driverFor(page)?.generic
+      ? `nothing here reaches ${page.title}: it has no port on this computer, and no cable of the loaded setup brings it MIDI`
+      : `${page.title} is not plugged in`;
   }
 
   /** This computer's own audio interfaces kept as pages (decision 078): the soundcard's, shown under it, never among the devices. */
@@ -446,9 +465,12 @@ class Devices {
     return [...(driver ? impactClassesOf(driver, channelsSet(page)) : []), ...learnedClasses(learnedControls(page.meta, channelsSet(page)))];
   }
 
-  /** A message's impact on a device, with the classes that say so. */
+  /** A message's impact on a device, and on those it goes through to reach it (decision 213), with the classes that say so. */
   impactOf(page: DevicePage, data: readonly number[]): { readonly impact: Impact; readonly classes: readonly ImpactClass[] } {
-    return messageImpact(data, this.classesOf(page));
+    // (what goes through others is heard by them too: the greatest impact of any)
+    const past = this.reach(page, 'to')?.past ?? [];
+    const each = [page, ...this.pages().filter((p) => past.includes(p.name))].map((p) => messageImpact(data, this.classesOf(p)));
+    return each.length === 1 ? each[0]! : { impact: mostOf(each.map((e) => e.impact)), classes: each.flatMap((e) => e.classes) };
   }
 
   /**
@@ -477,13 +499,26 @@ class Devices {
 
   /**
    * A device's port pair by its role (decision 164): a sibling's by its role (`music`), else the one its driver speaks by.
-   * `played`, the one its notes are played on: its driver's playing sibling where it has one.
+   * `played`, the one its notes are played on: its driver's playing sibling where it has one. One with no port of its own
+   * has those of the device it is cabled to (decision 213).
    */
   portsOf(page: DevicePage, role?: string): { readonly input?: Port; readonly output?: Port } | undefined {
     const found = this.foundFor(page);
-    const r = role === 'played' ? playsBy(found?.driver) : role;
-    if (!found || !r) return found;
+    if (!found) return this.#reachedPorts(page);
+    const r = role === 'played' ? playsBy(found.driver) : role;
+    if (!r) return found;
     return found.others?.find((o) => o.role === r);
+  }
+
+  /** The ports a device is reached by through a cable: those of the device that has one, the ones its own notes are played on. */
+  #reachedPorts(page: DevicePage): { readonly input?: Port; readonly output?: Port } | undefined {
+    const port = (way: 'to' | 'from') => {
+      const by = this.reach(page, way)?.by;
+      const carrier = by === undefined ? undefined : this.pages().find((p) => p.name === by);
+      return carrier && this.foundFor(carrier) ? this.portsOf(carrier, 'played')?.[way === 'to' ? 'output' : 'input'] : undefined;
+    };
+    const [output, input] = [port('to'), port('from')];
+    return output || input ? { ...(input ? { input } : {}), ...(output ? { output } : {}) } : undefined;
   }
 
   /**
@@ -497,6 +532,8 @@ class Devices {
     const pair = this.portsOf(page, port ?? (isPlayed(data) ? 'played' : undefined));
     const output = pair?.output && this.midi?.output(pair.output.id);
     if (!output || !isLive(data)) return false;
+    const reach = this.reach(page, 'to');
+    if (reach && !getsThrough(reach, data)) return false;
     const verdict = verdictFor(by, this.impactOf(page, data).impact);
     if (verdict === 'never' || (verdict === 'ask' && !asked)) return false;
     output.send([...data], at);

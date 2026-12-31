@@ -59,7 +59,7 @@ import type {
 import { DO_GROUPS } from './types';
 import type { IconName } from '../icons';
 import type { DeviceTool, LibraryPage, Role, Setting } from '../../core';
-import { driverFor, toolsOf } from '../../core';
+import { driverFor, REMOTE_TOOL, toolsOf } from '../../core';
 import { devices } from '../devices.svelte';
 import { isIcon } from '../icons';
 import { TIERS } from '../../core';
@@ -114,7 +114,10 @@ export function toolOfBlock(b: AnyBlock, s: Subject): DeviceTool | undefined {
 function toolHolds(d: AnyAction | AnySection | AnyBlock, s: Subject): boolean {
   if (!('tool' in d) || !d.tool) return true;
   const t = toolOfBlock(d, s);
-  return !!t && (!t.online || (s.type === 'page' && s.page.kind === 'device' && !!devices.foundFor(s.page)));
+  if (!t || !t.online) return !!t;
+  if (s.type !== 'page' || s.page.kind !== 'device') return false;
+  // (its remote control plays through a cable too, decision 213; what reads or writes it needs a port of its own)
+  return !!devices.foundFor(s.page) || (t.id === REMOTE_TOOL.id && devices.takes(s.page));
 }
 
 /** What a block of the Do side is: its own words, else its tool's as the driver declares it. */

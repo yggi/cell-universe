@@ -116,8 +116,8 @@ export const wireKey = (w: { readonly from: string; readonly to: string; readonl
 
 /** Whether a device's audio reaches the computer and the computer's reaches it over USB: its page's `audio`, or its driver's. */
 const isInterface = (device: DevicePage, driver: Driver | undefined): boolean => device.audio !== undefined || !!driver?.audio?.length;
-/** Whether a device is reached over USB MIDI: its page's `port`, or a driver that speaks MIDI and knows its ports. */
-const isMidi = (device: DevicePage, driver: Driver | undefined): boolean => speaksMidi(driver) && (device.port !== undefined || !!driver?.ports.length);
+/** Whether a device is reached over USB MIDI: its page's `port`, or a driver that speaks MIDI and knows its ports (the generic one knows any). */
+const isMidi = (device: DevicePage, driver: Driver | undefined): boolean => speaksMidi(driver) && (device.port !== undefined || (!driver?.generic && !!driver?.ports.length));
 
 /**
  * A device's jacks: its driver's (decision 053), else one USB jack derived from its page and driver: MIDI both ways

@@ -11,7 +11,7 @@
  * - The channels: Synth 1 on 1, Synth 2 on 2, MIDI 1 on 3, MIDI 2 on 4, the drums on 10 by default, each settable to 1–15,
  *   16 the project's (User Guide p. 103; Programmer's Reference Guide pp. 3 and 11).
  */
-import { channelsOf, gmFamily, parameterControls, parameterPanel, type DeviceVoice, type MoreControl, type NamedControl, type RemoteControl } from '../sdk';
+import { channelsOf, gmFamily, outp, parameterControls, parameterPanel, streamKey, type DeviceVoice, type MoreControl, type NamedControl, type RemoteControl } from '../sdk';
 import { circuitFace, CIRCUIT_DRUM_NOTES, CIRCUIT_MACRO_CCS, CIRCUIT_PROJECT_CHANNEL, MACRO_LEGENDS, wholePanel } from './face';
 import { DRUM_SECTIONS, PROJECT_SECTIONS, SYNTH_SECTIONS } from './parameters';
 
@@ -59,6 +59,7 @@ function voices(given: Readonly<Record<string, number>>): DeviceVoice[] {
     part: id,
     channel: ch[id]!,
     role: 'passed',
+    sentTo: streamKey('midi-out', outp('midi')),
     about: `sent on from its MIDI out on channel ${ch[id]}: heard only on what that reaches`,
     seen: `${USER_GUIDE}, p. 103`,
   });

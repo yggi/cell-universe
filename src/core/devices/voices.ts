@@ -18,6 +18,8 @@ export interface DeviceVoice {
   readonly channel: number;
   /** Pitches; drums on their keys; or notes passed on, sounding only on what its MIDI out reaches. */
   readonly role: 'pitched' | 'drums' | 'passed';
+  /** For one passed on: the jack's stream its notes leave by (`midi-out.midi.out`), so what a cable there reaches is played through it (decision 213). */
+  readonly sentTo?: string;
   /** What a person should know before choosing it, in a line. */
   readonly about: string;
   /** Where its notes are documented. */

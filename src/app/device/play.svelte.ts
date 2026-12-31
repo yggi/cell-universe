@@ -17,6 +17,8 @@ const chosen = $state<Record<string, string>>({});
 /** The devices notes were allowed to this visit, where the person's allowance asks first. */
 const allowed = $state<Record<string, true>>({});
 
+const channelWords = (cs: readonly number[]) => (cs.length === 1 ? `channel ${cs[0]}` : `channels ${cs.slice(0, -1).join(', ')} and ${cs.at(-1)}`);
+
 /** A device's page played, where it is an instrument with a voice; none otherwise. */
 export function devicePlayable(page: DevicePage): Playable | undefined {
   // a device that renders its voices here plays them (decision 155): this computer's engines, or a device's voices
@@ -27,18 +29,33 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
   const voices = voicesOf(control, channelsSet(page));
   const voice = voices.find((v) => v.id === chosen[page.name]) ?? voices[0];
   if (!voice) return undefined;
-  const found = devices.foundFor(page);
+  const takes = devices.takes(page);
+  // where it has no port of its own, the cable it is reached through (decision 213)
+  const reach = devices.reach(page, 'to');
   const note = [0x90, 60, 100];
   const notes = verdictFor('person', devices.impactOf(page, note).impact);
   const asked = !!allowed[page.name];
-  const { lines: ready, part } = loadableReadiness({
+  const { lines: stands, part: on } = loadableReadiness({
     kind: page.title,
     midi: !!devices.midi,
-    ...(found?.output ? { device: page.title } : {}),
+    ...(takes ? { device: page.title } : {}),
+    ...(page.port === undefined && driverFor(page)?.generic
+      ? { away: `${devices.whyNot(page).replace(/^./, (c) => c.toUpperCase())}. Say on its page which port it is on, or cable it in the setup to a device that passes MIDI on.` }
+      : {}),
     parts: [{ label: voice.label, channel: voice.channel, known: true, holds: true }],
     notes,
     asked,
   });
+  const kept = !!reach?.notesOn && !reach.notesOn.includes(voice.channel);
+  const part = kept ? undefined : on;
+  const ready = !reach
+    ? stands
+    : [
+        ...stands,
+        kept
+          ? { verdict: 'warn' as const, says: `${reach.at} passes the notes of ${channelWords(reach.notesOn!)} alone, not of channel ${voice.channel}.` }
+          : { verdict: 'clear' as const, says: `Reached through ${reach.at}${reach.notesOn ? `, which passes the notes of ${channelWords(reach.notesOn)} alone` : ''}.` },
+      ];
   // a track that passes its notes on: heard only on what its MIDI out reaches, said where the keys are
   const lines = voice.role === 'passed' && part !== undefined ? [...ready, { verdict: 'clear' as const, says: `Notes on ${voice.label} are ${voice.about}.` }] : ready;
   const pads =
@@ -47,7 +64,7 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
   const port = control?.parts.find((p) => p.id === voice.part)?.port;
   const send = (d: readonly number[], at?: number) => void devices.play(page, [...d], at, 'person', asked, port);
   const target = part !== undefined ? voiceTargets(page).find((t) => t.id === `${page.name}#${voice.id}`) : undefined;
-  const auto = target && { ...target, output: () => (devices.foundFor(page)?.output ? { send: (d: number[], at?: number) => send(d, at) } : undefined) };
+  const auto = target && { ...target, output: () => (devices.takes(page) ? { send: (d: number[], at?: number) => send(d, at) } : undefined) };
   return {
     lines,
     ...(auto ? { voice: auto } : {}),

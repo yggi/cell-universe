@@ -231,7 +231,7 @@
     </div>
   {:else}
     <!-- no face of its own (the generic driver's): its look above its panel, lit as it plays (cell-universe#113) -->
-    <div class="look"><DeviceIcon driver={driverFor(page)} {page} found={devices.foundFor(page)} online={!!devices.foundFor(page)} height={72} /></div>
+    <div class="look"><DeviceIcon driver={driverFor(page)} {page} found={devices.foundFor(page)} online={devices.takes(page)} height={72} /></div>
     <PanelView runtime={face} bar={false} onsend={send} />
   {/if}
   {#each more as m (m.id)}

@@ -68,7 +68,7 @@ The names a page did keep (`controls`, decision 027) were read by the MIDI log a
 
 ## Consequences
 
-- A page is edited as text for now; adding a device by hand and naming its parts in the app come next, and a draft of what is named with them.
+- A device is added by hand, and its page's lists edited, in the app ([decision 213](213-a-device-added-by-hand-and-reached-through-a-cable.md)); as text too.
 - The names are read in one place each (`src/core/devices/names.ts` for a message, `src/app/names.svelte.ts` for a page), so the log, the traffic, a setup's graph and controls, a play's live parts, a template and the agent's tools say a channel by its part, a control by its name and a value by its word, on the channels set in this browser.
 - A message is named by the same follower that keeps the device's state, so the log and a face can't differ on which program's control it is.
 - What the page says is the owner's word, shown as its source; nothing is sent to a device for having been named.

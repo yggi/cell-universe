@@ -44,6 +44,8 @@ export interface LoadableState {
   readonly midi: boolean;
   /** The device plugged in, by its title; none where it isn't. */
   readonly device?: string;
+  /** What to say where it isn't, for one that is never found by its ports (decision 213); to plug it in where absent. */
+  readonly away?: string;
   readonly parts: readonly LoadablePart[];
   /** What the person's allowance says of a note played on it (decision 073). */
   readonly notes: Verdict;
@@ -63,7 +65,7 @@ export const loadOf = (id: string): number | undefined => (/^load:(\d+)$/.exec(i
 export function loadableReadiness(s: LoadableState): { readonly lines: readonly ReadyLine[]; readonly part?: number } {
   if (!s.midi)
     return { lines: [{ verdict: 'warn', says: `MIDI isn’t open in this browser: the ${s.kind} is played over it.`, fixes: [{ id: FIX_CONNECT, label: 'Connect MIDI' }] }] };
-  if (!s.device) return { lines: [{ verdict: 'warn', says: `Connect the ${s.kind}: it plays this, not this computer. Plug it in over USB; it is found as it comes.` }] };
+  if (!s.device) return { lines: [{ verdict: 'warn', says: s.away ?? `Connect the ${s.kind}: it plays this, not this computer. Plug it in over USB; it is found as it comes.` }] };
   const lines: ReadyLine[] = [];
   const part = s.parts.findIndex((p) => p.holds);
   if (part < 0) {

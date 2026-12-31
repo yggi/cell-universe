@@ -36,6 +36,9 @@
   import { selection } from './app/selection.svelte';
   import { here } from './app/here.svelte';
   import PagePick from './app/PagePick.svelte';
+  import AddDevice from './app/describe/AddDevice.svelte';
+  import EntryForm from './app/describe/EntryForm.svelte';
+  import type { EntryOptions } from './app/describe/describe.svelte';
   import SamplesPick from './app/SamplesPick.svelte';
   import type { SamplesOptions } from './app/samples.svelte';
   import { dialogs, type PickOptions } from './app/dialogs.svelte';
@@ -285,7 +288,10 @@
 <Toaster {notices} />
 <Dialogs {dialogs}>
   {#snippet custom(o, take)}
-    {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{:else if o.kind === 'samples'}<SamplesPick o={o as SamplesOptions & typeof o} {take} />{/if}
+    {#if o.kind === 'pick'}<PagePick o={o as PickOptions & typeof o} {take} />{:else if o.kind === 'device'}<AddDevice {take} />{:else if o.kind === 'said'}<EntryForm
+        o={o as EntryOptions & typeof o}
+        {take}
+      />{:else if o.kind === 'samples'}<SamplesPick o={o as SamplesOptions & typeof o} {take} />{/if}
   {/snippet}
 </Dialogs>
 <GoTo {actions} bind:open={palette} />

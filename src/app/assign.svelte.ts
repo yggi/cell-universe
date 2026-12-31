@@ -45,7 +45,7 @@ export async function assignValues(page: DevicePage, values: Readonly<Record<str
   const byHand = plan.unsendable.map((id) => name(ps, id));
   if (!sendable.length)
     return `Nothing to send to ${page.title}${plan.same.length ? `: ${plan.same.length} already as given` : ''}${byHand.length ? `; to set by hand on it: ${byHand.join(', ')}` : ''}.`;
-  if (!devices.foundFor(page)) return `${page.title} is not plugged in: nothing sent.`;
+  if (!devices.takes(page)) return `Nothing sent: ${devices.whyNot(page)}.`;
   const impact = mostOf(plan.messages.map((m) => devices.impactOf(page, m).impact));
   if (verdictFor(by, impact) === 'never')
     return `Not sent: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows ${by === 'agent' ? 'an agent' : 'you'} here.`;
