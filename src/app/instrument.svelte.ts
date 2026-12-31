@@ -31,6 +31,7 @@ import { allOn, openPerformance, perform, playsLive, savePerformance, turnLive }
 import { setups } from './setups.svelte';
 import { turnedOf } from './device/voice-turned.svelte';
 import { hands } from './hands.svelte';
+import { drafts } from './drafts.svelte';
 import { keepAuditionOf, keptAudition } from './kept-audition';
 import { playback } from './playback.svelte';
 import { timed } from './player';
@@ -191,12 +192,13 @@ class InstrumentPlay {
 
   /**
    * Its audition as its page keeps it (decision 190 step 4), read into this visit the first time the page opens: what it
-   * is heard over, its accompaniment, played along, its knobs, its level. A later visit's choices stand till Revert.
+   * is heard over, its accompaniment, played along, its knobs, its level. A later visit's choices stand till Revert; those
+   * not kept yet are on its draft (decision 211), taken up here.
    */
   open(page: LibraryPage): void {
     if (this.#opened.has(page.name)) return;
     this.#opened.add(page.name);
-    this.#take(page, keptAudition(page));
+    this.#take(page, drafts.taken<Audition>(page.name, 'its audition', keptAudition(page) ?? {}) ?? keptAudition(page));
   }
 
   /** Its audition as this visit has it, as its page would keep it. */

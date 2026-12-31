@@ -15,7 +15,7 @@ import {
   withQuery,
   withTags,
   withTitle,
-  withAuditions,
+  withBelow,
   auditionName,
   auditionPageOf,
   relinked,
@@ -248,14 +248,14 @@ export async function removeAll(pages: readonly LibraryPage[]): Promise<boolean>
   const names = new Set(pages.map((p) => p.name));
   const yes = await dialogs.ask({ title: `Delete ${pages.length} page${pages.length === 1 ? '' : 's'}?`, ...deletionList(pages), confirm: 'Delete', danger: true });
   if (!yes) return false;
-  return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: withAuditions(session.library, pages).flatMap(filesOf) }), {
+  return change('Deleting…', () => ({ say: `Deleted ${pages.length} page${pages.length === 1 ? '' : 's'}.`, remove: withBelow(session.library, pages).flatMap(filesOf) }), {
     made: () => route.page && names.has(route.page) && route.go(route.view),
   });
 }
 
 /** The page and its attachment deleted, kept in the history for its Undo. */
 export function remove(page: LibraryPage): Promise<boolean> {
-  const paths = withAuditions(session.library, [page]).flatMap(filesOf);
+  const paths = withBelow(session.library, [page]).flatMap(filesOf);
   return change('Deleting…', () => ({ say: `Deleted ${page.title}${filesOf(page).length > 1 ? ' and its file' : ''}.`, remove: paths }), {
     made: () => route.page === page.name && route.go(route.view),
   });

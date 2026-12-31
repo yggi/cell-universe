@@ -22,7 +22,7 @@ One graph has layers over it ([207](207-one-graph.md)); the pages have no word f
    A part goes by its name, not its place in a list, so a play whose voices were reordered keeps its values where they were meant (`src/core/perform/play-place.ts`).
    A place's own dots are its own: `synth1.macro1.position` is one parameter.
 3. **The address is the key**, so a value is set once in a page and takes one line, and a page that moves takes its addresses with it.
-   It is quoted, which the subset of YAML now reads for an address and for nothing else.
+   It is quoted, which the subset of YAML now reads for an address (and since [211](211-a-draft-is-a-page.md) for a key that starts with `#`).
 4. **A device preset is a layer over its device**, tagged as before, its driver's id among its tags so that it says what it is for when its device is gone.
    It is sent to another device of the same driver too; a layer that isn't tagged a preset sets only the devices it names.
 5. **A setup is a set of layers**: `layers`, bottom first, takes the place of `base` and `stage`: another setup with all it says, a layer page's values, a play to arm; the later wins, and the setup's own `set` wins over all.

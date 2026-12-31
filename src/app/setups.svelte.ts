@@ -67,6 +67,7 @@ import {
   type Plugged,
   type SetupClock,
   auditionedBy,
+  draftedBy,
   type SetupPage,
   type SetupAbsence,
   type SetupRange,
@@ -421,7 +422,7 @@ class Setups {
     const has = new Set([page.name, ...(page.layers ?? [])]);
     const setups = new Set(this.bases(page).map((p) => p.name));
     return [...(session.library?.pages.values() ?? [])]
-      .filter((p) => !has.has(p.name) && (p.kind === 'play' || (p.kind === 'layer' && auditionedBy(p) === undefined) || setups.has(p.name)))
+      .filter((p) => !has.has(p.name) && (p.kind === 'play' || (p.kind === 'layer' && auditionedBy(p) === undefined && draftedBy(p) === undefined) || setups.has(p.name)))
       .sort((a, b) => a.title.localeCompare(b.title));
   }
 

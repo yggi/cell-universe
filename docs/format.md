@@ -479,6 +479,9 @@ Beside `set`, its knobs at the page's addresses (each a share from 0 to 1), it h
 It is moved, copied and deleted with the page above it.
 Until version 16 it is written as that page's `audition:` key; either is read, the page first.
 
+A **draft** is a layer below the page it is of, its name that page's and `/draft`: what is changed there and not saved ([decision 211](decisions/211-a-draft-is-a-page.md), `src/core/format/draft.ts`).
+Its `set` holds values on that page, `was` what each was; the app writes it as the page is changed, lays it over the page as it opens, and deletes it once nothing is open.
+
 ```yaml
 kind: layer
 title: Audition of Saw bass

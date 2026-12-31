@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deletionOf, withAuditions } from '../library/pages';
+import { deletionOf } from '../library/pages';
+import { withBelow } from './draft';
 import { movePlan } from '../library/organize';
 import { relationsOf } from '../library/relations';
 import { auditionFor, auditionOf, auditionsAsPages, auditionText, auditionYaml, sameAudition } from './audition';
@@ -81,10 +82,15 @@ describe('an audition as a page of its own (decision 210)', () => {
       { from: 'instruments/saw/audition', key: 'auditions', to: 'instruments/saw', derived: true },
       { from: 'instruments/saw/audition', key: 'over', to: 'scores/line' },
     ]);
-    expect(withAuditions(lib, [saw]).map((p) => p.name)).toEqual(['instruments/saw', 'instruments/saw/audition']);
+    expect(withBelow(lib, [saw]).map((p) => p.name)).toEqual(['instruments/saw', 'instruments/saw/audition']);
     expect(deletionOf(lib, [saw])).toMatchObject({ files: ['instruments/saw.md', 'instruments/saw/audition.md'], dangling: [] });
     const audition = upgraded['instruments/saw/audition.md']!;
-    const plan = movePlan(saw, 'bass/saw', { own: BASS, audition, linking: new Map([['instruments/saw/audition', audition]]) }, () => false);
+    const plan = movePlan(
+      saw,
+      'bass/saw',
+      { own: BASS, below: new Map([['instruments/saw/audition', audition]]), linking: new Map([['instruments/saw/audition', audition]]) },
+      () => false,
+    );
     if ('problem' in plan) throw new Error(plan.problem);
     expect(plan.write.map((w) => w.path)).toEqual(['bass/saw.md', 'bass/saw/audition.md']);
     expect(plan.write[1]!.data).toContain('"[[bass/saw]].cutoff": 0.6');

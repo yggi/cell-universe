@@ -10,7 +10,7 @@
   // its view, a page opens in the view, a folder its own page (decision 108), a page can be dragged onto a crate, a
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
-  import { driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { draftedBy, driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import { hostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import { attention } from './attention/attention.svelte';
@@ -43,7 +43,8 @@
   let search = $state<HTMLInputElement>();
 
   const map = $derived(session.library?.pages ?? new Map<string, LibraryPage>());
-  const all = $derived([...map.values()]);
+  // (a draft is among the open changes, its page marked here; no row of its own, decision 211)
+  const all = $derived([...map.values()].filter((p) => draftedBy(p) === undefined));
   /** A repository's pages that stand in the lists (decision 043), under their kinds' heads beside the person's. */
   const listedRemote = $derived(remotes.all.filter(listed));
   const present = $derived(KIND_ORDER.filter((k) => all.some((p) => p.kind === k)));

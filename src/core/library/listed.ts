@@ -7,6 +7,7 @@
  * choose it. A snapshot, a kept performance and an audition are never listed: each is read on the page it is of. Pure; a view asks it as the query field `listed`.
  */
 import { auditionedBy } from '../format/audition';
+import { draftedBy } from '../format/draft';
 import { isSnapshot, type LibraryPage, type RepositoryPage } from '../format/library';
 import { mayWrite, type Adapter } from '../repositories/repository';
 import { isPerformancePage } from '../perform/performance';
@@ -32,6 +33,8 @@ export function isListed(page: LibraryPage, ask: ListedAsk): boolean {
   if (isPerformancePage(page)) return false;
   // an audition is how its page is heard, read there (decision 210)
   if (auditionedBy(page) !== undefined) return false;
+  // a draft is what its page has open, listed among the open changes (decision 211)
+  if (draftedBy(page) !== undefined) return false;
   const place = ask.remote(page.name);
   if (!place) return true;
   if (ask.crated.has(page.name)) return true;

@@ -75,13 +75,13 @@
   const clamp = (v: number, hi = 127) => Math.max(0, Math.min(hi, Math.round(Number.isFinite(v) ? v : 0)));
 
   // its controls edited an open change of its page (decision 201): listed with every page's, kept or reverted from
-  // there, held in this browser till then and taken up again as it opens
+  // there, on its draft till then (decision 211) and taken up again as it opens
   $effect(() => {
     const at = `${page.name}#its controls`;
     const t = template;
     if (!t) return;
     untrack(() => {
-      const held = draft ? undefined : drafts.held<TemplateControl[]>(at, JSON.stringify(t.controls));
+      const held = draft ? undefined : (drafts.taken(page.name, 'its controls', [...t.controls]) ?? drafts.held<TemplateControl[]>(at, JSON.stringify(t.controls)));
       if (held) draft = held;
     });
   });
@@ -92,12 +92,12 @@
     const saved = t ? t.controls.map((c) => ({ ...c })) : [];
     const now = draft ? ($state.snapshot(draft) as TemplateControl[]) : undefined;
     const open = !!t && !!now && JSON.stringify(now) !== JSON.stringify(saved);
-    drafts.hold(at, JSON.stringify(t?.controls ?? []), open ? now : undefined);
     if (!open) return void drafts.say(at, undefined);
     drafts.say(at, {
       page: p.name,
       title: p.title,
       kind: 'its controls',
+      kept: true,
       saved,
       now,
       label: (c) => `Its controls: ${c.path.join(' ')}`,

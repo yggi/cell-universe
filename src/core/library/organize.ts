@@ -6,7 +6,6 @@
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
 import { plugOf, plugText } from '../format/cables';
-import { auditionName } from '../format/audition';
 import { valueAddressOf, valueAddress } from '../format/layer';
 import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
@@ -212,13 +211,13 @@ export interface Move {
 
 /**
  * A page moved to a new name (a rename of its file, or into another folder): refused when the name is taken, when the
- * attachment's new place holds another file, or when it would leave the library's own page. Its audition's page, below it
- * (decision 210), goes with it.
+ * attachment's new place holds another file, or when it would leave the library's own page. The pages that belong to it, `below`
+ * it by name, its audition and its draft (decisions 210 and 211), go with it.
  */
 export function movePlan(
   page: LibraryPage,
   to: string,
-  texts: { readonly own: string; readonly linking: ReadonlyMap<string, string>; readonly audition?: string },
+  texts: { readonly own: string; readonly linking: ReadonlyMap<string, string>; readonly below?: ReadonlyMap<string, string> },
   exists: (path: string) => boolean,
 ): Move | { readonly problem: string } {
   const name = normalName(to);
@@ -238,14 +237,15 @@ export function movePlan(
       remove.push(from);
     }
   }
-  if (texts.audition !== undefined) {
-    if (exists(`${auditionName(name)}.md`)) return { problem: `${auditionName(name)} is taken` };
-    write.push({ path: `${auditionName(name)}.md`, data: relinked(texts.audition, page.name, name) ?? texts.audition });
-    remove.push(`${auditionName(page.name)}.md`);
+  for (const [from, text] of texts.below ?? []) {
+    const there = `${name}${from.slice(page.name.length)}`;
+    if (exists(`${there}.md`)) return { problem: `${there} is taken` };
+    write.push({ path: `${there}.md`, data: relinked(text, page.name, name) ?? text });
+    remove.push(`${from}.md`);
   }
   const changed: string[] = [];
   for (const [other, text] of texts.linking) {
-    if (other === page.name || (texts.audition !== undefined && other === auditionName(page.name))) continue;
+    if (other === page.name || texts.below?.has(other)) continue;
     const t = relinked(text, page.name, name);
     if (t !== undefined) {
       write.push({ path: `${other}.md`, data: t });
