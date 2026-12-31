@@ -25,7 +25,7 @@
       overs.map((p) => pageChoice(p)),
     ),
   );
-  const lay = (name: string) => void setups.setLayers(page, [...(page.layers ?? []), name], `${pageOf(name)?.title ?? name} is laid over ${page.title}.`);
+  const lay = (name: string) => void setups.setLayers(page, [...(page.layers ?? []), name], `${pageOf(name)?.title ?? name} is a layer of ${page.title} now.`);
   const take = (name: string) =>
     void setups.setLayers(
       page,
@@ -58,7 +58,7 @@
               class="ghost"
               disabled={session.busy}
               aria-label="Take {p?.title ?? l} away"
-              title="Not laid over this setup any more; its page stays"
+              title="No layer of this setup any more; its page stays"
               onclick={() => take(l)}
             >
               <Icon name="close" size="0.7em" />
