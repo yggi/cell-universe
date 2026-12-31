@@ -15,6 +15,7 @@ import { describedBy } from './said';
 export * from './driver';
 export * from './look';
 export * from './tools';
+export * from './tier-text';
 export * from './jacks';
 export * from './audio';
 export * from './identity';

@@ -4,7 +4,23 @@
 // and places each where its rank says. Nothing in the shell names a provider.
 import type { AuditionTarget } from '../auditions.svelte';
 import type { Component } from 'svelte';
-import type { CheckMode, CheckResult, CheckTier, DevicePage, DeviceStageKnows, EditPage, NodeAt, LibraryPage, ReadyLine, Role, Schema, Setting, SetupPage } from '../../core';
+import type {
+  CheckMode,
+  CheckResult,
+  CheckTier,
+  DevicePage,
+  DeviceStageKnows,
+  EditPage,
+  NodeAt,
+  LibraryPage,
+  ReadyLine,
+  Role,
+  Schema,
+  Setting,
+  SetupPage,
+  TierText,
+} from '../../core';
+import type { Place } from '../device/place.svelte';
 import type { SetupShape } from '../setups.svelte';
 import type { View } from '../route.svelte';
 import type { PageKind } from '../kinds';
@@ -132,6 +148,8 @@ export interface Block<T extends SubjectType = SubjectType> {
    * (and the device is there, where the tool needs it), its words, group and roles the driver's where `do` gives none.
    */
   readonly tool?: string;
+  /** On the Do side, its page as blocks (decision 221): what is drawn until the person keeps a text of their own. */
+  readonly laid?: (s: SubjectOf<T>) => TierText;
   readonly component?: Component<any>;
   readonly props?: (s: SubjectOf<T>) => Record<string, unknown>;
   readonly text?: string | ((s: SubjectOf<T>) => string);
@@ -271,6 +289,7 @@ export interface Provider {
   readonly attention?: () => readonly Attention[];
   /** The layouts a page names in its frontmatter's `layout:` (decision 089). */
   readonly layouts?: readonly Layout[];
+  readonly flows?: readonly FlowLayout[];
   /** What can be checked, each in a tier, evaluated, captured and verified (decision 109). */
   readonly checks?: readonly Check[];
 }
@@ -386,7 +405,23 @@ export interface Check {
  */
 export interface Fence {
   readonly name: string;
-  readonly component: Component<FenceProps>;
+  readonly component?: Component<FenceProps>;
+  /**
+   * Of a device (decision 221): given the device its lines name (`device: [[devices/attic]]`), else the one whose page it
+   * stands on, with what the blocks of that device beside it share.
+   */
+  readonly device?: Component<DeviceFenceProps>;
+}
+export interface DeviceFenceProps {
+  readonly page: DevicePage;
+  /** Its lines, each `key: value`. */
+  readonly says: Readonly<Record<string, string>>;
+  /** What is pressed on that device here, one for every block of it on the page. */
+  readonly place: Place;
+  /** The blocks of that device on this page, each `fence:of` with what it draws. */
+  readonly beside: ReadonlySet<string>;
+  /** Whether it is all the page holds, so it fills it. */
+  readonly alone: boolean;
 }
 export interface FenceProps {
   readonly text: string;
@@ -484,6 +519,16 @@ export interface Layout {
   readonly stack: readonly string[];
   /** An area's old names, read as its own: a page written before a rename still places its blocks (decision 138). */
   readonly aliases?: Readonly<Record<string, string>>;
+}
+
+/** A layout with no areas (decision 221): its blocks beside each other as many as fit, one whose area is `wide` a row of its own, `bare` one with no card. */
+export interface FlowLayout {
+  readonly name: string;
+  /** The least a block is wide. */
+  readonly least: string;
+  /** Each block in a card of its own. */
+  readonly cards?: boolean;
+  readonly label: string;
 }
 
 /**

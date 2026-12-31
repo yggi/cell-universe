@@ -111,6 +111,13 @@ try {
   await row('Saw bass').getByText('channel 1', { exact: true }).waitFor({ timeout: 10000 });
   const library = page.getByRole('region', { name: 'To load' });
   await library.getByRole('row').filter({ hasText: 'Saw bass' }).getByText(`on it, slot ${FIRST}`).waitFor({ timeout: 10000 });
+  // (said once cells has encoded it, and every button is off for a moment while the device is read)
+  const kit = library.getByRole('row').filter({ hasText: 'Sample kit' });
+  await kit
+    .getByText(/^\s*no: /)
+    .waitFor({ timeout: 15000 })
+    .catch(() => {});
+  expect(await kit.getByText(/^\s*no: /).isVisible(), 'why it can’t play one said');
   expect(await library.getByRole('button', { name: 'Load Sample kit' }).isDisabled(), 'one it can’t play not offered');
   await shot(page, '2-voices');
   await panel.getByRole('button', { name: 'Replace Saw bass' }).click();

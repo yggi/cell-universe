@@ -8,6 +8,7 @@
 //   was:
 //     "[[plays/night]].parts.bass.knobs.cutoff": 0.4
 import { apply, pathOfText, pathText, valueAt, type Change, type ChangePath } from '../changes';
+import { tierPagesOf } from '../devices/tier-text';
 import { auditionPageOf } from './audition';
 import { setOf, setYaml, valueAddressOf } from './layer';
 import { changesOfSet, setOfChanges, type LayerPage, type Library, type LibraryPage, type SetupChange } from './library';
@@ -57,11 +58,11 @@ export const draftName = (page: string): string => `${page}${BELOW}`;
 /** Whether a page is a draft, and of which page: a layer that stands below it as `draft`. */
 export const draftedBy = (page: LibraryPage): string | undefined => (page.kind === 'layer' && page.name.endsWith(BELOW) ? page.name.slice(0, -BELOW.length) : undefined);
 
-/** Pages and those that belong to them, their auditions and their drafts (decisions 210 and 211), which go where their pages go. */
+/** Pages and those that belong to them, their auditions, their drafts and a device's pages kept as text (decisions 210, 211 and 221), which go where their pages go. */
 export function withBelow(library: Library | null | undefined, pages: readonly LibraryPage[]): LibraryPage[] {
   const pageOf = (n: string) => library?.pages.get(n);
   const draftOf = (n: string) => [pageOf(draftName(n))].filter((p): p is LayerPage => p?.kind === 'layer');
-  return [...new Set(pages.flatMap((p) => [p, ...[auditionPageOf(p.name, pageOf)].filter((x) => x !== undefined), ...draftOf(p.name)]))];
+  return [...new Set(pages.flatMap((p) => [p, ...[auditionPageOf(p.name, pageOf)].filter((x) => x !== undefined), ...draftOf(p.name), ...tierPagesOf(library, p.name)]))];
 }
 
 /** What a draft's page holds of the page it stands below, by what of it changed. */

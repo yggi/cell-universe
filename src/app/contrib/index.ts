@@ -46,6 +46,7 @@ import type {
   DoGroup,
   Doing,
   Fence,
+  FlowLayout,
   GlanceCell,
   Lamp,
   Layout,
@@ -411,6 +412,8 @@ const FENCES: readonly Fence[] = PROVIDERS.flatMap((p) => p.fences ?? []);
 export const fenceOf = (name: string): Fence | undefined => FENCES.find((f) => f.name === name);
 export const FENCE_NAMES: readonly string[] = FENCES.map((f) => f.name);
 const LAYOUTS: readonly Layout[] = PROVIDERS.flatMap((p) => p.layouts ?? []);
+export const FLOWS: readonly FlowLayout[] = PROVIDERS.flatMap((p) => p.flows ?? []);
+export const flowOf = (name: unknown): FlowLayout | undefined => FLOWS.find((l) => l.name === name);
 export const layoutOf = (name: unknown): Layout | undefined => LAYOUTS.find((l) => l.name === name);
 /** The area a block's `area=` names in a layout, an old name read as its own (decision 138: `mimic` is `setup`). */
 export const areaIn = (layout: Layout, area: string | undefined): string => (area === undefined ? '' : (layout.aliases?.[area] ?? area));
@@ -484,6 +487,7 @@ export type {
   Column,
   DoGroup,
   Fence,
+  FlowLayout,
   GlanceCell,
   Lamp,
   Layout,

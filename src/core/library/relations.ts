@@ -8,6 +8,7 @@ import { documentOf, driverFor } from '../devices';
 import { isPerformancePage, performanceOf, voicePage } from '../perform/performance';
 import { auditionedBy } from '../format/audition';
 import { draftedBy } from '../format/draft';
+import { tierPageOf } from '../devices/tier-text';
 import { isItem, linksOf, type Library, type LibraryPage, wikiLinks } from '../format/library';
 
 /** One page pointing at another, under a key. `derived` marks an edge a rule made, not a link written on the page. */
@@ -79,6 +80,9 @@ export function edgesOf(library: Library, rules: readonly Rule[] = RULES): Edge[
     // (a draft's page likewise, under the page it is a draft of, decision 211)
     const drafts = draftedBy(p);
     if (drafts !== undefined) add({ from: p.name, key: 'drafts', to: drafts, derived: true });
+    // (a device's page kept as text, under its device, decision 221)
+    const lays = tierPageOf(p, (n) => library.pages.get(n));
+    if (lays) add({ from: p.name, key: 'lays out', to: lays.device, derived: true });
     for (const l of linksOf(p)) if (l.page !== auditions && l.page !== drafts) add({ from: p.name, key: performs && l.key === 'source' ? 'performs' : l.key, to: l.page });
     for (const m of mentionsOf(p)) add({ from: p.name, key: 'mentions', to: m });
     // a kept performance plays on the devices and instruments its voices are (decision 069): derived from its parameters

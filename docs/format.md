@@ -84,6 +84,7 @@ A page with no `kind` and a ` ```cells ` block is a **cells page**, read as a sc
 A cells page is stored exactly as cells writes it; cell-universe reads keys cells already keeps (`title`, `tags`) and adds none cells would need ([decision 008](decisions/008-the-users-fragments-live-here.md)).
 Any other page is **prose**: kept, linked, shown, and never an item.
 Its fenced blocks are drawn by the app where it knows their name (` ```query `, ` ```setup `, ` ```lamps `, ` ```journal `, ` ```gauges `), the words after the name their arguments (`area=setup`), and its `layout:` names how they are placed ([decision 089](decisions/089-grey-a-chromatic-hairline-and-the-home-a-control-room.md)); SilverBullet shows them as code, and no version is added, since a reader that doesn't know them reads a note.
+A device's page as the person wrote it is such a note below the device's own ([decision 221](decisions/221-a-devices-pages-are-text.md)): `<device>/play`, `<device>/manage` or `<device>/edit/<page>`, and `<device>/<tier>/<page>/<section>` for a section of one, its blocks the device's (` ```graph `, ` ```face `, ` ```keys `, …), what each draws a line each in it (`of: inside`); where there is none the app makes it from what the device is.
 
 ### Keys every kind may have
 
