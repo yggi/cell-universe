@@ -1,20 +1,21 @@
 <script lang="ts">
-  // A device's Edit › Controls (decisions 215 and 217): what is mapped first, a setup's controls (decision 129), this device's
-  // turning an instrument's knob or another's turning one of its voices'. Then its controls by name: what the person heard
-  // and named in the MIDI log (decision 027), with its driver's documented controls folded under them. Configurable on it:
-  // its templates (a Circuit Tracks' MIDI templates, a controller's custom modes), what each control sends. Each shown by
-  // its name where one is known, its address after.
-  import { addressText, driverFor, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
-  import Names from '../describe/Names.svelte';
-  import DeviceControls from '../DeviceControls.svelte';
-  import { controlNamed, namesOf } from '../names.svelte';
-  import { pageHref, tierHref } from '../route.svelte';
-  import { session } from '../session.svelte';
-  import { setups } from '../setups.svelte';
-  import { controllers, newTemplateFor, templates, templatesFor } from '../templates.svelte';
+  // A ```controls block (decision 221, after 215 and 217): a device's controls, by its `of`: `mapped`, a setup's controls
+  // that start or end on it (decision 129); `turns`, what turning each it is known by does, what the person heard and named
+  // in the MIDI log (decision 027) with its driver's own; `templates`, what is configurable on it (a Circuit Tracks' MIDI
+  // templates, a controller's custom modes), or the controllers' set up to play it. Each by its name where one is known, its
+  // address after. Their names are a ```names block's.
+  import { addressText, driverFor, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../../core';
+  import type { DeviceFenceProps } from '../../contrib/types';
+  import DeviceControls from '../../DeviceControls.svelte';
+  import { controlNamed, namesOf } from '../../names.svelte';
+  import { pageHref, tierHref } from '../../route.svelte';
+  import { session } from '../../session.svelte';
+  import { setups } from '../../setups.svelte';
+  import { controllers, newTemplateFor, templates, templatesFor } from '../../templates.svelte';
   import { Dot, Section } from '@yggi/cell-ui/ui';
 
-  let { page }: { page: DevicePage } = $props();
+  let { page, says }: DeviceFenceProps = $props();
+  const of = $derived(says.of ?? 'mapped');
   const store = $derived(driverFor(page)?.templates);
   const read = $derived(templates.of(page));
   const setUpFor = $derived(templatesFor(page));
@@ -38,7 +39,7 @@
   };
 </script>
 
-<div class="controls-page">
+{#if of === 'mapped'}
   <Section title="Mapped here" count={routed.length} level={3}>
     {#each routed as r, i (i)}
       {@const s = sent(r.c.from, r.c.channel, r.c.cc)}
@@ -54,15 +55,13 @@
       <p class="soft small">No setup binds its controls to a knob, or a control to its knobs. Learn one on an instrument’s knob while a setup is loaded (decision 129).</p>
     {/each}
   </Section>
-
-  {#if !driverFor(page)?.host}<Names {page} keys={['controls']} />{/if}
-  <!-- what each learned one does, and its driver's own -->
+{:else if of === 'turns'}
   {#if named || driverFor(page)?.host}
     <Section title="What turning each does" level={3}>
       <DeviceControls {page} />
     </Section>
   {/if}
-
+{:else if of === 'templates'}
   {#if store || setUpFor.length || controllers().some((c) => c.name !== page.name)}<Section
       title="Configurable on it"
       count={store ? (read?.templates.length ?? 0) : setUpFor.length}
@@ -106,16 +105,9 @@
         <p class="soft small">What each sends is named in the MIDI log as its template’s, where neither its driver nor you name it.</p>
       {/if}
     </Section>{/if}
-</div>
+{:else}<p class="soft">Controls are mapped, turns or templates, not {of}.</p>{/if}
 
 <style>
-  .controls-page {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    overflow: auto;
-    min-height: 0;
-  }
   .line {
     display: flex;
     gap: 0.5rem;

@@ -7,6 +7,8 @@ import { downloadFile, downloadPage } from '../edits.svelte';
 import { askBundle, askCrate, askMove } from '../organize.svelte';
 import { askDelete, askTitle, duplicate } from '../pages.svelte';
 import { isKept } from '../host-page';
+import { route } from '../route.svelte';
+import { tierEdit } from '../device/tier-edit.svelte';
 import { action, type Provider } from './types';
 import type { LibraryPage } from '../../core';
 
@@ -42,6 +44,17 @@ export const page: Provider = {
       run: ({ page: p }) => composeFrom(p.title, membersOf(p)),
     }),
     action({ id: 'file', on: 'page', label: 'File', icon: 'export', hint: 'its attachment, as it is', when: (s) => hasFile(s.page), run: (s) => downloadFile(s.page) }),
+    action({
+      id: 'edit-tier',
+      on: 'page',
+      label: 'Edit this page',
+      icon: 'edit',
+      hint: 'its blocks and their order, a text of yours',
+      rank: 'more',
+      idle: true,
+      when: (s) => s.page.kind === 'device' && isKept(s.page) && route.page === s.page.name && !!route.tier,
+      run: (s) => void (tierEdit.at = s.page.name),
+    }),
     action({ id: 'rename', on: 'page', label: 'Rename…', rank: 'more', key: 'F2', when: (s) => isKept(s.page), run: (s) => askTitle(s.page) }),
     action({ id: 'move', on: 'page', label: 'Move…', hint: 'its folder and file name', rank: 'more', when: (s) => isKept(s.page), run: (s) => askMove(s.page) }),
     action({ id: 'duplicate', on: 'page', label: 'Duplicate', rank: 'more', when: (s) => isKept(s.page) && !hasFile(s.page), run: (s) => duplicate(s.page) }),

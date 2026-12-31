@@ -27,6 +27,8 @@ export const KEYS: { readonly [key: string]: KeyShown } = {
   auditions: { out: 'Auditions', in: 'Its audition', holds: 'in', owner: true },
   // what a page has open, listed among the open changes, no row in the tree (decision 211)
   drafts: { out: 'Draft of', in: 'Its draft' },
+  // a device's page kept as text, opened as that page, no row either (decision 221)
+  'lays out': { out: 'A page of', in: 'Its pages as text' },
   over: { out: 'Heard over', in: 'Auditions over it' },
   with: { out: 'Accompanied by', in: 'Accompanies' },
   voices: { out: 'Plays on', in: 'Performances on it' },

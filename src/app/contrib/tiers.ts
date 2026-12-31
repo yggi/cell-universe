@@ -11,16 +11,13 @@ import Engines from '../device/Engines.svelte';
 import Firmware from '../blocks/Firmware.svelte';
 import HostAudio from '../device/HostAudio.svelte';
 import HostPorts from '../device/HostPorts.svelte';
-import Controls from '../device/Controls.svelte';
 import Patchbay from '../device/Patchbay.svelte';
 import Templates from '../device/Templates.svelte';
-import Voices from '../device/Voices.svelte';
 import Library from '../device/Library.svelte';
-import Manage from '../device/Manage.svelte';
 import MenuSettings from '../device/MenuSettings.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
-import Play from '../device/Play.svelte';
 import { devicePlayable } from '../device/play.svelte';
+import { controlsLaid, manageLaid, playLaid, voicesLaid } from '../device/laid';
 import Programs from '../device/Programs.svelte';
 import Run from '../device/Run.svelte';
 import Sequence from '../device/Sequence.svelte';
@@ -72,8 +69,7 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 1,
       when: (s) => isDevice(s.page) && !driverFor(s.page)?.host,
-      component: Voices,
-      props: page,
+      laid: (s) => voicesLaid(s.page as DevicePage),
     }),
     block({
       id: 'samples',
@@ -104,8 +100,7 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 4,
       when: (s) => isDevice(s.page) && hasMidiPage(s.page),
-      component: Controls,
-      props: page,
+      laid: (s) => controlsLaid(s.page as DevicePage),
     }),
     block({
       id: 'templates',
@@ -135,8 +130,7 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 1,
       when: (s) => isDevice(s.page) && (!!driverFor(s.page)?.graph || !!devicePlayable(s.page)),
-      component: Play,
-      props: page,
+      laid: (s) => playLaid(s.page as DevicePage),
     }),
     // its programs, every driver's one way (decision 153): MIDI 1.0's on its channel where its driver says none of its own;
     // those its graph shows on its Play page (decision 214)
@@ -168,8 +162,7 @@ export const tiersProvider: Provider = {
       on: 'page',
       order: 1,
       when: (s) => isDevice(s.page),
-      component: Manage,
-      props: page,
+      laid: (s) => manageLaid(s.page as DevicePage),
     }),
     // what it runs, each release and what it lets the app do, and an update where its driver says how (decisions 077 and 161)
     block({
