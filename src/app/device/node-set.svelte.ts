@@ -27,7 +27,7 @@ class DeviceStage {
   async #send(page: DevicePage, parameter: DeviceParameter, to: number): Promise<void> {
     const messages = messagesFor([{ parameter, to }], channelsSet(page));
     if (!messages.length) return;
-    if (!devices.foundFor(page)) return void notify(`${page.title} is not plugged in: nothing sent.`, 'warn');
+    if (!devices.takes(page)) return void notify(`Nothing sent: ${devices.whyNot(page)}.`, 'warn');
     if (!(await devices.allows(page, messages, 'person', `${parameter.name} on ${page.title}.`))) return;
     if (!messages.every((m) => devices.play(page, m, undefined, 'person', true))) notify(`${parameter.name} was not sent to ${page.title}.`, 'warn');
   }

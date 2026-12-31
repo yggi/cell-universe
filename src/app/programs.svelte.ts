@@ -119,7 +119,7 @@ class Programs {
       }
     } else if (verdict === 'ask' && !(await devices.allows(page, [message], by))) return false;
     const sent = messages.every((m) => devices.play(page, m, undefined, by, true));
-    if (!sent) notify(`${page.title} is not plugged in: ${select.label} not loaded.`, 'warn');
+    if (!sent) notify(`${select.label} not loaded: ${devices.takes(page) ? `no way to ${page.title} passes a program change` : devices.whyNot(page)}.`, 'warn');
     return sent;
   }
 }

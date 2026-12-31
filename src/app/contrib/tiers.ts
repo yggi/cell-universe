@@ -1,7 +1,8 @@
-// A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, MIDI and Audio and a
+// A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, Names (decision 213), MIDI and Audio and a
 // sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
 import { driverFor, foundByPorts, hostLeads, running, toolsOf, type DevicePage } from '../../core';
+import Names from '../describe/Names.svelte';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
 import Engines from '../device/Engines.svelte';
@@ -64,6 +65,17 @@ export const tiersProvider: Provider = {
       order: 1,
       when: (s) => isDevice(s.page),
       component: General,
+      props: page,
+    }),
+    // what its page says of it: its jacks, channels, programs and controls by name (decisions 212 and 213)
+    block({
+      id: 'names',
+      side: 'do',
+      do: { group: 'edit', label: 'Names', icon: 'tag' },
+      on: 'page',
+      order: 1.5,
+      when: (s) => isDevice(s.page) && !driverFor(s.page)?.host,
+      component: Names,
       props: page,
     }),
     block({

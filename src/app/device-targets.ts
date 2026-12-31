@@ -34,12 +34,14 @@ async function askOnce(page: DevicePage, messages: readonly number[][], context:
   return true;
 }
 
-/** A device page's voices as targets, while it is plugged in on MIDI. */
+/** A device page's voices as targets, while MIDI reaches it: plugged in, or through a cable (decision 213), those whose notes get through it. */
 export function voiceTargets(page: DevicePage): AuditionTarget[] {
-  if (!devices.foundFor(page)?.output) return [];
+  if (!devices.takes(page)) return [];
   const driver = driverFor(page);
   const control = driver?.remoteControl;
-  return voicesOf(control, channelsSet(page)).map((placed) => {
+  const lets = devices.reach(page, 'to')?.notesOn;
+  const voices = voicesOf(control, channelsSet(page)).filter((v) => !lets || lets.includes(v.channel));
+  return voices.map((placed) => {
     // a voice of drums as the person mapped its pads (decision 070)
     const voice = placed.role === 'drums' ? drumMapped(placed, drums.mapOf(page.name, placed)) : placed;
     const documented = deviceKnobs(driver?.parameters ?? [], voice.part, voice.label);
@@ -55,14 +57,15 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
       about: `${voice.about} Channel ${voice.channel}.`,
       channel: voice.channel,
       voice,
-      output: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', false, port) } : undefined),
+      output: () => (devices.takes(page) ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', false, port) } : undefined),
       // its knobs (decisions 117 and 119): what its driver documents of its part's sound, its patch first, then the
       // controls the person learned on its channel, sent as the person's
-      knobs: [...documented, ...learnedKnobs(learnedControls(page.meta, channelsSet(page)), voice.part, voice.channel, documented)],
+      // (none where notes alone get through)
+      knobs: lets ? [] : [...documented, ...learnedKnobs(learnedControls(page.meta, channelsSet(page)), voice.part, voice.channel, documented)],
       control: (messages: readonly number[][], context: string) => sendAsked(page, messages, context),
       // a score's own controllers and programs (decision 132): asked for as it starts, then sent as the person's
       allow: (messages: readonly number[][], context: string) => askOnce(page, messages, context),
-      controlOutput: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', true, port) } : undefined),
+      controlOutput: () => (devices.takes(page) ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', true, port) } : undefined),
     };
   });
 }

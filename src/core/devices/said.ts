@@ -11,7 +11,7 @@ import { nameId } from '../midi/controls';
 import { midi, notes, type GraphNode, type Row } from '../graph';
 import { channelRouter, SOUND, type DeviceGraph } from './graph';
 import type { Driver } from './driver';
-import { inp, jack, outp, type Jack, type PortSignal } from './jacks';
+import { inp, jack, outp, streamKey, type Jack, type PortSignal, type Through } from './jacks';
 import { laidOver, type LayerGives } from './layers';
 import { PROGRAM_LOSES } from './programs';
 import { channelsOf, type ControlPart, type RemoteControl } from './remote-control';
@@ -168,6 +168,13 @@ const jackOf = (j: SaidJack): Jack =>
     SEEN,
     j.usb ? { usb: true } : {},
   );
+
+/** What a jack passes on of another's, as the page says it (`thru`): each signal the one takes and the other gives. */
+const passedOn = (said: SaidDevice, jacks: readonly Jack[]): Through[] =>
+  said.jacks.flatMap((j) => {
+    const from = j.thru === j.id ? undefined : jacks.find((x) => x.id === j.thru)?.modes.flatMap((m) => m.streams.filter((s) => s.direction === 'in' && j.out.includes(s.signal)));
+    return (from ?? []).map((s) => ({ from: streamKey(j.thru!, s), to: streamKey(j.id, outp(s.signal)), seen: SEEN }));
+  });
 
 /** The id of the parameter a bank's programs are chosen by on a part. */
 const programId = (part: string, bank?: number): string => `${part}.program${bank === undefined ? '' : `-bank${bank}`}`;
@@ -364,7 +371,13 @@ export function describedBy(driver: Driver, page: Pick<DevicePage, 'meta' | 'por
         voices: (given) => voicesWith(under.remoteControl, said.parts, parts, channelsOf({ parts }, given)),
       };
   const graph = driver.graph === 'setup' ? undefined : driver.graph ? renamed(driver.graph, base, parts) : plain && first ? insideOf(said, parts, jacks, parameters) : undefined;
-  const gives: LayerGives = { ...(parameters.length ? { parameters } : {}), ...(remoteControl ? { remoteControl } : {}), ...(graph && graph !== driver.graph ? { graph } : {}) };
+  const through = passedOn(said, jacks);
+  const gives: LayerGives = {
+    ...(through.length ? { through: [...(driver.through ?? []), ...through] } : {}),
+    ...(parameters.length ? { parameters } : {}),
+    ...(remoteControl ? { remoteControl } : {}),
+    ...(graph && graph !== driver.graph ? { graph } : {}),
+  };
   return laidOver(under, { id: 'page', gives }, own.length || seen.length ? jacks : undefined);
 }
 

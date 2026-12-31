@@ -219,13 +219,18 @@ export const driverWords = (d: Driver): string => (d.fallback ? 'an audio interf
 
 /**
  * The library's device page a device found by name is: its driver's page that names it under `key` (`port` for MIDI,
- * `audio` for audio ports), else its driver's only page, when that names none.
+ * `audio` for audio ports), else its driver's only page, when that names none; one the generic driver has is known by its
+ * port alone, so a stranger plugged in is never taken for a device described by hand (decision 213).
  */
 export function pageFor(driver: Driver, key: 'port' | 'audio', name: string, pages: Iterable<LibraryPage>): DevicePage | undefined {
   const mine = [...pages].filter((p): p is DevicePage => p.kind === 'device' && p.driver === driver.id);
   // a page added before a name ending in its model's number kept it (`EP-133` named `EP-`, cell-universe#60) is still that device's
   const cut = name.replace(/\d+$/, '');
-  return mine.find((p) => p[key] === name) ?? (cut !== name ? mine.find((p) => p[key] === cut) : undefined) ?? (mine.length === 1 && !mine[0]![key] ? mine[0] : undefined);
+  return (
+    mine.find((p) => p[key] === name) ??
+    (cut !== name ? mine.find((p) => p[key] === cut) : undefined) ??
+    (mine.length === 1 && !driver.generic && !mine[0]![key] ? mine[0] : undefined)
+  );
 }
 
 /** What a driver's `pads` read: each voice of drums' pads, and what could not be read, in words. */

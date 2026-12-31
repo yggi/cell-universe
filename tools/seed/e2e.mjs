@@ -1229,7 +1229,7 @@ try {
       .catch(() => fail.push('the cutoff never waited for a control'));
     await page.evaluate(() => window.__fakes.emit('circuit-tracks', [0xb0, 74, 10]));
     await perform
-      .getByRole('button', { name: /cutoff turned by CC 74 · ch 1/ })
+      .getByRole('button', { name: /cutoff turned by (.+ · )?CC 74 · ch 1/ })
       .first()
       .waitFor({ timeout: 5000 })
       .catch(() => fail.push('the cutoff not bound to CC 74'));
@@ -1368,7 +1368,7 @@ try {
     .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
-  const add = page.getByRole('button', { name: /^Add/ }).first();
+  const add = page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first();
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
   // its audition on its Use › Setup (decisions 160 and 181): a voice chosen, the lead locked to it, a beat under it on a kit of cells'

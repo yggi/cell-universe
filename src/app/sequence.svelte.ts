@@ -91,7 +91,7 @@ export function planHere(steps: readonly SequenceStep[], by: By): SequencePlan |
   for (const e of plan.events) {
     if (e.kind === 'record') continue;
     const page = deviceNamed(e.device)!;
-    if (e.kind === 'midi' && !devices.foundFor(page)?.output) return { problem: `${page.title} isn’t plugged in, or MIDI isn’t allowed in this tab yet` };
+    if (e.kind === 'midi' && !devices.takes(page)) return { problem: `${page.title} isn’t plugged in, or MIDI isn’t allowed in this tab yet` };
   }
   return plan;
 }

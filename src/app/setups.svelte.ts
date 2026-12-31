@@ -57,6 +57,7 @@ import {
   partsOfPatch,
   mixYaml,
   writePage,
+  reachOf,
   type DevicePage,
   type Jack,
   type Node,
@@ -122,6 +123,34 @@ class Setups {
   /** The setup last loaded in this browser, by page name (decision 096): its devices are expected, and missed when away. */
   loaded = $state<string | undefined>(keptText('setup-loaded'));
 
+  constructor() {
+    devices.reachOf = (page, way) => this.#reaches?.[way].get(page.name);
+  }
+
+  /** The way MIDI goes to each device of the loaded setup that has no port here, and from it (decision 213). */
+  readonly #reaches = $derived.by(() => {
+    const page = this.loadedPage();
+    if (!page || !devices.midi) return undefined;
+    const graph = this.graph(this.folded(page).setup);
+    const here = new Map(graph.nodes.flatMap((n) => (n.device ? [[n.id, !!devices.foundFor(n.device)] as const] : [])));
+    const away = graph.nodes.filter((n) => n.device && !here.get(n.id));
+    const ways = (way: 'to' | 'from') =>
+      new Map(
+        away.flatMap((n) => {
+          const r = reachOf(
+            graph,
+            n.id,
+            way,
+            (d) => !!here.get(d),
+            channelsSet,
+            (w) => this.checks[w.key]?.ok === false,
+          );
+          return r ? [[n.id, r] as const] : [];
+        }),
+      );
+    return { to: ways('to'), from: ways('from') };
+  });
+
   /** The loaded setup's page, while it is in the library. */
   loadedPage(): SetupPage | undefined {
     const p = this.loaded ? session.library?.pages.get(this.loaded) : undefined;
@@ -161,7 +190,8 @@ class Setups {
     const c = clocks.chosen;
     const patch = patchbay.chosen;
     return nowPage(
-      devices.pages().filter((p) => devices.online(p)),
+      // (one reached through a cable of the loaded setup is that setup's, not plugged in)
+      devices.pages().filter((p) => devices.online(p) && !devices.reach(p, 'to') && !devices.reach(p, 'from')),
       { ...(c ? { clock: c } : {}), ...(patch.length ? { patch } : {}) },
     );
   }
@@ -608,7 +638,8 @@ class Setups {
   plugged(): Plugged {
     const page = (n: string) => devices.pages().find((p) => p.name === n);
     return {
-      midi: (n) => !!(page(n) && devices.foundFor(page(n)!)),
+      // (one reached through a cable is there too, decision 213)
+      midi: (n) => !!(page(n) && (devices.foundFor(page(n)!) || devices.reach(page(n)!, 'to') || devices.reach(page(n)!, 'from'))),
       audioIn: (n) => !!(page(n) && devices.audioFor(page(n)!)?.input),
       audioOut: (n) => !!(page(n) && devices.audioFor(page(n)!)?.output),
     };
@@ -745,7 +776,7 @@ class Setups {
     const blocked = plans.filter((p) => p.problems.length);
     if (blocked.length) return `Not loaded: ${blocked.map((p) => loadWords(p, this.title(p.device))).join(' ')}`;
     const pageOf = (p: LoadPlan) => this.#page(p.device)!;
-    const away = plans.filter((p) => (p.messages.length || p.whole) && !devices.foundFor(pageOf(p)));
+    const away = plans.filter((p) => (p.whole ? !devices.foundFor(pageOf(p)) : p.messages.length && !devices.takes(pageOf(p))));
     if (away.length) return `Not loaded: ${away.map((p) => this.title(p.device)).join(', ')} not plugged in.`;
     // a page loaded whole is a parameter set (decision 073), as the working memory's Load judges it
     const wholes = plans.filter((p) => p.whole);

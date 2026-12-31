@@ -2,12 +2,14 @@
 // connection and the drivers in the context of the devices' view.
 import { driverFor, isDevicePreset, speaksMidi, voicesOf, type LibraryPage } from '../../core';
 import { devices } from '../devices.svelte';
+import { addByHand } from '../describe/describe.svelte';
 import Drivers from '../Drivers.svelte';
 import AudioOutput from '../AudioOutput.svelte';
 import MidiStatus from '../MidiStatus.svelte';
 import { output } from '../output.svelte';
 import { recorder } from '../record.svelte';
 import { route } from '../route.svelte';
+import { session } from '../session.svelte';
 import { action, block, section, type Provider } from './types';
 import Drums from '../drivers/Drums.svelte';
 import DevicePreset from '../drivers/DevicePreset.svelte';
@@ -39,6 +41,17 @@ export const deviceProvider: Provider = {
       idle: true,
       when: () => !!devices.midi,
       run: () => devices.scan(),
+    }),
+    // one no port here shows, or no driver knows: named and described by hand (decision 213)
+    action({
+      id: 'add-device',
+      on: 'library',
+      label: 'Add a device…',
+      icon: 'plug',
+      hint: 'by hand, with its jacks and channels',
+      views: ['devices'],
+      when: () => !!session.library,
+      run: () => addByHand(),
     }),
     action({ id: 'log', on: 'library', label: 'MIDI log', icon: 'log', hint: 'the wire, both ways', views: ['devices'], idle: true, run: () => route.go('midi') }),
     action({

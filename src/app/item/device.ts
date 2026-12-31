@@ -3,7 +3,7 @@
 import { readHost } from '../../web/local/host';
 // the firmware it is taken to run, what it can do, and when it was last read. One model, two sizes, as `facts.ts` is
 // for the other kinds.
-import { driverFor, driverWords, firmwareKnown, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
+import { driverFor, driverWords, firmwareKnown, saysHow, type AudioFound, type FirmwareKnown, type DevicePage, type Driver, type Found } from '../../core';
 import { devices } from '../devices.svelte';
 
 /** A port as a face shows it: what it is to the device, its label, which ways it goes. */
@@ -60,7 +60,9 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
   const driver = page ? driverFor(page) : (midi ?? audio)?.driver;
   // this computer is always here: the app runs on it (decision 150)
   const host = !!driver?.host;
-  const online = host || !!midi || !!audio;
+  // one with no port of its own, reached through a cable (decision 213)
+  const reach = page && !midi && !audio ? (devices.reach(page, 'to') ?? devices.reach(page, 'from')) : undefined;
+  const online = host || !!midi || !!audio || !!reach;
   const ports: PortChip[] = midi
     ? [
         { role: 'speaks', label: labelOf(midi), ways: ways(midi), about: 'the port it is spoken to and heard by' },
@@ -73,12 +75,30 @@ export function deviceAtAGlance(page: DevicePage | undefined, found: { readonly 
   return {
     title: page?.title ?? driver?.title ?? (midi ?? audio)?.name ?? '?',
     // this computer is what the browser says it is: its browser and its platform (decision 167)
-    what: host ? hostWhat() : driver ? (driver.fallback || driver.generic ? driverWords(driver) : `${driver.maker} ${driver.name}`) : `driver ${page?.driver ?? '?'} (unknown)`,
+    what: host
+      ? hostWhat()
+      : driver
+        ? driver.generic && page && Object.values(saysHow(page)).some(Boolean)
+          ? 'described on its page'
+          : driver.fallback || driver.generic
+            ? driverWords(driver)
+            : `${driver.maker} ${driver.name}`
+        : `driver ${page?.driver ?? '?'} (unknown)`,
     driver,
     ...(midi ? { midi } : {}),
     online,
     reading: !!page && devices.reading === page.name,
-    where: host ? 'always here' : midi ? labelOf(midi) : audio ? `audio ${audio.name}` : devices.midi || page?.audio ? 'not plugged in' : 'MIDI not connected',
+    where: host
+      ? 'always here'
+      : midi
+        ? labelOf(midi)
+        : audio
+          ? `audio ${audio.name}`
+          : reach
+            ? `through ${reach.at}`
+            : devices.midi || page?.audio
+              ? 'not plugged in'
+              : 'MIDI not connected',
     ports,
     ...(audio ? { audio: `${audio.name} · ${ways(audio)}` } : {}),
     ...(driver?.firmware ? { firmware: driver.firmware.chain.join(' → ') } : {}),

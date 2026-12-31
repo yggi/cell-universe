@@ -106,7 +106,9 @@ try {
   check((cells[2] ?? '').includes('▶'), `its run running (${cells[2]})`);
   check((cells[4] ?? '').includes('C4') && (cells[4] ?? '').includes('×1'), `its note, held (${cells[4]})`);
   check((await inRow.getByRole('cell').nth(5).getAttribute('title'))?.includes('CC 74 = 64') ?? false, 'its control change');
-  check((await inRow.getByRole('cell').nth(3).getAttribute('title'))?.startsWith('1:') ?? false, 'channel 1 lit');
+  const lit = await inRow.getByRole('cell').nth(3).getAttribute('title');
+  // (by its part's name, its number after: decision 212)
+  check(/^Synth 1 · ch 1:/.test(lit ?? ''), `channel 1 lit, by its name (${lit})`);
   await shot(page, '2b-grid', grid);
 
   step('this computer leads, the Circuit Tracks follows: its part said, and the run on its out row (decision 095)');
