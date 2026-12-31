@@ -23,6 +23,7 @@ import {
 } from './manifest';
 import { CMD, fnv1a, MANUFACTURER, MICROCELL_DOC, MICROCELL_FAMILY, MICROCELL_MODELS, rd14, u14 } from './protocol';
 import { cellsLibrary } from './cells-model';
+import { cardModel } from './files-model';
 import { pinsOf, programControlsOf } from './inputs';
 import { inputsUnit } from './inputs-model';
 import { encodeRoute } from './routes';
@@ -289,6 +290,7 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
         options,
       )
     : null;
+  const card = parsed?.files ? cardModel(parsed.files, options) : null;
   // its bare pins (decision 195), where its manifest names them: how they stand, and its routes edited
   const valueAt = (id: string): number | undefined => {
     const c = parsed?.controls.find((x) => x.id === id);
@@ -350,6 +352,14 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
             },
           ]
         : []),
+      ...(card
+        ? [
+            {
+              what: 'The files on its card (SysEx 52 to 5F) listed, read, written and erased by path, one it can’t read refused with why',
+              seen: 'yggi/microcell lib/microcell_core/src/microcell/files/files.h, its own conversation in fixtures/microcell/files-transcript.txt',
+            },
+          ]
+        : []),
       ...(pins
         ? [
             {
@@ -371,12 +381,15 @@ function microcellModel(driver: Driver, options: Readonly<Record<string, unknown
       'get, names and store (10, 20, 24); a factory preset’s or a snapshot’s own values (22 gives a stand-in)',
       'an update’s hash, signature and image tag checked, its own checks, a rollback, the bootloader (48)',
       ...(library ? ['a piece’s memory, how long it takes to build, what it sounds like'] : []),
+      ...(card ? ['what of a file its firmware reads: its format and its folder alone are looked at'] : []),
       ...(routes && !pins ? ['a route set, stored or reset (32, 34, 35)'] : []),
       ...(pins ? ['what a pin plays, and what a route of it moves'] : []),
     ],
     receive: (b) => {
       const piece = library?.receive(b);
       if (piece) return piece;
+      const file = card?.receive(b);
+      if (file) return file;
       const pin = pins?.receive(b);
       if (pin) return pin;
       if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01) {

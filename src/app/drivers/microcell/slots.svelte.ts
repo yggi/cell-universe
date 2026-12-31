@@ -24,7 +24,6 @@ import {
   slotWords,
   toWire,
   type DevicePage,
-  type Impact,
   type ItemPage,
   type ManifestCells,
   type PieceKnob,
@@ -43,6 +42,7 @@ import { verdictFor } from '../../impacts.svelte';
 import { notify } from '../../notify.svelte';
 import { session } from '../../session.svelte';
 import { channelsSet } from '../channels';
+import { allowed } from './allowed';
 import { manifestOf } from './program.svelte';
 
 /** What a device's page says it takes, where its firmware takes pieces of cells. */
@@ -131,13 +131,6 @@ class Slots {
       .finally(() => this.#set(page.name, { busy: '' }));
   }
 
-  /** Whether the person lets it, asked where their settings say so. */
-  async #allowed(impact: Impact, ask: { title: string; body: string; confirm: string }): Promise<boolean> {
-    const verdict = verdictFor('person', impact);
-    if (verdict === 'never') notify('Not sent: writing to a device is past what Settings → Acting on devices allows you here.', 'warn');
-    return verdict === 'do' || (verdict === 'ask' && (await dialogs.ask({ ...ask, danger: impact === 'destructive' })));
-  }
-
   /** What a slot holds read back and kept in the library; its bytecode, for an Undo. */
   async #keep(page: DevicePage, link: Link, slot: PieceSlot): Promise<Uint8Array> {
     const code = await readPieceBack(link, slot);
@@ -216,7 +209,7 @@ class Slots {
     }
     const there = slots.find((s) => s.slot === slot);
     const place = slotWords(takes, slot);
-    const yes = await this.#allowed(there ? 'destructive' : 'persistent', {
+    const yes = await allowed(there ? 'destructive' : 'persistent', {
       title: `Send “${title}” to ${page.title}?`,
       body: `It is kept there as ${place}${there ? `, in place of “${there.name}”, which is read back and kept in the library first` : ', an empty slot'}, and plays without this app from then on.${left.length ? ` Not in it: ${left.join(', ')}.` : ''}`,
       confirm: there ? 'Replace' : 'Send',
@@ -289,7 +282,7 @@ class Slots {
 
   /** A slot emptied, what it held kept first. */
   async erase(page: DevicePage, slot: PieceSlot): Promise<boolean> {
-    const yes = await this.#allowed('destructive', {
+    const yes = await allowed('destructive', {
       title: `Erase “${slot.name}” from ${page.title}?`,
       body: `What ${slotWords(takesOf(page)!, slot.slot)} holds is erased; it is read back and kept in the library first.`,
       confirm: 'Erase',
