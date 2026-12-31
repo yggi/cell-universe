@@ -3,7 +3,8 @@
 // inputs and routes of a model with input modules (`routes.ts`, decision 159), the control protocol (`protocol.ts`) and
 // their models (`model.ts`), how a model's inputs stand and its bare pins (`inputs.ts`, decision 195); their releases on microcell's Pages (`feed.ts`) and an update sent over SysEx (`update.ts`,
 // decision 161); a face a model's manifest carries (`layout.ts`, decision 171) and its sets read (`set.ts`);
-// the pieces of cells a model keeps in its slots (`cells.ts`, decision 192), whole plays among them (`plays.ts`, decision 206).
+// the pieces of cells a model keeps in its slots (`cells.ts`, decision 192), whole plays among them (`plays.ts`, decision 206);
+// the files a model keeps on its card (`files.ts`, decision 218), both sent whole by `transfer.ts`.
 import { driverPackage } from '../sdk';
 import { CHIPCELL_DRIVER, CHROMAFIELD_DRIVER, COMPANION_DRIVER, FIFTH_DRIVER, MICROCELL_FAMILY_HW, PROTOCELL_DRIVER, SOUNDPAL_DRIVER } from './driver';
 import { CHIPCELL_MANIFEST, CHROMAFIELD_MANIFEST, COMPANION_MANIFEST, FIFTH_MANIFEST, PROTOCELL_MANIFEST, SOUNDPAL_MANIFEST, type Manifest } from './manifest';
@@ -49,6 +50,7 @@ export {
   type KeptManifest,
   type Manifest,
   type ManifestCells,
+  type ManifestFiles,
   type ManifestControl,
   type ManifestEngine,
   type ManifestInput,
@@ -97,6 +99,7 @@ export {
   type PieceRoom,
   type PieceSlot,
 } from './cells';
+export { cardOf, cardPlace, cardRoom, eraseCardFile, heldFile, listCard, onCard, readCardFile, writeCardFile, type DeviceFile, type CardListing, type CardRoom } from './files';
 export {
   encodePlay,
   isPlay,

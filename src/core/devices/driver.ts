@@ -106,7 +106,7 @@ export interface ReadOptions {
   readonly onProgress?: (progress: Progress) => void;
   /** Only these slots named and pulled; every other slot listed is placed as `placed` had it (decision 047). */
   readonly only?: readonly string[];
-  /** The last snapshot's placements, for the slots a read with `only` leaves alone. */
+  /** The last snapshot's placements, for the slots a read leaves alone: those not in `only`, or a kind it has other tools for. */
   readonly placed?: readonly Placement[];
   /**
    * A manifest this browser kept, by its FNV-1a hash (decision 172): a microcell unit that runs controls its driver

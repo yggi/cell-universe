@@ -9,7 +9,8 @@
 import type { Held, Link } from '../sdk';
 import type { ManifestCells } from './manifest';
 import { rd14, u14 } from './protocol';
-import { frame, pack7, rd21, rd32, u21, u32, unpack7 } from './update';
+import { ascii, asker, body, bytesHash, ours, sendWhole, text, TRANSFER_CHUNK } from './transfer';
+import { frame, rd21, rd32, u21, u32, unpack7 } from './update';
 
 export const CELLS_DOC = 'yggi/microcell docs/control-protocol.md ("Cells")';
 
@@ -33,7 +34,7 @@ export const PIECE = {
 } as const;
 
 /** Bytes of bytecode a message carries at most, and a name's length. */
-export const PIECE_CHUNK = 98;
+export const PIECE_CHUNK = TRANSFER_CHUNK;
 export const PIECE_NAME = 40;
 
 /** Why the device said no, by the reason byte of its NAK; 15 brings its own words. */
@@ -105,16 +106,10 @@ export interface Piece {
   readonly profile: number;
 }
 
-const HEAD = [0xf0, 0x7d, 0x6d, 0x63];
 const PLAYING = ['nothing', 'building', 'ready', 'refused'] as const;
-const ascii = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
 
 /** FNV-1a over bytes, as the device checks what arrived. */
-export function pieceHash(code: ArrayLike<number>): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < code.length; i++) h = Math.imul(h ^ code[i]!, 0x01000193) >>> 0;
-  return h >>> 0;
-}
+export const pieceHash = bytesHash;
 
 /** A name as a device keeps it: printable ASCII, accents dropped, at most 40 characters. */
 export function pieceName(title: string): string {
@@ -135,16 +130,6 @@ export function pieceProblem(piece: Piece, takes: ManifestCells): string | null 
   if (piece.dictionary !== parseInt(takes.dictionary, 16)) return 'its firmware reads another version of cells than this app writes: update the one that is older';
   if (piece.profile > takes.profile) return `it needs profile ${piece.profile} of cells, and its firmware plays up to ${takes.profile}`;
   return null;
-}
-
-const ours = (m: ArrayLike<number>) => m.length >= 6 && HEAD.every((b, i) => m[i] === b);
-const body = (m: ArrayLike<number>) => Array.from(m).slice(5, m.length - 1);
-
-/** A reply's text from `at` to its 0, and where the next thing starts. */
-function text(p: readonly number[], at: number): [string, number] {
-  const end = p.indexOf(0, at);
-  const stop = end < 0 ? p.length : end;
-  return [String.fromCharCode(...p.slice(at, stop)), stop + 1];
 }
 
 export function readRoom(m: ArrayLike<number>): PieceRoom | null {
@@ -201,12 +186,7 @@ const refusal = (m: ArrayLike<number>): string => {
 };
 const SILENT = 'it did not answer: its firmware may take no pieces of cells';
 
-/** One request and its answer: the reply of a command, its ACK, or why it was refused. */
-async function ask(link: Link, message: Uint8Array, reply: number, ms: number): Promise<Uint8Array | string> {
-  const cmd = message[4]!;
-  const got = await link.request(message, (m) => ours(m) && ((m[4] === reply && (reply !== PIECE.ACK || m[5] === cmd)) || (m[4] === PIECE.NAK && m[5] === cmd)), ms);
-  return !got ? SILENT : got[4] === PIECE.NAK ? refusal(got) : got;
-}
+const ask = asker(refusal, SILENT);
 
 const UNREAD = 'its answer could not be read';
 
@@ -269,62 +249,33 @@ export async function erasePiece(link: Link, slot: number, ms = 3000): Promise<s
   return typeof got === 'string' ? got : null;
 }
 
-/** How long a transfer stands still before it is taken for left behind, in ms: a part of one takes a few. */
-const STILL = 600;
 const MEASURING = 'it is measuring (its hardware test, or a probe), and takes nothing meanwhile: `test stop` and `probe stop` on its console end them';
 
-/** How often in a row a part may go unanswered before a transfer is given up. */
-const RETRIES = 5;
-
-/**
- * A piece written to a slot: begun, sent a part at a time, each answered (a lost one sent again from where the device
- * stands), ended. Null once the device holds it; else why not, the slot as it was.
- */
-export async function sendPiece(
+/** A piece written to a slot, whole or not at all (`transfer.ts`). Null once the device holds it; else why not, the slot as it was. */
+export function sendPiece(
   link: Link,
   slot: number,
   piece: Pick<Piece, 'name' | 'code'>,
   progress?: (sent: number, total: number) => void,
-  ms: { readonly part: number; readonly end: number } = { part: 1000, end: 5000 },
+  ms?: { readonly part: number; readonly end: number },
 ): Promise<string | null> {
   const { code } = piece;
-  const begin = () => ask(link, frame(PIECE.BEGIN, [...u14(slot), ...u21(code.length), ...u32(pieceHash(code)), ...ascii(pieceName(piece.name)), 0]), PIECE.ACK, ms.part);
-  let begun = await begin();
-  if (begun === SILENT || begun === PIECE_REASONS[5]) {
-    // an answer lost leaves it waiting for a piece nobody sends, ten seconds long: called off where nothing moves on it
-    const was = await pieceRoom(link, ms.part);
-    if (typeof was !== 'string' && was.receiving) {
-      await link.pause(STILL);
-      const now = await pieceRoom(link, ms.part);
-      if (typeof now !== 'string' && now.receiving && now.next !== was.next) return 'another piece is on its way to it: try again once that is there';
-      await ask(link, frame(PIECE.ABORT), PIECE.ACK, ms.part);
-    } else if (typeof was !== 'string' && begun !== SILENT) return MEASURING;
-    begun = await begin();
-  }
-  if (typeof begun === 'string') return begun;
-  const failed = async (why: string) => {
-    await ask(link, frame(PIECE.ABORT), PIECE.ACK, ms.part);
-    return why;
-  };
-  const parts = Math.ceil(code.length / PIECE_CHUNK);
-  for (let next = 0, tries = 0; next < parts;) {
-    const message = frame(PIECE.DATA, [...u21(next), ...pack7(code.subarray(next * PIECE_CHUNK, (next + 1) * PIECE_CHUNK))]);
-    const got = await link.request(message, (m) => ours(m) && (m[4] === PIECE.DATA_ACK || (m[4] === PIECE.NAK && m[5] === PIECE.DATA)), ms.part);
-    if (got?.[4] === PIECE.DATA_ACK && rd21(got, 5) === next + 1) {
-      next++;
-      tries = 0;
-      progress?.(Math.min(code.length, next * PIECE_CHUNK), code.length);
-      continue;
-    }
-    if (got?.[4] === PIECE.NAK && got[6] !== 8) return failed(refusal(got));
-    if (++tries > RETRIES) return failed(`part ${next + 1} of ${parts} was not taken after ${RETRIES} tries`);
-    const room = await pieceRoom(link, ms.part);
-    if (typeof room === 'string') continue; // (nothing heard at all: tried again, as often as a part is)
-    if (!room.receiving) return 'it stopped receiving (ten seconds with nothing, or it was reset)';
-    next = room.next;
-  }
-  const ended = await ask(link, frame(PIECE.END), PIECE.ACK, ms.end);
-  return typeof ended === 'string' ? (ended === SILENT ? failed(ended) : ended) : null;
+  return sendWhole(
+    link,
+    {
+      cmd: PIECE,
+      begin: [...u14(slot), ...u21(code.length), ...u32(pieceHash(code)), ...ascii(pieceName(piece.name)), 0],
+      bytes: code,
+      at: (ms) => pieceRoom(link, ms),
+      refusal,
+      silent: SILENT,
+      busy: PIECE_REASONS[5]!,
+      measuring: MEASURING,
+      another: 'another piece is on its way to it: try again once that is there',
+    },
+    progress,
+    ms,
+  );
 }
 
 /** A program chosen on the configuration port: Bank Select, then Program Change. */

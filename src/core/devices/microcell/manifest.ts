@@ -106,6 +106,12 @@ export interface ManifestCells {
   readonly wholes?: { readonly slot: number; readonly count: number; readonly parts: number; readonly control: string };
 }
 
+/** The files it keeps on a card and gives by path (decision 218): the folders they are in, and the largest one's bytes. */
+export interface ManifestFiles {
+  readonly folders: readonly string[];
+  readonly largest: number;
+}
+
 /** Something the whole mix passes, by the controls that set it. */
 export interface ManifestStageEffect {
   readonly id: string;
@@ -157,6 +163,8 @@ export interface Manifest {
   readonly routes?: readonly ManifestRoute[];
   /** The pieces of cells it takes from a host, and its slots for them (decision 192). */
   readonly cells?: ManifestCells;
+  /** The files it gives by path (decision 218). */
+  readonly files?: ManifestFiles;
   /** What is inside it (decision 199); none in a firmware that doesn't say. */
   readonly stage?: ManifestStage;
   /**

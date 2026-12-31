@@ -69,6 +69,7 @@ import {
 } from './manifest';
 import { chipcellModel, chromafieldModel, companionModel, fifthModel, protocellModel, soundpalModel } from './model';
 import { CELLS_DOC } from './cells';
+import { FILES_DOC } from './files';
 import { pinsOf } from './inputs';
 import { manifestGraph, manifestTransport } from './graph';
 import { chromaParameters, chromaParts } from './parameters';
@@ -287,7 +288,8 @@ function microcellDriver(spec: MicrocellSpec): Driver {
         ...(routes ? [{ label: 'Routes', value: routesSaid(routes, runs?.routes ?? []) }] : []),
       ],
       held: [],
-      placements: [],
+      // (what it keeps in slots and on its card is read by their own tools: as last known)
+      placements: options.placed ?? [],
       problems,
       ...(hello ? { firmware: `${line}@${hello.firmware}` } : {}),
       ...(id ? { identity: id } : {}),
@@ -474,6 +476,34 @@ function microcellDriver(spec: MicrocellSpec): Driver {
                 via: `SysEx 70 to 7D on its configuration port, ${CELLS_DOC}; asked first, what a slot held read and kept before it is overwritten (decision 004)`,
               },
               gives: {},
+            },
+          ] satisfies Layer[])
+        : []),
+      // the files on its card (decision 218), as its manifest says it gives them
+      ...(spec.manifest.files
+        ? ([
+            {
+              id: 'card-files',
+              capability: {
+                what: `The files on its card (${spec.manifest.files.folders.map((f) => f.slice(1)).join(', ')}) listed, backed up in the library, put back and erased`,
+                tier: 'spec',
+                standing: 'done',
+                needs: ['midi'],
+                via: `SysEx 52 to 5F on its configuration port, ${FILES_DOC}; a write asked first, what a file held read and kept before it is overwritten or erased (decision 004)`,
+              },
+              gives: {
+                tools: [
+                  {
+                    id: 'card-files',
+                    label: 'Card',
+                    group: 'manage' as const,
+                    icon: 'folder',
+                    roles: [] as const,
+                    hint: 'the files on its card: backed up, put back, erased',
+                    online: true,
+                  },
+                ],
+              },
             },
           ] satisfies Layer[])
         : []),
