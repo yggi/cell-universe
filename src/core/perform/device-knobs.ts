@@ -6,7 +6,7 @@
  * is picked, not swept, and kept in a voicing's `chosen` as the device labels it (`synth2_patch: 6`); a switch is no
  * knob. Pure.
  */
-import { messagesFor, type DeviceParameter } from '../devices/state';
+import { messagesFor, programName, type DeviceParameter } from '../devices/state';
 import { addressOf, learnedImpact, type DeviceControl } from '../midi/controls';
 import { choiceOf, type Choice } from './performance';
 
@@ -41,7 +41,10 @@ export function deviceKnobs(parameters: readonly DeviceParameter[], part: string
     if (p.aspect !== 'sound' || a.kind === 'menu' || a.part !== part) return [];
     if (!(r && r.hi > r.lo && (a.kind === 'cc' || a.kind === 'nrpn')) && !c) return [];
     if (p.recalls && a.kind !== 'program') return [];
-    const label = partLabel && p.name.startsWith(`${partLabel} `) ? p.name.slice(partLabel.length + 1) : p.name;
+    const own = partLabel && p.name.startsWith(`${partLabel} `) ? p.name.slice(partLabel.length + 1) : p.name;
+    // (one for a single program says which: another of that number may stand beside it)
+    const chosen = p.when && parameters.find((x) => x.id === p.when!.parameter);
+    const label = p.when && chosen ? `${own}, on ${programName(chosen, p.when.value) ?? `program ${p.when.value + 1}`}` : own;
     if (c) {
       const at = p.initial === undefined ? 0 : c.reduce((i, x, j) => (x.from <= p.initial! ? j : i), 0);
       return [{ name: knobKey(p.id), label, parameter: p, value: at / (c.length - 1), choices: c.map((x) => x.label) }];

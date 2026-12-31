@@ -5,6 +5,7 @@
   import { loadWords, ofDevice, routeRows, ROUTE_KIND_WORDS, settingRows, type RouteRow, type RouteState, type SettingRow, type SetupPage } from '../../core';
   import { Dot, Table, type Tone } from '@yggi/cell-ui/ui';
   import { tierHref } from '../route.svelte';
+  import { ccNamed, channelOf } from '../names.svelte';
   import { setups } from '../setups.svelte';
   import { tableState } from './tables.svelte';
 
@@ -60,7 +61,9 @@
     <h3 class="label">Controls</h3>
     {#if controls.length}
       <ul class="controls">
-        {#each controls as c (`${c.channel}:${c.cc}`)}<li>CC {c.cc} on channel {c.channel} turns {setups.title(c.to)}{c.voice ? ` · ${c.voice}` : ''}’s {c.knob}</li>{/each}
+        {#each controls as c (`${c.channel}:${c.cc}`)}<li>
+            {ccNamed(c.from, c) ?? `CC ${c.cc}`} on {channelOf(c.from, c.channel)} turns {setups.title(c.to)}{c.voice ? ` · ${c.voice}` : ''}’s {c.knob}
+          </li>{/each}
       </ul>
     {:else}<p class="soft">None bound from it. <a href={tierHref(page, 'settings/controls')}>Controls</a></p>{/if}
   {/if}

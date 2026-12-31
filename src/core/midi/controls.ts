@@ -56,29 +56,41 @@ export const nameId = (name: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '');
 
+type Meta = { readonly [key: string]: YamlValue };
+/** The parts a device's page names (`parts:`, decision 212), as far as a control on one needs: the id, the name and the channel. */
+const partsOf = (meta: Meta): { readonly id: string; readonly name?: string; readonly channel?: number }[] =>
+  (Array.isArray(meta.parts) ? meta.parts : []).flatMap((p) => {
+    if (typeof p !== 'object' || p === null || Array.isArray(p)) return [];
+    const { id, name, channel } = p as Meta;
+    const called = typeof name === 'string' && name.trim() ? name.trim() : undefined;
+    const own = typeof id === 'string' && id ? id : called && nameId(called);
+    return own ? [{ id: own, ...(called ? { name: called } : {}), ...(typeof channel === 'number' ? { channel } : {}) }] : [];
+  });
+
 /**
  * The controls a device page keeps (`controls:`), each checked; what can't be read is left out. One on a part the page
  * names (`parts:`, decision 212) is on that part's channel, said under the part's name; one that stands for a single
- * program (`when:`) is no name for the control itself, so it is left to the device's parameters.
+ * program (`when:`) is no name for the control itself, so it is left to the device's parameters. `channels`: those its
+ * parts were set to here, before the ones the page says.
  */
-export function learnedControls(meta: { readonly [key: string]: YamlValue }): DeviceControl[] {
+export function learnedControls(meta: Meta, channels: Readonly<Record<string, number>> = {}): DeviceControl[] {
   const list = meta.controls;
   if (!Array.isArray(list)) return [];
-  const parts = (Array.isArray(meta.parts) ? meta.parts : []).filter((p): p is { readonly [key: string]: YamlValue } => typeof p === 'object' && p !== null && !Array.isArray(p));
+  const parts = partsOf(meta);
   const out: DeviceControl[] = [];
   for (const v of list) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
     const o = v as { readonly [key: string]: YamlValue };
     const kind = CONTROL_KINDS.find((k) => k in o);
-    const part = parts.find((p) => typeof o.part === 'string' && (p.id ?? (typeof p.name === 'string' ? nameId(p.name) : undefined)) === o.part);
-    const channel = o.channel ?? part?.channel;
+    const part = parts.find((p) => p.id === o.part);
+    const channel = o.channel ?? (typeof o.part === 'string' ? channels[o.part] : undefined) ?? part?.channel;
     if (o.when !== undefined) continue;
     if (typeof o.name !== 'string' || !kind || typeof channel !== 'number' || !Number.isInteger(channel) || channel < 1 || channel > 16) continue;
     const number = numberOf(kind, o[kind]!);
     if (number === undefined) continue;
     out.push({
       name: o.name,
-      ...(typeof o.part === 'string' && o.part ? { part: typeof part?.name === 'string' ? part.name : o.part } : {}),
+      ...(typeof o.part === 'string' && o.part ? { part: part?.name ?? o.part } : {}),
       channel,
       kind,
       ...(number !== null ? { number } : {}),
@@ -104,18 +116,28 @@ export function controlsValue(controls: readonly DeviceControl[]): YamlValue {
 
 /**
  * A device page's `controls:` with one of them named, or let go (none named): the entry at its address taken away, and
- * what else that entry says of it (its values, what they read as, its part) kept under the new name; every other entry
- * stays as it is written, one this reader passes by too. Undefined where none is left.
+ * what else that entry says of it (its values, what they read as) kept under the new name; every other entry stays as it
+ * is written, one this reader passes by too. A part is written by the id the page gives it, and a control on such a part
+ * has its channel, so none is written beside it unless one was. Undefined where none is left.
  */
-export function controlsWith(meta: { readonly [key: string]: YamlValue }, at: Address, named?: DeviceControl): YamlValue | undefined {
+export function controlsWith(meta: Meta, at: Address, named?: DeviceControl, channels: Readonly<Record<string, number>> = {}): YamlValue | undefined {
   const key = addressOf(at);
   const entries = Array.isArray(meta.controls) ? meta.controls : [];
-  const is = (v: YamlValue) => learnedControls({ ...meta, controls: [v] }).some((c) => addressOf(c) === key);
+  const read = (v: YamlValue) => learnedControls({ ...meta, controls: [v] }, channels)[0];
+  const is = (v: YamlValue) => {
+    const c = read(v);
+    return !!c && addressOf(c) === key;
+  };
+  const others = entries.filter((v) => !is(v));
+  if (!named) return others.length ? others : undefined;
   const was = entries.find(is);
-  const [now] = named ? (controlsValue([named]) as readonly { readonly [key: string]: YamlValue }[]) : [];
-  const kept = was && typeof was === 'object' && !Array.isArray(was) ? (was as { readonly [key: string]: YamlValue }) : {};
-  const next = [...entries.filter((v) => !is(v)), ...(now ? [{ ...kept, ...now, ...(kept.part === undefined ? {} : { part: kept.part }) }] : [])];
-  return next.length ? next : undefined;
+  const { part: written, channel: wrote, ...kept } = was === undefined ? ({} as Meta) : (was as Meta);
+  const { part: shown, channel, ...now } = (controlsValue([named]) as readonly Meta[])[0]!;
+  const ours = partsOf(meta).find((p) => p.id === shown || p.name === shown);
+  const same = written !== undefined && shown === (was === undefined ? undefined : read(was)?.part);
+  const part = same ? written : (ours?.id ?? shown);
+  const placed = same ? wrote === undefined : !!ours && (channels[ours.id] ?? ours.channel) === channel;
+  return [...others, { ...kept, ...now, ...(part === undefined ? {} : { part }), ...(placed ? {} : { channel: channel! }) }];
 }
 
 /**

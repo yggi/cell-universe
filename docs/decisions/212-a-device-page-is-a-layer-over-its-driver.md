@@ -64,10 +64,11 @@ The names a page did keep (`controls`, decision 027) were read by the MIDI log a
 7. **What can't be read is passed by**, an entry at a time, and stays in the page as written.
 8. **It is version 17** (the owner's choice over a key added with no version): an app of version 16 that renames a control writes the whole list again and drops `when` and `values`.
    No page changes but the library's own.
-9. **Naming a control in the log changes its entry alone** (`controlsWith`), and leaves the others as they are written.
+9. **Naming a control in the log changes its entry alone** (`controlsWith`), and leaves the others as they are written; its part is written by the id the page gives it, with no channel beside it.
 
 ## Consequences
 
 - A page is edited as text for now; adding a device by hand and naming its parts in the app come next, and a draft of what is named with them.
-- What is heard is not yet written with these names everywhere: the log takes a control's name from its part's channel, and not from a channel changed in this browser.
+- The names are read in one place each (`src/core/devices/names.ts` for a message, `src/app/names.svelte.ts` for a page), so the log, the traffic, a setup's graph and controls, a play's live parts, a template and the agent's tools say a channel by its part, a control by its name and a value by its word, on the channels set in this browser.
+- A message is named by the same follower that keeps the device's state, so the log and a face can't differ on which program's control it is.
 - What the page says is the owner's word, shown as its source; nothing is sent to a device for having been named.

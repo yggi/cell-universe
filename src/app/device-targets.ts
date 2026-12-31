@@ -58,7 +58,7 @@ export function voiceTargets(page: DevicePage): AuditionTarget[] {
       output: () => (devices.foundFor(page)?.output ? { send: (data: number[], at?: number) => void devices.play(page, data, at, 'person', false, port) } : undefined),
       // its knobs (decisions 117 and 119): what its driver documents of its part's sound, its patch first, then the
       // controls the person learned on its channel, sent as the person's
-      knobs: [...documented, ...learnedKnobs(learnedControls(page.meta), voice.part, voice.channel, documented)],
+      knobs: [...documented, ...learnedKnobs(learnedControls(page.meta, channelsSet(page)), voice.part, voice.channel, documented)],
       control: (messages: readonly number[][], context: string) => sendAsked(page, messages, context),
       // a score's own controllers and programs (decision 132): asked for as it starts, then sent as the person's
       allow: (messages: readonly number[][], context: string) => askOnce(page, messages, context),

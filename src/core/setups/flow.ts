@@ -135,6 +135,7 @@ export function settingLines(
   title: (page: string) => string,
   partTitle: (part: string) => string = (p) => p,
   drawn: (node: string) => boolean = () => false,
+  named: (device: string, c: { readonly channel: number; readonly cc: number }) => string | undefined = () => undefined,
 ): SettingLine[] {
   const out: SettingLine[] = [];
   const loads = (setup.loads ?? []).filter((l) => l.device === node.id);
@@ -149,8 +150,8 @@ export function settingLines(
   for (const c of setup.controls ?? []) {
     // bound between two nodes, the controller's line says it and a dotted wire leads to the instrument
     if (c.to === node.id && drawn(c.from)) continue;
-    if (c.from === node.id) out.push({ kind: 'control', words: `CC ${c.cc} ch ${c.channel} → ${title(c.to)}${c.voice ? ` ${c.voice}` : ''} ${c.knob}` });
-    else if (c.to === node.id) out.push({ kind: 'control', words: `${c.voice ? `${c.voice} ` : ''}${c.knob} ← CC ${c.cc}, ${title(c.from)}` });
+    if (c.from === node.id) out.push({ kind: 'control', words: `${named(c.from, c) ?? `CC ${c.cc} ch ${c.channel}`} → ${title(c.to)}${c.voice ? ` ${c.voice}` : ''} ${c.knob}` });
+    else if (c.to === node.id) out.push({ kind: 'control', words: `${c.voice ? `${c.voice} ` : ''}${c.knob} ← ${named(c.from, c) ?? `CC ${c.cc}`}, ${title(c.from)}` });
   }
   return out;
 }

@@ -37,6 +37,7 @@
   import type { NetView, PortAt, WireTold } from '../graph/view';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { hrefOf, tierHref } from '../route.svelte';
+  import { ccNamed, channelOf } from '../names.svelte';
   import { setups } from '../setups.svelte';
   import { traffic } from '../traffic.svelte';
   import { handOf, holdsOf, meters, passedOf, performedOn, soundchecked, sounds, watchTraffic } from './flow.svelte';
@@ -111,7 +112,6 @@
   const LINE = 16;
   type Under = { lines: { kind: string; words: string; edited?: boolean }[]; more: number; href?: string; title: string };
   const footHigh = (u: Under) => 9 + LINE * (u.lines.length + (u.more ? 1 : 0));
-  const channelWords = (c: number | readonly number[]) => (typeof c === 'number' ? (c ? `ch ${c}` : 'as played') : `ch ${c.join('+')}`);
   function settingsOf(n: Node): Under | undefined {
     if (isHost(n.id)) {
       // its chains, a line each, opened whole on its page (decision 184, #350 step 7); crossings no part holds after them
@@ -127,7 +127,7 @@
       const mixed = main.length
         ? [{ kind: main.some((x) => x.verdict === 'warn') ? 'chain warned' : 'chain', words: `mix → ${main.map((x) => x.words).join(' → ')} → outputs` }]
         : [];
-      const patch = chained.length ? [] : (page?.patch ?? []).map((r) => ({ kind: 'patch', words: `${title(r.from)} → ${title(r.to)} · ${channelWords(r.channel)}` }));
+      const patch = chained.length ? [] : (page?.patch ?? []).map((r) => ({ kind: 'patch', words: `${title(r.from)} → ${title(r.to)} · ${channelOf(r.to, r.channel)}` }));
       const lines = [...chained, ...mixed, ...patch];
       if (!lines.length) return undefined;
       const f = foldSettings(lines);
@@ -139,7 +139,7 @@
       };
     }
     const holds = holdsOf(n).map((h) => ({ kind: 'holds', words: `now ${h.label} ${h.words}`, edited: h.edited }));
-    const given = page ? settingLines(n, page, title, undefined, (id) => graphNodes.some((x) => x.id === id)) : [];
+    const given = page ? settingLines(n, page, title, undefined, (id) => graphNodes.some((x) => x.id === id), ccNamed) : [];
     const f = foldSettings([...holds, ...given]);
     if (!f.shown.length) return undefined;
     return {
@@ -233,9 +233,9 @@
     if (l.controls)
       return {
         key: `control:${l.from}>${l.to}`,
-        says: `${title(l.from)}'s controls bound to ${title(l.to)}: ${l.controls.map((c) => `CC ${c.cc} turns ${c.voice ? `${c.voice} ` : ''}${c.knob}`).join('; ')}`,
+        says: `${title(l.from)}'s controls bound to ${title(l.to)}: ${l.controls.map((c) => `${ccNamed(c.from, c) ?? `CC ${c.cc}`} turns ${c.voice ? `${c.voice} ` : ''}${c.knob}`).join('; ')}`,
         // its CCs on the wire, what each turns in the controller's settings
-        words: l.controls.map((c) => `CC ${c.cc}`).join(' · '),
+        words: l.controls.map((c) => ccNamed(c.from, c) ?? `CC ${c.cc}`).join(' · '),
         drawn: 'dotted',
         faded,
       };

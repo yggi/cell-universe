@@ -6,6 +6,7 @@
  * is drawn. Pure.
  */
 import { groupHex } from '@yggi/cell-ui/dsp';
+import { channelWords } from '../devices/names';
 import { isHost } from '../format/library';
 import type { Route } from '../format/library';
 import type { PlayChain, PlayMix, PlayPart } from '../format/play';
@@ -19,6 +20,8 @@ export interface StageKnows {
   readonly kind: (page: string) => string | undefined;
   /** A device plugged in (this computer always is). */
   readonly here: (page: string) => boolean;
+  /** The part of a device on a channel, by its name there. */
+  readonly part?: (page: string, channel: number) => string | undefined;
 }
 
 /** A page's title and what readiness says of it: warned where the library lacks it, a device's where it isn't plugged in. */
@@ -109,7 +112,10 @@ export function liveStageOf(
     const name = liveNameOf(p, k);
     const s = mix?.strips.find((x) => x.part === name);
     const from = p.from !== undefined ? pageVerdict(p.from, k) : undefined;
-    const channel = p.channel !== undefined && !Array.isArray(p.channel) && p.channel ? `played live · ch ${p.channel}` : undefined;
+    const channel =
+      p.channel !== undefined && !Array.isArray(p.channel) && p.channel
+        ? `played live · ${channelWords(p.channel, (n) => (p.from === undefined ? undefined : k.part?.(p.from, n)))}`
+        : undefined;
     out.push({
       id: `live:${name}`,
       label: name,

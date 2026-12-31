@@ -170,7 +170,7 @@ const jackOf = (j: SaidJack): Jack =>
   );
 
 /** The id of the parameter a bank's programs are chosen by on a part. */
-const programId = (part: string, bank?: number): string => `${part}.program${bank === undefined ? '' : `.bank${bank}`}`;
+const programId = (part: string, bank?: number): string => `${part}.program${bank === undefined ? '' : `-bank${bank}`}`;
 
 /** Names given to values by number, over what a domain calls them: a choice's label, or beside a range's numbers. */
 function withNames(p: DeviceParameter, names: ReadonlyMap<number, string>): DeviceParameter {
@@ -225,7 +225,7 @@ function parametersOf(base: readonly DeviceParameter[], said: SaidDevice, parts:
       address: { ...at, part: c.part } as ParameterAddress,
       seen: SEEN,
     };
-    const id = c.when ? `${rest.id}.${programId(c.part, c.when.bank).slice(c.part.length + 1)}-${c.when.program}` : rest.id;
+    const id = c.when ? `${rest.id}-${programId(c.part, c.when.bank).slice(c.part.length + 1)}-${c.when.program}` : rest.id;
     const reads = plain ? (c.reads ?? (domain ? undefined : was?.reads)) : was?.reads;
     out.set(id, { ...rest, id, name: c.name, word: c.name, ...(plain && domain ? { domain } : {}), ...(reads ? { reads } : {}), ...(when ? { when } : {}) });
   }

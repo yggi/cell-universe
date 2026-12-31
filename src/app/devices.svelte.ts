@@ -443,7 +443,7 @@ class Devices {
    */
   classesOf(page: DevicePage): ImpactClass[] {
     const driver = driverFor(page);
-    return [...(driver ? impactClassesOf(driver, channelsSet(page)) : []), ...learnedClasses(learnedControls(page.meta))];
+    return [...(driver ? impactClassesOf(driver, channelsSet(page)) : []), ...learnedClasses(learnedControls(page.meta, channelsSet(page)))];
   }
 
   /** A message's impact on a device, with the classes that say so. */

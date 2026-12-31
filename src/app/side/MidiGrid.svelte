@@ -2,14 +2,14 @@
   // The MIDI tab's overview (decision 096): a row for each device on MIDI, drawn as its icon, and a column each for its
   // clock, its run, the channels it is heard and spoken on, its notes and its last control change, each in (what
   // it sends) and out (what this app sends it), lit as it passes and fading as it ages. It only listens.
-  import { addressOf, hostLeads, endTitle, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
+  import { hostLeads, endTitle, noteName, positionText, type DevicePage, type Found, type WayTally } from '../../core';
   import { clocks } from '../clock.svelte';
   import { patchbay } from '../patch.svelte';
   import { pitchHex } from '@yggi/cell-ui/dsp';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
   import { deviceAtAGlance } from '../item/device';
-  import { controlsOf } from '../midilog.svelte';
+  import { channelOf, controlNamed, messageNamed } from '../names.svelte';
   import { hrefOf } from '../route.svelte';
   import { session } from '../session.svelte';
   import { traffic } from '../traffic.svelte';
@@ -42,14 +42,15 @@
     const s = Math.max(0, (traffic.now - at) / 1000);
     return s < 1 ? 'just now' : s < 60 ? `${Math.round(s)} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
   };
-  const names = new Map<string, ReturnType<typeof controlsOf>['index']>();
-  /** A control change by the name its device's driver gives it, or the person learned. */
-  function ccName(page: DevicePage | undefined, cc: NonNullable<WayTally['cc']>): string | undefined {
+  /** The last control change as the device names it: its name, and its value where that has one. */
+  const ccName = (page: DevicePage | undefined, cc: NonNullable<WayTally['cc']>): string | undefined => {
     if (!page) return undefined;
-    let index = names.get(page.name);
-    if (!index) names.set(page.name, (index = controlsOf(page).index));
-    return index.controls.get(addressOf({ channel: cc.channel, kind: 'cc', number: cc.number }))?.name;
-  }
+    const said = messageNamed(page, [0xb0 | (cc.channel - 1), cc.number, cc.value]);
+    const name = said?.parameter.when ? said.name : (controlNamed(page, { channel: cc.channel, kind: 'cc', number: cc.number })?.name ?? said?.name);
+    return name && `${name}${said?.words === undefined ? '' : ` = ${said.words}`}`;
+  };
+  /** A channel of a device, by its part where one is on it. */
+  const chOf = (page: DevicePage | undefined, n: number) => (page ? channelOf(page.name, n) : `ch ${n}`);
   const titleOf = (name: string) => endTitle(name, (n) => session.library?.pages.get(n)?.title, true);
   interface Part {
     readonly words: string;
@@ -84,13 +85,13 @@
     const from = patchbay.chosen.filter((r) => r.from === page.name);
     const to = patchbay.chosen.filter((r) => r.to === page.name);
     if (from.length || to.length) {
-      const ch = (c: number | readonly number[]) => (typeof c === 'number' ? (c ? `channel ${c}` : 'as played') : `channels ${c.join(', ')}`);
       out.push({
         words: `patch ${from.length ? '→' : ''}${to.length ? '←' : ''}`,
         tone: 'normal',
-        title: [...from.map((r) => `Its playing passed on to ${titleOf(r.to)}, ${ch(r.channel)}`), ...to.map((r) => `Passed ${titleOf(r.from)}’s playing, ${ch(r.channel)}`)].join(
-          '\n',
-        ),
+        title: [
+          ...from.map((r) => `Its playing passed on to ${titleOf(r.to)}, ${channelOf(r.to, r.channel)}`),
+          ...to.map((r) => `Passed ${titleOf(r.from)}’s playing, ${channelOf(r.to, r.channel)}`),
+        ].join('\n'),
       });
     }
     return out;
@@ -155,13 +156,19 @@
                   {#if ck?.position !== undefined}<span class="num">{positionText(ck.position)}</span>{/if}
                 {:else}<span class="nil">–</span>{/if}
               </span>
-              <span role="cell" class="channels" title={w.channels.flatMap((c, i) => (c === undefined ? [] : [`${i + 1}: ${ago(c)}`])).join('\n') || 'No channel message'}>
+              <span
+                role="cell"
+                class="channels"
+                title={w.channels.flatMap((c, i) => (c === undefined ? [] : [`${chOf(page, i + 1)}: ${ago(c)}`])).join('\n') || 'No channel message'}
+              >
                 {#each w.channels as c, i (i)}<b class={heat(c)}></b>{/each}
               </span>
               <span
                 role="cell"
                 class="note {heat(w.note?.at)}"
-                title={w.note ? `${noteName(w.note.number)} (${w.note.number}) at ${w.note.velocity} on channel ${w.note.channel}, ${ago(w.note.at)}; ${w.held} held` : 'No note'}
+                title={w.note
+                  ? `${noteName(w.note.number)} (${w.note.number}) at ${w.note.velocity} on ${chOf(page, w.note.channel)}, ${ago(w.note.at)}; ${w.held} held`
+                  : 'No note'}
               >
                 {#if w.note}
                   <i style:background={pitchHex(60 + (w.note.number % 12))}></i><span class="num">{noteName(w.note.number)}</span>{#if w.held}<span class="held num">
@@ -173,7 +180,7 @@
               <span
                 role="cell"
                 class="cc {heat(w.cc?.at)}"
-                title={w.cc ? `${named ? `${named}: ` : ''}CC ${w.cc.number} = ${w.cc.value} on channel ${w.cc.channel}, ${ago(w.cc.at)}` : 'No control change'}
+                title={w.cc ? `${named ? `${named}: ` : ''}CC ${w.cc.number} = ${w.cc.value} on ${chOf(page, w.cc.channel)}, ${ago(w.cc.at)}` : 'No control change'}
               >
                 {#if w.cc}
                   <span class="num ccn">{w.cc.number}</span><span class="bar"><Meter thin value={w.cc.value / 127} label="CC {w.cc.number}'s value" /></span>

@@ -61,7 +61,7 @@ export function infoOf(name: string): SequenceDevice | string {
   const page = deviceNamed(name);
   if (!page) return `No device ${name} (the devices tool lists them)`;
   const driver = driverFor(page);
-  const learned = learnedControls(page.meta);
+  const learned = learnedControls(page.meta, channelsSet(page));
   if (!driver && !learned.length) return `${page.title}'s driver ${page.driver} isn't in this app, and no control was learned on its page`;
   const channels = driver ? channelsSet(page) : {};
   const store = driver?.samples;

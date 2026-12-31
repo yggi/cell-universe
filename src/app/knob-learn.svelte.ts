@@ -10,6 +10,7 @@ import { change } from './changes.svelte';
 import { devices } from './devices.svelte';
 import { keepJson, keptRecord } from './kept';
 import { now, session } from './session.svelte';
+import { ccNamed, channelOf } from './names.svelte';
 import { setups } from './setups.svelte';
 
 /** Where decision 115 kept bindings in this browser, by score: moved onto the loaded setup once their controller is a device's. */
@@ -101,7 +102,7 @@ class KnobLearn {
     const setup = setups.loadedPage();
     let made: string | undefined;
     return change(`Binding ${t.knob}…`, async () => {
-      const said = `${t.knob} is turned by CC ${c.cc} on ${title}'s channel ${c.channel}`;
+      const said = `${t.knob} is turned by ${ccNamed(from, c) ?? `CC ${c.cc}`} on ${title}, ${channelOf(from, c.channel)}`;
       if (setup)
         return {
           say: `${said}, on ${setup.title}.`,

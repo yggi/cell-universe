@@ -134,7 +134,7 @@ function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows)
           .slice(1, -1)
           .join(' ')
           .replace(/(\D)(\d)/g, '$1 $2');
-    sections.set(at, [...(sections.get(at) ?? []), ...paramOf(d, x.parameter.id, x.label, k)]);
+    sections.set(at, [...(sections.get(at) ?? []), ...paramOf(d, x.parameter.id, x.parameter.when ? x.parameter.name : x.label, k)]);
   }
   return [...sections].flatMap(([label, params]) => some(params, label));
 }

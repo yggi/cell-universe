@@ -6,6 +6,7 @@
   import { controlName } from '../core/perform/learn';
   import { instrument } from './instrument.svelte';
   import { knobLearn } from './knob-learn.svelte';
+  import { ccNamed } from './names.svelte';
   import { setups } from './setups.svelte';
   import { knobFace } from '../core/perform/face';
   import Icon from './Icon.svelte';
@@ -29,7 +30,7 @@
     return knobLearn.isLearning({ to: page.name, knob: name })
       ? 'Move a control on a controller… (click to stop learning)'
       : c
-        ? `${name} turned by ${controlName(c, knobLearn.deviceTitle(c))}, here and wherever this instrument plays (click to let it go)`
+        ? `${name} turned by ${controlName(c, knobLearn.deviceTitle(c), ccNamed(c.from, c))}, here and wherever this instrument plays (click to let it go)`
         : `Learn ${name} from a controller's knob, kept on ${setups.loadedPage()?.title ?? 'a setup of what is plugged in'}`;
   };
   function learnClick(name: string) {
