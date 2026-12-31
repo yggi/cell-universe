@@ -4,7 +4,7 @@
 // isn't there (a device unplugged, an input refused) stops it before anything is sent.
 import {
   controlsOn,
-  driverOf,
+  driverFor,
   IMPACT_WORDS,
   isSlot,
   learnedControls,
@@ -60,7 +60,7 @@ export const deviceNamed = (name: string): DevicePage | undefined => {
 export function infoOf(name: string): SequenceDevice | string {
   const page = deviceNamed(name);
   if (!page) return `No device ${name} (the devices tool lists them)`;
-  const driver = driverOf(page.driver);
+  const driver = driverFor(page);
   const learned = learnedControls(page.meta);
   if (!driver && !learned.length) return `${page.title}'s driver ${page.driver} isn't in this app, and no control was learned on its page`;
   const channels = driver ? channelsSet(page) : {};

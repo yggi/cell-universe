@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { deviceRows, freeEnds, graphOf, groupRoutes, ofDevice, routeRows, settingRows, type LoadPlan, type Wire } from './index';
 
@@ -27,12 +27,12 @@ const studio: Pick<SetupPage, 'devices' | 'routes'> = {
     { from: ct.name, to: ep.name, signal: 'clock', out: 'Sync', in: 'Sync in' },
   ],
 };
-const graph = graphOf(studio, (n) => byName.get(n), driverOf);
+const graph = graphOf(studio, (n) => byName.get(n), driverFor);
 
 describe("a setup's devices as a table", () => {
   // the MS-70CDR away, the NTS-1 plugged in and left out
   const online = (n: string) => n !== ms.name;
-  const rows = deviceRows(studio, graph, pages, online, driverOf);
+  const rows = deviceRows(studio, graph, pages, online, driverFor);
 
   it('lists the setup first, then what is online outside it, then the rest', () => {
     expect(rows.map((r) => [r.title, r.standing])).toEqual([
@@ -53,7 +53,7 @@ describe("a setup's devices as a table", () => {
   });
 
   it('marks a name the setup holds with no page as undeclared', () => {
-    const r = deviceRows({ ...studio, devices: [...studio.devices, 'devices/gone'] }, graph, pages, () => true, driverOf);
+    const r = deviceRows({ ...studio, devices: [...studio.devices, 'devices/gone'] }, graph, pages, () => true, driverFor);
     expect(r.find((x) => x.name === 'devices/gone')).toMatchObject({ declared: false, standing: 'here', title: 'gone' });
   });
 });
@@ -77,7 +77,7 @@ describe("a setup's routes as a table", () => {
     const extra = graphOf(
       { ...studio, routes: [...studio.routes, { from: l6.name, to: ct.name, signal: 'audio', out: 'MONITOR', in: 'Inputs 1 and 2' }] },
       (n) => byName.get(n),
-      driverOf,
+      driverFor,
     );
     const found = extra.wires.find((w) => w.route?.out === 'MONITOR')!;
     expect(routeRows(extra, stateOf, new Set([found.key])).find((r) => r.key === found.key)!.state).toBe('found');
@@ -107,11 +107,11 @@ describe('the jacks a route can still take', () => {
   it("offers one of the computer's own interfaces' jacks by its page", () => {
     const card = device('Scarlett', 'soundcard', 'audio: Scarlett 2i2 USB\n');
     const index = new Map([...byName, [card.name, card]]);
-    const g = graphOf({ devices: [ct.name, card.name], routes: [] }, (n) => index.get(n), driverOf);
+    const g = graphOf({ devices: [ct.name, card.name], routes: [] }, (n) => index.get(n), driverFor);
     expect(freeEnds(g, card.name, 'audio', 'in').map((e) => e.words)).toEqual(['Inputs']);
-    const taken = graphOf({ devices: [ct.name, card.name], routes: [{ from: ct.name, to: card.name, signal: 'audio', in: 'Inputs' }] }, (n) => index.get(n), driverOf);
+    const taken = graphOf({ devices: [ct.name, card.name], routes: [{ from: ct.name, to: card.name, signal: 'audio', in: 'Inputs' }] }, (n) => index.get(n), driverFor);
     expect(freeEnds(taken, card.name, 'audio', 'in')).toEqual([]);
-    expect(deviceRows({ devices: [ct.name, card.name], routes: [] }, taken, [ct, card], () => true, driverOf).find((r) => r.name === card.name)!.jacks.used).toBe(1);
+    expect(deviceRows({ devices: [ct.name, card.name], routes: [] }, taken, [ct, card], () => true, driverFor).find((r) => r.name === card.name)!.jacks.used).toBe(1);
   });
 
   it('never offers USB, nor a node the setup lacks', () => {
@@ -149,8 +149,8 @@ describe('the bound', () => {
     const routes = Array.from({ length: 60 }, (_, i) => ({ from: many[i % 20]!.name, to: many[(i + 1 + Math.floor(i / 20)) % 20]!.name, signal: 'audio' as const }));
     const setup = { devices: many.map((p) => p.name), routes };
     const t0 = performance.now();
-    const g = graphOf(setup, (n) => index.get(n), driverOf);
-    const d = deviceRows(setup, g, many, () => true, driverOf);
+    const g = graphOf(setup, (n) => index.get(n), driverFor);
+    const d = deviceRows(setup, g, many, () => true, driverFor);
     const r = routeRows(g, () => 'unverified');
     groupRoutes(r, 'pair', (n) => n);
     for (const p of many.slice(0, 5)) freeEnds(g, p.name, 'audio', 'in');

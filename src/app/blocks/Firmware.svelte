@@ -5,7 +5,7 @@
   // library on a click (cell-universe#81). Firmware is written from here only where a driver says a route its maker
   // documents (decision 161): its releases looked up on a click, one installed once the person said so; else its maker's tool.
   import {
-    driverOf,
+    driverFor,
     firmwareKnown,
     releaseOf,
     releasePage,
@@ -27,7 +27,7 @@
   import { now, session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const runs = $derived(driver ? firmwareKnown(driver, page, devices.live[page.name]?.state.firmware) : null);
   const update = $derived(driver && runs ? updateFor(driver, runs) : null);
   const releases = $derived(driver && runs ? releasesOf(driver, releaseOf(runs.release)?.line ?? '') : []);

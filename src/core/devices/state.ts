@@ -19,8 +19,8 @@ export type ParameterDomain =
   | { readonly kind: 'range'; readonly lo: number; readonly hi: number }
   /** Off below `on`, on from it. */
   | { readonly kind: 'switch'; readonly on: number }
-  /** Each choice from its value up to the next one's. */
-  | { readonly kind: 'choice'; readonly choices: readonly { readonly from: number; readonly label: string }[] };
+  /** Each choice from its value up to the next one's, or up to its own `to` where it says one: a value past that is none of them. */
+  | { readonly kind: 'choice'; readonly choices: readonly { readonly from: number; readonly label: string; readonly to?: number }[] };
 
 /**
  * Where a parameter is set and heard. A CC, an NRPN (CC 99 and 98 select it, Data Entry's coarse half, CC 6, carries its
@@ -52,6 +52,8 @@ export interface Selects {
 export interface ProgramValues {
   /** What each is called, from the first. */
   readonly names?: readonly string[];
+  /** What some are called, by number from 0, where only those are named: a device's page's names (decision 212), before `names`. */
+  readonly named?: Readonly<Record<number, string>>;
   /** The program its highest value is. */
   readonly last: number;
   /** The program that means none of its own. */
@@ -59,6 +61,18 @@ export interface ProgramValues {
   /** What plays in its place then, by its row in the device's graph: the row is that one by another name. */
   readonly as?: string;
 }
+
+/** The program a parameter stands for (decision 212): the parameter that chooses it, at that value; while another plays, it is none of the device's. */
+export interface WhenProgram {
+  readonly parameter: string;
+  readonly value: number;
+}
+
+/** A program's name, by number from 0: its own, or none. */
+export const programName = (p: Pick<DeviceParameter, 'programs'>, program: number): string | undefined => p.programs?.named?.[program] ?? p.programs?.names?.[program];
+
+/** Whether a parameter stands now: always, or while its program is known to play. */
+export const standsNow = (p: Pick<DeviceParameter, 'when'>, value: (parameter: string) => number | undefined): boolean => !p.when || value(p.when.parameter) === p.when.value;
 
 /** A parameter a driver declares (#62 step 1): what it is, what it changes, where it is reached, and where that was read. */
 export interface DeviceParameter {
@@ -94,6 +108,8 @@ export interface DeviceParameter {
   readonly word?: string;
   /** Its values count through programs, where it chooses one: a slot of the device's, an instrument. */
   readonly programs?: ProgramValues;
+  /** The program it stands for, where its address is something else under another (decision 212). */
+  readonly when?: WhenProgram;
   readonly seen: string;
 }
 
@@ -112,6 +128,8 @@ export interface ParameterState {
   readonly values: Readonly<Record<string, Known>>;
   /** The NRPN last selected on each channel (1–16), by CC 99 and 98, which the next Data Entry sets. */
   readonly nrpn?: Readonly<Record<number, readonly [number, number]>>;
+  /** The bank last selected on each channel (1–16), by CC 0, where the device's programs are told apart by one. */
+  readonly bank?: Readonly<Record<number, number>>;
 }
 
 export const UNKNOWN_STATE: ParameterState = { values: {} };
@@ -121,14 +139,20 @@ export function clampTo(domain: ParameterDomain, value: number): number {
   const v = Math.round(value);
   if (domain.kind === 'range') return Math.max(domain.lo, Math.min(domain.hi, v));
   if (domain.kind === 'switch') return v < domain.on ? 0 : domain.on > 127 ? 16383 : 127;
-  const choice = [...domain.choices].reverse().find((c) => v >= c.from) ?? domain.choices[0]!;
-  return choice.from;
+  const choice = [...domain.choices].reverse().find((c) => v >= c.from);
+  // (between choices that say where they end, a value is what it is)
+  if (domain.choices.some((c) => c.to !== undefined) && (!choice || (choice.to !== undefined && v > choice.to))) return v;
+  return (choice ?? domain.choices[0]!).from;
 }
 
 /** A value in words: a switch's on or off, a choice's label, else the number. */
 export function valueWords(p: DeviceParameter, value: number): string {
   if (p.domain.kind === 'switch') return value >= p.domain.on ? 'on' : 'off';
-  if (p.domain.kind === 'choice') return [...p.domain.choices].reverse().find((c) => value >= c.from)?.label ?? String(value);
+  if (p.domain.kind === 'choice') {
+    const c = [...p.domain.choices].reverse().find((x) => value >= x.from);
+    return c && (c.to === undefined || value <= c.to) ? c.label : String(value);
+  }
+  if (p.programs?.named?.[value] !== undefined) return p.programs.named[value]!;
   if (p.reads && p.domain.kind === 'range') {
     const { lo, hi, unit, step } = p.reads;
     const at = lo + ((hi - lo) * (value - p.domain.lo)) / (p.domain.hi - p.domain.lo || 1);
@@ -184,10 +208,16 @@ export function follow(
   const kind = status & 0xf0;
   const channel = (status & 0x0f) + 1;
   const on = (part: string) => channels[part] === channel;
+  const value = (id: string) => state.values[id]?.value;
   if (kind === 0xb0 && data.length >= 3) {
     const [n, v] = [data[1]!, data[2]!];
-    const p = parameters.find((x) => x.address.kind === 'cc' && x.address.number === n && on(x.address.part));
+    // (a name for one program is the control's while that plays, before its name under any; for another's, it is not its)
+    const here = parameters.filter((x) => x.address.kind === 'cc' && x.address.number === n && on(x.address.part) && standsNow(x, value));
+    const p = here.find((x) => x.when) ?? here[0];
     if (p) return assign(state, [p], { [p.id]: v }, how, at);
+    // the bank the next program is of, kept only where the device's programs say theirs
+    if (n === 0 && parameters.some((x) => x.address.kind === 'program' && x.address.bank !== undefined && on(x.address.part)))
+      return { ...state, bank: { ...state.bank, [channel]: v } };
     // an NRPN's selection, kept per channel only where some parameter on that channel is an NRPN
     if ((n === 99 || n === 98) && parameters.some((x) => x.address.kind === 'nrpn' && on(x.address.part))) {
       const was = state.nrpn?.[channel] ?? [-1, -1];
@@ -197,9 +227,17 @@ export function follow(
       const sel = state.nrpn?.[channel];
       const q =
         sel &&
-        parameters.find(
-          (x) => x.address.kind === 'nrpn' && x.address.msb === sel[0] && x.address.lsb === sel[1] && on(x.address.part) && (isFine(x.address) || inBand(x.address, v)),
-        );
+        [...parameters]
+          .sort((a, b) => Number(!!b.when) - Number(!!a.when))
+          .find(
+            (x) =>
+              standsNow(x, value) &&
+              x.address.kind === 'nrpn' &&
+              x.address.msb === sel[0] &&
+              x.address.lsb === sel[1] &&
+              on(x.address.part) &&
+              (isFine(x.address) || inBand(x.address, v)),
+          );
       if (!q) return state;
       if (isFine(q.address)) {
         const coarse = n === 6 ? v : (state.values[q.id]?.value ?? 0) >> 7;
@@ -210,8 +248,14 @@ export function follow(
     return state;
   }
   if (kind === 0xc0 && data.length >= 2) {
-    const p = parameters.find((x) => x.address.kind === 'program' && on(x.address.part));
-    if (!p) return state;
+    const all = parameters.filter((x) => x.address.kind === 'program' && on(x.address.part));
+    const bank = state.bank?.[channel];
+    const inBank = (x: DeviceParameter) => (x.address.kind === 'program' ? x.address.bank : undefined) === bank;
+    // (bank 0 is where a device is until another is selected)
+    const p = bank === undefined ? all[0] : (all.find(inBank) ?? (bank === 0 ? all.find((x) => x.address.kind === 'program' && x.address.bank === undefined) : undefined));
+    if (!all.length) return state;
+    // a program of a bank nothing names: what the part plays is not known any more
+    if (!p) return forgetRecalled(state, parameters, all[0]!);
     return assign(p.recalls ? forgetRecalled(state, parameters, p) : state, [p], { [p.id]: data[1]! }, how, at);
   }
   return state;

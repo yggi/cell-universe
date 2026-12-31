@@ -4,7 +4,7 @@
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
   // pages kept for its driver listed. Read only: nothing here is sent to the device.
   import {
-    driverOf,
+    driverFor,
     freeTitle,
     isItem,
     templateFolder,
@@ -30,7 +30,7 @@
 
   const told = $derived(templates.of(page));
   /** The pages its driver brings among its templates (a Circuit Tracks' for an NTS-1). */
-  const brought = $derived((driverOf(page.driver)?.brings ?? []).filter((b) => b.name.startsWith('templates/')));
+  const brought = $derived((driverFor(page)?.brings ?? []).filter((b) => b.name.startsWith('templates/')));
   const list = $derived(told?.templates ?? []);
   const live = $derived(!!told?.live);
   let chosen = $state(0);

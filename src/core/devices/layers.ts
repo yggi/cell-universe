@@ -132,6 +132,28 @@ export function stackOf(hardware: Hardware, layers: readonly Layer[]): Driver {
 }
 
 /**
+ * A driver with one more layer laid over it (decision 212): a list gathered by id, any other field the layer's in the
+ * driver's place, and its jacks where they are given. What the graph says of the device is read again where the layer
+ * gives another graph and the driver's own said none.
+ */
+export function laidOver(driver: Driver, layer: Layer, jacks: Driver['jacks'] = driver.jacks): Driver {
+  const { engines, brings, parameters, tools } = merged([{ id: 'driver', gives: driver }, layer]);
+  const next: Driver = {
+    ...driver,
+    ...layer.gives,
+    engines,
+    ...(brings ? { brings } : {}),
+    ...(parameters ? { parameters } : {}),
+    ...(tools ? { tools } : {}),
+    ...(jacks ? { jacks } : {}),
+    capabilities: [...driver.capabilities, ...(layer.capability ? [layer.capability] : [])],
+  };
+  if (!layer.gives.graph) return next;
+  const { mix, through, effects } = graphReadings(next);
+  return { ...next, ...(mix ? { mix } : {}), ...(effects ? { effects } : {}), ...(through && !driver.graph ? { through: [...(driver.through ?? []), ...through] } : {}) };
+}
+
+/**
  * A host's layer implementing an engine (decision 155): this computer renders its voices, by the code the engine
  * brings. An engine with no implementation is refused: a device has it, nothing here renders it.
  */

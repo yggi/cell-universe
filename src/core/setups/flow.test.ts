@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor, driverOf } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage } from '../format/library';
 import { foldSettings, graphOf, insideOf, litWires, partsHold, settingLines, THRU_SHOWN, usbStreams, usbWords, LIT_MS } from './index';
 
@@ -13,7 +13,7 @@ const setup = {
   routes: [{ from: 'devices/ct', to: 'devices/l6', signal: 'audio' as const }],
   modes: [{ device: 'devices/ct', jack: 'midi-thru', mode: 'duplicate' }],
 };
-const { nodes, wires } = graphOf(setup, (n) => pages.get(n), driverOf);
+const { nodes, wires } = graphOf(setup, (n) => pages.get(n), driverFor);
 const node = (id: string) => nodes.find((n) => n.id === id)!;
 const usbOf = (id: string) => wires.filter((w) => w.via === 'usb' && (w.from === id || w.to === id));
 

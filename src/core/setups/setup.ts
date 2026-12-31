@@ -165,7 +165,7 @@ export function usbWires(device: DevicePage, driver: Driver | undefined, modes: 
 export function graphOf(
   setup: Pick<SetupPage, 'devices' | 'routes' | 'modes'>,
   pageOf: (name: string) => DevicePage | undefined,
-  driverOf: (id: string) => Driver | undefined,
+  driverFor: (page: DevicePage) => Driver | undefined,
   sides: Sides = () => undefined,
 ): { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] } {
   const names = [...new Set([...setup.devices, ...setup.routes.flatMap((r) => [r.from, r.to])])].filter((n) => !isHost(n));
@@ -175,7 +175,7 @@ export function graphOf(
   const own = new Map<string, readonly Jack[]>();
   for (const name of names) {
     const device = pageOf(name);
-    const driver = device ? driverOf(device.driver) : undefined;
+    const driver = device ? driverFor(device) : undefined;
     if (!device || !isOwnInterface(driver)) continue;
     const has = sides(name);
     own.set(
@@ -201,7 +201,7 @@ export function graphOf(
   for (const name of names) {
     if (own.has(name)) continue;
     const device = pageOf(name);
-    const driver = device ? driverOf(device.driver) : undefined;
+    const driver = device ? driverFor(device) : undefined;
     const jacks = device ? jacksOf(device, driver) : [];
     const modes = modesIn(setup, name, jacks);
     nodes.push({

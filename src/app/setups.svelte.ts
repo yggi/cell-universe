@@ -21,6 +21,7 @@ import {
   MATCH_ORDER,
   wireKey,
   type SetupMatch,
+  driverFor,
   driverOf,
   cablesOf,
   COMPUTER_JACKS,
@@ -195,7 +196,7 @@ class Setups {
   jacksOf = (name: string): readonly Jack[] | undefined => {
     if (isHost(name)) return COMPUTER_JACKS;
     const page = this.#page(name);
-    return page && jacksOf(page, driverOf(page.driver));
+    return page && jacksOf(page, driverFor(page));
   };
 
   /** How a setup's page is written: as the library's version writes it (decision 209), its jacks by their ids. */
@@ -599,7 +600,7 @@ class Setups {
       const found = page && devices.audioFor(page);
       return found ? { input: !!found.input, output: !!found.output } : undefined;
     };
-    return graphOf(setup, (n) => pages.get(n), driverOf, sides);
+    return graphOf(setup, (n) => pages.get(n), driverFor, sides);
   }
 
   /** What is plugged in now, by device page. */
@@ -725,7 +726,7 @@ class Setups {
     return planLoads(
       page,
       (n) => session.library?.pages.get(n),
-      driverOf,
+      driverFor,
       (d) => states.of({ name: d }),
       channelsSet,
     );
@@ -788,7 +789,7 @@ class Setups {
   /** Each device's values sent back as known before a load, as far as MIDI reaches; refused where one is unplugged. */
   #back(backs: readonly { readonly device: DevicePage; readonly back: Readonly<Record<string, number>> }[]): void {
     for (const { device, back } of backs) {
-      const parameters = driverOf(device.driver)?.parameters ?? [];
+      const parameters = driverFor(device)?.parameters ?? [];
       const messages = messagesFor(diff(states.of(device), parameters, back).changes, channelsSet(device));
       for (const m of messages) if (!devices.play(device, m, undefined, 'person', true)) throw new Error(`${device.title} is not plugged in.`);
     }
@@ -813,7 +814,7 @@ class Setups {
   /** A device's slot in words, as its driver's parameter that recalls names it: SCENE B. */
   #slotWords(device: string, part: string | undefined, slot: number): string {
     const page = this.#page(device);
-    const recaller = (page && driverOf(page.driver)?.parameters)?.find((p) => p.recalls && (part === undefined || partOfParameter(p) === part));
+    const recaller = (page && driverFor(page)?.parameters)?.find((p) => p.recalls && (part === undefined || partOfParameter(p) === part));
     return recaller ? `${recaller.name} ${valueWords(recaller, slot)}` : `slot ${slot}`;
   }
 
@@ -892,7 +893,7 @@ class Setups {
   async #probe(wire: Wire, wires: readonly Wire[]): Promise<void> {
     const name = isHost(wire.from) ? wire.to : wire.from;
     const page = this.#page(name);
-    const driver = page && driverOf(page.driver);
+    const driver = page && driverFor(page);
     if (!page || !driver?.probe) throw new Error(`Nothing here can ask ${this.title(name)} for an answer over MIDI.`);
     const answered = await devices.withLink(page, (link) => driver.probe!(link));
     if (typeof answered === 'string') throw new Error(answered);
@@ -910,7 +911,7 @@ class Setups {
       return out ? () => void tone(out.id) : undefined;
     }
     const page = this.#page(from);
-    const trigger = page && driverOf(page.driver)?.trigger;
+    const trigger = page && driverFor(page)?.trigger;
     if (!page || !trigger || !devices.foundFor(page)) return undefined;
     return () => {
       const release = hold(trigger.note, trigger.velocity, { send: (data) => void devices.play(page, data, undefined, by) }, trigger.channel);
@@ -933,7 +934,7 @@ class Setups {
     // whether the first source answers MIDI, asked first, so a sound not heard can say whether it was played at all
     const first = path[0]!.from;
     const firstPage = isHost(first) ? undefined : this.#page(first);
-    if (firstPage && driverOf(firstPage.driver)?.probe && devices.foundFor(firstPage)) {
+    if (firstPage && driverFor(firstPage)?.probe && devices.foundFor(firstPage)) {
       const toIt = wires.find((w) => w.key === `midi:usb:computer>${first}`);
       if (toIt) await this.#probe(toIt, wires);
     }

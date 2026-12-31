@@ -5,7 +5,7 @@
   // limiting (decision 169): held while this setup's limits are on in this browser, a parameter whose message is a
   // control change alone; the feedback limits its routes put on its mixers are listed first, derived, never kept.
   import {
-    driverOf,
+    driverFor,
     feedbackLimits,
     limitable,
     outside,
@@ -35,7 +35,7 @@
   let { page }: { page: SetupPage } = $props();
   const parametersOf = (device: string): readonly DeviceParameter[] => {
     const d = devices.pages().find((p) => p.name === device);
-    return (d && driverOf(d.driver)?.parameters) ?? [];
+    return (d && driverFor(d)?.parameters) ?? [];
   };
   const pageOf = (n: string) => session.library?.pages.get(n);
   const own = $derived(page.ranges ?? []);

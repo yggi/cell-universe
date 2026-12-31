@@ -3,7 +3,7 @@
 // (SysEx 22) and set as values are, asked once with its Undo (decision 153); a kept preset page loaded as a setup's load
 // is (decision 145), after what it overwrites was read.
 import {
-  driverOf,
+  driverFor,
   manifestOfDriver,
   presetDriver,
   presetFor,
@@ -24,7 +24,7 @@ import { channelsSet } from '../channels';
 
 /** The manifest of a microcell device's page; none for another driver. */
 // its driver's, so a driver learned from what its unit brought gives its own (decision 172)
-export const manifestOf = (page: Pick<DevicePage, 'driver'>): Manifest | undefined => manifestOfDriver(driverOf(page.driver));
+export const manifestOf = (page: Pick<DevicePage, 'driver'>): Manifest | undefined => manifestOfDriver(driverFor(page));
 
 /** What the device holds read and known as read; the messages that set it (for a panel to take in), or why not. */
 export async function readProgram(page: DevicePage): Promise<number[][] | string> {
@@ -57,7 +57,7 @@ export async function startFromFactory(page: DevicePage, engine: string, slot: n
 /** The preset pages kept for this device's driver that set any of an engine's controls. */
 export function presetsFor(page: DevicePage, engine: string): readonly LibraryPage[] {
   const m = manifestOf(page);
-  const parameters = driverOf(page.driver)?.parameters ?? [];
+  const parameters = driverFor(page)?.parameters ?? [];
   if (!m) return [];
   const ids = new Set(programControls(m, engine).map((c) => c.id));
   return session.pages.filter(

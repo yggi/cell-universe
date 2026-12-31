@@ -5,7 +5,7 @@
  */
 import type { Driver } from '../devices/driver';
 import { partOfRow } from '../devices/graph';
-import type { DeviceParameter } from '../devices/state';
+import { standsNow, type DeviceParameter } from '../devices/state';
 import { deviceKnobs } from './device-knobs';
 import type { DeviceStageKnows } from './device-net';
 import type { FaceParam } from './face';
@@ -37,10 +37,14 @@ function choicesOf(parameter: DeviceParameter, k: DeviceStageKnows): { readonly 
   if (parameter.domain.kind === 'choice') return spread(parameter.domain.choices.map((c) => ({ value: c.from, label: c.label })));
   const p = parameter.programs;
   if (parameter.domain.kind !== 'range' || !p) return [];
-  const all = new Map<number, string>([...(p.names ?? []).entries(), ...Object.entries(k.programs?.[parameter.id] ?? {}).map(([n, name]) => [Number(n), name] as const)]);
+  const all = new Map<number, string>([
+    ...(p.names ?? []).entries(),
+    ...Object.entries(p.named ?? {}).map(([n, name]) => [Number(n), name] as const),
+    ...Object.entries(k.programs?.[parameter.id] ?? {}).map(([n, name]) => [Number(n), name] as const),
+  ]);
   const now = k.value(parameter.id);
   const at = now === undefined ? undefined : Math.round((now / parameter.domain.hi) * p.last);
-  if (at !== undefined && at !== p.none && !all.has(at)) all.set(at, `slot ${at}`);
+  if (at !== undefined && at !== p.none && !all.has(at)) all.set(at, p.named ? `program ${at + 1}` : `slot ${at}`);
   if (p.none !== undefined) all.set(p.none, 'none of its own');
   const hi = parameter.domain.hi;
   return spread([...all].sort(([a], [b]) => a - b).map(([n, label]) => ({ value: Math.round((n / p.last) * hi), label })));
@@ -121,6 +125,7 @@ function knobsOf(d: Driver, g: Graph, n: GraphNode, r: Row, k: DeviceStageKnows)
   const played = own.some((x) => x.parameter.played);
   const sections = new Map<string, FaceParam[]>();
   for (const x of own) {
+    if (!standsNow(x.parameter, k.value)) continue;
     if (played && !x.parameter.played) continue;
     const at = played
       ? ''

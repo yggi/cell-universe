@@ -11,7 +11,7 @@ import {
   devicePlanProblem,
   deviceProfileOf,
   deviceVerified,
-  driverOf,
+  driverFor,
   aRole,
   isRole,
   ROLES,
@@ -120,7 +120,7 @@ class DeviceProbe {
 
   /** A device's roles: its driver's facts, the person's word, and what its kept profile found (decision 102). */
   roles(page: DevicePage): HeldRole[] {
-    return rolesOf(driverOf(page.driver), this.said(page), (this.kept(page)?.profile.roles ?? []).filter(isRole));
+    return rolesOf(driverFor(page), this.said(page), (this.kept(page)?.profile.roles ?? []).filter(isRole));
   }
 
   /** Bumped when what is kept changes, so what reads it follows. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import type { DeviceParameter } from '../devices/state';
 import { readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { graphOf } from './index';
@@ -12,7 +12,7 @@ const device = (name: string, driver: string, extra = ''): DevicePage =>
 const ct = device('ct', 'circuit-tracks', 'port: Circuit Tracks\n');
 const mixer = device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n');
 const pages = new Map([ct, mixer].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverFor);
 
 const cc = (id: string, n: number): DeviceParameter =>
   ({ id, name: id, aspect: 'sound', domain: { kind: 'range', lo: 0, hi: 127 }, address: { kind: 'cc', part: 'a', number: n }, seen: 'test' }) as DeviceParameter;

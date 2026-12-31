@@ -9,7 +9,7 @@ import {
   copiesOf,
   floorOf,
   hearingChecked,
-  driverOf,
+  driverFor,
   FeedbackGuard,
   hearingValues,
   inputSteps,
@@ -91,14 +91,14 @@ export interface KeptProbe {
 
 /** Whether audio can pass through a device: a jack of its, not its USB, that takes audio in. */
 function takesInput(page: DevicePage): boolean | undefined {
-  const jacks = driverOf(page.driver)?.jacks;
+  const jacks = driverFor(page)?.jacks;
   if (!jacks) return undefined;
   return jacks.some((j) => !j.usb && j.modes.some((m) => m.streams.some((s) => s.signal === 'audio' && s.direction === 'in')));
 }
 
 /** The note a device is probed with: its driver's trigger, else its drums' first pad, else middle C. */
 function playable(page: DevicePage, target: AuditionTarget): Playable {
-  const trigger = driverOf(page.driver)?.trigger;
+  const trigger = driverFor(page)?.trigger;
   const pad = target.role === 'drums' ? target.voice?.pads?.[0]?.key : undefined;
   return {
     id: page.name,
@@ -119,7 +119,7 @@ const SILENCE_MS = 400;
 
 /** The channel counts a device's driver names tracks at: what its USB audio gives, where the driver knows. */
 function expectedCounts(page: DevicePage): number[] {
-  const d = driverOf(page.driver);
+  const d = driverFor(page);
   return d?.recordTracks ? Array.from({ length: 32 }, (_, i) => i + 1).filter((n) => d.recordTracks!(n)) : [];
 }
 
@@ -164,7 +164,7 @@ class Probe {
   /** The mixer online the probe can set: a driver that declares one, on a MIDI output. */
   mixer(): Mixer | undefined {
     for (const page of devices.pages()) {
-      const spec = driverOf(page.driver)?.mixer;
+      const spec = driverFor(page)?.mixer;
       if (spec && devices.foundFor(page)?.output) return { page, spec, channel: channelsSet(page)[spec.part] ?? 1 };
     }
     return undefined;
@@ -296,7 +296,7 @@ class Probe {
     const opened: OpenedInput[] = [];
     for (const page of inputs) {
       try {
-        const driver = driverOf(page.driver);
+        const driver = driverFor(page);
         let count = 0;
         const listening = await openListening({
           deviceId: devices.audioFor(page)!.input!.id,

@@ -2,7 +2,7 @@
 // `Driver.sampleRate`): on a device's page, its slots as last read with each one's pull and play, and how its samples
 // come and go; pulling them all, listing them, stopping a pull, for a driver whose read pulls them; on a recording's page,
 // heard as each sampler plays it and saved as each takes it. Nothing here writes a device (decision 004).
-import { DRIVERS, driverOf, isItem, isWav, slug, type Driver, type LibraryPage, type SampleStore } from '../../core';
+import { DRIVERS, driverFor, isItem, isWav, slug, type Driver, type LibraryPage, type SampleStore } from '../../core';
 import { renditionOf } from '../../web/renditions';
 import { download } from '../files';
 import { action, block, glance, type AnyAction, type Provider } from '../contrib/types';
@@ -12,7 +12,7 @@ import { notify } from '../notify.svelte';
 import { session } from '../session.svelte';
 import Samples from './Samples.svelte';
 
-const storeOf = (p: LibraryPage): SampleStore | undefined => (p.kind === 'device' ? driverOf(p.driver)?.samples : undefined);
+const storeOf = (p: LibraryPage): SampleStore | undefined => (p.kind === 'device' ? driverFor(p)?.samples : undefined);
 /** A sampler whose samples come over its link, by its driver's read. */
 const pulled = (p: LibraryPage) => storeOf(p)?.pull.via === 'link';
 const online = (p: LibraryPage) => p.kind === 'device' && !!devices.foundFor(p);

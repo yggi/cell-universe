@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor, driverOf } from '../devices';
 import { assign, UNKNOWN_STATE, type ParameterState } from '../devices/state';
 import { readEntry, COMPUTER, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { graphOf, handChecks } from './index';
@@ -11,7 +11,7 @@ const device = (name: string, driver: string, extra = ''): DevicePage =>
 const ct = device('ct', 'circuit-tracks', 'port: Circuit Tracks\n');
 const ep = device('ep', 'ep-133', 'port: EP-133 KO II\n');
 const pages = new Map([ct, ep].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverFor);
 const state = (driver: string, values: Record<string, number>, how: 'said' | 'read'): ParameterState =>
   assign(UNKNOWN_STATE, driverOf(driver)!.parameters ?? [], values, how, '2026-12-12T10:05:00Z');
 

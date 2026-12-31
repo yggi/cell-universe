@@ -4,7 +4,7 @@
   // how many the library keeps, a pull's progress, and each slot with its name, a link to its recording and its outline when kept, and,
   // with the device plugged in, pulled alone or played on the device's own speaker. Reads only: nothing is written to the
   // device (decision 004).
-  import { driverOf, isItem, type DevicePage } from '../../core';
+  import { driverFor, isItem, type DevicePage } from '../../core';
   import Icon from '../Icon.svelte';
   import Waveicon from '../Waveicon.svelte';
   import { Meter } from '@yggi/cell-ui/ui';
@@ -13,7 +13,7 @@
   import { session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const store = $derived(driverOf(page.driver)?.samples);
+  const store = $derived(driverFor(page)?.samples);
   const holding = $derived(devices.holdingOf(page));
   const items = $derived(session.pages.filter(isItem));
   const found = $derived(devices.foundFor(page));

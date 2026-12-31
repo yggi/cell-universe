@@ -59,7 +59,7 @@ import type {
 import { DO_GROUPS } from './types';
 import type { IconName } from '../icons';
 import type { DeviceTool, LibraryPage, Role, Setting } from '../../core';
-import { driverOf, toolsOf } from '../../core';
+import { driverFor, toolsOf } from '../../core';
 import { devices } from '../devices.svelte';
 import { isIcon } from '../icons';
 import { TIERS } from '../../core';
@@ -107,7 +107,7 @@ const RANK: Record<Rank, number> = { primary: 0, shown: 1, more: 2 };
 /** The tool a block is the view of, as the page's driver declares it (decision 146); none where it declares none. */
 export function toolOfBlock(b: AnyBlock, s: Subject): DeviceTool | undefined {
   if (!b.tool || s.type !== 'page' || s.page.kind !== 'device') return undefined;
-  return toolsOf(driverOf(s.page.driver)).find((t) => t.id === b.tool);
+  return toolsOf(driverFor(s.page)).find((t) => t.id === b.tool);
 }
 
 /** A block of a tool fits only where the driver declares it, and the device is there where the tool needs it. */

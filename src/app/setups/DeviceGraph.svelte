@@ -5,7 +5,7 @@
   // what is plugged in now. Each wire drawn as the setup's diagram draws it (`WireRun`), each device at an other end a
   // plate that leads to its page, lit by what asks for attention about it (decision 175). On a narrow pane the wires are
   // words under their jacks.
-  import { driverOf, isHost, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type DevicePage, type Jack, type Node, type Wire, type WireState } from '../../core';
+  import { driverFor, isHost, LOCAL_DRIVER, SIGNAL_NAMES, stateOf, type DevicePage, type Jack, type Node, type Wire, type WireState } from '../../core';
   import { MediaQuery } from 'svelte/reactivity';
   import { Hairline } from '@yggi/cell-ui/ui';
   import { attention } from '../attention/attention.svelte';
@@ -39,7 +39,7 @@
     return setups.plugged();
   });
   const me = $derived(graph.nodes.find((n) => n.id === id));
-  const jacks = $derived<readonly Jack[]>(me?.jacks ?? driverOf(page.driver)?.jacks ?? []);
+  const jacks = $derived<readonly Jack[]>(me?.jacks ?? driverFor(page)?.jacks ?? []);
   const wires = $derived(graph.wires.filter((w) => w.from === id || w.to === id));
   const wireState = (w: Wire): WireState => stateOf(w, plugged, setups.checks[w.key]);
   const clock = $derived(setups.clock(setup, graph));
@@ -233,7 +233,7 @@
     title={fresh?.says ?? lasting?.says ?? titleOf(s.id)}
   >
     <DeviceIcon
-      driver={isHost(s.id) ? LOCAL_DRIVER : (s.node?.driver ?? (p?.kind === 'device' ? driverOf((p as DevicePage).driver) : undefined))}
+      driver={isHost(s.id) ? LOCAL_DRIVER : (s.node?.driver ?? (p?.kind === 'device' ? driverFor(p as DevicePage) : undefined))}
       page={p?.kind === 'device' ? (p as DevicePage) : undefined}
       found={p?.kind === 'device' ? devices.foundFor(p as DevicePage) : undefined}
       online={online(s.id)}
@@ -250,7 +250,7 @@
   {:else if narrow}
     <div class="plate me {meLasting?.tone ?? ''}" class:off={!here} class:moment={!!meFresh}>
       <div class="head">
-        <DeviceIcon driver={driverOf(page.driver)} {page} found={devices.foundFor(page)} online={here} height={30} />
+        <DeviceIcon driver={driverFor(page)} {page} found={devices.foundFor(page)} online={here} height={30} />
         <span class="words"><b>{page.title}</b><span class="sub">{here ? 'here' : 'not here'}</span></span>
       </div>
       <ul class="jacks">
@@ -284,7 +284,7 @@
         <div class="at" style:left="{layout.mid.x}px" style:top="{layout.mid.y}px" style:width="{layout.mid.w}px" style:height="{layout.mid.h}px">
           <div class="plate me {meLasting?.tone ?? ''}" class:off={!here} class:moment={!!meFresh} title={meFresh?.says ?? meLasting?.says}>
             <div class="head">
-              <DeviceIcon driver={driverOf(page.driver)} {page} found={devices.foundFor(page)} online={here} height={32} />
+              <DeviceIcon driver={driverFor(page)} {page} found={devices.foundFor(page)} online={here} height={32} />
               <span class="words">
                 <b>{page.title}</b>
                 <span class="sub">{here ? (inLoaded ? `in ${loaded?.title}` : 'plugged in now') : 'not here'}</span>

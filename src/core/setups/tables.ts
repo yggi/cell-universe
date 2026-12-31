@@ -34,7 +34,7 @@ export function deviceRows(
   graph: { readonly nodes: readonly Node[]; readonly wires: readonly Wire[] },
   pages: readonly DevicePage[],
   online: (name: string) => boolean,
-  driverOf: (id: string) => Driver | undefined,
+  driverFor: (page: DevicePage) => Driver | undefined,
 ): DeviceRow[] {
   const byName = new Map(pages.map((p) => [p.name, p]));
   const inSetup = new Set(setup.devices.filter((n) => !isHost(n)));
@@ -55,7 +55,7 @@ export function deviceRows(
   }
   const row = (name: string): DeviceRow => {
     const page = byName.get(name);
-    const driver = page ? driverOf(page.driver) : undefined;
+    const driver = page ? driverFor(page) : undefined;
     const node = graph.nodes.find((n) => n.id === name);
     const jacks = (node?.jacks ?? driver?.jacks ?? []).filter((j) => !j.usb);
     const here = online(name);

@@ -10,6 +10,7 @@ import type { Identity } from './identity';
 import { driverWords, fitsPort, pageFor, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
 import type { AudioFound } from './audio';
 import { DRIVERS } from './packages';
+import { describedBy } from './said';
 
 export * from './driver';
 export * from './look';
@@ -48,6 +49,7 @@ export * from './package';
 export * from './packages';
 export * from './flows';
 export * from './graph';
+export * from './said';
 export * from './history';
 export * from './documents';
 export * from './releases';
@@ -72,6 +74,23 @@ export function forgetDriver(id: string): void {
 export const isLearned = (id: string): boolean => LEARNED.has(id);
 
 export const driverOf = (id: string): Driver | undefined => LEARNED.get(id) ?? DRIVERS.find((d) => d.id === id);
+
+const DESCRIBED = new WeakMap<object, { readonly driver: Driver; readonly said: Driver }>();
+
+/**
+ * What a device is: its driver, with what its page says laid over it (decision 212). What every view of a device's page
+ * reads; `driverOf` is the driver alone, for a driver named without a page. Kept by the page as read, so one page is one
+ * driver until it is edited or its driver is learned anew.
+ */
+export function driverFor(page: Pick<DevicePage, 'driver'> & Partial<Pick<DevicePage, 'meta' | 'port' | 'audio'>>): Driver | undefined {
+  const driver = driverOf(page.driver);
+  if (!driver || !page.meta || driver.host) return driver;
+  const kept = DESCRIBED.get(page.meta);
+  if (kept?.driver === driver) return kept.said;
+  const said = describedBy(driver, { ...page, meta: page.meta });
+  DESCRIBED.set(page.meta, { driver, said });
+  return said;
+}
 
 /** The driver a device's identity reply says it is (decision 126): the first whose `identity` it answers, else none. */
 export const driverByIdentity = (id: Identity, drivers: readonly Driver[] = DRIVERS): Driver | undefined => drivers.find((d) => d.identity && answersAs(d.identity, id));

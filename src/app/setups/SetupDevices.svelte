@@ -2,7 +2,7 @@
   // A setup's devices as a table (decisions 152 and 156, Devices): each of the setup's, then each online it leaves out,
   // then each other device page; whether it is in it (a toggle with an Undo, its routes, loads and modes going with it,
   // as the matrix's, decision 106), how it stands, online, its page, its roles and the jacks a route takes.
-  import { deviceRows, driverOf, ROLE_WORDS, type DeviceRow, type SetupPage } from '../../core';
+  import { deviceRows, driverFor, ROLE_WORDS, type DeviceRow, type SetupPage } from '../../core';
   import { Dot, Table, type Tone } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
@@ -17,7 +17,7 @@
 
   let { page }: { page: SetupPage } = $props();
   const now = $derived(tableState(page));
-  const rows = $derived(deviceRows(page, now.graph, devices.pages(), now.online, driverOf));
+  const rows = $derived(deviceRows(page, now.graph, devices.pages(), now.online, driverFor));
 
   const STANDING: Record<DeviceRow['standing'], { tone: Tone; words: string }> = {
     here: { tone: 'on', words: 'in it, here' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { writePage } from '../format/page';
 import { COMPUTER, readEntry, readLibrary, FORMAT, slotOfControl, slotTarget, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { currentSetup, graphOf, heard, listenPath, narrow, peakDb, routeEnd, setupFrontmatter, stateOf, type Plugged } from './index';
@@ -14,7 +14,7 @@ const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
 const mixer = device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n');
 const nts = device('nts', 'nts-1-mk2', 'port: NTS-1 digital kit mkII\n');
 const pages = new Map([ct, ep, card, mixer, nts].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverFor);
 const title = (n: string) => (n === COMPUTER ? 'the computer' : (pages.get(n)?.title ?? n));
 
 const EPCT = 'audio:cable:devices/ep>devices/ct:output.audio.out>inputs.audio.in';
@@ -181,7 +181,7 @@ describe('a setup (decision 048)', () => {
     const speaker = graphOf(
       studio,
       (n) => pages.get(n),
-      driverOf,
+      driverFor,
       (d) => (d === 'devices/card' ? { input: false, output: true } : undefined),
     );
     expect(speaker.nodes[0]!.anchors.filter((a) => !a.jack.usb).map((a) => a.label)).toEqual(['card outputs']);

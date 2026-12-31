@@ -3,7 +3,7 @@
   // renders it) or as an implementation (this computer's code renders it here); where it comes from; its voices, the
   // library's pages that are its voices and those that are no page; and what it brings to a library (#272), with
   // what the driver's other layers bring after.
-  import { driverOf, engineHold, engineOf, isItem, type DevicePage, type EnginePackage, type ItemPage } from '../../core';
+  import { driverFor, engineHold, engineOf, isItem, type DevicePage, type EnginePackage, type ItemPage } from '../../core';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { Section } from '@yggi/cell-ui/ui';
@@ -11,7 +11,7 @@
 
   let { page }: { page: DevicePage } = $props();
   const SHOWN = 8;
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const engines = $derived((driver?.engines ?? []).flatMap((id) => (engineOf(id) ? [engineOf(id)!] : [])));
   const voicesOf = (e: EnginePackage): readonly ItemPage[] =>
     e.voice ? session.pages.filter((p): p is ItemPage => isItem(p) && !!e.voice!(p)).sort((a, b) => a.title.localeCompare(b.title)) : [];

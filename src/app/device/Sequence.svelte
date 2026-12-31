@@ -4,14 +4,14 @@
   // Then its sequences as its driver says it holds them, unit within unit (a Circuit Tracks' project, scene and pattern):
   // the pages that keep its largest, each opened for what it holds (a project's patterns kept as scores). Then what of
   // it isn't read yet, its arpeggiators among them, said rather than guessed (decision 004).
-  import { driverOf, type DevicePage } from '../../core';
+  import { driverFor, type DevicePage } from '../../core';
   import { Section } from '@yggi/cell-ui/ui';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import Run from './Run.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const sequencer = $derived(driverOf(page.driver)?.sequencer);
+  const sequencer = $derived(driverFor(page)?.sequencer);
   const kept = $derived(sequencer ? session.pages.filter((p) => 'format' in p && p.format === sequencer.format).sort((a, b) => a.title.localeCompare(b.title)) : []);
   const largest = $derived(sequencer?.units[0]?.toLowerCase() ?? 'sequence');
 </script>

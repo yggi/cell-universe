@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMAT, migrateLibrary, readLibrary, type SetupPage } from '../format/library';
 import { setupsAsLayers } from '../format/layer';
 import { readPage } from '../format/page';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { foldSetup, inheritedFrom } from './layers';
 import type { ParameterState } from '../devices/state';
 import { deviceSets, planLoads } from './loads';
@@ -154,7 +154,7 @@ describe('a setup as a set of layers (decision 210)', () => {
         ],
       },
       (n) => (n === 'p' ? preset : pages.get(n)),
-      driverOf,
+      driverFor,
       () => known,
       () => ({}),
     );
@@ -166,7 +166,7 @@ describe('a setup as a set of layers (decision 210)', () => {
     const alone = planLoads(
       { changes: [{ page: 'devices/l6max', path: 'level-1', value: 96 }] },
       (n) => pages.get(n),
-      driverOf,
+      driverFor,
       () => known,
       () => ({}),
     );

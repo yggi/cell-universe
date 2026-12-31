@@ -4,7 +4,7 @@
   // on it: its templates (a Circuit Tracks' MIDI templates, a controller's custom modes), what each control sends. Routed
   // in cell-universe: a setup's controls (decision 129), this device's turning an instrument's knob, or another's turning
   // one of its voices'. Each shown by its name where one is known, its address after.
-  import { addressText, driverOf, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
+  import { addressText, driverFor, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
   import DeviceControls from '../DeviceControls.svelte';
   import { controlsOf, midiLog } from '../midilog.svelte';
   import { pageHref, tierHref } from '../route.svelte';
@@ -14,7 +14,7 @@
   import { Dot, Section } from '@yggi/cell-ui/ui';
 
   let { page }: { page: DevicePage } = $props();
-  const store = $derived(driverOf(page.driver)?.templates);
+  const store = $derived(driverFor(page)?.templates);
   const read = $derived(templates.of(page));
   const setUpFor = $derived(templatesFor(page));
   /** How many CCs it is known to take by name, which a template set up for it gives its controls. */
@@ -47,7 +47,7 @@
       {#each setUpFor as p (p.name)}
         <p class="line"><a href={pageHref(p)}>{p.title}</a> <span class="soft small">set up to play it{p.meta.template ? `, template ${String(p.meta.template)}` : ''}</span></p>
       {:else}
-        <p class="soft small">{driverOf(page.driver)?.name ?? 'Its driver'} keeps no templates of its own, and no controller's is set up to play it.</p>
+        <p class="soft small">{driverFor(page)?.name ?? 'Its driver'} keeps no templates of its own, and no controller's is set up to play it.</p>
       {/each}
       {#each controllers().filter((c) => c.name !== page.name) as c (c.name)}
         <p class="line">

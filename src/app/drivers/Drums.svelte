@@ -3,7 +3,7 @@
   // of the person's choosing, as its driver places it, or not played; the pads named by what they were last read to hold,
   // read again where the driver reads them, and the map guessed from their sounds' names. Kept in this browser. A drum is
   // heard where it lands from its row, a note as the remote control plays (decision 020).
-  import { GM_DRUMS, driverOf, guessDrums, voicesOf, type DevicePage, type DrumMap, type PadHeld } from '../../core';
+  import { GM_DRUMS, driverFor, guessDrums, voicesOf, type DevicePage, type DrumMap, type PadHeld } from '../../core';
   import { devices } from '../devices.svelte';
   import Icon from '../Icon.svelte';
   import { channelsSet } from './channels';
@@ -11,7 +11,7 @@
 
   let { page }: { page: DevicePage } = $props();
 
-  const voices = $derived(voicesOf(driverOf(page.driver)?.remoteControl, channelsSet(page)).filter((v) => v.role === 'drums' && !!v.pads?.length));
+  const voices = $derived(voicesOf(driverFor(page)?.remoteControl, channelsSet(page)).filter((v) => v.role === 'drums' && !!v.pads?.length));
   let picked = $state<string | undefined>();
   const voice = $derived(voices.find((v) => v.id === picked) ?? voices[0]);
   const pads = $derived(voice ? drums.padsOf(page.name, voice) : []);
@@ -59,7 +59,7 @@
           {#each voices as v (v.id)}<option value={v.id}>{v.label}</option>{/each}
         </select>
       {/if}
-      {#if driverOf(page.driver)?.pads}
+      {#if driverFor(page)?.pads}
         <button type="button" onclick={readPads} disabled={!drums.canRead(page) || !!drums.reading} aria-busy={drums.reading === page.name}>
           <Icon name="import" />{drums.reading === page.name ? 'Reading the pads…' : 'Read the pads'}
         </button>
@@ -70,7 +70,7 @@
     <p class="soft">
       {voice.about}.{#if read.from}
         The pads as read from {read.from}.{/if}
-      {#if !named && driverOf(page.driver)?.pads}Read the pads to see the sounds they play.{/if}
+      {#if !named && driverFor(page)?.pads}Read the pads to see the sounds they play.{/if}
     </p>
     <table aria-label="Drums and the pads they find">
       <tbody>

@@ -14,7 +14,7 @@ import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/16';
+export const FORMAT = 'cell-universe/17';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -25,7 +25,8 @@ export const FORMAT = 'cell-universe/16';
  * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's features (`split`, `parts` and `join`,
  * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201), version 15 version 14
  * with a setup's cables, their plugs and splitters, for its routes (`cables`, decision 209), version 16 version 15 with layers (decision 210): a page of values set at addresses, a play, a
- * setup's `layers` and `set`, an audition below its page; `migrateLibrary` writes any as version 16.
+ * setup's `layers` and `set`, an audition below its page, version 17 version 16 with what a device's page says of the device (`jacks`, `parts`, `programs` and
+ * its `controls`' `when`, `values` and ranges, decision 212); `migrateLibrary` writes any as version 17.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -43,6 +44,7 @@ export const FORMATS = [
   'cell-universe/13',
   'cell-universe/14',
   'cell-universe/15',
+  'cell-universe/16',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -1386,14 +1388,15 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>, jacksOf?
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      // (the pages of versions 11 to 14 are version 10's; version 15 writes a setup's cables, version 16 layers)
+      // (the pages of versions 11 to 14 are version 10's; version 15 writes a setup's cables, version 16 layers; version 17 changes none)
       const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
       const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
       const now = () => ({ ...texts, ...Object.fromEntries(files) });
       const keep = (more: readonly { path: string; data: string }[]) => more.forEach((f) => files.set(f.path, f.data));
       if (!formatAtLeast(read.format, 'cell-universe/15')) keep(toVersion15(now(), jacksOf));
       // (each of version 16's parts over what the one before wrote, decision 210)
-      for (const part of [presetsAsLayers, (t: Readonly<Record<string, string>>) => setupsAsLayers(t, placeOf), auditionsAsPages, playsAsLayers]) keep(part(now()));
+      if (!formatAtLeast(read.format, 'cell-universe/16'))
+        for (const part of [presetsAsLayers, (t: Readonly<Record<string, string>>) => setupsAsLayers(t, placeOf), auditionsAsPages, playsAsLayers]) keep(part(now()));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
   }

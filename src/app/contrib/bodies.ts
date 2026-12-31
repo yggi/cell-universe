@@ -1,7 +1,7 @@
 // What a page shows in the centre by what it is (decision 037): a recording's editor, a score, a trace, a crate's members,
 // a bundle's slots, a snapshot, a kept PDF read; a device's state, what is on it unless its driver shows it, what is for it, its remote control while it is
 // online, its named controls. A driver adds its own (`src/app/drivers/`).
-import { driverOf, isItem, isMultitrack, isSnapshot, isWav, type ItemPage, type SetupPage } from '../../core';
+import { driverFor, isItem, isMultitrack, isSnapshot, isWav, type ItemPage, type SetupPage } from '../../core';
 import { pageHref } from '../route.svelte';
 import { now, session } from '../session.svelte';
 import { setups } from '../setups.svelte';
@@ -124,7 +124,7 @@ export const bodies: Provider = {
       side: 'for',
       on: 'page',
       order: 22,
-      when: (s) => s.page.kind === 'device' && !!driverOf(s.page.driver)?.documents?.length,
+      when: (s) => s.page.kind === 'device' && !!driverFor(s.page)?.documents?.length,
       component: Documents,
       props: page,
     }),
@@ -139,7 +139,7 @@ export const bodies: Provider = {
       // in two views, Remote and, where it is an instrument, Setup (decision 181)
       component: UseViews,
       props: (s) => {
-        const d = s.page.kind === 'device' ? driverOf(s.page.driver) : undefined;
+        const d = s.page.kind === 'device' ? driverFor(s.page) : undefined;
         // a microcell device's light mirrored on its face's screen (decision 164)
         return { page: s.page, control: d?.remoteControl, ...(d?.light && d.family === 'microcell' ? { Screen: LightScreen } : {}) };
       },

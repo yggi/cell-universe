@@ -9,7 +9,7 @@ import {
   discover,
   discoverAudio,
   DRIVERS,
-  driverOf,
+  driverFor,
   isItem,
   isLive,
   isSnapshot,
@@ -171,7 +171,7 @@ class Devices {
     this.#saw([...was, ...here]);
     // each device read as it connects (or as MIDI is first granted), one after another, unless its page says not to
     const came = here.filter((p) => !was.some((w) => w.name === p.name));
-    for (const p of came) if (this.readsOnConnect(p) && driverOf(p.driver)?.read && !this.#arrivals.includes(p.name)) this.#arrivals.push(p.name);
+    for (const p of came) if (this.readsOnConnect(p) && driverFor(p)?.read && !this.#arrivals.includes(p.name)) this.#arrivals.push(p.name);
     void this.#readArrivals();
   }
 
@@ -283,12 +283,12 @@ class Devices {
 
   /** Whether a device is plugged in, on its MIDI ports or its audio ports; this computer always is (decision 149's `host`). */
   online(page: DevicePage): boolean {
-    return !!driverOf(page.driver)?.host || !!this.foundFor(page) || !!this.audioFor(page);
+    return !!driverFor(page)?.host || !!this.foundFor(page) || !!this.audioFor(page);
   }
 
   /** This computer's own audio interfaces kept as pages (decision 078): the soundcard's, shown under it, never among the devices. */
   interfacePages(): DevicePage[] {
-    return this.pages().filter((p) => isOwnInterface(driverOf(p.driver)));
+    return this.pages().filter((p) => isOwnInterface(driverFor(p)));
   }
 
   /** The audio interfaces plugged in that no driver of their own claims and no page keeps: this computer's, offered under it. */
@@ -318,7 +318,7 @@ class Devices {
 
   /** The person's devices: every device page but this computer's, which a setup names `computer` (decision 167). */
   pages(): DevicePage[] {
-    return session.pages.filter((p): p is DevicePage => p.kind === 'device' && !driverOf((p as DevicePage).driver)?.host);
+    return session.pages.filter((p): p is DevicePage => p.kind === 'device' && !driverFor(p as DevicePage)?.host);
   }
 
   /** The device a port is, by its id and its way (`rx` an input, `tx` an output): the one it speaks for, not its other ports (decision 081). */
@@ -384,7 +384,7 @@ class Devices {
     // a device added is one that connected: read as it would have been (its page's own say-so on it to come)
     return added.then((ok) => {
       const page = ok && found.midi ? this.pageFor(found.midi) : undefined;
-      if (page && this.readsOnConnect(page) && driverOf(page.driver)?.read && !this.#arrivals.includes(page.name)) {
+      if (page && this.readsOnConnect(page) && driverFor(page)?.read && !this.#arrivals.includes(page.name)) {
         this.#arrivals.push(page.name);
         void this.#readArrivals();
       }
@@ -442,7 +442,7 @@ class Devices {
    * controls the person learned on its page, each of the impact they gave it.
    */
   classesOf(page: DevicePage): ImpactClass[] {
-    const driver = driverOf(page.driver);
+    const driver = driverFor(page);
     return [...(driver ? impactClassesOf(driver, channelsSet(page)) : []), ...learnedClasses(learnedControls(page.meta))];
   }
 
@@ -510,7 +510,7 @@ class Devices {
    */
   listen(page: DevicePage, take: (data: Uint8Array) => void, port?: string): () => void {
     // this computer's surface is its input (decision 182): heard as a device's is, MIDI connected or not
-    if (driverOf(page.driver)?.host) {
+    if (driverFor(page)?.host) {
       this.#surface.add(take);
       return () => void this.#surface.delete(take);
     }
@@ -551,7 +551,7 @@ class Devices {
    * was sounding there stopped first. Says why not, in words, or nothing.
    */
   async audition(page: DevicePage, slot: string, by: Actor = 'person'): Promise<string | null> {
-    const store = driverOf(page.driver)?.samples;
+    const store = driverFor(page)?.samples;
     if (!store?.audition) return `${page.title} can't play a slot on its own speaker`;
     // a slot played is a trigger (decision 073): heard, nothing changed; an allowance may still hold it back
     if (verdictFor(by, 'trigger') === 'never') return `playing a slot is a trigger, past what ${by === 'agent' ? 'an agent' : 'you'} may do here (Settings → Acting on devices)`;
@@ -586,7 +586,7 @@ class Devices {
   /** What `audition` started on a device, stopped. */
   async silence(page: DevicePage): Promise<void> {
     const slot = this.sounding[page.name];
-    const store = driverOf(page.driver)?.samples;
+    const store = driverFor(page)?.samples;
     const { [page.name]: _, ...rest } = this.sounding;
     this.sounding = rest;
     this.#ends.get(page.name)?.();
@@ -645,7 +645,7 @@ class Devices {
   /** Reads a device into a snapshot: what it says of the read, and the read's problems. */
   async #read(page: DevicePage, options: ReadOptions): Promise<{ readonly said: string; readonly problems: readonly string[] }> {
     const found = this.foundFor(page);
-    const driver = driverOf(page.driver);
+    const driver = driverFor(page);
     if (!this.midi || !found || !driver?.read) throw new Error(`${page.title} is not plugged in, or its driver reads nothing yet.`);
     const link = this.midi.linkTo(found);
     if (typeof link === 'string') throw new Error(link);

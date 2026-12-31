@@ -6,7 +6,7 @@
 import { channelsFor, type Driver } from '../devices/driver';
 import { streamKey } from '../devices/jacks';
 import { deviceGraph, fixedChannel } from '../devices/graph';
-import { valueWords, type DeviceParameter } from '../devices/state';
+import { programName, valueWords, type DeviceParameter } from '../devices/state';
 import { isHost } from '../format/library';
 import type { Column, GraphNode, NetOptions, Row } from '../graph';
 import type { Wire } from '../setups/setup';
@@ -40,7 +40,11 @@ export function programNow(p: DeviceParameter, k: DeviceStageKnows): { readonly 
   const value = known ?? p.initial;
   if (!p.programs || p.domain.kind !== 'range' || value === undefined) return undefined;
   const program = Math.round((value / p.domain.hi) * p.programs.last);
-  return { program, name: p.programs.names?.[program] ?? k.programs?.[p.id]?.[program] ?? `slot ${program}`, assumed: known === undefined };
+  return {
+    program,
+    name: programName(p, program) ?? k.programs?.[p.id]?.[program] ?? (p.programs.named ? `program ${program + 1}` : `slot ${program}`),
+    assumed: known === undefined,
+  };
 }
 
 /** Where a parameter stands in its range, 0 to 1; undefined where it isn't known. */

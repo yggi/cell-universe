@@ -15,7 +15,7 @@ import {
   pieceReady,
   pieceRoom,
   pieceSlots,
-  driverOf,
+  driverFor,
   playNumber,
   playSlots,
   readPieceBack,
@@ -249,7 +249,7 @@ class Slots {
 
   /** One of its controls set over an open link. */
   #control(page: DevicePage, link: Link, id: string, value: number): void {
-    const parameter = driverOf(page.driver)?.parameters?.find((x) => x.id === id);
+    const parameter = driverFor(page)?.parameters?.find((x) => x.id === id);
     const control = manifestOf(page)?.controls.find((x) => x.id === id);
     if (!parameter || !control) throw new Error(`${page.title} has no control ${id}`);
     const to = toWire(control, value);

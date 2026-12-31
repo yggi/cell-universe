@@ -5,7 +5,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { decodeCore, encodeCore } from '@yggi/cells';
 import {
-  driverOf,
+  driverFor,
   heldPiece,
   pieceAt,
   pieceHash,
@@ -103,7 +103,7 @@ class ChannelCells {
   #choice(page: DevicePage, channel: number) {
     const m = manifestOf(page);
     const id = m?.stage?.parts.find((p) => p.channel === channel)?.processor;
-    const p = id === undefined ? undefined : driverOf(page.driver)?.parameters?.find((x) => x.id === id);
+    const p = id === undefined ? undefined : driverFor(page)?.parameters?.find((x) => x.id === id);
     if (!p || p.domain.kind !== 'choice') return undefined;
     const value = states.of(page).values[p.id]?.value ?? p.initial ?? 0;
     const { choices } = p.domain;

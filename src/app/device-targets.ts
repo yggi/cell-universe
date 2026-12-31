@@ -2,7 +2,7 @@
 // on the channel set for its part, notes sent through the device's guarded sender (notes only, decision 020); a voice that
 // only passes notes on is offered too, said so, for gear its MIDI out reaches; a voice of drums lands as the person mapped
 // its pads (decision 070).
-import { drumMapped, driverOf, learnedControls, mostOf, voicesOf, type DevicePage, type Impact } from '../core';
+import { drumMapped, driverFor, learnedControls, mostOf, voicesOf, type DevicePage, type Impact } from '../core';
 import { verdictFor } from './impacts.svelte';
 import { deviceKnobs, learnedKnobs } from '../core/perform/device-knobs';
 import { devices } from './devices.svelte';
@@ -37,7 +37,7 @@ async function askOnce(page: DevicePage, messages: readonly number[][], context:
 /** A device page's voices as targets, while it is plugged in on MIDI. */
 export function voiceTargets(page: DevicePage): AuditionTarget[] {
   if (!devices.foundFor(page)?.output) return [];
-  const driver = driverOf(page.driver);
+  const driver = driverFor(page);
   const control = driver?.remoteControl;
   return voicesOf(control, channelsSet(page)).map((placed) => {
     // a voice of drums as the person mapped its pads (decision 070)

@@ -3,10 +3,10 @@
 // named, kept on its device's page. It only listens: nothing here sends, so the log never changes what goes on the wire.
 import {
   addressOfMessage,
-  controlsValue,
+  controlsWith,
   describe,
   controlsOn,
-  driverOf,
+  driverFor,
   midiPartsOf,
   hex,
   indexControls,
@@ -65,7 +65,7 @@ export const KEEP = 2000;
  * templates' controls send (`templates.svelte.ts`), named by template and control where nothing else names them.
  */
 export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
-  const driver = driverOf(page.driver);
+  const driver = driverFor(page);
   const channels = channelsSet(page);
   const read = templates.of(page);
   const tracks = read ? templates.trackChannels(page) : [];
@@ -239,21 +239,14 @@ class MidiLog {
 
   /** A heard control named and kept on its device's page, a name it had before replaced. */
   async keep(page: DevicePage, control: DeviceControl): Promise<boolean> {
-    const mine = learnedControls(page.meta).filter((c) => addressOf(c) !== addressOf(control));
-    const ok = await editPage('Naming the control…', page, (t) => withKey(t, 'controls', controlsValue([...mine, control])), `${control.name} is named on ${page.title}.`);
+    const ok = await editPage('Naming the control…', page, (t) => withKey(t, 'controls', controlsWith(page.meta, control, control)), `${control.name} is named on ${page.title}.`);
     this.forget();
     return ok;
   }
 
   /** A learned control let go from its device's page. */
   async unname(page: DevicePage, control: NamedControl): Promise<boolean> {
-    const mine = learnedControls(page.meta).filter((c) => addressOf(c) !== addressOf(control));
-    const ok = await editPage(
-      'Removing the name…',
-      page,
-      (t) => withKey(t, 'controls', mine.length ? controlsValue(mine) : undefined),
-      `${control.name} is no longer named on ${page.title}.`,
-    );
+    const ok = await editPage('Removing the name…', page, (t) => withKey(t, 'controls', controlsWith(page.meta, control)), `${control.name} is no longer named on ${page.title}.`);
     this.forget();
     return ok;
   }

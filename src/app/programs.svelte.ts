@@ -4,7 +4,7 @@
 // offered to keep what plays first: its driver's own way where its app half registers one (the Circuit Tracks' synth
 // patch kept as an instrument page), else what the state knows of the parts it resets kept as a preset (decision 145).
 // The impact gate (decision 073) judges it as it judges every message.
-import { IMPACT_WORDS, driverOf, programMessages, programWarning, programWords, programsOf, recalledWith, type Actor, type DevicePage, type ProgramSelect } from '../core';
+import { IMPACT_WORDS, driverFor, programMessages, programWarning, programWords, programsOf, recalledWith, type Actor, type DevicePage, type ProgramSelect } from '../core';
 import { channelsSet } from './drivers/channels';
 import { knownOn, keepPreset } from './drivers/presets';
 import { devices } from './devices.svelte';
@@ -64,7 +64,7 @@ class Programs {
 
   /** A device's programs, on its parts' channels as set. */
   of(page: DevicePage): ProgramSelect[] {
-    const d = driverOf(page.driver);
+    const d = driverFor(page);
     return d ? programsOf(d.parameters ?? [], channelsSet(page)) : [];
   }
 

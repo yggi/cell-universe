@@ -5,7 +5,7 @@
 // 098, 099, 101 and 106). The Checks page draws them and names none.
 import {
   chainWords,
-  driverOf,
+  driverFor,
   probedByDefault,
   isHost,
   endTitle,
@@ -321,7 +321,7 @@ const deviceTargets = (s: CheckScope): CheckTarget[] =>
   s.setup.devices.flatMap((n) => {
     const p = pageOf(n);
     if (!p) return [];
-    const byDefault = probedByDefault(driverOf(p.driver));
+    const byDefault = probedByDefault(driverFor(p));
     const kept = !!deviceProbe.kept(p);
     if (!(byDefault ? devices.foundFor(p)?.output || kept : kept)) return [];
     return [{ key: n, label: p.title, href: hrefOf('probe', n), ...(byDefault ? {} : { onDemand: true }) }];

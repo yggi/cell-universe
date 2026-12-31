@@ -5,7 +5,7 @@
 // control moves it, its edge sent back by the limiter, an actor that may set values and nothing more. A limit is a
 // limit: it never gives up; its notice offers to switch it off until the setup is let go of.
 import {
-  driverOf,
+  driverFor,
   edgeMessages,
   feedbackLimits,
   holds,
@@ -32,7 +32,7 @@ import { states } from '../states.svelte';
 
 const parametersOf = (device: string): readonly DeviceParameter[] => {
   const d = devices.pages().find((p) => p.name === device);
-  return (d && driverOf(d.driver)?.parameters) ?? [];
+  return (d && driverFor(d)?.parameters) ?? [];
 };
 const keyOf = (r: Pick<ParameterRange, 'device' | 'parameter'>) => `${r.device}:${r.parameter.id}`;
 

@@ -15,7 +15,7 @@
   import SetupCables from './SetupCables.svelte';
   import SetupRanges from './SetupRanges.svelte';
   import SetupSettings from './SetupSettings.svelte';
-  import { driverOf, type DevicePage } from '../../core';
+  import { driverFor, type DevicePage } from '../../core';
   import { Dot } from '@yggi/cell-ui/ui';
   import type { SetupTier as Tier } from './tiers';
 
@@ -29,7 +29,7 @@
   {#if tier === 'devices' && sub}
     {#if device}
       <p class="who">
-        <DeviceIcon driver={driverOf(device.driver)} page={device} online={devices.online(device)} height={28} />
+        <DeviceIcon driver={driverFor(device)} page={device} online={devices.online(device)} height={28} />
         <b>{device.title}</b>
         <span class="stands">
           <Dot tone={devices.online(device) ? 'on' : 'warn'} />{page.devices.includes(device.name) ? 'in it' : 'left out'}, {devices.online(device) ? 'here' : 'away'}
