@@ -12,8 +12,8 @@ import Pins from './Pins.svelte';
 import ProgramEditor from './ProgramEditor.svelte';
 import { manifestOf } from './program.svelte';
 import Slots from './Slots.svelte';
-import { sendPlayToDevice } from './plays';
-import { playTakers, sendToDevice, takers, takesOf } from './slots.svelte';
+import { playDevices, sendPlayToDevice } from './plays';
+import { sendToDevice, takers, takesOf } from './slots.svelte';
 import StageFace from './StageFace.svelte';
 import { channelCells } from './channels-cells.svelte';
 import StageGlance from './StageGlance.svelte';
@@ -100,7 +100,7 @@ export const microcell: Provider = {
       label: 'Send to a device',
       icon: 'export',
       hint: 'the play as saved, its instruments of cells with it: kept on the device plugged in, played there without this app',
-      when: (s) => isPerformancePage(s.page) && playTakers().length > 0,
+      when: (s) => isPerformancePage(s.page) && playDevices().length > 0,
       run: (s) => sendPlayToDevice(s.page),
     }),
   ],

@@ -26,7 +26,9 @@ export interface CardModel {
 }
 
 export function cardModel(gives: ManifestFiles, options: Readonly<Record<string, unknown>>): CardModel {
-  const files = new Map<string, number[]>(Object.entries((options.card ?? {}) as Record<string, string>).map(([path, s]) => [path, ascii(s)]));
+  const files = new Map<string, number[]>(
+    Object.entries((options.card ?? {}) as Record<string, string | number[]>).map(([path, s]) => [path, typeof s === 'string' ? ascii(s) : [...s]]),
+  );
   const there = options.card !== null;
   const free = typeof options.free === 'number' ? options.free : 3_000_000_000;
   const drop = typeof options.dropPiece === 'number' ? options.dropPiece : 0;
@@ -46,9 +48,15 @@ export function cardModel(gives: ManifestFiles, options: Readonly<Record<string,
   /** Why its firmware would not read a file, or null. */
   const unreadable = (path: string, bytes: readonly number[]): string | null => {
     const folder = gives.folders.find((f) => path.startsWith(`${f}/`))!;
+    // (a song's folder: what song_shelf.h keeps in one)
+    const inSong = folder === '/songs' ? path.split('/').slice(3).join('/') : undefined;
+    if (inSong !== undefined && !/^(song\.json|clips\/[^/]+\.json|instruments\/[^/]+\.celb)$/.test(inSong))
+      return "a song's folder keeps song.json, clips/<name>.json and instruments/<name>.celb";
+    if (inSong?.endsWith('.celb')) return bytes.length ? null : 'no bytecode';
     if (!path.endsWith('.json')) return 'only <name>.json is kept in this folder';
     try {
       const v = JSON.parse(String.fromCharCode(...bytes)) as { format?: string; for?: string };
+      if (inSong === 'song.json' ? v.format !== 'microcell-song' : inSong && v.format !== 'microcell-pattern' && v.format !== 'microcell-notes') return "not a song's file";
       if (FORMATS[folder] && v.format !== FORMATS[folder]) return `not a ${FORMATS[folder].replace('-', ' ')}`;
       const kind = path.split('/')[2];
       return folder === '/patches' && v.for !== kind ? `a patch for ${v.for} in another's folder` : null;

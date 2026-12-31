@@ -156,6 +156,13 @@ export const FIFTH_JACKS: readonly Jack[] = [
   ),
   jack('bus-b', 'Bus B', 'TRS type A (M5-Bus G6)', [outp('midi')], `${FIFTH_SOURCE}, README.md "MIDI wiring": TRS MIDI out on G6, the L6max's as on companion`),
   jack('bus-c', 'Bus C', 'TRS type A (M5-Bus G52)', [outp('midi')], `${FIFTH_SOURCE}, README.md "MIDI wiring": TRS MIDI out on G52, for other gear as on companion`),
+  jack(
+    'bus-d',
+    'Bus D',
+    'TRS type A (M5-Bus G17)',
+    [outp('midi')],
+    'yggi/microcell devices/fifth @ fae8a12, README.md "MIDI wiring": a second TRS MIDI out for other gear, on G17, fifth’s own',
+  ),
   jack('speaker', 'Speaker', 'built in', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's speaker; a click only in its first version`),
   jack('headphones', 'Headphones', '3.5 mm', [outp('audio')], `${FIFTH_SOURCE}, README.md: the ES8388's jack`),
 ];
