@@ -155,7 +155,7 @@ export function deviceSets(
 export function planLoads(
   setup: Pick<SetupPage, 'loads' | 'changes'>,
   pageOf: (name: string) => LibraryPage | undefined,
-  driverOf: (id: string) => Driver | undefined,
+  driverFor: (page: DevicePage) => Driver | undefined,
   stateOf: (device: string) => ParameterState | undefined,
   channelsOf: (device: DevicePage) => Readonly<Record<string, number>>,
 ): LoadPlan[] {
@@ -163,7 +163,7 @@ export function planLoads(
   for (const load of [...(setup.loads ?? []), ...deviceSets(setup.changes ?? [], pageOf)]) {
     const page = pageOf(load.device);
     const device = page?.kind === 'device' ? (page as DevicePage) : undefined;
-    const driver = device ? driverOf(device.driver) : undefined;
+    const driver = device ? driverFor(device) : undefined;
     let state = stateOf(load.device) ?? UNKNOWN_STATE;
     // (what a layer sets goes out over what was loaded before it: a value a recall or a preset moved is sent though it was so)
     if ('set' in load)

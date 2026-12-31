@@ -189,7 +189,7 @@
   import { channelsSet } from '../drivers/channels';
   import { session } from '../session.svelte';
   import type { SetupControl, SetupPage, DevicePage, ProgramSelect } from '../../core';
-  import { driverOf, programsOf, programWords } from '../../core';
+  import { driverFor, programsOf, programWords } from '../../core';
   import { knobMessages, restingChoice, sixteenthMs, waitFor, type DeviceKnob } from '../../core/perform/device-knobs';
   import { TRANSPOSE_FEATURE, choiceOf, shiftedBy, type Choice, type Sweep, type Voicing } from '../../core/perform/performance';
   import { playback } from '../playback.svelte';
@@ -615,7 +615,7 @@
   /** A device feature's programs, as its driver offers them (its first program parameter): what its card recalls as it starts. */
   const programsOfFeature = (name: string): ProgramSelect | undefined => {
     const page = pageNamed(name);
-    return page?.kind === 'device' ? programsOf(driverOf((page as DevicePage).driver)?.parameters ?? [], channelsSet(page as DevicePage))[0] : undefined;
+    return page?.kind === 'device' ? programsOf(driverFor(page as DevicePage)?.parameters ?? [], channelsSet(page as DevicePage))[0] : undefined;
   };
 
   /** The audio interfaces it may be heard on, and the one it is (its first output; this computer's own the app's choice). */

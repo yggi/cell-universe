@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { graphOf, signalPaths, type Wire, type WireState } from './index';
 
@@ -13,7 +13,7 @@ const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
 const keys = device('keys', 'nothing-known');
 const mixer = device('l6max', 'zoom-livetrak-l6max', 'port: L6max Mixer Control Port\naudio: ZOOM L6max\n');
 const pages = new Map([ct, ep, card, keys, mixer].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const graph = (s: Pick<SetupPage, 'devices' | 'routes'>) => graphOf(s, (n) => pages.get(n), driverFor);
 const all =
   (s: WireState, except: Record<string, WireState> = {}) =>
   (w: Wire) =>

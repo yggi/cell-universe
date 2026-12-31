@@ -3,7 +3,7 @@
   // where the maker serves it. Keep tries, in order: the file fetched straight into the library (whatever was seen of the
   // maker's server, since only this browser's own network says); the document opened, to be downloaded and taken in; and
   // where it won't open, the maker's page for the device, where its documents are listed. Nothing is fetched but on a click.
-  import { documentFiles, documentPage, driverOf, type DeviceDocument, type DevicePage } from '../../core';
+  import { documentFiles, documentPage, driverFor, type DeviceDocument, type DevicePage } from '../../core';
   import { sha256 } from '../../web/codec';
   import { change } from '../changes.svelte';
   import { chosen, fetchOrOpen, openedWords } from '../fetch-file';
@@ -11,7 +11,7 @@
   import { now, session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const docs = $derived(driver?.documents ?? []);
   /** Where a document is looked for when its own address fails: the page listing it, else the maker's page for the device. */
   const lookup = (d: DeviceDocument) => d.listed ?? driver?.support;

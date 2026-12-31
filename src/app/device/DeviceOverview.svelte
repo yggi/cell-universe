@@ -7,7 +7,7 @@
   // elsewhere (its clock in the setups, what this computer hears in Checks). What asks for attention about it lights its
   // plate and a role's column as the home's tiles are lit (decision 175), the latest said in a line over the table. Then
   // a line of its last change and its parts counted, each a link.
-  import { changeWords, documentOf, RECORDS_INTO_LIBRARY, driverOf, engineOf, historyOf, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
+  import { changeWords, documentOf, RECORDS_INTO_LIBRARY, driverFor, engineOf, historyOf, ROLE_WORDS, snapshotsOf, type DevicePage, type Role } from '../../core';
   import { activitiesHere, DO_GROUPS, tierOfActivity, type Activity } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
   import { devices } from '../devices.svelte';
@@ -31,7 +31,7 @@
 
   let { page }: { page: DevicePage } = $props();
   const subject = $derived({ type: 'page' as const, page });
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const roles = $derived(deviceProbe.roles(page));
   const activities = $derived(activitiesHere(subject));
   const holding = $derived(devices.holdingOf(page));

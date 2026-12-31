@@ -4,7 +4,7 @@
   // which channels (decision 127). MIDI's also holds the clock: who leads it in that setup and who follows; its controls
   // and its templates are MIDI's sections of their own (`MidiPage.svelte`). With no setup loaded it says so and offers to make one of what is
   // plugged in, or to run the app on one.
-  import { driverOf, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
+  import { driverFor, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
   import { endOf } from '../host-page';
   import OutputPicker from '../OutputPicker.svelte';
   import HostInterfaces from './HostInterfaces.svelte';
@@ -16,7 +16,7 @@
   import { jackOf, jacksFor, routesOf } from './tiers';
 
   let { page, signal }: { page: DevicePage; signal: 'midi' | 'audio' } = $props();
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const jacks = $derived(jacksFor(page, signal));
   const setup = $derived(setups.loadedPage());
   // the name a setup gives it: `computer` for this computer's page, kept or not (decision 167)
@@ -36,7 +36,7 @@
     const theirs = jackOf(out ? r.in : r.out);
     const other = out ? r.to : r.from;
     const there = session.library?.pages.get(other);
-    const otherJack = (there?.kind === 'device' ? driverOf((there as DevicePage).driver)?.jacks?.find((j) => j.id === theirs)?.label : undefined) ?? theirs;
+    const otherJack = (there?.kind === 'device' ? driverFor(there as DevicePage)?.jacks?.find((j) => j.id === theirs)?.label : undefined) ?? theirs;
     return { out, mine: jacks.find((j) => j.id === mine)?.label ?? mine ?? 'its port', other, otherJack };
   };
   /** A route's channels at each end, where it names them (decision 127): `1 2 → 5 6`. */

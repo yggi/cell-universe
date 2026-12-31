@@ -1,6 +1,6 @@
 // What the devices offer (decision 034): MIDI connected or looked at again, a device read, the wire's log; the MIDI
 // connection and the drivers in the context of the devices' view.
-import { driverOf, isDevicePreset, speaksMidi, voicesOf, type LibraryPage } from '../../core';
+import { driverFor, isDevicePreset, speaksMidi, voicesOf, type LibraryPage } from '../../core';
 import { devices } from '../devices.svelte';
 import Drivers from '../Drivers.svelte';
 import AudioOutput from '../AudioOutput.svelte';
@@ -48,7 +48,7 @@ export const deviceProvider: Provider = {
       label: 'Read',
       hint: 'what it holds, as a snapshot',
       rank: 'primary',
-      when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverOf(s.page.driver)?.read,
+      when: (s) => s.page.kind === 'device' && !!devices.foundFor(s.page) && !!driverFor(s.page)?.read,
       run: (s) => s.page.kind === 'device' && devices.sync(s.page),
     }),
     // a device that is an audio interface (decision 046): everything the app plays sent to it, or a take recorded from it
@@ -92,7 +92,7 @@ export const deviceProvider: Provider = {
       label: 'MIDI log',
       icon: 'log',
       idle: true,
-      when: (s) => s.page.kind === 'device' && speaksMidi(driverOf(s.page.driver)),
+      when: (s) => s.page.kind === 'device' && speaksMidi(driverFor(s.page)),
       run: () => route.go('midi'),
     }),
   ],
@@ -116,7 +116,7 @@ export const deviceProvider: Provider = {
       side: 'for',
       on: 'page',
       // where a drum score's drums land on its pads (decision 070), set while it is away too
-      when: (s) => s.page.kind === 'device' && voicesOf(driverOf(s.page.driver)?.remoteControl, channelsSet(s.page)).some((v) => v.role === 'drums' && !!v.pads?.length),
+      when: (s) => s.page.kind === 'device' && voicesOf(driverFor(s.page)?.remoteControl, channelsSet(s.page)).some((v) => v.role === 'drums' && !!v.pads?.length),
       order: 46,
       component: Drums,
       props: (s) => ({ page: s.page }),

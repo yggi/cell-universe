@@ -18,7 +18,7 @@
   import KeepPreset from './KeepPreset.svelte';
   import { Popover, Expand, Fit } from '@yggi/cell-ui/ui';
   import Icon from '../Icon.svelte';
-  import { channelsOf, driverOf, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
+  import { channelsOf, driverFor, IMPACT_WORDS, mixerBlock, type DevicePage, type Impact, type RemoteControl } from '../../core';
   import { programs as programLoads } from '../programs.svelte';
   import { states } from '../states.svelte';
   import { verdictFor } from '../impacts.svelte';
@@ -38,7 +38,7 @@
   const panel = $derived(control.panel(channels));
   // and its mix as a block of its own, where its driver declares one (decision 142): a strip a track, its level and its pan
   const mixer = $derived.by(() => {
-    const d = driverOf(page.driver);
+    const d = driverFor(page);
     return d ? mixerBlock(d, channels) : undefined;
   });
   const more = $derived([...(control.more?.(channels) ?? []), ...(mixer ? [mixer] : [])]);
@@ -231,7 +231,7 @@
     </div>
   {:else}
     <!-- no face of its own (the generic driver's): its look above its panel, lit as it plays (cell-universe#113) -->
-    <div class="look"><DeviceIcon driver={driverOf(page.driver)} {page} found={devices.foundFor(page)} online={!!devices.foundFor(page)} height={72} /></div>
+    <div class="look"><DeviceIcon driver={driverFor(page)} {page} found={devices.foundFor(page)} online={!!devices.foundFor(page)} height={72} /></div>
     <PanelView runtime={face} bar={false} onsend={send} />
   {/if}
   {#each more as m (m.id)}

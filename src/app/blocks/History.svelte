@@ -2,12 +2,12 @@
   // A device's history (decision 087): its snapshots as spans, the newest first, each from when it was first seen so to
   // when it was last seen unchanged, with what changed from the span before; the first, what its history began with.
   // Snapshots are the app's own record: read here, kept on each Read and as the device's state settles.
-  import { changeWords, driverOf, historyOf, snapshotsOf, type DevicePage } from '../../core';
+  import { changeWords, driverFor, historyOf, snapshotsOf, type DevicePage } from '../../core';
   import { session } from '../session.svelte';
 
   let { page }: { page: DevicePage } = $props();
   const spans = $derived(historyOf(snapshotsOf(page.name, session.pages)));
-  const parameters = $derived(driverOf(page.driver)?.parameters ?? []);
+  const parameters = $derived(driverFor(page)?.parameters ?? []);
   const when = (t: string) => t.slice(0, 16).replace('T', ' ');
   const SHOWN = 12;
   let all = $state(false);

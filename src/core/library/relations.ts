@@ -4,7 +4,7 @@
 // rules from what pages say of themselves (a bundle laid out for a driver is `for` each device of that driver; an
 // instrument for an engine a device's driver hosts is `for` that device). Everything the app shows of how pages belong
 // together is a question asked of these edges, never a list kept by hand.
-import { documentOf, driverOf } from '../devices';
+import { documentOf, driverFor } from '../devices';
 import { isPerformancePage, performanceOf, voicePage } from '../perform/performance';
 import { auditionedBy } from '../format/audition';
 import { draftedBy } from '../format/draft';
@@ -39,7 +39,7 @@ export const RULES: readonly Rule[] = [
     key: 'for',
     from: (p) => isItem(p) && p.kind === 'instrument' && !!p.engine,
     to: (p) => p.kind === 'device',
-    holds: (i, d) => isItem(i) && d.kind === 'device' && !!i.engine && (driverOf(d.driver)?.engines ?? []).includes(i.engine),
+    holds: (i, d) => isItem(i) && d.kind === 'device' && !!i.engine && (driverFor(d)?.engines ?? []).includes(i.engine),
   },
   {
     // a driver's document kept (decision 087) is for each device of that driver

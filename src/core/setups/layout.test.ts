@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { edgesOf, netEnds, netOf } from '../graph';
 import { columnsOf, CONTROLS_ROW, graphOf, setupGraphOf, USB_ROW, usbRowOf } from './index';
@@ -11,7 +11,7 @@ const ep = device('ep', 'ep-133', 'port: EP-133 KO II\naudio: EP-133 KO II\n');
 const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
 const pages = new Map([ct, ep, card].map((d) => [d.name, d]));
 const DEVICES = ['devices/ct', 'devices/ep', 'devices/card'];
-const graph = (routes: SetupPage['routes'], devices: readonly string[] = DEVICES) => graphOf({ devices, routes }, (n) => pages.get(n), driverOf);
+const graph = (routes: SetupPage['routes'], devices: readonly string[] = DEVICES) => graphOf({ devices, routes }, (n) => pages.get(n), driverFor);
 const { nodes, wires } = graph([{ from: 'devices/ct', to: 'devices/card', signal: 'audio' }]);
 
 describe("a setup's columns (decisions 051 and 053, cell-universe#80)", () => {

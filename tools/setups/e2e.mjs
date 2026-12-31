@@ -462,7 +462,7 @@ try {
       format: session.library.format,
     };
   });
-  expect(old.format === 'cell-universe/16' && !old.problems.length, `the upgraded library: ${old.format}, ${JSON.stringify(old.problems)}`);
+  expect(old.format === 'cell-universe/17' && !old.problems.length, `the upgraded library: ${old.format}, ${JSON.stringify(old.problems)}`);
   expect(old.preset.includes('kind: layer') && old.preset.includes('"[[devices/circuit-tracks]].synth1.macro1.position": 64'), `the preset as a layer:\n${old.preset}`);
   expect(old.play.includes('kind: layer') && old.play.includes('name: bass'), `the play as a layer:\n${old.play}`);
   expect(

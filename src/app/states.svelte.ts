@@ -4,7 +4,7 @@
 // the device sends are all known the same way; the views draw from it. Ephemeral: nothing here is written; it lasts
 // only when the person keeps it as a snapshot, a preset or a scene.
 import { SvelteMap } from 'svelte/reactivity';
-import { UNKNOWN_STATE, assign, driverOf, follow, type DevicePage, type DeviceParameter, type ParameterState, type Provenance } from '../core';
+import { UNKNOWN_STATE, assign, driverFor, follow, type DevicePage, type DeviceParameter, type ParameterState, type Provenance } from '../core';
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
@@ -16,7 +16,7 @@ export const SETTLE_MS = 30_000;
 const now = () => new Date().toISOString();
 
 /** A device page's parameters, as its driver declares them; none for a driver that declares none. */
-export const parametersOf = (page: Pick<DevicePage, 'driver'>): readonly DeviceParameter[] => driverOf(page.driver)?.parameters ?? [];
+export const parametersOf = (page: Pick<DevicePage, 'driver'>): readonly DeviceParameter[] => driverFor(page)?.parameters ?? [];
 
 class States {
   #states = new SvelteMap<string, ParameterState>();

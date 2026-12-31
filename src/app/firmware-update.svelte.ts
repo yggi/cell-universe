@@ -3,7 +3,7 @@
 // 073: transformative, never an agent's), its file fetched, checked against its hash and signature, kept in the library
 // and the device read first (decision 004), then sent over the device's link, its reboot waited for, the release it
 // came back on read and kept by the unit's own word. The release it ran stays in its other slot: the way back.
-import { driverOf, releasePage, releaseFiles, type DevicePage, type FirmwareUpdates, type UnitUpdates, type UpdateOffer } from '../core';
+import { driverFor, releasePage, releaseFiles, type DevicePage, type FirmwareUpdates, type UnitUpdates, type UpdateOffer } from '../core';
 import { sha256, verifyP256 } from '../web/codec';
 import { change } from './changes.svelte';
 import { devices } from './devices.svelte';
@@ -21,7 +21,7 @@ const getJson = async (url: string): Promise<unknown> => {
 
 /** Its releases looked up at its maker's index, `next` too where asked. */
 export function lookForReleases(page: DevicePage, next: boolean): Promise<boolean> {
-  const updates = driverOf(page.driver)?.updates;
+  const updates = driverFor(page)?.updates;
   if (!updates) return Promise.resolve(false);
   return session.task(`Looking for ${page.title}’s releases…`, async () => {
     const got = await updates.offers(getJson, page.driver, { next });
@@ -49,7 +49,7 @@ async function whenBack(page: DevicePage, updates: FirmwareUpdates, ms: number):
 
 /** The words a dialog asks with. */
 export function installWords(page: DevicePage, offer: UpdateOffer, runs: string | undefined) {
-  const updates = driverOf(page.driver)?.updates;
+  const updates = driverFor(page)?.updates;
   return {
     title: `Install ${offer.version} on ${page.title}?`,
     body: `Its firmware is replaced by microcell ${offer.version} for the ${offer.board} board (${offer.chip}): fetched, checked against its hash and signature, kept in the library, ${page.title} read first, then sent over its configuration port and started. It is kept only once it runs and passes its own checks; else ${page.title} goes back to what it runs now${runs ? ` (${runs})` : ''}. Its settings stay.`,
@@ -65,7 +65,7 @@ export function installWords(page: DevicePage, offer: UpdateOffer, runs: string 
 
 /** An offer installed, once the person said so; whether it went through. */
 export async function install(page: DevicePage, offer: UpdateOffer, runs: string | undefined, progress: (words: string) => void = () => {}): Promise<boolean> {
-  const driver = driverOf(page.driver);
+  const driver = driverFor(page);
   const updates = driver?.updates;
   if (!driver || !updates) return false;
   if (!(await dialogs.ask(installWords(page, offer, runs)))) return false;

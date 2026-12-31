@@ -4,7 +4,7 @@
   // that opens into its card in place (`DeviceFold`); Lines or Cards, every card open, kept in this browser. The MIDI
   // connection and the drivers are in the context pane. This computer is the first of Known, always here; the audio
   // interfaces and MIDI ports no driver claims are its own, under it (decision 167).
-  import { driverOf, isOwnInterface, type DevicePage } from '../core';
+  import { driverFor, isOwnInterface, type DevicePage } from '../core';
   import { hostPage } from './host-page';
   import { tierHref } from './route.svelte';
   import DeviceFold from './item/DeviceFold.svelte';
@@ -15,7 +15,7 @@
   import { Segmented } from '@yggi/cell-ui/ui';
 
   // the person's devices, less this computer's own interfaces, which are its ports and listed under it (decision 078)
-  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device' && !isOwnInterface(driverOf(p.driver)) && !driverOf(p.driver)?.host));
+  const mine = $derived(session.pages.filter((p): p is DevicePage => p.kind === 'device' && !isOwnInterface(driverFor(p)) && !driverFor(p)?.host));
   // each found on MIDI with the audio ports it has too, then the audio interfaces found alone; less those said not mine
   const found = $derived.by(() => {
     const midi = devices.found.filter((f) => !devices.pageFor(f)).map((f) => ({ midi: f, audio: devices.companion(f) }));

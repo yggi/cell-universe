@@ -11,7 +11,7 @@ import {
   LISTEN_MS,
   MAX_LISTEN_MS,
   SIGNALS,
-  driverOf,
+  driverFor,
   heardFrom,
   heardSays,
   learnedControls,
@@ -98,7 +98,7 @@ const setupRead: AgentTool = {
     const graph = setups.graph(s.shape);
     const plugged = setups.plugged();
     const nodes = graph.nodes.map((n) => {
-      const driver = n.device ? driverOf(n.device.driver) : undefined;
+      const driver = n.device ? driverFor(n.device) : undefined;
       const channels = n.device && driver ? channelsSet(n.device) : {};
       const through = [...(driver?.through ?? []), ...n.jacks.flatMap((j) => j.modes.find((m) => m.id === (n.modes[j.id] ?? j.modes[0]!.id))?.through ?? [])];
       return {

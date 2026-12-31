@@ -4,7 +4,7 @@
 // trip is measured once as the feature starts, with a click, and the chain says so, so the other lanes wait for it as
 // they wait for a processor of cells. Its program, where its values set one, is recalled as its driver says (decision
 // 004: a patch number, never a patch written).
-import { driverOf, programMessages, programsOf, sendReturnOf, type DevicePage, type Route, type FeatureValues } from '../core';
+import { driverFor, programMessages, programsOf, sendReturnOf, type DevicePage, type Route, type FeatureValues } from '../core';
 import { openInput } from '../web/local/audio';
 import { devices } from './devices.svelte';
 import { channelsSet } from './drivers/channels';
@@ -42,7 +42,7 @@ export function hardwareRouteOf(name: string, routes: readonly Route[]): ReturnT
 async function recallProgram(page: DevicePage, values: FeatureValues | undefined): Promise<void> {
   const program = values?.program;
   if (typeof program !== 'number' || !Number.isInteger(program)) return;
-  const select = programsOf(driverOf(page.driver)?.parameters ?? [], channelsSet(page))[0];
+  const select = programsOf(driverFor(page)?.parameters ?? [], channelsSet(page))[0];
   if (!select) return;
   const messages = programMessages(select, program);
   if (!(await devices.allows(page, messages, 'person', `${page.title}, a feature of the play, recalls its program ${program} as it starts.`))) return;

@@ -2,7 +2,7 @@
   // A device's knobs kept as a preset (decision 145): what its state knows of its driver's parameters, heard, sent, read
   // or said, of the parts chosen, kept as a page under `processors/presets/`, a title no page there has; a setup loads
   // it after the program its slot recalls (decision 074). The program each part was on is said in the page's prose.
-  import { midiPartsOf, presetOfState, driverOf, type DevicePage } from '../../core';
+  import { midiPartsOf, presetOfState, driverFor, type DevicePage } from '../../core';
   import { states, parametersOf } from '../states.svelte';
   import { route } from '../route.svelte';
   import { keepPreset } from './presets';
@@ -14,7 +14,7 @@
   // the parts its driver's parameters are on, each with how many of its values are known
   const parts = $derived(
     (() => {
-      const d = driverOf(page.driver);
+      const d = driverFor(page);
       const all = d ? midiPartsOf(d) : [];
       return all
         .map((p) => ({ id: p.id, label: p.label, known: Object.keys(presetOfState(known, parameters, [p.id])).length }))

@@ -7,6 +7,7 @@ import {
   BEFORE_MS,
   isHost,
   hostWords,
+  driverFor,
   driverOf,
   encodeWavFloat32,
   findingsOf,
@@ -163,7 +164,7 @@ class Soundcheck {
     this.kept = null;
     const targets = this.targets;
     const pitched = o.voice.role === 'pitched';
-    const driver = driverOf(o.device.driver);
+    const driver = driverFor(o.device);
     let chosen: TrackSpec | undefined;
     try {
       const listening = await openListening({

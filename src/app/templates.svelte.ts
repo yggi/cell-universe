@@ -2,7 +2,7 @@
 // read or the page its last snapshot kept of them, fetched once and kept here: what Edit › MIDI › Templates shows and
 // the MIDI log names what they send by.
 import {
-  driverOf,
+  driverFor,
   freeTitle,
   isItem,
   templateFolder,
@@ -41,14 +41,14 @@ class Templates {
 
   /** The page the last snapshot kept of its templates. */
   keptPage(page: DevicePage): ItemPage | undefined {
-    const store = driverOf(page.driver)?.templates;
+    const store = driverFor(page)?.templates;
     const placed = store && devices.holdingOf(page)?.placements.find((p) => p.slot === store.slot);
     return placed?.item ? session.pages.find((p): p is ItemPage => isItem(p) && p.hash === placed.item) : undefined;
   }
 
   /** Its templates, told; none where its driver keeps none or nothing was read yet (a kept page's file asked for once). */
   of(page: DevicePage): TemplatesRead | null {
-    const store = driverOf(page.driver)?.templates;
+    const store = driverFor(page)?.templates;
     if (!store) return null;
     const live = devices.live[page.name];
     const held = live?.state.held.find((h) => h.slot === store.slot)?.bytes;
@@ -73,7 +73,7 @@ class Templates {
   /** The channels a control sending on the track's channel may send on: its driver's track parts', as set on the device. */
   trackChannels(page: DevicePage): number[] {
     const set = channelsSet(page);
-    return (driverOf(page.driver)?.templates?.trackParts ?? []).flatMap((id) => (set[id] ? [set[id]] : []));
+    return (driverFor(page)?.templates?.trackParts ?? []).flatMap((id) => (set[id] ? [set[id]] : []));
   }
 }
 
@@ -86,14 +86,14 @@ export const templatesFor = (device: DevicePage): ItemPage[] =>
   );
 
 /** The devices in the library whose drivers keep templates: the controllers a template can be set up on. */
-export const controllers = (): DevicePage[] => session.pages.filter((p): p is DevicePage => p.kind === 'device' && !!driverOf((p as DevicePage).driver)?.templates);
+export const controllers = (): DevicePage[] => session.pages.filter((p): p is DevicePage => p.kind === 'device' && !!driverFor(p as DevicePage)?.templates);
 
 /**
  * A new template on a controller set up for a device from the controls it is known by (`templateFrom`): which of the
  * controller's templates it is asked first, then kept as a page and opened, to be edited there. Nothing is sent.
  */
 export async function newTemplateFor(controller: DevicePage, target: DevicePage): Promise<void> {
-  const store = driverOf(controller.driver)?.templates;
+  const store = driverFor(controller)?.templates;
   if (!store) return;
   const which = await dialogs.choose({
     title: `A ${store.label.replace(/s$/, '')} of ${controller.title} for ${target.title}`,

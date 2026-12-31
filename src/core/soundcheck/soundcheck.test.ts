@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor, driverOf } from '../devices';
 import { readEntry, type DevicePage, type LibraryPage } from '../format/library';
 import { noteName } from '../midi/describe';
 import { graphOf, listenPath } from '../setups/setup';
@@ -173,7 +173,7 @@ describe('the notes of a run', () => {
     const { wires, nodes } = graphOf(
       { devices: ['devices/ct', 'devices/l6max'], routes: [{ from: 'devices/ct', to: 'devices/l6max', signal: 'audio', in: 'input-6' }] },
       (n) => pages.get(n),
-      driverOf,
+      driverFor,
     );
     const cable = wires.find((w) => w.via === 'cable')!;
     const path = listenPath(wires, cable, nodes)!;

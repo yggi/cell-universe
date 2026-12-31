@@ -3,7 +3,7 @@
   // MIDI jacks with the loaded setup's routes and the clock; Controls, what it sends and takes by name; and, where its
   // driver reads its configurable controls' templates, Templates, what each of its controls sends in each; where it routes
   // MIDI between any ports, Patchbay (the setup's matrix), and where it holds ports no device speaks for, Ports (decision 167).
-  import { driverOf, type DevicePage } from '../../core';
+  import { driverFor, type DevicePage } from '../../core';
   import Controls from './Controls.svelte';
   import { route, tierHref } from '../route.svelte';
   import { Segmented } from '@yggi/cell-ui/ui';
@@ -14,7 +14,7 @@
 
   let { page }: { page: DevicePage } = $props();
   type Section = 'cables' | 'patchbay' | 'ports' | 'controls' | 'templates';
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const store = $derived(driver?.templates);
   const sections = $derived([
     { value: 'cables' as Section, label: 'Cables' },

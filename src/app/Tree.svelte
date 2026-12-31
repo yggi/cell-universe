@@ -10,7 +10,7 @@
   // its view, a page opens in the view, a folder its own page (decision 108), a page can be dragged onto a crate, a
   // bundle or the composer's slots. Each row reads as decision 096 has it: a device by its icon and where it is, those away folded under Offline unless the loaded
   // setup expects them, then warned; a recording or a score heard from its row; a setup's devices counted, the loaded one marked.
-  import { draftedBy, driverOf, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
+  import { draftedBy, driverFor, isOwnInterface, slotted, VIEWS_FOLDER, type CratePage, type DevicePage, type LibraryPage, type SetupPage, tagCounts } from '../core';
   import { hostPage } from './host-page';
   import CrateIcon from './CrateIcon.svelte';
   import { attention } from './attention/attention.svelte';
@@ -152,7 +152,7 @@
         const under = (a: (typeof own)[number], at: string) =>
           a.id === 'general'
             ? [...kids(held, `${at}/on`), ...kids(forIt, `${at}/for`)]
-            : a.id === 'audio' && p.kind === 'device' && driverOf((p as DevicePage).driver)?.unclaimed?.audio
+            : a.id === 'audio' && p.kind === 'device' && driverFor(p as DevicePage)?.unclaimed?.audio
               ? kids(devices.interfacePages().sort(byTitle), `${at}/interfaces`)
               : [];
         const nodes = own.slice(1).map((a): Node => {
@@ -247,7 +247,7 @@
     const out: Node[] = filtering ? [] : [{ id: 'home', label: 'Home', data: { t: 'view', view: 'overview', label: 'Home', icon: 'home' } }];
     // the devices here (or expected and missed) first, the others folded under Offline (decision 096)
     // this computer first, always here (decision 167); its own interfaces are its ports, rows of its Edit › Audio
-    const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverOf((p as DevicePage).driver)) && !driverOf((p as DevicePage).driver)?.host).sort(byTitle);
+    const mine = all.filter((p) => p.kind === 'device' && !isOwnInterface(driverFor(p as DevicePage)) && !driverFor(p as DevicePage)?.host).sort(byTitle);
     const here = mine.filter((p) => devices.online(p as DevicePage) || expected.has(p.name));
     const away = mine.filter((p) => !here.includes(p));
     const devs = [hostPage(), ...here].map((d) => pageNode(d, 'devices', true, false)).filter((x): x is Node => !!x);

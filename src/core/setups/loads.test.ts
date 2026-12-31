@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor, driverOf } from '../devices';
 import { writePage } from '../format/page';
 import { readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
 import { assign, type ParameterState } from '../devices/state';
@@ -23,7 +23,7 @@ const plan = (s: Pick<SetupPage, 'loads'>, state?: ParameterState) =>
   planLoads(
     s,
     (n) => pages.get(n),
-    driverOf,
+    driverFor,
     (d) => (d === 'devices/l6max' ? state : undefined),
     () => ({ mixer: 3 }),
   );
@@ -90,7 +90,7 @@ describe('what a setup’s devices load (decision 074)', () => {
       planLoads(
         { loads },
         (n) => pages.get(n),
-        driverOf,
+        driverFor,
         () => undefined,
         () => ({ synth1: 1, synth2: 2, drums: 10 }),
       );
@@ -112,7 +112,7 @@ describe('what a setup’s devices load (decision 074)', () => {
       planLoads(
         { loads },
         (n) => pages.get(n),
-        driverOf,
+        driverFor,
         () => undefined,
         () => ({ synth1: 1, synth2: 2, drums: 10 }),
       );

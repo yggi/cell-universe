@@ -2,7 +2,7 @@
   // A setup's Overview as a Table (decisions 156 and 158): a device of it a `Fold`, its look, its title and roles, its
   // routes and settings counted with a failed or missing route said, and how it stands; open, its routes and its settings
   // (`SetupDeviceDetails`, as its own sub-page draws them) and a link there. Devices it leaves out are Devices' to list.
-  import { deviceRows, driverOf, loadWords, ofDevice, routeRows, ROLE_WORDS, settingRows, type DeviceRow, type SetupPage } from '../../core';
+  import { deviceRows, driverFor, loadWords, ofDevice, routeRows, ROLE_WORDS, settingRows, type DeviceRow, type SetupPage } from '../../core';
   import { Fold, Pill } from '@yggi/cell-ui/ui';
   import { devices } from '../devices.svelte';
   import DeviceIcon from '../item/DeviceIcon.svelte';
@@ -13,7 +13,7 @@
 
   let { page }: { page: SetupPage } = $props();
   const now = $derived(tableState(page));
-  const members = $derived(deviceRows(page, now.graph, devices.pages(), now.online, driverOf).filter((r) => r.inSetup));
+  const members = $derived(deviceRows(page, now.graph, devices.pages(), now.online, driverFor).filter((r) => r.inSetup));
   const routes = $derived(routeRows(now.shown, now.wireState, now.foundKeys));
   const settings = $derived(settingRows(setups.plans(page), [], (p) => loadWords(p, setups.title(p.device))));
   let open = $state<Record<string, boolean>>({});

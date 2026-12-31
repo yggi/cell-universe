@@ -13,7 +13,7 @@ import {
   CLOCK_CHECK,
   clockBackWords,
   continueRun,
-  driverOf,
+  driverFor,
   deviceMidiYaml,
   gridFrom,
   mostOf,
@@ -320,7 +320,7 @@ class Clocks {
 
   /** Whether a device's driver says it follows a clock and passes it on, so it can be heard back. */
   passesBack(page: DevicePage): boolean {
-    const c = driverOf(page.driver)?.clock;
+    const c = driverFor(page)?.clock;
     return !!c?.takes && !!c.sends?.passes;
   }
 

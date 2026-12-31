@@ -9,7 +9,7 @@
     deviceNet,
     deviceGraph,
     deviceValue,
-    driverOf,
+    driverFor,
     heardNow,
     isHost,
     panelOf,
@@ -56,7 +56,7 @@
       return [{ from: x.from, ...(channel !== undefined ? { channel } : {}) }];
     }),
   );
-  const driver = $derived((void devices.found, driverOf(page.driver)));
+  const driver = $derived((void devices.found, driverFor(page)));
   const held = $derived(states.of(page));
   /** A parameter's value as something told it, not as it is assumed. */
   const known = (id: string) => (held.values[id]?.how === 'assumed' ? undefined : held.values[id]?.value);

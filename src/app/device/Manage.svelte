@@ -5,7 +5,7 @@
   // its page deleted, asked first with what goes and what stays (decision 136). A device no driver knows is handed to one
   // from the devices' view. This computer's driver is the browser itself: what it offers is said too (decision 078); what
   // its engines bring is on Manage › Engines.
-  import { driverOf, HOST_APIS, HOST_WORDS, isLearned, unmet, type DevicePage } from '../../core';
+  import { driverFor, HOST_APIS, HOST_WORDS, isLearned, unmet, type DevicePage } from '../../core';
   import { devices } from '../devices.svelte';
   import { forgetLearned } from '../learned';
   import Firmware from '../blocks/Firmware.svelte';
@@ -21,7 +21,7 @@
 
   let { page }: { page: DevicePage } = $props();
   const subject = $derived({ type: 'page' as const, page });
-  const driver = $derived(driverOf(page.driver));
+  const driver = $derived(driverFor(page));
   const generic = $derived(!!driver?.generic);
   const actions = $derived(activitiesHere(subject).filter((a) => a.group === 'manage' && a.action));
   const run = (a: Activity) => (a.action!.run as (s: typeof subject) => unknown)(subject);

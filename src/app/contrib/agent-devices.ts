@@ -12,7 +12,7 @@ import {
   NOTE_MS,
   TAKE_MS,
   controlMessages,
-  driverOf,
+  driverFor,
   newCrate,
   messageImpact,
   mostOf,
@@ -103,7 +103,7 @@ const deviceControls: AgentTool = {
     const page = devicePage(String(args.device));
     const info = infoOf(page.name);
     if (typeof info === 'string') throw new Error(`${info}.`);
-    const driver = driverOf(page.driver);
+    const driver = driverFor(page);
     const allowance = allowanceOf('agent');
     /** A control's impact: the greatest of its messages', as a sequence judges it. */
     const impactOf = (c: DeviceControl) => {
@@ -302,7 +302,7 @@ const runSequence: AgentTool = {
  */
 function rehearsalDevice(name: string): RehearsalDevice | string {
   const page = deviceNamed(name);
-  const driver = page && driverOf(page.driver);
+  const driver = page && driverFor(page);
   const model = driver && modelOf(driver);
   if (!page || !driver || !model) return 'its driver brings no model yet, so nothing of it is rehearsed';
   for (const [part, channel] of Object.entries(channelsSet(page))) model.operate({ kind: 'channel', part, channel }, now());

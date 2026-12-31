@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor } from '../devices';
 import { inp, outp } from '../devices/jacks';
 import { writePage } from '../format/page';
 import { readEntry, type DevicePage, type LibraryPage, type Route, type SetupPage } from '../format/library';
@@ -96,7 +96,7 @@ describe('the owner’s studio, 2026-12-09', () => {
       r('ms70', 'OUTPUT (L/MONO, R)', 'l6max', 'INPUT 8 (L/R)'),
     ],
   };
-  const graph = graphOf(studio, (n) => pages.get(n), driverOf);
+  const graph = graphOf(studio, (n) => pages.get(n), driverFor);
   const cables = graph.wires.filter((w) => w.via === 'cable');
 
   it('anchors each route at its jack and says how its channels meet', () => {
@@ -117,7 +117,7 @@ describe('the owner’s studio, 2026-12-09', () => {
   });
 
   it('still offers the Circuit Tracks’ Input 2 while AUX SEND 1 takes its Input 1', () => {
-    const g = graphOf({ devices: studio.devices, routes: [studio.routes[2]!] }, (n) => pages.get(n), driverOf);
+    const g = graphOf({ devices: studio.devices, routes: [studio.routes[2]!] }, (n) => pages.get(n), driverFor);
     const paths = signalPaths(g, () => 'unverified', { from: 'devices/ep133', to: 'devices/tracks', signal: 'audio' });
     const into2 = paths.proposals.flatMap((p) => p.steps).find((s) => s.add && s.in === 'inputs.audio.in');
     expect(into2?.channels).toEqual({ in: [2] });
@@ -131,7 +131,7 @@ describe('the owner’s studio, 2026-12-09', () => {
         routes: [r('l6max', 'AUX SEND 1', 'tracks', 'Inputs 1 and 2', { in: [1] }), r('l6max', 'AUX SEND 1', 'tracks', 'Inputs 1 and 2', { in: [2] })],
       },
       (n) => pages.get(n),
-      driverOf,
+      driverFor,
     );
     expect(g.wires.filter((w) => w.via === 'cable').map((w) => w.channels?.words)).toEqual(['1 → 1', '1 → 2']);
   });

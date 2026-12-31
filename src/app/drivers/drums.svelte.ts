@@ -1,7 +1,7 @@
 // Where a drum score's drums land on a device (decision 070), kept in this browser by the device page's name as its
 // channels are (`channels.ts`): for each voice of drums, which pad each General MIDI drum finds, or that it is not
 // played; and what its pads were last read to hold, where its driver reads them, so they are named while it is away.
-import { drumMapOf, driverOf, type DevicePage, type DeviceVoice, type DrumMap, type PadHeld } from '../../core';
+import { drumMapOf, driverFor, type DevicePage, type DeviceVoice, type DrumMap, type PadHeld } from '../../core';
 import { devices } from '../devices.svelte';
 import { keepJson, keptJson } from '../kept';
 
@@ -82,12 +82,12 @@ class Drums {
 
   /** Whether a device's driver reads its pads, and it is plugged in. */
   canRead(page: DevicePage): boolean {
-    return !!driverOf(page.driver)?.pads && !!devices.foundFor(page);
+    return !!driverFor(page)?.pads && !!devices.foundFor(page);
   }
 
   /** What a device's pads hold, read by its driver and kept; says why not, in words, or nothing. */
   async read(page: DevicePage): Promise<string | null> {
-    const pads = driverOf(page.driver)?.pads;
+    const pads = driverFor(page)?.pads;
     if (!pads) return `${page.title}'s driver reads no pads`;
     if (devices.reading || devices.pull) return `${page.title} is busy being read`;
     this.reading = page.name;

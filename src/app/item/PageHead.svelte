@@ -6,7 +6,7 @@
   // the probe's dashed), its tags each its tag's view, and how it stands: where a device is, or whether an instrument
   // plays now (decision 123; what stands in the way is its play panel's). One row (decision 134), what doesn't fit of
   // what it is faded out, all of it in the context pane; on a phone the context pane is a drawer away.
-  import { driverOf, isCircuitPatch, isReady, isSnapshot, ROLE_WORDS, type LibraryPage } from '../../core';
+  import { driverFor, driverOf, isCircuitPatch, isReady, isSnapshot, ROLE_WORDS, type LibraryPage } from '../../core';
   import { Chip, Dot, Facts, type Tone } from '@yggi/cell-ui/ui';
   import { playableOf } from '../contrib';
   import { deviceProbe } from '../device-probe.svelte';
@@ -25,7 +25,7 @@
   const glance = $derived(device ? deviceAtAGlance(device) : null);
   const roles = $derived(device ? deviceProbe.roles(device) : []);
   /** The device it is drawn as: its own look, or a patch's device's. */
-  const pictured = $derived(!picture ? undefined : device ? driverOf(device.driver) : isCircuitPatch(page) ? driverOf('circuit-tracks') : undefined);
+  const pictured = $derived(!picture ? undefined : device ? driverFor(device) : isCircuitPatch(page) ? driverOf('circuit-tracks') : undefined);
   const playable = $derived(device ? undefined : playableOf(page));
   const status = $derived.by((): { tone: Tone; text: string } | undefined => {
     if (glance) return { tone: glance.online ? 'on' : 'off', text: glance.where };

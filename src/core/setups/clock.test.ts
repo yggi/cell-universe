@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverOf } from '../devices';
+import { driverFor, driverOf } from '../devices';
 import { assign, UNKNOWN_STATE, type ParameterState } from '../devices/state';
 import { writePage } from '../format/page';
 import { COMPUTER, readEntry, type DevicePage, type LibraryPage, type SetupPage } from '../format/library';
@@ -13,7 +13,7 @@ const ct = device('ct', 'circuit-tracks', 'port: Circuit Tracks\n');
 const ep = device('ep', 'ep-133', 'port: EP-133 KO II\n');
 const card = device('card', 'soundcard', 'audio: Scarlett 2i2 USB\n');
 const pages = new Map([ct, ep, card].map((d) => [d.name, d]));
-const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverOf);
+const graph = (s: Pick<SetupPage, 'devices' | 'routes' | 'modes'>) => graphOf(s, (n) => pages.get(n), driverFor);
 const said = (values: Record<string, number>): ParameterState => {
   const d = driverOf('ep-133')!;
   return assign(UNKNOWN_STATE, d.parameters ?? [], values, 'said', '2026-12-07T12:00:00Z');

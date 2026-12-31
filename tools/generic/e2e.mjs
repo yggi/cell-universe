@@ -4,7 +4,8 @@
 // found once by its second port, its other two its own; the NTS-1, two ports of one name, found as one speaking by its
 // second (where its keys' notes come in on the owner's unit), added with its firmware chain on its page; Read asks who it
 // is by that port and names Korg; its keys play a note on channel 1 there, then by its first port once the person chooses
-// it; an error nothing caught raises a notice; the devices view, reloaded, and the MIDI tab draw (they once failed).
+// it; an error nothing caught raises a notice; the stranger's page naming its jacks, channels, programs and controls
+// (decision 212), its Setup, Stage and face say them; the devices view, reloaded, and the MIDI tab draw (they once failed).
 // SHOTS=<dir> keeps pictures.
 //   node tools/generic/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -260,6 +261,56 @@ try {
   expect((await notes('out-nts')).length >= 1, 'a note by its first port once chosen');
   const elsewhere = await page.evaluate(() => window.__sent.filter((m) => m[0] !== 'out-nts' && m[0] !== 'out-nts2'));
   expect(elsewhere.length === 0, `nothing sent to any other device, got ${JSON.stringify(elsewhere)}`);
+
+  step('the stranger described on its page (decision 212): its jacks, channels, programs and controls by the names given');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await card('Mystery Synth').first().getByRole('button', { name: 'Add to the library' }).click();
+  await page.waitForTimeout(1500);
+  const described = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
+    for await (const [n, h] of dir.entries()) {
+      const text = n.endsWith('.md') ? await (await h.getFile()).text() : '';
+      if (!text.includes('driver: midi-device')) continue;
+      const said = [
+        'jacks:',
+        ...['  - label: MIDI In', '    in: midi', '  - label: Main out', '    out: audio', '    channels: 2'],
+        'parts:',
+        ...['  - id: synth1', '    channel: 1', '  - id: drums', '    channel: 10', '    notes:', '      - note: 36', '        name: kick'],
+        'programs:',
+        ...['  - part: synth1', '    program: 1', '    name: epiano'],
+        'controls:',
+        ...['  - part: synth1', '    cc: 10', '    name: waveform', '    values:', '      - name: sine', '        from: 0', '        to: 25'],
+        ...['      - name: square', '        from: 26', '        to: 50'],
+        ...['  - part: synth1', '    cc: 42', '    name: tone', '    when: 1'],
+      ].join('\n');
+      const w = await h.createWritable();
+      await w.write(text.replace(/^---\n/, `---\n${said}\n`).replace(/^(---\n)([^]*?\n)(kind: device\n)/, '$1$3$2'));
+      await w.close();
+      return n.slice(0, -3);
+    }
+  });
+  expect(!!described, 'the stranger kept as a page');
+  await page.goto(`http://localhost:${port}/#/devices/devices/${described}`);
+  await page.reload();
+  const drawn = page.locator('main');
+  await drawn.getByText('Main out').first().waitFor({ timeout: 30000 });
+  expect((await drawn.getByText('MIDI In', { exact: true }).count()) >= 1, 'its Setup by the jacks named');
+  await shot(page, '5-described-setup');
+  await page
+    .getByRole('button', { name: 'Stage', exact: true })
+    .or(page.getByRole('radio', { name: 'Stage', exact: true }))
+    .first()
+    .click();
+  await drawn.getByText('drums').first().waitFor({ timeout: 5000 });
+  expect((await drawn.getByText('synth1').count()) >= 2, 'its Stage by the channels named');
+  await shot(page, '6-described-stage');
+  await drawn.getByText('Voices', { exact: true }).last().click();
+  // its face: no program was heard, so none is said to play, and the control of one program alone isn't shown
+  await drawn.getByText('waveform', { exact: true }).waitFor({ timeout: 5000 });
+  const words = await drawn.innerText();
+  for (const w of ['epiano', 'sine', 'square']) expect(words.includes(w), `${w} on its face`);
+  expect(!/\btone\b/.test(words), 'a control of one program not shown before that program is heard');
+  await shot(page, '7-described-face');
 
   step('a failure nothing caught raises an error notice and a problem');
   await page.evaluate(() =>
