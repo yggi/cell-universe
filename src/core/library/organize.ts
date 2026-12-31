@@ -6,6 +6,7 @@
 import { PROJECT_FORMAT, SLOTS } from '../circuit/pack';
 import { freeName, slug, type LibraryFile } from '../format/names';
 import { plugOf, plugText } from '../format/cables';
+import { auditionName } from '../format/audition';
 import { valueAddressOf, valueAddress } from '../format/layer';
 import { attachmentPath, CRATE_ORDERS, isSnapshot, linkedPage, linkTo, linked, type BundlePage, type LibraryPage, LIBRARY_PAGE } from '../format/library';
 import { readPage, writePage } from '../format/page';
@@ -211,12 +212,13 @@ export interface Move {
 
 /**
  * A page moved to a new name (a rename of its file, or into another folder): refused when the name is taken, when the
- * attachment's new place holds another file, or when it would leave the library's own page.
+ * attachment's new place holds another file, or when it would leave the library's own page. Its audition's page, below it
+ * (decision 210), goes with it.
  */
 export function movePlan(
   page: LibraryPage,
   to: string,
-  texts: { readonly own: string; readonly linking: ReadonlyMap<string, string> },
+  texts: { readonly own: string; readonly linking: ReadonlyMap<string, string>; readonly audition?: string },
   exists: (path: string) => boolean,
 ): Move | { readonly problem: string } {
   const name = normalName(to);
@@ -236,9 +238,14 @@ export function movePlan(
       remove.push(from);
     }
   }
+  if (texts.audition !== undefined) {
+    if (exists(`${auditionName(name)}.md`)) return { problem: `${auditionName(name)} is taken` };
+    write.push({ path: `${auditionName(name)}.md`, data: relinked(texts.audition, page.name, name) ?? texts.audition });
+    remove.push(`${auditionName(page.name)}.md`);
+  }
   const changed: string[] = [];
   for (const [other, text] of texts.linking) {
-    if (other === page.name) continue;
+    if (other === page.name || (texts.audition !== undefined && other === auditionName(page.name))) continue;
     const t = relinked(text, page.name, name);
     if (t !== undefined) {
       write.push({ path: `${other}.md`, data: t });

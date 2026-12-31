@@ -322,7 +322,8 @@ try {
   const layersPage = () =>
     page.evaluate(async () => {
       const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('setups');
-      return await (await (await dir.getFileHandle('evening.md')).getFile()).text();
+      // (read as it is being written: nothing yet, read again)
+      return await (await (await dir.getFileHandle('evening.md')).getFile()).text().catch(() => '');
     });
   await page.evaluate(async () => {
     const library = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');

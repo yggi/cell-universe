@@ -23,6 +23,10 @@ export const KEYS: { readonly [key: string]: KeyShown } = {
   source: { out: 'Made from', in: 'Made from it' },
   // a kept performance shown under the score it performs, not among processors (#272)
   performs: { out: 'Performs', in: 'Performances', holds: 'in', owner: true },
+  // an audition kept as a page of its own, under the page it auditions (decision 210)
+  auditions: { out: 'Auditions', in: 'Its audition', holds: 'in', owner: true },
+  over: { out: 'Heard over', in: 'Auditions over it' },
+  with: { out: 'Accompanied by', in: 'Accompanies' },
   voices: { out: 'Plays on', in: 'Performances on it' },
   mentions: { out: 'Mentions', in: 'Mentioned by' },
 };

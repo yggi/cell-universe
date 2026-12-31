@@ -1230,7 +1230,18 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
     const linksIn = (key: string, p: string) => [page.meta[key]].flat().some((l) => typeof l === 'string' && linkedPage(l) === p);
     for (const p of page.layers ?? []) out.push({ key: ['base', 'stage'].find((k) => linksIn(k, p)) ?? 'layers', page: p });
   }
-  if (page.kind === 'layer') for (const p of new Set(page.set.map((s) => s.page))) out.push({ key: 'set', page: p });
+  if (page.kind === 'layer') {
+    for (const p of new Set(page.set.map((s) => s.page))) out.push({ key: 'set', page: p });
+    // (an audition's: the score it is heard over, and its accompaniment's)
+    const beside = page.meta.with as { readonly score?: unknown } | null | undefined;
+    for (const [key, v] of [
+      ['over', page.meta.over],
+      ['with', beside?.score],
+    ] as const) {
+      const to = typeof v === 'string' ? linkedPage(v) : undefined;
+      if (to) out.push({ key, page: to });
+    }
+  }
   // a check's capture kept with its owner (decision 111): its setup's or its device's
   if (page.kind === 'data')
     for (const key of ['setup', 'device'] as const) {

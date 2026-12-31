@@ -409,6 +409,63 @@ try {
       const now = ((await over.textContent().catch(() => '')) ?? '').trim();
       if (now !== row.title) fail.push(`saw bass opens over ${now || 'nothing'}, not ${row.title}`);
       if (await page.getByRole('group', { name: 'Changed here' }).count()) fail.push('saw bass opens changed from the audition it keeps');
+
+      step('an audition as a page of its own (decision 210):read from the page below, kept there again, moved with its instrument, gone with it');
+      const saw = 'instruments/seed/saw-bass';
+      const fileAt = (path) =>
+        page.evaluate(async (path) => {
+          let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
+          const parts = path.split('/');
+          for (const d of parts.slice(0, -1)) if (!(dir = await dir.getDirectoryHandle(d).catch(() => null))) return null;
+          const f = await dir.getFileHandle(parts.at(-1)).catch(() => null);
+          return f && (await f.getFile()).text();
+        }, path);
+      await page.evaluate(async () => {
+        const core = await import('/src/core/index.ts');
+        const { session } = await import('/src/app/session.svelte.ts');
+        const text = await session.textOf('instruments/seed/saw-bass');
+        await session.write(core.auditionsAsPages({ 'instruments/seed/saw-bass.md': text }));
+      });
+      const kept = (await fileAt(`${saw}/audition.md`)) ?? '';
+      if (!kept.includes(`over: "[[${other}]]"`) || (await fileAt(`${saw}.md`)).includes('audition:')) fail.push(`the audition is not a page of its own:\n${kept}`);
+      await page.reload();
+      await over.waitFor({ timeout: 20000 }).catch(() => {});
+      if (((await over.textContent().catch(() => '')) ?? '').trim() !== row.title) fail.push(`saw bass does not open over ${row.title} from the page below it`);
+      const third = (await rowsOf(over)).find((r) => r.title !== row.title);
+      await pickKey(over, third.key);
+      await changed.getByRole('button', { name: 'Keep as its audition' }).click();
+      await changed.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the audition kept on its page still shows a change'));
+      const again = (await fileAt(`${saw}/audition.md`)) ?? '';
+      if (!again.includes(`over: "[[${third.key.replace(/^score:/, '')}]]"`) || (await fileAt(`${saw}.md`)).includes('audition:'))
+        fail.push(`the audition is not kept on its page again:\n${again}`);
+      await page.goto(`http://localhost:${port}/#/processors/${saw}/audition`);
+      await page
+        .getByRole('heading', { name: 'Audition of', exact: false })
+        .first()
+        .waitFor({ timeout: 10000 })
+        .catch(() => fail.push('the audition’s own page does not open'));
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audition-page.png` });
+      const open = await page.evaluate(async () => (await import('/src/app/drafts.svelte.ts')).drafts.changesOf('instruments/seed/saw-bass#its audition').length);
+      if (open) fail.push(`the audition kept on its page leaves ${open} open changes`);
+      const undo = () => page.evaluate(async () => void (await (await import('/src/app/changes.svelte.ts')).changes.undo(undefined, 'person')));
+      const does = (what) =>
+        page.evaluate(async (what) => {
+          const { session } = await import('/src/app/session.svelte.ts');
+          const p = session.library.pages.get('instruments/seed/saw-bass');
+          if (what === 'move') await (await import('/src/app/organize.svelte.ts')).move(p, 'instruments/mine/saw');
+          else if (what === 'copy') await (await import('/src/app/pages.svelte.ts')).duplicate(p);
+          else await (await import('/src/app/pages.svelte.ts')).remove(p);
+        }, what);
+      await does('move');
+      if (!(await fileAt('instruments/mine/saw/audition.md')) || (await fileAt(`${saw}/audition.md`))) fail.push('the audition did not move with its instrument');
+      await undo();
+      await does('copy');
+      if (!(await fileAt(`${saw}-copy/audition.md`))) fail.push('a copy of the instrument has no audition');
+      await undo();
+      await does('remove');
+      if (await fileAt(`${saw}/audition.md`)) fail.push('the audition stayed when its instrument was deleted');
+      await undo();
+      if ((await fileAt(`${saw}/audition.md`)) !== again) fail.push('undoing the delete did not bring the audition back');
     }
   }
 

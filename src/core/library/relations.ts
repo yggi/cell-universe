@@ -6,6 +6,7 @@
 // together is a question asked of these edges, never a list kept by hand.
 import { documentOf, driverOf } from '../devices';
 import { isPerformancePage, performanceOf, voicePage } from '../perform/performance';
+import { auditionedBy } from '../format/audition';
 import { isItem, linksOf, type Library, type LibraryPage, wikiLinks } from '../format/library';
 
 /** One page pointing at another, under a key. `derived` marks an edge a rule made, not a link written on the page. */
@@ -71,7 +72,10 @@ export function edgesOf(library: Library, rules: readonly Rule[] = RULES): Edge[
   for (const p of pages) {
     // (a kept performance's `source` is the score it performs: owned by it, shown under it, #272)
     const performs = isPerformancePage(p);
-    for (const l of linksOf(p)) add({ from: p.name, key: performs && l.key === 'source' ? 'performs' : l.key, to: l.page });
+    // (an audition's page stands under the page it auditions, decision 210)
+    const auditions = auditionedBy(p);
+    if (auditions !== undefined) add({ from: p.name, key: 'auditions', to: auditions, derived: true });
+    for (const l of linksOf(p)) if (l.page !== auditions) add({ from: p.name, key: performs && l.key === 'source' ? 'performs' : l.key, to: l.page });
     for (const m of mentionsOf(p)) add({ from: p.name, key: 'mentions', to: m });
     // a kept performance plays on the devices and instruments its voices are (decision 069): derived from its parameters
     if (performs)
