@@ -34,6 +34,7 @@ import {
   plainPerformance,
   scorePartsOf,
   secondsAt,
+  swing,
   slug,
   writePage,
   isItem,
@@ -310,6 +311,26 @@ const rigKnows: RigKnows = {
 };
 
 /** A performance's parts sorted: those a device or this browser plays, timed, and those cells renders, as one piece. */
+/**
+ * What one voice of a performance is given to play: its part's notes through its chain's processors of events in turn,
+ * each over what the one before gave (decision 185), moved; one the rig refused is left out.
+ */
+async function voiceFile(file: MidiFile, p: Performance, rig: ReturnType<typeof rigOf>, at: number, part: ScorePart, drums: boolean): Promise<MidiFile> {
+  const v = p.voicings[at]!;
+  // (the play's own features first, then the part's, each with its values where it is used; a feature that keeps drums on
+  // their keys passes a part of drums by, decision 186)
+  // (the play's transposition its first feature, a voice's its last, decision 186)
+  let own = movedBy(partFile(file, part), p.transpose);
+  const lane = rig.lanes[at]!;
+  // (split over its voices, decision 193 step 5: those before the split on all of them, then this voice's own share)
+  const cut = lane.splitAfter ?? lane.events.length;
+  own = await throughFeatures(own, lane.events.slice(0, cut), lane.values.slice(0, cut), drums);
+  const mine = notesForVoice(p, v, own.notes);
+  if (mine !== own.notes) own = { ...own, notes: [...mine] };
+  own = await throughFeatures(own, lane.events.slice(cut), lane.values.slice(cut), drums);
+  return movedBy(own, v.transpose ?? 0);
+}
+
 async function voicesOf(file: MidiFile, p: Performance) {
   const list = declared();
   const parts = scorePartsOf(file);
@@ -326,21 +347,8 @@ async function voicesOf(file: MidiFile, p: Performance) {
     const target = list.find((t) => t.id === v.to);
     if (!part || !target) continue;
     used.push(target);
-    // (through its chain's processors of events in turn, each over what the one before gave, decision 185: what the
-    // last gives is what the voice plays; one the rig refused is left out, said once below)
-    // (the play's own features first, then the part's, each with its values where it is used; a feature that keeps drums on
-    // their keys passes a part of drums by, decision 186)
-    // (the play's transposition its first feature, a voice's its last, decision 186)
-    let own = movedBy(partFile(file, part), p.transpose);
-    const lane = rig.lanes[at]!;
-    const drums = part.drums || target.role === 'drums';
-    // (split over its voices, decision 193 step 5: those before the split on all of them, then this voice's own share)
-    const cut = lane.splitAfter ?? lane.events.length;
-    own = await throughFeatures(own, lane.events.slice(0, cut), lane.values.slice(0, cut), drums);
-    const mine = notesForVoice(p, v, own.notes);
-    if (mine !== own.notes) own = { ...own, notes: [...mine] };
-    own = await throughFeatures(own, lane.events.slice(cut), lane.values.slice(cut), drums);
-    const f = movedBy(own, v.transpose ?? 0);
+    // (what a processor the rig refused leaves out is said once below)
+    const f = await voiceFile(file, p, rig, at, part, part.drums || target.role === 'drums');
     if (target.cells) {
       await cellsVoice(cellsVoices, at, target, f, v, part);
       continue;
@@ -1668,6 +1676,86 @@ export async function playOnCells(page: LibraryPage): Promise<OnCells> {
         ...(mine.some((v) => v.sweeps && Object.keys(v.sweeps).length) ? ['its knobs’ moves'] : []),
         ...problems,
       ]),
+    ],
+  };
+}
+
+/** A part of a play as it is heard, on whatever voice it has: its notes in quarter notes of the score, swung. */
+export interface HeardVoice {
+  readonly name: string;
+  readonly drums: boolean;
+  readonly level: number;
+  readonly pan: number;
+  /** The voice it is on, where it is declared here. */
+  readonly target?: AuditionTarget;
+  readonly voicing: Voicing;
+  readonly range: readonly [number, number];
+  /** The program its score names for it, General MIDI's, from 0. */
+  readonly program?: number;
+  readonly notes: readonly { readonly at: number; readonly length: number; readonly key: number; readonly velocity: number }[];
+}
+/** A kept play as it is heard, each part on its voice, in the score's own time (decision 222): for a device that plays it alone. */
+export interface HeardOnVoices {
+  readonly source: ItemPage;
+  readonly bar: number;
+  readonly length: number;
+  readonly loops: boolean;
+  readonly tempos: readonly { readonly at: number; readonly bpm: number }[];
+  /** The quarter note of the score a second of it as written falls on. */
+  readonly quarterAt: (seconds: number) => number;
+  readonly parts: readonly HeardVoice[];
+  readonly left: readonly string[];
+}
+
+/** What a kept play's voices are given to play, wherever each is, plugged in or not. */
+export async function playOnVoices(page: LibraryPage): Promise<HeardOnVoices> {
+  const source = page.source && 'page' in page.source ? pageNamed(page.source.page) : undefined;
+  if (!source || !isMidiScore(source)) throw new Error('it has no MIDI score of its own');
+  const { file, performance } = await accompaniedOf(await midiOf(source), performanceOf(page.meta));
+  const p = mixed(performance, true);
+  const rig = rigOf(p, rigKnows);
+  const [here, scored] = [declared(), scorePartsOf(file)];
+  const quarters = (tick: number) => swing(tick, file.ppq, p.swing) / file.ppq;
+  const parts: HeardVoice[] = [];
+  for (const [at, v] of p.voicings.entries()) {
+    const part = scored.find((x) => x.id === v.part);
+    if (!part || v.muted || v.level === 0) continue;
+    const target = here.find((t) => t.id === v.to);
+    const drums = target ? target.role === 'drums' : part.drums;
+    const f = await voiceFile(file, p, rig, at, part, part.drums || drums);
+    const program = file.controls?.find((c) => c.track === part.track && c.channel === part.channel && (c.data[0]! & 0xf0) === 0xc0)?.data[1];
+    parts.push({
+      name: performance.names?.[v.part] ?? part.label,
+      drums,
+      level: v.level ?? 1,
+      pan: v.pan ?? 0,
+      ...(target ? { target } : {}),
+      voicing: v,
+      range: part.range,
+      ...(program !== undefined ? { program } : {}),
+      notes: f.notes.map((n) => ({ at: quarters(n.tick), length: quarters(n.tick + n.ticks) - quarters(n.tick), key: n.key, velocity: n.velocity })),
+    });
+  }
+  const meter = file.meters[0] ?? { numerator: 4, denominator: 4 };
+  const tempos = file.tempos.length ? file.tempos : [{ tick: 0, micros: 500000 }];
+  const audio = p.voicings.some((v) => v.audio?.length) || mixGroupsOf(p).some((g) => g.audio.length) || mixEffectsOf(p).length > 0;
+  return {
+    source,
+    bar: (meter.numerator * 4) / meter.denominator,
+    length: file.end / file.ppq,
+    loops: p.loop,
+    tempos: tempos.map((t) => ({ at: t.tick / file.ppq, bpm: scoreBpm(t.micros, p.tempo) })),
+    quarterAt: (seconds) => {
+      const last = tempos.filter((t) => secondsAt(file, t.tick) <= seconds + 1e-9).at(-1) ?? tempos[0]!;
+      return (last.tick + ((seconds - secondsAt(file, last.tick)) * 1e6 * file.ppq) / last.micros) / file.ppq;
+    },
+    parts,
+    left: [
+      ...(audioPartsOf(p).length || p.others?.length ? ['its live parts'] : []),
+      ...(audio ? ['its effects'] : []),
+      ...(parts.some((x) => x.voicing.sweeps && Object.keys(x.voicing.sweeps).length) ? ['its knobs’ moves'] : []),
+      ...(file.controls?.some((c) => (c.data[0]! & 0xf0) === 0xb0 && c.data[1] !== 0 && c.data[1] !== 32) ? ['its score’s controllers'] : []),
+      ...rig.problems,
     ],
   };
 }

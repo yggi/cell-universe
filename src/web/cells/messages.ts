@@ -75,8 +75,17 @@ export type ToCells =
       readonly pages: readonly { readonly name: string; readonly text: string }[];
       readonly sounds?: Readonly<Record<string, Uint8Array>>;
     }
-  /** An instrument's page as a device takes it (decision 192): cored and written as cells' bytecode. */
-  | { readonly type: 'encode'; readonly id: number; readonly name: string; readonly page: string; readonly title: string }
+  /** An instrument's page as a device takes it (decision 192): cored and written as cells' bytecode, its knobs resting at `knobs` where given. */
+  | {
+      readonly type: 'encode';
+      readonly id: number;
+      readonly name: string;
+      readonly page: string;
+      readonly title: string;
+      readonly knobs?: Readonly<Record<string, number>>;
+    }
+  /** Where a score's text says its sections begin (decision 222). */
+  | { readonly type: 'sections'; readonly id: number; readonly text: string }
   /** An instrument page's panel (decision 105): its knobs, or a kit's members. */
   | { readonly type: 'panel'; readonly id: number; readonly name: string; readonly page: string };
 
@@ -105,4 +114,5 @@ export type FromCells =
       readonly range: { readonly lo: number; readonly hi: number } | null;
     }
   | { readonly type: 'encode'; readonly id: number; readonly piece: Piece }
+  | { readonly type: 'sections'; readonly id: number; readonly sections: readonly { readonly at: number; readonly label: string }[] }
   | { readonly type: 'problem'; readonly id: number; readonly problem: string };

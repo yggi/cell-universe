@@ -99,6 +99,22 @@ export {
   type PieceRoom,
   type PieceSlot,
 } from './cells';
+export {
+  cardName,
+  gmProgramFor,
+  INSTRUMENT_NAME,
+  mostAtOnce,
+  SONG_GLOBALS,
+  SONGS,
+  songChannel,
+  songFiles,
+  songFolder,
+  songJack,
+  songTracks,
+  trackControls,
+  type SongTracks,
+  type SongVoice,
+} from './songs';
 export { cardOf, cardPlace, cardRoom, eraseCardFile, heldFile, listCard, onCard, readCardFile, writeCardFile, type DeviceFile, type CardListing, type CardRoom } from './files';
 export {
   encodePlay,

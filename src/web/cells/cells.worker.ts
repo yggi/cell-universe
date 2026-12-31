@@ -23,6 +23,7 @@ import {
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
 import { drumMembersOf, headFor, headsOf, isCollection, panelOf, rangeOf } from '../../core/cells/perform';
 import { encodeInstrument } from '../../core/cells/encode';
+import { sectionsIn } from '../../core/cells/sections';
 import { sweptPiece } from '../../core/cells/sweeps';
 import { replayTake } from '../../core/cells/take';
 import { resolverOf } from '@yggi/cells/library';
@@ -100,8 +101,10 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       const wav = writeWav(r.channels, m.take.rate, 'float32');
       post({ type: 'render', id: m.id, wav, seconds: m.frames / m.take.rate, peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity, diagnostics: r.problems }, [wav.buffer]);
     } else if (m.type === 'encode') {
-      const r = encodeInstrument(m.page, m.title, withPages(layer, [{ name: m.name, text: m.page }]));
+      const r = encodeInstrument(m.page, m.title, withPages(layer, [{ name: m.name, text: m.page }]), m.knobs);
       post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'encode', id: m.id, piece: r });
+    } else if (m.type === 'sections') {
+      post({ type: 'sections', id: m.id, sections: sectionsIn(m.text, { resolve: resolverOf(withPages(layer, [])) }) });
     } else if (m.type === 'panel') {
       // an instrument's knobs (its signature's optional shares) or a kit's members, read off what cells compiles (decision 105)
       const text = instrumentText(m.page);
