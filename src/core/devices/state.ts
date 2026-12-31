@@ -152,7 +152,8 @@ export function valueWords(p: DeviceParameter, value: number): string {
     const c = [...p.domain.choices].reverse().find((x) => value >= x.from);
     return c && (c.to === undefined || value <= c.to) ? c.label : String(value);
   }
-  if (p.programs?.named?.[value] !== undefined) return p.programs.named[value]!;
+  // (a program without a name beside named ones is counted as they are, from 1)
+  if (p.programs?.named) return p.programs.named[value] ?? (p.address.kind === 'program' && !p.reads ? `program ${value + 1}` : String(value));
   if (p.reads && p.domain.kind === 'range') {
     const { lo, hi, unit, step } = p.reads;
     const at = lo + ((hi - lo) * (value - p.domain.lo)) / (p.domain.hi - p.domain.lo || 1);

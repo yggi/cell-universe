@@ -50,6 +50,7 @@ export * from './packages';
 export * from './flows';
 export * from './graph';
 export * from './said';
+export * from './names';
 export * from './history';
 export * from './documents';
 export * from './releases';

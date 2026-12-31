@@ -85,6 +85,7 @@ import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
 import { clocks } from './clock.svelte';
 import { patchbay } from './patch.svelte';
+import { partOn } from './names.svelte';
 import { states } from './states.svelte';
 import { devices } from './devices.svelte';
 import { drawsPage, editPage, editPages } from './pages.svelte';
@@ -294,7 +295,7 @@ class Setups {
   knows(): StageKnows {
     const lib = session.library?.pages;
     const p = this.plugged();
-    return { title: (n) => lib?.get(n)?.title, kind: (n) => lib?.get(n)?.kind, here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n) };
+    return { title: (n) => lib?.get(n)?.title, kind: (n) => lib?.get(n)?.kind, here: (n) => p.midi(n) || p.audioIn(n) || p.audioOut(n), part: partOn };
   }
 
   /** How a setup stands against what is plugged in now: the current one, every device here, some, or none. */

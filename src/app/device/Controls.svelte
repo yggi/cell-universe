@@ -6,7 +6,7 @@
   // one of its voices'. Each shown by its name where one is known, its address after.
   import { addressText, driverFor, numbersText, sameTemplates, sendsText, templateTitle, type DevicePage, type SetupPage } from '../../core';
   import DeviceControls from '../DeviceControls.svelte';
-  import { controlsOf, midiLog } from '../midilog.svelte';
+  import { controlNamed, namesOf } from '../names.svelte';
   import { pageHref, tierHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
@@ -18,7 +18,7 @@
   const read = $derived(templates.of(page));
   const setUpFor = $derived(templatesFor(page));
   /** How many CCs it is known to take by name, which a template set up for it gives its controls. */
-  const known = $derived(controlsOf(page).all.filter((c) => c.kind === 'cc').length);
+  const known = $derived(namesOf(page).all.filter((c) => c.kind === 'cc').length);
   const loaded = $derived(setups.loaded);
   const titleOf = (name: string) => session.library?.pages.get(name)?.title ?? name;
   /** Every setup's controls that start or end on it, the loaded setup's first. */
@@ -31,7 +31,7 @@
   /** A control by the name its sending device gives it, else its address. */
   const sent = (from: string, channel: number, cc: number) => {
     const there = session.library?.pages.get(from);
-    const known = there?.kind === 'device' ? midiLog.known(there as DevicePage, { channel, kind: 'cc', number: cc }) : undefined;
+    const known = there?.kind === 'device' ? controlNamed(there as DevicePage, { channel, kind: 'cc', number: cc }) : undefined;
     return { name: known?.name, address: addressText({ channel, kind: 'cc', number: cc }) };
   };
 </script>

@@ -18,6 +18,7 @@ const { chromium } = require('playwright');
 function fakeAndroid() {
   const sent = (window.__sent = []);
   const listeners = new Map();
+  window.__hear = (id, data) => listeners.forEach((pid, l) => pid === id && l({ data: new Uint8Array(data), timeStamp: performance.now() }));
   const port = (id, name, type) => {
     const p = {
       id,
@@ -311,6 +312,25 @@ try {
   for (const w of ['epiano', 'sine', 'square']) expect(words.includes(w), `${w} on its face`);
   expect(!/\btone\b/.test(words), 'a control of one program not shown before that program is heard');
   await shot(page, '7-described-face');
+
+  step('what it sends said by those names in the MIDI log, and the control of one program on its face once that program plays');
+  await page.goto(`http://localhost:${port}/#/midi`);
+  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  await page.evaluate(() => [[0xc0, 0], [0xb0, 42, 9], [0xb0, 10, 30], [0x99, 36, 90]].forEach((m) => window.__hear('in-x', m))); // prettier-ignore
+  const log = page.getByRole('log', { name: 'Messages' });
+  await log.getByText('= square').waitFor({ timeout: 5000 });
+  const logged = (await log.innerText()).replace(/\s+/g, ' ');
+  for (const w of [/program ?= epiano/, /tone synth1/, /waveform ?= square/, /drums/]) expect(w.test(logged), `${w} in the log: ${logged}`);
+  await shot(page, '8-described-log');
+  await page.goto(`http://localhost:${port}/#/devices/devices/${described}`);
+  await page
+    .getByRole('button', { name: 'Stage', exact: true })
+    .or(page.getByRole('radio', { name: 'Stage', exact: true }))
+    .first()
+    .click();
+  await drawn.getByText('Voices', { exact: true }).last().click();
+  await drawn.getByText('tone', { exact: true }).first().waitFor({ timeout: 5000 });
+  await shot(page, '9-described-played');
 
   step('a failure nothing caught raises an error notice and a problem');
   await page.evaluate(() =>

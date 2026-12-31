@@ -7,6 +7,7 @@
   import { devices } from './devices.svelte';
   import { dialogs } from './dialogs.svelte';
   import { keepRecording } from './keep-trace';
+  import { controlNamed } from './names.svelte';
   import { midiLog, shown, type Entry, type LogFilter } from './midilog.svelte';
   import { session } from './session.svelte';
   import { tapScript, TAP_TOOLS } from './tap';
@@ -42,16 +43,24 @@
       });
       return;
     }
+    const known = controlNamed(page, h);
     const given = await dialogs.text({
       title: `Name ${addressText(h)}`,
       body: `Kept on ${page.title}'s page (controls:), and shown in the log wherever it is heard. A name the driver gives is overridden here.`,
       label: 'Name',
-      value: page && midiLog.known(page, h)?.name ? midiLog.known(page, h)!.name : '',
+      value: known ? known.name : '',
       placeholder: h.kind === 'note' ? 'Kick' : h.kind === 'bend' ? 'Pitch' : h.kind === 'pressure' ? 'Pressure' : 'Filter cutoff',
       confirm: 'Name it',
     });
     if (!given?.trim()) return;
-    await midiLog.keep(page, { name: given.trim(), channel: h.channel, kind: h.kind, ...(h.number !== undefined ? { number: h.number } : {}), source: 'learned' });
+    await midiLog.keep(page, {
+      name: given.trim(),
+      channel: h.channel,
+      kind: h.kind,
+      ...(h.number !== undefined ? { number: h.number } : {}),
+      ...(known?.source === 'learned' && known.part ? { part: known.part } : {}),
+      source: 'learned',
+    });
   }
 
   let copied = $state(false);
@@ -67,6 +76,7 @@
 
   /** What a named control's value means, where its namer says (a switch's `on`, a wave's `saw`): its message's last byte. */
   const meaning = (e: Entry) => {
+    if (e.words !== undefined) return `= ${e.words}`;
     const values = e.control?.values;
     if (!values || e.control?.kind !== 'cc') return '';
     const last = parseInt(e.hex.trim().split(/\s+/).at(-1) ?? '', 16);
@@ -126,7 +136,7 @@
         <ul>
           {#each midiLog.heard as h (`${h.port}|${h.channel}:${h.kind}:${h.number}`)}
             {@const page = h.port ? midiLog.deviceOf(h.port) : undefined}
-            {@const known = page ? midiLog.known(page, h) : undefined}
+            {@const known = page ? controlNamed(page, h) : undefined}
             <li>
               {#if known}
                 <!-- a control already known by name (its driver's, learned, or a template's): the name first, its address after -->
@@ -192,7 +202,7 @@
                     title={e.control ? `${e.control.source === 'learned' ? 'Learned' : e.control.source === 'template' ? 'What a template sends' : 'From the driver'}` : ''}
                   >
                     {labelOf(e)}
-                  </span>{#if meaning(e)}<span class="soft"> {meaning(e)}</span>{/if}{/if}
+                  </span>{#if meaning(e)}<span class="soft">&nbsp;{meaning(e)}</span>{/if}{/if}
                 {#if e.part}<span class="part">{e.part}</span>{/if}
               </td>
               <td class="hex mono" title={e.hex}>{e.hex}</td>

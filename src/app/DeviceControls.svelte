@@ -5,12 +5,13 @@
   // a control of a blank device, experimental until the person says what it does) or let go here.
   import { addressText, IMPACT_WORDS, IMPACTS, learnedImpact, type DeviceControl, type DevicePage, type Impact, type NamedControl } from '../core';
   import { dialogs } from './dialogs.svelte';
-  import { controlsOf, midiLog } from './midilog.svelte';
+  import { midiLog } from './midilog.svelte';
+  import { namesOf } from './names.svelte';
   import { route } from './route.svelte';
   import { session } from './session.svelte';
 
   let { page }: { page: DevicePage } = $props();
-  const all = $derived(controlsOf(page).all);
+  const all = $derived(namesOf(page).all);
   const learned = $derived(all.filter((c) => c.source === 'learned'));
   const driver = $derived(all.filter((c) => c.source === 'driver'));
   let showDriver = $state(false);

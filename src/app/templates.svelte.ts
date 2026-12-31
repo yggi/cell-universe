@@ -18,7 +18,7 @@ import {
 import { sha256 } from '../web/codec';
 import { keep } from './changes.svelte';
 import { dialogs } from './dialogs.svelte';
-import { controlsOf } from './midilog.svelte';
+import { namesOf } from './names.svelte';
 import { route } from './route.svelte';
 import { channelsSet } from './drivers/channels';
 import { devices } from './devices.svelte';
@@ -107,7 +107,7 @@ export async function newTemplateFor(controller: DevicePage, target: DevicePage)
   await session.task(`Setting up a template for ${target.title}…`, async () => {
     const pages = [...(session.library?.pages.values() ?? [])];
     const title = freeTitle(target.title, templateFolder(controller.driver), pages);
-    const t = templateFrom(store, index, title.slice(0, store.nameLength ?? title.length), controlsOf(target).all);
+    const t = templateFrom(store, index, title.slice(0, store.nameLength ?? title.length), namesOf(target).all);
     const made = await templatePageFiles(store.encode ? { ...t, bytes: store.encode(t) } : t, {
       title,
       driver: controller.driver,

@@ -5,22 +5,14 @@ import {
   addressOfMessage,
   controlsWith,
   describe,
-  controlsOn,
-  driverFor,
-  midiPartsOf,
   hex,
-  indexControls,
   isStream,
-  learnedControls,
   Learner,
   newTrace,
   addressOf,
   traced,
   tracePages,
-  templatesNamed,
   withKey,
-  type Address,
-  type ControlIndex,
   type Described,
   type DeviceControl,
   type DevicePage,
@@ -30,9 +22,9 @@ import {
 } from '../core';
 import { ParameterReader, readChannelMessage } from '@yggi/webmidi/core';
 import { sha256 } from '../web/codec';
-import { templates } from './templates.svelte';
 import type { Tapped } from '../web/local/midi';
 import { devices } from './devices.svelte';
+import { messageNamed, namesOf } from './names.svelte';
 import { channelsSet } from './drivers/channels';
 import { editPage } from './pages.svelte';
 import { route } from './route.svelte';
@@ -51,6 +43,8 @@ export interface Entry {
   readonly device?: string;
   /** The control it is, by a driver's or a learned name. */
   readonly control?: NamedControl;
+  /** What its value is called on the device: a program's name, a range's (decision 212). */
+  readonly words?: string;
   /** The part its channel belongs to. */
   readonly part?: string;
   /** An NRPN a data entry sets, by number. */
@@ -59,21 +53,6 @@ export interface Entry {
 
 /** How many messages the log keeps; older ones leave as new ones come. */
 export const KEEP = 2000;
-
-/**
- * A device page's controls, its driver's on the channels its parts were set to, the ones learned on it, and what its
- * templates' controls send (`templates.svelte.ts`), named by template and control where nothing else names them.
- */
-export function controlsOf(page: DevicePage): { all: NamedControl[]; index: ControlIndex } {
-  const driver = driverFor(page);
-  const channels = channelsSet(page);
-  const read = templates.of(page);
-  const tracks = read ? templates.trackChannels(page) : [];
-  const label = driver?.templates?.label;
-  const all = [...(driver ? controlsOn(driver, channels) : []), ...learnedControls(page.meta), ...(read ? templatesNamed(read.templates, tracks, label) : [])];
-  const parts = driver ? midiPartsOf(driver).map((p) => ({ part: p.label, channel: channels[p.id] ?? p.channel })) : [];
-  return { all, index: indexControls(all, parts) };
-}
 
 class MidiLog {
   entries = $state.raw<readonly Entry[]>([]);
@@ -107,25 +86,6 @@ class MidiLog {
   #deviceAt(m: Tapped): DevicePage | undefined {
     const found = devices.foundAt(m.dir, m.id);
     return found && devices.pageFor(found);
-  }
-
-  #index = new Map<string, ControlIndex>();
-  /** The labels let go, after a device page's controls change. */
-  forget(): void {
-    this.#index.clear();
-  }
-  #indexOf(page: DevicePage): ControlIndex {
-    // its templates arrive with a read, or once their kept page is fetched: an index for each state of them
-    const read = templates.of(page);
-    const key = `${page.name}|${read ? `${read.live}:${read.at ?? ''}:${read.templates.length}` : ''}`;
-    let i = this.#index.get(key);
-    if (!i) this.#index.set(key, (i = controlsOf(page).index));
-    return i;
-  }
-
-  /** What a device names a control heard at an address (decision 027): its driver's, a learned one, a template's. */
-  known(page: DevicePage, address: Address): NamedControl | undefined {
-    return this.#indexOf(page).controls.get(addressOf(address));
   }
 
   start(): void {
@@ -163,11 +123,16 @@ class MidiLog {
     const message = readChannelMessage(m.data);
     const parameter = m.dir === 'rx' ? this.#parameters.read(message) : null;
     const nrpn = parameter?.type === 'nrpn' ? parameter.parameter : undefined;
-    const index = page && this.#indexOf(page);
+    const index = page && namesOf(page).index;
     const at = parameter ?? message;
     const address = at && addressOfMessage(at);
-    const control = index && address ? index.controls.get(addressOf(address)) : undefined;
+    const said = page && messageNamed(page, m.data);
     const part = index && d.channel ? index.parts.get(d.channel) : undefined;
+    // (the part stands beside it in the log)
+    const name = said && (part && said.name.startsWith(`${part} `) ? said.name.slice(part.length + 1) : said.name);
+    // (one for the program that plays comes before the name its number has under any)
+    const named = index && address ? index.controls.get(addressOf(address)) : undefined;
+    const control: NamedControl | undefined = name && address && (said.parameter.when || !named) ? { ...address, name, source: said.parameter.when ? 'learned' : 'driver' } : named;
     this.#pending.push({
       id: ++this.#id,
       t,
@@ -177,6 +142,7 @@ class MidiLog {
       d,
       ...(page ? { device: page.name } : {}),
       ...(control ? { control } : {}),
+      ...(said?.words !== undefined ? { words: said.words } : {}),
       ...(part ? { part } : {}),
       ...(nrpn !== undefined ? { nrpn } : {}),
     });
@@ -239,15 +205,23 @@ class MidiLog {
 
   /** A heard control named and kept on its device's page, a name it had before replaced. */
   async keep(page: DevicePage, control: DeviceControl): Promise<boolean> {
-    const ok = await editPage('Naming the control…', page, (t) => withKey(t, 'controls', controlsWith(page.meta, control, control)), `${control.name} is named on ${page.title}.`);
-    this.forget();
+    const ok = await editPage(
+      'Naming the control…',
+      page,
+      (t) => withKey(t, 'controls', controlsWith(page.meta, control, control, channelsSet(page))),
+      `${control.name} is named on ${page.title}.`,
+    );
     return ok;
   }
 
   /** A learned control let go from its device's page. */
   async unname(page: DevicePage, control: NamedControl): Promise<boolean> {
-    const ok = await editPage('Removing the name…', page, (t) => withKey(t, 'controls', controlsWith(page.meta, control)), `${control.name} is no longer named on ${page.title}.`);
-    this.forget();
+    const ok = await editPage(
+      'Removing the name…',
+      page,
+      (t) => withKey(t, 'controls', controlsWith(page.meta, control, undefined, channelsSet(page))),
+      `${control.name} is no longer named on ${page.title}.`,
+    );
     return ok;
   }
 }
@@ -268,4 +242,4 @@ export const shown = (e: Entry, f: LogFilter): boolean =>
   (f.stream || !isStream(e.d.kind)) &&
   (!f.port || e.port === f.port) &&
   (!f.kind || e.d.kind === f.kind) &&
-  (!f.words || `${e.d.text} ${e.control?.name ?? ''} ${e.part ?? ''} ${e.hex}`.toLowerCase().includes(f.words.toLowerCase()));
+  (!f.words || `${e.d.text} ${e.control?.name ?? ''} ${e.words ?? ''} ${e.part ?? ''} ${e.hex}`.toLowerCase().includes(f.words.toLowerCase()));

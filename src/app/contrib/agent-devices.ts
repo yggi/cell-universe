@@ -369,16 +369,22 @@ function valuesOf(page: DevicePage, given: unknown): Record<string, number> {
 const ADDRESS = (p: DeviceParameter): Record<string, unknown> => {
   const a = p.address;
   if (a.kind === 'menu') return { set: 'by hand on the device', where: a.where };
-  if (a.kind === 'program') return { set: 'program change', part: a.part };
+  if (a.kind === 'program') return { set: 'program change', part: a.part, ...(a.bank === undefined ? {} : { bank: a.bank }) };
   if (a.kind === 'cc') return { set: `CC ${a.number}`, part: a.part };
   return { set: `NRPN ${a.msb}:${a.lsb}${a.band ? ` values ${a.band[0]}–${a.band[1]}` : ''}`, part: a.part };
+};
+
+/** The program a parameter stands for, in words: `synth1 program is epiano`. */
+const whenWords = (page: DevicePage, p: DeviceParameter): string => {
+  const chosen = parametersOf(page).find((x) => x.id === p.when!.parameter);
+  return `${chosen?.name ?? p.when!.parameter} is ${chosen ? valueWords(chosen, p.when!.value) : p.when!.value}`;
 };
 
 const deviceState: AgentTool = {
   name: 'device_state',
   title: 'A device’s parameters and where each value came from',
   description:
-    'A device’s parameters as its driver declares them (decision 074): each one’s id, name, aspect (sound, flow, reach), how it is set (a CC, an NRPN, a program change on a part, or by hand on the device’s menu, with where), its values (a range or named choices), and its value now with where that came from: read from the device, heard as it sent it, sent from here, said by the person, or assumed as it leaves the factory, with when; none where nothing is known. A program change says what loading one loses. `part` or `aspect` narrow it; `known` true lists only the parameters with a value known. Sends nothing.',
+    'A device’s parameters as its driver declares them (decision 074): each one’s id, name, aspect (sound, flow, reach), how it is set (a CC, an NRPN, a program change on a part, or by hand on the device’s menu, with where), its values (a range or named choices), and its value now with where that came from: read from the device, heard as it sent it, sent from here, said by the person, or assumed as it leaves the factory, with when; none where nothing is known. A program change says what loading one loses. One with `onlyWhile` is that only while that program plays. `part` or `aspect` narrow it; `known` true lists only the parameters with a value known. Sends nothing.',
   input: {
     type: 'object',
     properties: {
@@ -412,6 +418,7 @@ const deviceState: AgentTool = {
             name: p.name,
             aspect: p.aspect,
             ...ADDRESS(p),
+            ...(p.when ? { onlyWhile: whenWords(page, p) } : {}),
             values: d.kind === 'choice' ? d.choices.map((c) => c.label) : d.kind === 'range' ? `${d.lo}–${d.hi}` : 'off or on',
             ...(now ? { now } : {}),
             ...(p.recalls ? { recalls: true } : {}),

@@ -65,8 +65,9 @@ export const controlsHeard = (controls: readonly SetupControl[], from: string, h
 /** The voices of a performance a control turns, by their place: every voice on its instrument, whatever part it plays. */
 export const voicesTurned = (p: Performance, c: Pick<SetupControl, 'to' | 'voice'>): number[] => p.voicings.flatMap((v, i) => (v.to === controlTarget(c) ? [i] : []));
 
-/** A control told in a few words: `CC 74 · ch 1 · Faderfox`, the device by its title. */
-export const controlName = (c: Pick<SetupControl, 'channel' | 'cc'>, device: string): string => `CC ${c.cc} · ch ${c.channel} · ${device}`;
+/** A control told in a few words: `CC 74 · ch 1 · Faderfox`, the device by its title, by the name it has there where one is given. */
+export const controlName = (c: Pick<SetupControl, 'channel' | 'cc'>, device: string, named?: string): string =>
+  `${named ? `${named} · ` : ''}CC ${c.cc} · ch ${c.channel} · ${device}`;
 
 /**
  * A binding kept in this browser by the score it performed, as decision 115 kept them, read to move onto a setup: its

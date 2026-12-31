@@ -15,6 +15,7 @@ import {
   heardFrom,
   heardSays,
   learnedControls,
+  namerOf,
   midiPartsOf,
   said,
   signalPaths,
@@ -31,10 +32,12 @@ import {
 } from '../../core';
 import { devices } from '../devices.svelte';
 import { channelsSet } from '../drivers/channels';
+import { channelOf, partOn } from '../names.svelte';
 import { notify } from '../notify.svelte';
 import { deviceNamed, infoOf } from '../sequence.svelte';
 import { session } from '../session.svelte';
 import { patchbay, patchEnds } from '../patch.svelte';
+import { parametersOf, states } from '../states.svelte';
 import { setups, type Edit, type Graph, type SetupShape } from '../setups.svelte';
 import { agentChange, open } from './agent-changes';
 import type { AgentTool } from './types';
@@ -284,6 +287,8 @@ const midiListen: AgentTool = {
     if (!devices.foundFor(page)?.input) throw new Error(`${page.title} isn’t plugged in over MIDI, or MIDI isn’t allowed in this tab yet.`);
     const length = Math.min(MAX_LISTEN_MS, Math.max(500, Number(args.length ?? LISTEN_MS)));
     const heard: { data: number[]; at: number }[] = [];
+    // named in the state the device is in as it begins, each message after those before it
+    const says = namerOf(states.of(page), parametersOf(page), channelsSet(page));
     const t0 = performance.now();
     const stop = devices.listen(page, (data) => {
       if (heard.length < 20_000) heard.push({ data: [...data], at: performance.now() - t0 });
@@ -296,7 +301,7 @@ const midiListen: AgentTool = {
       stop();
     }
     const info = infoOf(page.name);
-    const h = heardFrom(heard, typeof info === 'string' ? learnedControls(page.meta) : info.controls);
+    const h = heardFrom(heard, typeof info === 'string' ? learnedControls(page.meta) : info.controls, { part: (n) => partOn(page.name, n), says });
     return said(heardSays(page.title, h), { ...h, ...(typeof info !== 'string' && info.parts?.length ? { parts: info.parts } : {}) });
   },
 };
@@ -496,8 +501,6 @@ const setupLoad: AgentTool = {
   },
 };
 
-const crossingText = (c: number | readonly number[]) => (typeof c === 'number' ? (c === 0 ? 'as played' : `channel ${c}`) : `channels ${c.join(', ')}`);
-
 const patchRead: AgentTool = {
   name: 'patch_read',
   title: 'A setup’s patch',
@@ -512,7 +515,7 @@ const patchRead: AgentTool = {
     const { inputs, outputs } = patchEnds(s.shape);
     const runs = JSON.stringify(patch) === JSON.stringify(patchbay.chosen);
     return said(
-      `${s.title} crosses ${patch.length} time${patch.length === 1 ? '' : 's'}${patch.length ? `: ${patch.map((r) => `${isHost(r.from) ? 'the keys' : setups.title(r.from)} to ${setups.title(r.to)} on ${crossingText(r.channel)}`).join('; ')}` : ''}${runs && patch.length ? '; the app runs on it' : ''}.`,
+      `${s.title} crosses ${patch.length} time${patch.length === 1 ? '' : 's'}${patch.length ? `: ${patch.map((r) => `${isHost(r.from) ? 'the keys' : setups.title(r.from)} to ${setups.title(r.to)} on ${channelOf(r.to, r.channel)}`).join('; ')}` : ''}${runs && patch.length ? '; the app runs on it' : ''}.`,
       {
         patch,
         inputs: inputs.map((i) => ({ device: i.page, plugged: !!i.port })),

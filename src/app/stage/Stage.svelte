@@ -170,6 +170,7 @@
     type ScoreText,
   } from '../perform.svelte';
   import { knobLearn } from '../knob-learn.svelte';
+  import { ccNamed, channelOf } from '../names.svelte';
   import Face from './Face.svelte';
   import CrossoverFace from './CrossoverFace.svelte';
   import GroupFace from './GroupFace.svelte';
@@ -641,7 +642,7 @@
   /** Where a live part plays that no voice here names: a device on a channel, its page's title. */
   const liveIntoWords = (x: PlayPart) => {
     const i = x.chain?.instrument;
-    return i ? `${pageNamed(i.to)?.title ?? i.to}${i.channel !== undefined && !Array.isArray(i.channel) ? ` ch ${i.channel}` : ''}` : 'its layers';
+    return i ? `${pageNamed(i.to)?.title ?? i.to}${i.channel !== undefined && !Array.isArray(i.channel) ? ` · ${channelOf(i.to, i.channel)}` : ''}` : 'its layers';
   };
   const fromWords = (from: string) => (from === COMPUTER ? 'this computer’s keys' : (pageNamed(from)?.title ?? from));
   /** A new live part from a source, into the instrument the page plays, else the first that isn't this browser. */
@@ -669,7 +670,7 @@
       selected = part;
     } else set(withLiveInputs(perf, name, [...liveInputsOf(perf, name), { from: id }]));
   }
-  const inputWords = (x: PartInput) => `${fromWords(x.from)}${x.channel ? `, channel ${Array.isArray(x.channel) ? x.channel.join(', ') : x.channel}` : ''}`;
+  const inputWords = (x: PartInput) => `${fromWords(x.from)}${x.channel ? `, ${channelOf(x.from, x.channel)}` : ''}`;
   const mixGroups = $derived(groupsInward(mixGroupsOf(perf)));
   /** The effects its parts share by sends (decision 197). */
   const mixEffects = $derived(mixEffectsOf(perf));
@@ -1299,7 +1300,7 @@
     return knobLearn.isLearning({ to, knob: k.name })
       ? 'Move a control on a controller… (click to stop learning)'
       : c
-        ? `${k.name} turned by ${controlName(c, knobLearn.deviceTitle(c))}, on every voice of this instrument (click to let it go)`
+        ? `${k.name} turned by ${controlName(c, knobLearn.deviceTitle(c), ccNamed(c.from, c))}, on every voice of this instrument (click to let it go)`
         : `Learn ${k.name} from a controller's knob, kept on ${setups.loadedPage()?.title ?? 'a setup of what is plugged in'}`;
   };
   function learnClick(to: string, k: Knob) {
@@ -1944,7 +1945,7 @@
       from: {
         kind: 'live',
         title: x.from === COMPUTER ? 'This computer’s keys' : fromWords(x.from!),
-        ...(x.channel !== undefined && !Array.isArray(x.channel) ? { sub: `played live · ch ${x.channel}` } : {}),
+        ...(x.channel !== undefined && !Array.isArray(x.channel) ? { sub: `played live · ${channelOf(x.from!, x.channel)}` } : {}),
         ...(x.from && x.from !== COMPUTER ? judged(x.from) : {}),
       },
       inputs: liveInputsOf(perf, x.name!)

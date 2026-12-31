@@ -20,7 +20,7 @@
   } from '../../core';
   import { change } from '../changes.svelte';
   import { dialogs } from '../dialogs.svelte';
-  import { controlsOf } from '../midilog.svelte';
+  import { namesOf } from '../names.svelte';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { saveControls } from '../template-controls';
@@ -40,9 +40,9 @@
   /** What the device it is for is known to take, by name: its driver's controls and the person's, else its driver's on its default channels. */
   const known = $derived<readonly NamedControl[]>(
     forPage?.kind === 'device'
-      ? controlsOf(forPage).all
+      ? namesOf(forPage).all
       : playsPage
-        ? controlsOf(playsPage).all
+        ? namesOf(playsPage).all
         : playsDriver
           ? controlsOn(playsDriver, playsDriver.remoteControl ? channelsOf(playsDriver.remoteControl) : {})
           : [],
@@ -153,7 +153,9 @@
                   <select aria-label="What {c.control} plays" value={pickedOf(c)} onchange={(e) => pick(i, e.currentTarget.value)}>
                     <option value="off">nothing</option>
                     <option value="cc">a CC by its number</option>
-                    {#each knownCcs as k (`${k.channel}:${k.number}`)}<option value="{k.channel}:{k.number}">{k.name} · CH {k.channel} CC {k.number}</option>{/each}
+                    {#each knownCcs as k (`${k.channel}:${k.number}`)}<option value="{k.channel}:{k.number}">
+                        {k.name}{k.part ? ` · ${k.part}` : ''} · CH {k.channel} CC {k.number}
+                      </option>{/each}
                   </select>
                 </td>
                 <td>
