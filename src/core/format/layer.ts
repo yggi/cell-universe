@@ -4,7 +4,7 @@
 //   set:
 //     "[[devices/l6max]].level-1": 96
 //     "[[devices/l6max]].aux-1-1": 32
-import { linkedPage, linkTo, rewrite, setOfChanges, setupChangesOf } from './library';
+import { changesOfSet, linkedPage, linkTo, rewrite, setOfChanges, setupChangesOf, type SetupChange } from './library';
 import { readPage, writePage } from './page';
 import type { YamlValue } from './yaml';
 
@@ -42,6 +42,32 @@ export function setOf(v: unknown): { readonly set: readonly SetValue[]; readonly
 
 /** Values as a page's `set` writes them. */
 export const setYaml = (set: readonly SetValue[]): { [key: string]: YamlValue } => Object.fromEntries(set.map((s) => [valueAddress(s.page, s.at), s.value]));
+
+/** Whether two values are set at one address. */
+export const sameAddress = (a: Pick<SetupChange, 'page' | 'path'>, b: Pick<SetupChange, 'page' | 'path'>): boolean => a.page === b.page && a.path === b.path;
+
+/** Values laid on those there already: one set again is set to the new, what it was as first set kept. */
+export function laidOn(there: readonly SetupChange[], changes: readonly SetupChange[]): SetupChange[] {
+  const again = (c: SetupChange) => changes.find((x) => sameAddress(x, c));
+  return [
+    ...there.map((c) => {
+      const to = again(c);
+      if (!to) return c;
+      const was = c.was ?? to.was;
+      return { page: c.page, path: c.path, ...(to.value !== undefined ? { value: to.value } : {}), ...(was !== undefined ? { was } : {}) };
+    }),
+    ...changes.filter((c) => !there.some((x) => sameAddress(x, c))),
+  ];
+}
+
+/** A layer's page's `set` and `was`, its values laid over by `change`; each absent where it would be empty. */
+export function setKeys(
+  meta: Readonly<Record<string, unknown>>,
+  change: (there: readonly SetupChange[]) => readonly SetupChange[],
+): { readonly set?: YamlValue; readonly was?: YamlValue } {
+  const all = change(changesOfSet(meta.set, meta.was));
+  return all.length ? setOfChanges(all) : {};
+}
 
 /**
  * What a preset's page gives a device's parameters by their ids, in either way it is written: a layer's values (decision

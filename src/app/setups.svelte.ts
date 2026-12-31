@@ -6,7 +6,6 @@ import {
   type Actor,
   type LibraryPage,
   layerKeys,
-  setYaml,
   type FeatureValues,
   clockPaths,
   isHost,
@@ -67,6 +66,10 @@ import {
   type Plugged,
   type SetupClock,
   auditionedBy,
+  DEVICE_PRESET_TAG,
+  laidOn,
+  sameAddress,
+  setKeys,
   draftedBy,
   type SetupPage,
   type SetupAbsence,
@@ -83,7 +86,7 @@ import { clocks } from './clock.svelte';
 import { patchbay } from './patch.svelte';
 import { states } from './states.svelte';
 import { devices } from './devices.svelte';
-import { drawsPage, editPage } from './pages.svelte';
+import { drawsPage, editPage, editPages } from './pages.svelte';
 import { now, session } from './session.svelte';
 import { changes, keep, undoAction } from './changes.svelte';
 import { channelsSet } from './drivers/channels';
@@ -461,6 +464,74 @@ class Setups {
     return name;
   }
 
+  /** The setups and layer pages open changes may be saved into (decision 211), those on now first; an audition and a draft belong to their pages. */
+  layerPages(): { readonly page: LibraryPage; readonly on: boolean }[] {
+    const top = this.loadedPage();
+    const on = new Set(top ? this.folded(top).layers : []);
+    return [...(session.library?.pages.values() ?? [])]
+      .filter(
+        (p) => p.kind === 'setup' || (session.layered && p.kind === 'layer' && !p.tags.includes(DEVICE_PRESET_TAG) && auditionedBy(p) === undefined && draftedBy(p) === undefined),
+      )
+      .map((page) => ({ page, on: on.has(page.name) }))
+      .sort((a, b) => Number(b.on) - Number(a.on) || a.page.title.localeCompare(b.page.title));
+  }
+
+  /** Changes each at its place on its page, as a layer says it. */
+  placed(changes: readonly SetupChange[]): SetupChange[] {
+    return changes.map((c) => ({ ...c, path: this.placeOf(c.page, c.path) }));
+  }
+
+  /** Open changes set on a setup or a layer page there already, with an Undo (decision 211). */
+  layOn(page: LibraryPage, changes: readonly SetupChange[]) {
+    const say = `${page.title} sets ${changes.length} more value${changes.length === 1 ? '' : 's'}.`;
+    if (page.kind === 'setup') return this.setChanges(page as SetupPage, laidOn((page as SetupPage).changes ?? [], changes), say);
+    return editPage(
+      'Setting its values…',
+      page,
+      this.#setTo(page, (there) => laidOn(there, changes)),
+      say,
+    );
+  }
+
+  /** Open changes kept as a layer page of their own (decision 211), below the page they are all of, else among the layers. */
+  async newLayer(title: string, changes: readonly SetupChange[]): Promise<string | undefined> {
+    const pages = [...new Set(changes.map((c) => c.page))];
+    const base = `${pages.length === 1 ? pages[0] : 'layers'}/${slug(title, 'layer')}`;
+    let name = base;
+    // (a name that would make it its page's audition or draft is another's)
+    const kept = (n: string) => session.taken(n) || /\/(audition|draft)$/.test(n);
+    for (let i = 2; kept(name); i++) name = `${base}-${i}`;
+    const ok = await session.task(`Saving the layer ${title}…`, async () => {
+      const data = writePage({ frontmatter: { kind: 'layer', title, added: now(), ...setKeys({}, () => changes) }, body: '' });
+      await keep({ say: `Saved ${name}.`, creates: [`${name}.md`], write: [{ path: `${name}.md`, data }] });
+    });
+    return ok ? name : undefined;
+  }
+
+  /** Values taken out of the layers that set them, each named with its page, as one change with an Undo (decision 211). */
+  takeOut(from: readonly { readonly change: SetupChange; readonly by: string }[]) {
+    const pages = [...new Set(from.map((x) => x.by))].flatMap((n) => this.#pageOf(n) ?? []);
+    const left = (name: string, there: readonly SetupChange[]) => there.filter((c) => !from.some((x) => x.by === name && sameAddress(x.change, c)));
+    return editPages(
+      'Changing what it changes…',
+      pages,
+      (t, p) =>
+        p.kind === 'setup'
+          ? this.#layersTo(p as SetupPage, { ...((p as SetupPage).layers ? { layers: (p as SetupPage).layers! } : {}), changes: left(p.name, (p as SetupPage).changes ?? []) })(t)
+          : this.#setTo(p, (there) => left(p.name, there))(t),
+      `${pages.map((p) => p.title).join(', ')} no longer set${pages.length === 1 ? 's' : ''} ${from.length} of these.`,
+    );
+  }
+
+  /** A layer page's text with what it sets written anew. */
+  #setTo(page: LibraryPage, change: (there: readonly SetupChange[]) => readonly SetupChange[]): Edit['rule'] {
+    const keys = setKeys(page.meta, change);
+    return (t) => {
+      const r = withKey(t, 'set', keys.set);
+      return 'text' in r ? withKey(r.text, 'was', keys.was) : r;
+    };
+  }
+
   /** A setup's changes to other pages set, with an Undo (decision 201). */
   setChanges(page: SetupPage, changes: readonly SetupChange[], say: string) {
     return editPage('Changing what it changes…', page, this.#layersTo(page, { ...(page.layers ? { layers: page.layers } : {}), changes }), say);
@@ -470,20 +541,7 @@ class Setups {
   takePage(change: SetupChange) {
     const top = this.loadedPage();
     if (!top) return;
-    const key = SETUP_KEYS.changes(change);
-    const from = this.#pageOf(this.folded(top).from.changes?.get(key) ?? top.name);
-    const say = (title: string) => `${title} leaves ${change.path} as its page says.`;
-    // (a layer page under the setup: the value taken out of its own `set`)
-    if (from?.kind === 'layer' || from?.kind === 'play')
-      return editPage(
-        'Changing what it changes…',
-        from,
-        (t) => withKey(t, 'set', setYaml((from.set ?? []).filter((s) => s.page !== change.page || s.at !== change.path))),
-        say(from.title),
-      );
-    const at = from?.kind === 'setup' ? from : top;
-    const left = (at.changes ?? []).filter((c) => SETUP_KEYS.changes(c) !== key);
-    return this.setChanges(at, left, say(at.title));
+    return this.takeOut([{ change, by: this.folded(top).from.changes?.get(SETUP_KEYS.changes(change)) ?? top.name }]);
   }
 
   /** A setup's ranges set, with an Undo (decision 168, #234). */

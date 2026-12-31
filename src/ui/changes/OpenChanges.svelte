@@ -18,19 +18,20 @@
     groups: readonly ChangesGroup[];
     /** The changes ticked, by id. */
     picked?: Set<string>;
-    onkeep: (ids: ReadonlySet<string>) => void;
+    /** Keeps the picked on their pages; absent where `ways` does. */
+    onkeep?: ((ids: ReadonlySet<string>) => void) | undefined;
     onrevert: (ids: ReadonlySet<string>) => void;
     /** Plays again what waits for its transport, where something does. */
     onrestart?: (() => void) | undefined;
     /** Goes to a group's page. */
     ongo?: ((key: string) => void) | undefined;
-    /** More ways to keep the picked, under the list: as a layer. */
-    ways?: Snippet<[ReadonlySet<string>]> | undefined;
+    /** The ways to keep the picked, under the list: all of them, and those their pages can keep. */
+    ways?: Snippet<[ReadonlySet<string>, ReadonlySet<string>]> | undefined;
     label?: string;
   } = $props();
 
-  /** A group whose changes can be ticked here: its page open, and not one listed alone. */
-  const here = (g: ChangesGroup) => g.open && !g.listed;
+  /** A group whose changes can be ticked here: its page open or its changes held, and not one listed alone. */
+  const here = (g: ChangesGroup) => (g.open || !!g.held) && !g.listed;
   const all = $derived(groups.filter(here).flatMap((g) => g.changes.map((c) => c.id)));
   const count = $derived(groups.reduce((n, g) => n + g.changes.length, 0));
   const mine = $derived(new Set([...picked].filter((id) => all.includes(id))));
@@ -75,7 +76,7 @@
         {#if ongo}<button type="button" class="ghost small go" onclick={() => ongo(g.key)}>{g.open ? 'Go to it' : 'Open it'}</button>{/if}
       </h3>
       {#if g.listed}<p class="soft small note" data-listed>What it holds, edited live: kept or reverted on its page.</p>
-      {:else if !g.open}<p class="soft small note">Closed: open it to keep or revert these.</p>
+      {:else if !g.open && !g.held}<p class="soft small note">Closed: open it to keep or revert these.</p>
       {:else if !g.keeps}<p class="soft small note">Kept only as a page of its own, on its page; reverted here.</p>{/if}
       <ul>
         {#each g.changes as c (c.id)}
@@ -96,10 +97,12 @@
         <button type="button" class="ghost small" onclick={() => tick(all, mine.size < all.length)}>{mine.size < all.length ? 'Pick all' : 'Pick none'}</button>
         <span class="grow"></span>
         {#if waits && onrestart}<button type="button" class="restart" onclick={onrestart}>↻ Restart</button>{/if}
-        <button type="button" disabled={!keepable.size} onclick={() => onkeep(keepable)}>Keep {keepable.size || ''} on {keepable.size === 1 ? 'its page' : 'their pages'}</button>
+        {#if onkeep}<button type="button" disabled={!keepable.size} onclick={() => onkeep(keepable)}>
+            Keep {keepable.size || ''} on {keepable.size === 1 ? 'its page' : 'their pages'}
+          </button>{/if}
         <button type="button" class="ghost" disabled={!mine.size} onclick={() => onrevert(mine)}>Revert {mine.size || ''}</button>
       </div>
-      {@render ways?.(mine)}
+      {@render ways?.(mine, keepable)}
     </footer>
   {/if}
 </section>

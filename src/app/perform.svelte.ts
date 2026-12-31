@@ -217,9 +217,9 @@ export async function startSetupPlay(setup: string): Promise<string | undefined>
 }
 
 /** A kept performance changed to this one, its title and its page's prose kept. */
-export async function updatePerformance(page: LibraryPage, score: string, p: Performance): Promise<void> {
+export async function updatePerformance(page: LibraryPage, score: string, p: Performance): Promise<boolean> {
   const added = typeof page.meta.added === 'string' ? page.meta.added : now();
-  await session.task('Keeping the performance…', async () => {
+  return session.task('Keeping the performance…', async () => {
     await keep({
       say: `${page.title} kept as it plays now.`,
       write: [

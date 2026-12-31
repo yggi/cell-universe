@@ -4,14 +4,11 @@
   // control picked from that device's named controls or given a CC by hand, its channel and range set; saved into its
   // frontmatter with an Undo, the device's own bytes beside it written again so the two agree. Nothing is sent to a device.
   import {
-    attachmentPath,
     channelsOf,
     controlsOn,
     driverOf,
     linkTo,
-    pageHash,
     playedBy,
-    templateControlsValue,
     templateFor,
     templateOfPage,
     templatePlays,
@@ -21,12 +18,12 @@
     type NamedControl,
     type TemplateControl,
   } from '../../core';
-  import { sha256 } from '../../web/codec';
   import { change } from '../changes.svelte';
   import { dialogs } from '../dialogs.svelte';
   import { controlsOf } from '../midilog.svelte';
   import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
+  import { saveControls } from '../template-controls';
   import TemplateTable from '../device/TemplateTable.svelte';
   import { closesDraft, drafts } from '../drafts.svelte';
   import { untrack } from 'svelte';
@@ -110,19 +107,7 @@
   async function save(given?: readonly TemplateControl[]) {
     const controls = given ?? draft;
     if (!controls || !template) return;
-    await change(`Saving ${page.title}…`, async () => {
-      const md = await session.textOf(page.name);
-      let r = withKey(md, 'controls', templateControlsValue(controls));
-      const write: { path: string; data: string | Uint8Array }[] = [];
-      // its bytes written again from what it now sends, so its file is what the page says
-      if ('text' in r && store?.encode && page.attachment) {
-        const bytes = store.encode({ index: template.index, name: page.title, controls: [...controls] });
-        write.push({ path: attachmentPath(page.name, page.attachment), data: bytes });
-        r = withKey(r.text, 'hash', await pageHash(sha256, bytes));
-      }
-      if ('problem' in r) throw new Error(`${page.title}: ${r.problem}`);
-      return { say: `${page.title} saved.`, write: [{ path: `${page.name}.md`, data: r.text }, ...write] };
-    });
+    await saveControls(page, controls);
     // (some of its changes kept from the open changes: the rest stay open)
     if (!given || JSON.stringify(given) === JSON.stringify(draft)) draft = null;
   }
