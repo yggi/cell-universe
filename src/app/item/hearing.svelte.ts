@@ -4,7 +4,7 @@
 // heard through the output the person chose.
 import { isItem, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance, type SetupChange } from '../../core';
 import type { ScoreText } from '../perform.svelte';
-import { overlaid } from '../../core/changes';
+import { overPlay } from '../../core/perform/play-place';
 import { cellsBlockOf } from '../../core/cells/block';
 import { cellsPlayerOf } from '../../core/cells/player';
 import { play as playWav } from '../audio';
@@ -48,7 +48,7 @@ export const layerKeyOf = (name: string): string => `${name}#layer`;
 export async function toggleLayered(page: ItemPage, changes: readonly SetupChange[], layer: string): Promise<void> {
   if (playback.playing(layerKeyOf(page.name))) return playback.stop();
   try {
-    await playAsSaved({ page, over: (p) => overlaid(p, changes, page.name, 'its stage'), key: layerKeyOf(page.name), title: `${page.title}, under ${layer}` });
+    await playAsSaved({ page, over: (p) => overPlay(p, changes, page.name), key: layerKeyOf(page.name), title: `${page.title}, under ${layer}` });
   } catch (e) {
     notify(`${page.title} can't be heard: ${e instanceof Error ? e.message : String(e)}`, 'warn');
   }

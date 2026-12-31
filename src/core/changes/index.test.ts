@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, changeId, diff, overlaid, pathOfText, pathText, unapply, valueAt, valueWords } from '.';
+import { apply, changeId, diff, pathOfText, pathText, unapply, valueAt, valueWords } from '.';
 
 const saved = { tempo: 1, loop: true, voicings: [{ part: 'a', knobs: { cutoff: 0.6 } }, { part: 'b' }], notes: [1, 2] };
 const now = { tempo: 1.1, voicings: [{ part: 'a', knobs: { cutoff: 0.4, echo: 0.3 } }, { part: 'b' }], notes: [1, 2, 3] };
@@ -40,16 +40,7 @@ describe('open changes', () => {
 });
 
 describe('a layer’s changes (decision 201)', () => {
-  it('reads its values over a page’s, by page and what of it, its paths written as text', () => {
-    const changes = [
-      { page: 'melody', of: 'its stage', path: 'voicings.0.knobs.cutoff', value: 0.4 },
-      { page: 'melody', of: 'its mix', path: 'level', value: 0.5 },
-      { page: 'bass', of: 'its stage', path: 'tempo', value: 2 },
-    ];
-    const over = overlaid(saved, changes, 'melody', 'its stage');
-    expect(over.voicings[0]!.knobs).toEqual({ cutoff: 0.4 });
-    expect(over.tempo).toBe(1);
-    expect(overlaid(saved, [], 'melody', 'its stage')).toBe(saved);
+  it('says a path as text, its indices numbers again, and what stands at one', () => {
     expect(pathOfText(pathText(['voicings', 0, 'knobs']))).toEqual(['voicings', 0, 'knobs']);
     expect(valueAt(saved, ['voicings', 0, 'knobs', 'cutoff'])).toBe(0.6);
     expect(valueAt(saved, ['nope', 3])).toBeUndefined();

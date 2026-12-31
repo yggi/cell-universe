@@ -36,13 +36,18 @@ describe("a setup's base, absences and ranges as written (decision 168)", () => 
   });
 
   it('writes them back as it reads them', () => {
-    const yaml = setupFrontmatter('Phones', '', {
-      devices: [],
-      routes: [],
-      base: 'setups/studio',
-      absent: [{ device: 'devices/monitors' }, { route: { from: 'computer', to: 'devices/l6', signal: 'midi' } }],
-      ranges: [{ device: 'devices/ct', between: ['presets/calm', 'presets/loud'], act: 'warn' }],
-    });
+    const yaml = setupFrontmatter(
+      'Phones',
+      '',
+      {
+        devices: [],
+        routes: [],
+        layers: ['setups/studio'],
+        absent: [{ device: 'devices/monitors' }, { route: { from: 'computer', to: 'devices/l6', signal: 'midi' } }],
+        ranges: [{ device: 'devices/ct', between: ['presets/calm', 'presets/loud'], act: 'warn' }],
+      },
+      () => 'setup',
+    );
     expect(yaml.base).toBe('[[setups/studio]]');
     expect(setupAbsentOf(yaml.absent, linked)).toEqual([{ device: 'devices/monitors' }, { route: { from: 'computer', to: 'devices/l6', signal: 'midi' } }]);
     expect(setupRangesOf(yaml.ranges, linked)).toEqual([{ device: 'devices/ct', between: ['presets/calm', 'presets/loud'], act: 'warn' }]);

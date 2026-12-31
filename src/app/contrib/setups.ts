@@ -38,7 +38,7 @@ export const setupsProvider: Provider = {
       id: 'base',
       label: 'Base',
       // the setup it is a layer on (decision 168), by title
-      value: (p) => (isSetup(p) && p.base ? (session.library?.pages.get(p.base)?.title ?? p.base) : undefined),
+      value: (p) => (isSetup(p) ? session.library?.pages.get(setups.base(p) ?? '')?.title : undefined),
       for: ['setup'],
       order: 2,
     },

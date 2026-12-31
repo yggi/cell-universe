@@ -183,7 +183,8 @@
   import { setupReadiness } from '../../core/perform/readiness';
   import { setups } from '../setups.svelte';
   import { playAsSaved } from '../item/hearing.svelte';
-  import { overlaid, pathOfText, valueAt as valueAtPath, valueWords, apply as applyChanges, diff as diffOf } from '../../core/changes';
+  import { valueAt as valueAtPath, valueWords, apply as applyChanges, diff as diffOf } from '../../core/changes';
+  import { overPlay, playPath } from '../../core/perform/play-place';
   import { hardwareRouteOf, isDeviceFeature } from '../hardware-stage';
   import { channelsSet } from '../drivers/channels';
   import { session } from '../session.svelte';
@@ -314,7 +315,7 @@
   const parts = $derived(scorePartsOf(file));
   const targets = $derived(declared());
   // (what the loaded setup's layer says of this page's stage read over it, decision 201: the page itself stays as saved)
-  const layerOf = (name: string | undefined, p: Performance): Performance => (name && !seed ? overlaid(p, setups.layered(), name, 'its stage') : p);
+  const layerOf = (name: string | undefined, p: Performance): Performance => (name && !seed ? overPlay(p, setups.layered(), name) : p);
   const start = (): Performance => {
     if (seed) return seed;
     if (preset) return layerOf(subject ?? page?.name ?? preset.name, performanceOf(preset.meta));
@@ -386,16 +387,21 @@
   /** The loaded layer's changes to this stage. */
   const layerHere = $derived.by(() => {
     const name = subject ?? page?.name ?? preset?.name;
-    return name && !seed ? setups.layered().filter((c) => c.page === name && c.of === 'its stage') : [];
+    return name && !seed ? setups.layered().filter((c) => c.page === name) : [];
   });
+  /** What the page itself says at a place a layer sets. */
+  const saysAt = (place: string): unknown => {
+    const path = playPath(ownDefaults, place);
+    return path && valueAtPath(ownDefaults, path);
+  };
   /** The loaded layer's changes to this stage the page says otherwise of since they were kept (decision 201): the layer's heard, the page's offered. */
   const layerConflicts = $derived.by(() => {
     const name = subject ?? page?.name ?? preset?.name;
     if (!name || seed) return [];
     return setups
       .layered()
-      .filter((c) => c.page === name && c.of === 'its stage' && c.was !== undefined)
-      .filter((c) => JSON.stringify(valueAtPath(ownDefaults, pathOfText(c.path))) !== JSON.stringify(c.was));
+      .filter((c) => c.page === name && c.was !== undefined)
+      .filter((c) => JSON.stringify(saysAt(c.path)) !== JSON.stringify(c.was));
   });
   const changedHere = $derived(changed || !samePerformance(perf, defaults));
   /** Each place that changed from what the page starts it as, marked where it stands (the owner's ask, 2026-12-22). */
@@ -2707,7 +2713,7 @@
       </span>
       {#each layerConflicts as c (c.path)}
         <span class="conflict" role="note">
-          {c.path} was {valueWords(c.was)} when kept; the page says {valueWords(valueAtPath(ownDefaults, pathOfText(c.path)))} now, the layer’s {valueWords(c.value)} heard.
+          {c.path} was {valueWords(c.was)} when kept; the page says {valueWords(saysAt(c.path))} now, the layer’s {valueWords(c.value)} heard.
           <button type="button" class="ghost small" onclick={() => void setups.takePage(c)}>Take the page’s</button>
         </span>
       {/each}

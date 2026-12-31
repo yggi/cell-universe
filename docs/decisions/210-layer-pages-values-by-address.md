@@ -18,19 +18,26 @@ One graph has layers over it ([207](207-one-graph.md)); the pages have no word f
      '[[devices/l6max]].aux-1-1': 32
    ```
 
-2. **An address is a link, a dot and a place in that page**: on a device its parameter by its driver's id, on a play the path in what it writes.
+2. **An address is a link, a dot and a place in that page**: on a device its parameter by its driver's id, on a play a voice by its part, `parts.bass.knobs.cutoff`, or a key of its own, `tempo`.
+   A part goes by its name, not its place in a list, so a play whose voices were reordered keeps its values where they were meant (`src/core/perform/play-place.ts`).
    A place's own dots are its own: `synth1.macro1.position` is one parameter.
 3. **The address is the key**, so a value is set once in a page and takes one line, and a page that moves takes its addresses with it.
    It is quoted, which the subset of YAML now reads for an address and for nothing else.
 4. **A device preset is a layer over its device**, tagged as before, its driver's id among its tags so that it says what it is for when its device is gone.
    It is sent to another device of the same driver too; a layer that isn't tagged a preset sets only the devices it names.
-5. **A play becomes a layer and keeps its `parts` and `mix`** as they are written now (the owner's choice); the values other pages set on it are at addresses.
-6. **Opening a layer sends nothing**: Send, or a setup's Load, does.
-7. **Version 16 comes in four parts, and a library is written as version 15 until the last is in**: the page and device presets; a setup's `layers` and `set`, for `base`, `stage` and `changes`; auditions as pages of their own; plays, and the upgrade.
-   This reader takes a layer in a library of version 15 already, and `presetsAsLayers` (`src/core/format/layer.ts`) is the upgrade's part for presets, which nothing calls yet.
+5. **A setup is a set of layers**: `layers`, bottom first, takes the place of `base` and `stage`: another setup with all it says, a layer page's values, a play to arm; the later wins, and the setup's own `set` wins over all.
+   A page under it twice stands where it is lowest.
+   `was`, beside `set`, keeps what each value was when it was kept: without it a page that moved under its layer couldn't be told from one that didn't ([201](201-open-changes-kept-on-a-page-or-as-a-layer.md), point 7).
+   What is set on a device goes out after the setup's `loads`, as the last word.
+6. **A play becomes a layer and keeps its `parts` and `mix`** as they are written now (the owner's choice); the values other pages set on it are at addresses.
+7. **Opening a layer sends nothing**: Send, or a setup's Load, does.
+8. **Version 16 comes in four parts, and a library is written as version 15 until the last is in**: the page and device presets; a setup's `layers` and `set`, for `base`, `stage` and `changes`; auditions as pages of their own; plays, and the upgrade.
+   This reader takes a layer in a library of version 15 already, and `layers` and `set` on a setup; `presetsAsLayers` and `setupsAsLayers` (`src/core/format/layer.ts`) are the upgrade's parts for presets and setups, which nothing calls yet.
+   A setup that writes `layers` already keeps to it when it is changed.
 
 ## Alternatives
 
+- **What each value was, left out**: a line a value and no more, and the note that a page has moved since, which the owner asked for, gone.
 - **`set` as a list of maps** (`page`, `at`, `value`), as `changes` is: no quoted key, three lines a value and nothing against setting one twice.
 - **A page as the key and its values under it**: shorter where a layer sets one page, but the address said on screen and in an open change would not be the one written.
 - **`parts` and `mix` as addresses too**: every play rewritten line by line, for pages read less easily; the owner chose to keep them.

@@ -18,7 +18,7 @@ import {
   type ParameterState,
 } from '../devices/state';
 import { givenBy } from '../format/layer';
-import type { DevicePage, LibraryPage, Load, SetupPage } from '../format/library';
+import type { DevicePage, LibraryPage, Load, SetupChange, SetupPage } from '../format/library';
 
 /** One device's part of a setup's load: what it recalls and sets, the messages, the way back and what can't be done. */
 export interface LoadPlan {
@@ -60,7 +60,7 @@ export function presetFor(page: Pick<LibraryPage, 'meta'>, parameters: readonly 
 
 /** One load planned against its device's state, on its parts' channels. */
 export function planLoad(
-  load: Load,
+  load: Load & { readonly set?: Readonly<Record<string, number>> },
   device: DevicePage | undefined,
   driver: Driver | undefined,
   state: ParameterState,
@@ -115,6 +115,11 @@ export function planLoad(
       if (!Object.keys(values).length) problems.push(`${preset.title} sets none of ${title}’s parameters`);
     }
   }
+  // (what a layer sets on it by address, by its driver's parameters, as a preset's)
+  if (load.set && parameters.length) {
+    values = presetFor({ meta: { parameters: load.set } }, parameters);
+    if (!Object.keys(values).length) problems.push(`what is set on ${title} is none of its parameters`);
+  }
   const d = diff(after, parameters, values);
   messages.push(...messagesFor(d.changes, channels));
   return {
@@ -133,20 +138,43 @@ export function planLoad(
   };
 }
 
-/** A setup's loads planned, in its order, each against its device's state (unknown where none is given). */
+/**
+ * What a setup loads (decision 210): its loads in their order, then for each device its layers set values on, those values,
+ * the last word: `deviceSets` the device and its values by parameter.
+ */
+export function deviceSets(
+  changes: readonly SetupChange[],
+  pageOf: (name: string) => LibraryPage | undefined,
+): { readonly device: string; readonly set: Readonly<Record<string, number>> }[] {
+  const by = new Map<string, Record<string, number>>();
+  for (const c of changes) if (typeof c.value === 'number' && pageOf(c.page)?.kind === 'device') by.set(c.page, { ...by.get(c.page), [c.path]: c.value });
+  return [...by].map(([device, set]) => ({ device, set }));
+}
+
+/** A setup's loads planned, in its order, then what its layers set on devices, each against its device's state (unknown where none is given). */
 export function planLoads(
-  setup: Pick<SetupPage, 'loads'>,
+  setup: Pick<SetupPage, 'loads' | 'changes'>,
   pageOf: (name: string) => LibraryPage | undefined,
   driverOf: (id: string) => Driver | undefined,
   stateOf: (device: string) => ParameterState | undefined,
   channelsOf: (device: DevicePage) => Readonly<Record<string, number>>,
 ): LoadPlan[] {
-  return (setup.loads ?? []).map((load) => {
+  const plans: LoadPlan[] = [];
+  for (const load of [...(setup.loads ?? []), ...deviceSets(setup.changes ?? [], pageOf)]) {
     const page = pageOf(load.device);
     const device = page?.kind === 'device' ? (page as DevicePage) : undefined;
     const driver = device ? driverOf(device.driver) : undefined;
-    return planLoad(load, device, driver, stateOf(load.device) ?? UNKNOWN_STATE, device ? channelsOf(device) : {}, pageOf);
-  });
+    let state = stateOf(load.device) ?? UNKNOWN_STATE;
+    // (what a layer sets goes out over what was loaded before it: a value a recall or a preset moved is sent though it was so)
+    if ('set' in load)
+      for (const p of plans.filter((x) => x.device === load.device)) {
+        const moved = new Set(p.changes.map((c) => c.parameter.id));
+        if (p.slot) state = forgetRecalled(state, driver?.parameters ?? [], p.slot.parameter);
+        state = { ...state, values: Object.fromEntries(Object.entries(state.values).filter(([id]) => !moved.has(id))) };
+      }
+    plans.push(planLoad(load, device, driver, state, device ? channelsOf(device) : {}, pageOf));
+  }
+  return plans;
 }
 
 /** A plan in words, for the one question asked before a setup is loaded. */

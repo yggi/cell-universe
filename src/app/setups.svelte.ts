@@ -4,6 +4,9 @@
 // session by the wire's key, so a cable checked in one setup is checked in every setup that has it.
 import {
   type Actor,
+  type LibraryPage,
+  layerKeys,
+  setYaml,
   type FeatureValues,
   clockPaths,
   isHost,
@@ -70,6 +73,8 @@ import {
   type Wire,
   type WireCheck,
 } from '../core';
+import { isPerformancePage, performanceOf } from '../core/perform/performance';
+import { playPlace } from '../core/perform/play-place';
 import { listen, tone } from '../web/local/listen';
 import { hold } from './player';
 import { clocks } from './clock.svelte';
@@ -94,8 +99,7 @@ export interface PatchChange {
   readonly clock?: SetupClock;
 }
 
-export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'> &
-  Partial<Pick<SetupPage, 'base' | 'changes' | 'stage'>>;
+export type SetupShape = Pick<SetupPage, 'devices' | 'routes' | 'places' | 'modes' | 'loads' | 'clock' | 'patch' | 'controls'> & Partial<Pick<SetupPage, 'layers' | 'changes'>>;
 /** A change to a setup's page: its text's rule, and what it says. */
 export type Edit = { readonly rule: (text: string) => { readonly text: string } | { readonly problem: string }; readonly say: string };
 /** A setup's graph: its nodes and wires. */
@@ -167,16 +171,19 @@ class Setups {
     return p?.kind === 'setup' ? (p as SetupPage) : undefined;
   };
 
-  /** A setup page with its bases folded under it (decision 168): what it says as a whole, and the layer each row came from. */
+  /** Any page of the library, by name: a setup's layers are setups, layers and plays. */
+  #pageOf = (name: string): LibraryPage | undefined => session.library?.pages.get(name);
+
+  /** A setup page with its layers folded under it (decisions 168 and 210): what it says as a whole, and the layer each row came from. */
   folded(page: SetupPage): FoldedSetup {
     // (the library's own page by its name, so a setup handed on already folded folds the same)
-    return foldSetup(this.#setupOf(page.name) ?? page, this.#setupOf);
+    return foldSetup(this.#setupOf(page.name) ?? page, this.#pageOf);
   }
 
-  /** The base's title a row of a setup came from, where it is a base's and not the page's own (decision 168). */
+  /** The title of the layer a row of a setup came from, where it is one's and not the page's own (decision 168). */
   from(page: SetupPage, key: FoldedKey, rowKey: string): string | undefined {
     const at = inheritedFrom(this.folded(page), key, rowKey);
-    return at && (this.#setupOf(at)?.title ?? at);
+    return at && (this.#pageOf(at)?.title ?? at);
   }
 
   /** A page's jacks by its name, as its driver declares them: a device's, or this computer's. */
@@ -187,8 +194,31 @@ class Setups {
   };
 
   /** How a setup's page is written: as the library's version writes it (decision 209), its jacks by their ids. */
-  #how() {
-    return { ...(session.library?.format ? { format: session.library.format } : {}), jacksOf: this.jacksOf };
+  #how(page?: SetupPage) {
+    return {
+      ...(session.library?.format ? { format: session.library.format } : {}),
+      jacksOf: this.jacksOf,
+      // (a page that writes its layers as version 16 does keeps to it, decision 210)
+      layered: !!page && (page.meta.layers !== undefined || page.meta.set !== undefined),
+      placeOf: this.#placeOf,
+    };
+  }
+
+  /** A place a layer sets in a play, a voice by its part's name, where the play is a page of its own. */
+  #placeOf = (page: string, path: string): string => {
+    const p = this.#pageOf(page);
+    return p && isPerformancePage(p) ? playPlace(performanceOf(p.meta), path) : path;
+  };
+
+  /** A setup's page's text with its layers and what it sets written anew, in the keys the page uses. */
+  #layersTo(page: SetupPage, to: Pick<SetupPage, 'layers' | 'changes'>): Edit['rule'] {
+    const how = this.#how(page);
+    const keys = layerKeys(to, (n) => this.#pageOf(n)?.kind, how);
+    return (t) => {
+      let r: ReturnType<Edit['rule']> = { text: t };
+      for (const k of how.layered ? ['layers', 'set', 'was', 'base', 'changes', 'stage'] : ['base', 'changes', 'stage']) if ('text' in r) r = withKey(r.text, k, keys[k]);
+      return r;
+    };
   }
 
   /** How many cables routes are: those of one socket one, a splitter (decision 209). */
@@ -208,17 +238,16 @@ class Setups {
   }
 
   /**
-   * A setup's keys as its page writes them, less what its base already says the same (decision 168): a layer writes
+   * A setup's keys as its page writes them, less what its layers already say the same (decision 168): a layer writes
    * only what it adds or changes, so a change made on a folded setup lands on the page as its own alone.
    */
   yaml(page: SetupPage, setup: Parameters<typeof setupFrontmatter>[2]): ReturnType<typeof setupFrontmatter> {
-    const base = page.base ? this.#setupOf(page.base) : undefined;
     const kindOf = (n: string) => session.library?.pages.get(n)?.kind;
     const withParts = { ...setup, ...(setup.patch && !setup.parts ? { parts: page.parts } : {}) };
-    if (!base) return setupFrontmatter(page.title, '', withParts, kindOf, this.#how());
-    const under = foldSetup(base, this.#setupOf).setup;
+    const how = this.#how(page);
+    if (!page.layers?.length) return setupFrontmatter(page.title, '', withParts, kindOf, how);
+    const under = foldSetup({ kind: 'setup', name: page.name, title: page.title, tags: [], meta: {}, body: '', devices: [], routes: [], layers: page.layers }, this.#pageOf).setup;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const how = this.#how();
     // (a cable's jacks by their ids first, so one the base says in the same words is the same)
     setup = { ...setup, routes: setup.routes.map((r) => namedRoute(r, how.jacksOf)) };
     const thin: Record<string, unknown> = { ...withParts, routes: setup.routes };
@@ -359,17 +388,31 @@ class Setups {
     return { rule, say: said ? `${said}.` : `${page.title}'s patch changed.` };
   }
 
-  /** The setups a page may be a layer on (decision 168): every other one whose bases don't stand on it. */
+  /** The setups a page may be a layer on (decision 168): every other one whose layers don't stand on it. */
   bases(page: SetupPage): SetupPage[] {
     const all = [...(session.library?.pages.values() ?? [])].filter((p): p is SetupPage => p.kind === 'setup' && p.name !== page.name);
-    return all.filter((p) => !foldSetup(p, this.#setupOf).layers.includes(page.name)).sort((a, b) => a.title.localeCompare(b.title));
+    return all.filter((p) => !foldSetup(p, this.#pageOf).layers.includes(page.name)).sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  /** The setup right under a page: the last setup among its layers. */
+  base(page: SetupPage): string | undefined {
+    return (page.layers ?? []).filter((l) => this.#setupOf(l)).at(-1);
   }
 
   /** The setup a page is a layer on set, or (none) let go of, with an Undo (decision 168): its own rows stay as written. */
   setBase(page: SetupPage, base: string | undefined) {
-    const yaml = base ? setupFrontmatter(page.title, '', { devices: [], routes: [], base }).base : undefined;
+    // (its own page's, not the folded one's: what its layers set stays theirs)
+    const own = this.#setupOf(page.name) ?? page;
+    const was = this.base(own);
+    const rest = (own.layers ?? []).filter((l) => l !== base);
+    const layers = !was ? [...(base ? [base] : []), ...rest] : rest.flatMap((l) => (l === was ? (base ? [base] : []) : [l]));
     const title = base ? (this.#setupOf(base)?.title ?? base) : undefined;
-    return editPage('Changing its base…', page, (t) => withKey(t, 'base', yaml), title ? `${page.title} is a layer on ${title}.` : `${page.title} stands on no other setup.`);
+    return editPage(
+      'Changing its base…',
+      page,
+      this.#layersTo(own, { layers, ...(own.changes ? { changes: own.changes } : {}) }),
+      title ? `${page.title} is a layer on ${title}.` : `${page.title} stands on no other setup.`,
+    );
   }
 
   /** What a setup says must be absent set, with an Undo (decision 168): a device that must not be plugged in, a route that must not be heard. */
@@ -387,7 +430,7 @@ class Setups {
   /** The plays the loaded setup arms, its layers folded (decision 201). */
   armed(): readonly string[] {
     const p = this.loadedPage();
-    return p ? (this.folded(p).setup.stage ?? []) : [];
+    return p ? this.folded(p).armed : [];
   }
 
   /**
@@ -396,15 +439,14 @@ class Setups {
    */
   async keepLayer(title: string, changes: readonly SetupChange[], stage: readonly string[]): Promise<string | undefined> {
     const base = this.loadedPage()?.name;
-    const name = await this.save(title, { devices: [], routes: [], ...(base ? { base } : {}), changes, stage });
+    const name = await this.save(title, { devices: [], routes: [], layers: [...(base ? [base] : []), ...stage], changes });
     if (name) this.setLoaded(name);
     return name;
   }
 
   /** A setup's changes to other pages set, with an Undo (decision 201). */
   setChanges(page: SetupPage, changes: readonly SetupChange[], say: string) {
-    const yaml = this.yaml(page, { devices: page.devices, routes: page.routes, changes }).changes;
-    return editPage('Changing what it changes…', page, (t) => withKey(t, 'changes', yaml), say);
+    return editPage('Changing what it changes…', page, this.#layersTo(page, { ...(page.layers ? { layers: page.layers } : {}), changes }), say);
   }
 
   /** A layer's change let go of where the page says otherwise now ("Take the page's", decision 201): taken out of the layer that says it. */
@@ -412,9 +454,19 @@ class Setups {
     const top = this.loadedPage();
     if (!top) return;
     const key = SETUP_KEYS.changes(change);
-    const at = this.#setupOf(this.from(top, 'changes', key) ?? top.name) ?? top;
+    const from = this.#pageOf(this.folded(top).from.changes?.get(key) ?? top.name);
+    const say = (title: string) => `${title} leaves ${change.path} as its page says.`;
+    // (a layer page under the setup: the value taken out of its own `set`)
+    if (from?.kind === 'layer')
+      return editPage(
+        'Changing what it changes…',
+        from,
+        (t) => withKey(t, 'set', setYaml(from.set.filter((s) => s.page !== change.page || s.at !== change.path))),
+        say(from.title),
+      );
+    const at = from?.kind === 'setup' ? from : top;
     const left = (at.changes ?? []).filter((c) => SETUP_KEYS.changes(c) !== key);
-    return this.setChanges(at, left, `${at.title} leaves ${change.path} as its page says.`);
+    return this.setChanges(at, left, say(at.title));
   }
 
   /** A setup's ranges set, with an Undo (decision 168, #234). */
@@ -594,7 +646,7 @@ class Setups {
   }
 
   /** What a setup's devices load, each planned against its state now (decision 074). */
-  plans(page: Pick<SetupPage, 'loads'>): LoadPlan[] {
+  plans(page: Pick<SetupPage, 'loads' | 'changes'>): LoadPlan[] {
     return planLoads(
       page,
       (n) => session.library?.pages.get(n),
@@ -610,7 +662,7 @@ class Setups {
    * known before. Returns what was done, in words, or why nothing was. A preset's page sends itself as a load of its own,
    * named by no setup.
    */
-  async load(page: Pick<SetupPage, 'title' | 'loads'> & { readonly name?: string }, by: Actor = 'person'): Promise<string> {
+  async load(page: Pick<SetupPage, 'title' | 'loads' | 'changes'> & { readonly name?: string }, by: Actor = 'person'): Promise<string> {
     const plans = this.plans(page);
     if (!plans.length) return `${page.title} loads nothing: say what each device loads first.`;
     const blocked = plans.filter((p) => p.problems.length);
