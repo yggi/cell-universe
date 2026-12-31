@@ -140,7 +140,7 @@ try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('devices');
     for await (const [n] of dir.entries()) if (n.endsWith('.md')) return n.slice(0, -3);
   });
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~manage`);
   const firmware = page.locator('dd.firmware');
   await firmware.getByText('korg-nts-1-mk2@unread', { exact: true }).waitFor({ timeout: 10000 });
   expect(/assumed/.test(await firmware.innerText()), 'its release assumed');
@@ -224,7 +224,7 @@ try {
     .first()
     .waitFor({ timeout: 5000 });
   await shot(page, '2c-history');
-  await at('control');
+  await at('control/remote');
 
   const play = async () => {
     const key = page
@@ -251,12 +251,12 @@ try {
   await shot(page, '3-played');
 
   step('spoken to by its first port instead, as the person chooses, kept across a reload');
-  await at('');
+  await at('manage');
   await page.locator('label', { hasText: 'speaks by' }).locator('select').selectOption('1');
   await page.waitForTimeout(300);
   await page.reload();
   await page.locator('label', { hasText: 'speaks by' }).locator('select').waitFor({ timeout: 30000 });
-  await at('control');
+  await at('control/remote');
   await page.waitForTimeout(500);
   await play();
   expect((await notes('out-nts')).length >= 1, 'a note by its first port once chosen');
@@ -295,17 +295,12 @@ try {
   await page.reload();
   const drawn = page.locator('main');
   await drawn.getByText('Main out').first().waitFor({ timeout: 30000 });
-  expect((await drawn.getByText('MIDI In', { exact: true }).count()) >= 1, 'its Setup by the jacks named');
+  expect((await drawn.getByText('MIDI In', { exact: true }).count()) >= 1, 'its outside by the jacks named');
   await shot(page, '5-described-setup');
-  await page
-    .getByRole('button', { name: 'Stage', exact: true })
-    .or(page.getByRole('radio', { name: 'Stage', exact: true }))
-    .first()
-    .click();
+  await page.goto(`http://localhost:${port}/#/devices/devices/${described}/~control`);
   await drawn.getByText('drums').first().waitFor({ timeout: 5000 });
-  expect((await drawn.getByText('synth1').count()) >= 2, 'its Stage by the channels named');
+  expect((await drawn.getByText('synth1').count()) >= 2, 'its inside by the channels named');
   await shot(page, '6-described-stage');
-  await drawn.getByText('Voices', { exact: true }).last().click();
   // its face: no program was heard, so none is said to play, and the control of one program alone isn't shown
   await drawn.getByText('waveform', { exact: true }).waitFor({ timeout: 5000 });
   const words = await drawn.innerText();
@@ -322,13 +317,7 @@ try {
   const logged = (await log.innerText()).replace(/\s+/g, ' ');
   for (const w of [/program ?= epiano/, /tone synth1/, /waveform ?= square/, /drums/]) expect(w.test(logged), `${w} in the log: ${logged}`);
   await shot(page, '8-described-log');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${described}`);
-  await page
-    .getByRole('button', { name: 'Stage', exact: true })
-    .or(page.getByRole('radio', { name: 'Stage', exact: true }))
-    .first()
-    .click();
-  await drawn.getByText('Voices', { exact: true }).last().click();
+  await page.goto(`http://localhost:${port}/#/devices/devices/${described}/~control`);
   await drawn.getByText('tone', { exact: true }).first().waitFor({ timeout: 5000 });
   await shot(page, '9-described-played');
 

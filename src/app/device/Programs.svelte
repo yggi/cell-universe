@@ -1,5 +1,6 @@
 <script lang="ts">
-  // A device's Use › Programs (decision 153): every program its driver says (MIDI 1.0's on its channel where it says
+  // A device's programs (decision 153), under the face that sets them on its Play page, or a page of their own where its
+  // graph doesn't show them all (decision 214): every program its driver says (MIDI 1.0's on its channel where it says
   // none of its own), each its part, its channel, the one known to be loaded and how, and another loaded in a tap; what
   // loading one loses, with its warning turned off or on again here, and its source.
   import { knownWords, programWords, type DevicePage } from '../../core';
@@ -8,8 +9,9 @@
   import { states } from '../states.svelte';
   import { Dot } from '@yggi/cell-ui/ui';
 
-  let { page }: { page: DevicePage } = $props();
-  const selects = $derived(programs.of(page));
+  /** `only`: those of these ids alone, under the face that sets them (decision 214). */
+  let { page, only }: { page: DevicePage; only?: readonly string[] } = $props();
+  const selects = $derived(programs.of(page).filter((s) => !only || only.includes(s.id)));
   const known = $derived(states.of(page));
   const online = $derived(devices.takes(page));
   let picked = $state<Record<string, number>>({});

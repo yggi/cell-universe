@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-22 · **Status:** accepted (the owner, 2026-12-22: "a device is a stage in universe"; "setup is the device as a single physical node. flow is its roles and parts / facets within the stage-setup"; of the proposed steps he chose "Setup and Flow, read-only") · Builds on [053](053-jacks-bundles-and-modes.md), [142](142-a-devices-mix-effects-and-recorder-are-driver-facts.md), [184](184-parts-chains-and-the-mix.md), [189](189-the-stage-as-a-graph.md) and [193](193-groups-a-split-its-parts-and-a-join.md)
 
+Since [214](214-a-devices-page-is-its-outside-and-play-its-inside.md) a device's Stage is its Play page's inside, no view of its own page.
+
 ## Context
 
 A play is drawn as a stage: notes come in, are split over parts, each part's instrument sounds, a mixer joins them, processors and an output follow.

@@ -1,10 +1,10 @@
 // A device's own page end to end (decision 177), run by hand, not by verify: it needs Chromium and takes about 40 s. A
 // fake Circuit Tracks and a Scarlett hearing it are added, what is plugged in kept as Studio with a route from the
-// Circuit Tracks' outputs to the Scarlett's inputs, and loaded. The Circuit Tracks' page: its graph its jacks
-// a row each, the route on Outputs and its USB cable to this computer, the Scarlett and this computer plates that lead
-// to their pages; its uses a table, Use, Edit and Manage by its roles; its Start and clock a moment over the table, its
+// Circuit Tracks' outputs to the Scarlett's inputs, and loaded. The Circuit Tracks' page: its outside a
+// net, the route on Outputs and its USB cable to this computer, the Scarlett's inputs a jack of this computer, a node that
+// leads to its page, then a grid, a line a jack (decision 214); its Play page its inside; its uses a table, Play, Edit and Manage by its roles; its Start and clock a moment over the table, its
 // plate and its Sequencer's head lit; its graph large in the app's one sheet and back by Escape; on a phone's width its
-// graph downwards with nothing scrolling sideways; this computer's keys held by two fingers, one sliding on, an
+// graph with nothing scrolling sideways; this computer's keys held by two fingers, one sliding on, an
 // octave up (decision 178); its drums' pads struck by two fingers, one sliding on (decision 179); the home's diagram
 // large by the same badge. SHOTS=<dir> keeps pictures.
 //   node tools/device-page/e2e.mjs            (starts Vite on a free port, and stops it)
@@ -62,25 +62,37 @@ try {
   step('its page: its graph, its jacks a row each, the route and its USB cable');
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks`);
   const graph = page.getByRole('region', { name: 'Its graph' });
-  const jacks = graph.getByRole('list', { name: 'Its jacks' });
-  await jacks.waitFor({ timeout: 15000 });
-  const rows = await jacks.getByRole('listitem').allInnerTexts();
-  expect(rows.length >= 6, `a row a jack: ${rows.length}`);
-  const outs = rows.find((r) => /^Outputs/.test(r)) ?? '';
-  expect(/AUDIO/i.test(outs), `the route on its outputs: ${outs.replace(/\n/g, ' ')}`);
-  const usb = rows.find((r) => /^USB/.test(r)) ?? '';
-  expect(/USB/.test(usb.slice(3)), `its USB cable on its USB row: ${usb.replace(/\n/g, ' ')}`);
-  expect(/in Studio/.test(await graph.innerText()), 'drawn in the loaded setup, Studio');
-  const runs = await graph.locator('svg g.run').count();
-  expect(runs === 2, `two wires drawn, the route and the cable: ${runs}`);
-  const scarlett = graph.getByRole('link', { name: /Scarlett 2i2 USB/ });
-  expect((await scarlett.getAttribute('href'))?.includes('scarlett-2i2-usb'), 'the Scarlett a plate leading to its page');
-  expect((await graph.getByRole('link', { name: /This computer/ }).count()) === 1, 'this computer a plate at its USB cable');
+  const me = graph.locator('[data-node="devices/circuit-tracks"]');
+  await me.waitFor({ timeout: 15000 });
+  const mine = (await me.innerText()).replace(/\s+/g, ' ');
+  expect(/Outputs/.test(mine) && /USB/.test(mine) && /MIDI In/.test(mine), `its jacks a row each: ${mine}`);
+  expect(/In Studio/.test(await graph.innerText()), 'drawn in the loaded setup, Studio');
+  const wires = graph.locator('[data-wire]');
+  expect((await wires.count()) === 2, `two wires drawn, the route and the cable: ${await wires.count()}`);
+  const computer = (await graph.locator('[data-node="computer"]').innerText()).replace(/\s+/g, ' ');
+  expect(/Scarlett 2i2 USB/.test(computer), `the Scarlett's inputs a jack of this computer: ${computer}`);
+  expect((await graph.getByRole('link', { name: /This computer/ }).count()) === 1, 'this computer a node at its USB cable');
+  const views = graph.getByRole('group', { name: 'How its cables are drawn' });
+  await views.getByRole('button', { name: 'Grid' }).click();
+  const jacks = graph.getByRole('table', { name: 'Its jacks' });
+  const rows = (await jacks.locator('tr[data-jack]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  expect(rows.length >= 6, `a line a jack: ${rows.length}`);
+  expect(
+    rows.some((r) => /^Outputs.*Scarlett 2i2 USB/.test(r)),
+    `the route on its outputs: ${rows.join(' | ')}`,
+  );
+  expect(
+    rows.some((r) => /^USB.*This computer/.test(r)),
+    'its USB cable on its USB line',
+  );
+  await shot(page, '1-jacks');
+  await views.getByRole('button', { name: 'Net' }).click();
+  await me.waitFor({ timeout: 5000 });
 
   step('its inside (decision 207): one sequencer of eight tracks, its instruments, its mixer, its jacks and what is in them');
   {
-    const look = graph.getByRole('group', { name: 'Its graph’s view' });
-    await look.getByRole('button', { name: 'Stage' }).click();
+    await page.evaluate(() => (location.hash = '#/devices/devices/circuit-tracks/~control'));
+    const graph = page.getByRole('region', { name: 'Its inside' });
     const flow = graph.locator('[data-stage-graph]');
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });
     const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\n/g, ' ');
@@ -160,9 +172,9 @@ try {
       .getByRole('button')
       .first()
       .click();
-    await graph.getByRole('button', { name: /stage large$/ }).click();
+    await graph.getByRole('button', { name: /^Open Inside .* large$/ }).click();
     await page
-      .getByRole('dialog', { name: /stage$/ })
+      .getByRole('dialog', { name: /^Inside / })
       .locator('[data-line="Main"]')
       .waitFor({ timeout: 5000 });
     await shot(page, '1-grid-large');
@@ -194,8 +206,8 @@ try {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await drawn.getByRole('button', { name: 'Net' }).click();
     await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
-    await graph.getByRole('button', { name: /stage large$/ }).click();
-    const wide = page.getByRole('dialog', { name: /stage$/ });
+    await graph.getByRole('button', { name: /^Open Inside .* large$/ }).click();
+    const wide = page.getByRole('dialog', { name: /^Inside / });
     await wide.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
     await page.waitForTimeout(400);
     await shot(page, '1-flow-large');
@@ -206,22 +218,22 @@ try {
     expect(true, 'the view looked at kept');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(600);
-    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'its Stage scrolls nothing sideways on a phone');
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'its inside scrolls nothing sideways on a phone');
     await shot(page, '1-flow-phone');
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await look.getByRole('button', { name: 'Setup' }).click();
-    await jacks.waitFor({ timeout: 5000 });
+    await page.evaluate(() => (location.hash = '#/devices/devices/circuit-tracks'));
+    await me.waitFor({ timeout: 5000 });
   }
 
-  step('its uses: a table, Use, Edit and Manage by its roles');
+  step('its uses: a table, Play, Edit and Manage by its roles');
   const table = page.getByRole('table', { name: 'What is done with it, by role' });
   const heads = (await table.locator('thead th').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase());
   for (const r of ['synthesizer', 'sampler', 'sequencer']) expect(heads.includes(r), `a column for its ${r}: ${heads.join(' | ')}`);
   const sides = (await table.locator('tbody th').allInnerTexts()).map((t) => t.trim().toLowerCase());
-  expect(sides.join('|') === 'use|edit|manage', `Use, Edit and Manage down its side: ${sides.join(' | ')}`);
+  expect(sides.join('|') === 'play|edit|manage', `Play, Edit and Manage down its side: ${sides.join(' | ')}`);
   const synth = heads.indexOf('synthesizer');
   const useCell = await table.locator('tbody tr').first().locator('td').nth(synth).innerText();
-  expect(/Patches/.test(useCell), `the synthesizer's Use holds Patches: ${useCell.replace(/\n/g, ' ')}`);
+  expect(/^\s*Play[\s\S]*Patches/.test(useCell), `the synthesizer's Play holds its Play page, then Patches: ${useCell.replace(/\n/g, ' ')}`);
   await shot(page, '1-page');
 
   step('its Start and clock: a moment over the table, its plate and its Sequencer lit');
@@ -238,7 +250,7 @@ try {
     timeout: 10000,
   });
   expect(/Circuit Tracks started/.test(await line.innerText()), `the moment said: ${await line.innerText()}`);
-  expect(await graph.locator('.plate.me.moment').count(), 'its plate lit');
+  expect(await graph.locator('.node.moment[data-node="devices/circuit-tracks"]').count(), 'its node lit');
   const lit = await table.locator('thead th.moment').allInnerTexts();
   expect(
     lit.some((t) => /sequencer/i.test(t)),
@@ -249,20 +261,20 @@ try {
   step('its graph large in the one sheet, back by Escape');
   await graph.getByRole('button', { name: 'Open Circuit Tracks in the setup large' }).click();
   const sheet = page.getByRole('dialog', { name: 'Circuit Tracks in the setup' });
-  await sheet.getByRole('list', { name: 'Its jacks' }).waitFor({ timeout: 5000 });
+  await sheet.locator('[data-node="devices/circuit-tracks"]').waitFor({ timeout: 5000 });
   const big = await sheet.evaluate((d) => d.getBoundingClientRect().width);
   expect(big > 1000, `the sheet near the whole screen: ${big}`);
-  expect((await page.locator('ul[aria-label="Its jacks"]').count()) === 1, 'the graph drawn once while large');
+  expect((await page.locator('[data-node="devices/circuit-tracks"]').count()) === 1, 'the graph drawn once while large');
   await shot(page, '3-large');
   await page.keyboard.press('Escape');
   await sheet.waitFor({ state: 'hidden', timeout: 5000 });
 
-  step("on a phone's width: its graph downwards, nothing scrolling sideways");
+  step("on a phone's width: its graph in its own box, nothing scrolling sideways");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   expect(!wide, 'nothing scrolls sideways');
-  expect((await graph.locator('svg g.run').count()) === 2, 'its wires drawn downwards');
+  expect((await wires.count()) === 2, 'its wires still drawn');
   await shot(page, '4-phone');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
@@ -336,15 +348,10 @@ try {
     );
   }
 
-  step('its Use in two views, Remote and Voices (decision 181): its voices played there, not over its overview, a synth’s patch and eight macros sent as turned, the view kept');
+  step('its Play page (decision 214): its voices played there, not over its own page, the played part’s face open: a synth’s patch and eight macros sent as turned');
   {
-    expect((await page.locator('main').getByRole('region', { name: 'Play it' }).count()) === 0, 'its overview no longer plays it');
+    expect((await page.locator('main').getByRole('region', { name: 'Play it' }).count()) === 0, 'its own page doesn’t play it');
     await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
-    const views = page.getByRole('group', { name: 'Use’s view' });
-    await views.waitFor({ timeout: 10000 });
-    expect((await views.getByRole('button', { name: 'Remote' }).getAttribute('aria-pressed')) === 'true', 'Remote first');
-    await views.getByRole('button', { name: 'Voices' }).click();
-    await page.waitForURL(/~control\/remote\/voices$/, { timeout: 5000 });
     const play = page.getByRole('region', { name: 'Play it' });
     await play.waitFor({ timeout: 10000 });
     const voices = (await play.getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents()).map((v) => v.trim());
@@ -353,26 +360,34 @@ try {
       `a tab a voice: ${voices.join(', ')}`,
     );
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
-    const knobs = page.getByRole('region', { name: 'Knobs of Synth 2' });
+    const knobs = page.locator('[data-node-face="synths/synth2"]');
     await knobs.waitFor({ timeout: 5000 });
     const sliders = knobs.getByRole('slider');
-    const macros = (await knobs.locator('label').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    const said = (await knobs.innerText()).replace(/\s+/g, ' ');
+    expect((await sliders.count()) === 8 && /plays/.test(said) && /Macro 1 .*Macro 8/.test(said), `Synth 2 played by its patch and its eight macros alone: ${said}`);
+    expect(/Macro 1 –/.test(said), 'a macro not heard yet not guessed');
+    await page.locator('[data-node="synths"] [data-row="synth1"] button').click();
+    await page.locator('[data-node-face="synths/synth1"]').waitFor({ timeout: 5000 });
     expect(
-      (await sliders.count()) === 8 && macros[0] === 'patch' && macros.slice(1).join(',') === 'Macro 1,Macro 2,Macro 3,Macro 4,Macro 5,Macro 6,Macro 7,Macro 8',
-      `Synth 2 played by its patch and its eight macros alone: ${macros.join(', ')}`,
+      (await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 1', exact: true }).getAttribute('aria-pressed')) === 'true',
+      'a part pressed in its graph is the one the keys play',
     );
+    await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
+    await knobs.waitFor({ timeout: 5000 });
     const before = await page.evaluate(() => window.__sent.length);
-    await sliders.first().fill('0.25');
+    await sliders.first().focus();
+    await page.keyboard.press('ArrowUp');
     await page.waitForTimeout(300);
     const turned = await page.evaluate((n) => window.__sent.slice(n), before);
     expect(
       turned.some((b) => b[0] === 0xb1),
       `a knob turned sends on Synth 2's channel 2: ${JSON.stringify(turned.slice(0, 4))}`,
     );
-    await shot(page, '6-setup');
-    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control`);
+    await shot(page, '6-play');
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/voices`);
+    await page.waitForURL(/~control$/, { timeout: 5000 });
     await play.waitFor({ timeout: 10000 });
-    expect(true, 'Use opens in Voices again: the view kept for the device');
+    expect(true, 'the old address of its voices leads to its Play page');
   }
 
   step("its drums' pads (decision 179): two struck at once, one slid onto the next, all let go");

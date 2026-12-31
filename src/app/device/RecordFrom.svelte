@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An interface's or a recorder's Use › Record (decision 147): its audio input recorded in Record (decision 088), and a
+  // An interface's or a recorder's Play › Record (decision 147): its audio input recorded in Record (decision 088), and a
   // recorder's card read in by Import's multitrack (decision 084). Arming and recording on the unit itself waits for a
   // vendor source (decision 004).
   import { driverFor, RECORDS_INTO_LIBRARY, type DevicePage } from '../../core';

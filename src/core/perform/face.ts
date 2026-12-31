@@ -31,6 +31,8 @@ export interface FaceParam {
   readonly rest?: number | string | boolean;
   /** Not heard as it turns (a load moves it), and why. */
   readonly later?: string;
+  /** Not known yet: `value` is only where a hand starts from. */
+  readonly unknown?: true;
 }
 
 /** A widget of a feature's own beside its parameters. */
@@ -78,6 +80,7 @@ const decimals = (step: number): number => (Number.isInteger(step) ? 0 : Math.mi
 /** A value as the face reads it out: a range on its step with its unit, a choice as it is, a flag on or off. */
 export function readoutOf(p: FaceParam, value: FaceParam['value'] = p.value): string {
   const d = p.domain;
+  if (p.unknown) return '–';
   if (d.kind === 'flag') return value ? 'on' : 'off';
   if (d.kind === 'choice') return String(value);
   const n = Number(value);

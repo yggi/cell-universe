@@ -81,7 +81,7 @@ export const playProvider: Provider = {
       id: 'play',
       on: 'page',
       order: 4,
-      // (a device's stand on its Use › Voices, decision 181, and this computer's Use › Voices, not over its overview)
+      // (a device's stands on its Play page, decision 214, this computer's too, not over its own)
       when: (s) => !!playableOf(s.page) && s.page.kind !== 'device',
       component: PlayPanel,
       props: (s) => ({ page: s.page }),

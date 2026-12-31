@@ -73,6 +73,13 @@ export function devicePlayable(page: DevicePage): Playable | undefined {
       if (id === FIX_ALLOW && (await devices.allows(page, [note], 'person', `Play ${page.title}`))) allowed[page.name] = true;
     },
     choices: { label: 'Voice', options: voices.map((v) => ({ value: v.id, label: v.label })), value: voice.id, choose: (id) => void (chosen[page.name] = id) },
+    parts: {
+      now: voice.part,
+      choose: (id) => {
+        const to = id === voice.part ? undefined : voices.find((v) => v.part === id);
+        if (to) chosen[page.name] = to.id;
+      },
+    },
     ...(part !== undefined
       ? {
           keys: {

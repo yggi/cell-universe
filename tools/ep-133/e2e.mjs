@@ -69,7 +69,7 @@ try {
   if (!name) throw new Error('no page for the EP-133');
   // each part of it a page of its own (decision 091): its face under Do, its drum map For it, its samples On it
   const at = (part) => page.goto(`http://localhost:${port}/${name}${part ? `/~${part}` : ''}`);
-  await at('control');
+  await at('control/remote');
 
   step('its face: the groups A–D as buttons, the pads following the group chosen');
   const groups = page.getByRole('radiogroup', { name: 'Choose' }).getByRole('radio');
@@ -82,16 +82,16 @@ try {
   if (!(await page.getByText('Group C').first().isVisible())) fail.push('the pads did not follow group C');
   await shot(page, '2-group-c');
 
-  step('its voices offered on its Use › Setup: the groups’ pads and its keys (decisions 068, 160 and 181)');
-  await at('control/remote/voices');
+  step('its voices offered on its Play page: the groups’ pads and its keys (decisions 068, 160 and 181)');
+  await at('control/play');
   {
     await page.locator('section[aria-label="Play it"]').waitFor({ timeout: 10000 });
     const voices = await page.locator('section[aria-label="Play it"]').getByRole('group', { name: 'Voice' }).getByRole('button').allTextContents();
     for (const want of ['Group A', 'Group D', 'Keys']) if (!voices.map((v) => v.trim()).includes(want)) fail.push(`the EP-133 is played as ${JSON.stringify(voices)}, no ${want}`);
   }
 
-  step('played from its Use › Setup: a voice chosen, its pads on that voice’s channel (decisions 130 and 181)');
-  await at('control/remote/voices');
+  step('played from its Play page: a voice chosen, its pads on that voice’s channel (decisions 130 and 181)');
+  await at('control/play');
   {
     const play = page.locator('section[aria-label="Play it"]');
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Group B', exact: true }).click();
@@ -159,10 +159,10 @@ try {
   step('its Stage: four groups by note and its input, one effect they share, the compressor and the output, the pads read (cell-universe#442)');
   await at('');
   {
-    const graph = page.getByRole('region', { name: 'Its graph' });
-    await graph.waitFor({ timeout: 15000 });
     const from = (await fileOps(page)).length;
-    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+    await at('control/play');
+    const graph = page.getByRole('region', { name: 'Its inside' });
+    await graph.waitFor({ timeout: 15000 });
     const flow = graph.locator('[data-stage-graph]');
     await flow.getByText('3 pads with a sound').waitFor({ timeout: 15000 });
     const said = (await flow.innerText()).replace(/\s+/g, ' ');
@@ -170,7 +170,7 @@ try {
       if (!said.includes(want)) fail.push(`its Stage shows no "${want}": ${said}`);
     const read = await parsed(page, from);
     if (!read.length || read.some((x) => x.op !== 7 && x.op !== 1)) fail.push(`its Stage sent ${read.map((x) => x.op).join(', ') || 'nothing'}, not METADATA alone`);
-    await flow.getByText('3 pads with a sound').click();
+    // (group A's, the part its pads play, open already)
     const pads = page.getByRole('table', { name: 'Its pads' });
     await pads.waitFor({ timeout: 5000 });
     const rows = (await pads.locator('tbody tr').allInnerTexts()).map((t) => t.split(/\s+/).join(' '));
@@ -189,8 +189,8 @@ try {
   await list.first().click();
   await page.getByText('snare').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
-  // what it runs read by GREET and kept on its page (decision 077), said on its own page
-  await at('');
+  // what it runs read by GREET and kept on its page (decision 077), said on its Manage › Device
+  await at('manage');
   const firmware = page.locator('dd.firmware').first();
   await firmware.getByText('te-ep-133@2.5.1', { exact: true }).waitFor({ timeout: 10000 });
   if (!/\bread\b/.test(await firmware.innerText())) fail.push(`its firmware not said read: ${await firmware.innerText()}`);

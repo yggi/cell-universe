@@ -3,6 +3,7 @@ import { CIRCUIT_TRACKS_DRIVER as CT, deviceGraph, DRIVERS, driverOf, type Drive
 import { parametersIn, type Graph } from '../graph';
 import { deviceClockFace, deviceValue, panelOf, type DeviceNodeFace, type NodeAt } from './device-faces';
 import type { DeviceStageKnows } from './device-net';
+import { readoutOf } from './face';
 
 const PROTOCELL = driverOf('microcell-protocell')!;
 const knows = (values: Record<string, number> = {}, more: Partial<DeviceStageKnows> = {}): DeviceStageKnows => ({
@@ -52,6 +53,14 @@ describe('what each place of a device’s graph sets (decisions 200 and 207)', (
     expect(labels(panel(CT, 'mixer')).map(([l]) => l)).toEqual(['Synth 1', 'Synth 2', 'Drum 1', 'Drum 2', 'Drum 3', 'Drum 4', 'Reverb', 'Delay', 'Master filter']);
     expect(labels(panel(CT, 'reverb'))[1]).toEqual(['how much of each', ['Synth 1', 'Synth 2', 'Drum 1', 'Drum 2', 'Drum 3', 'Drum 4']]);
     expect(panel(CT, 'channels').says).toMatch(/Setup view/);
+  });
+  it('a value the device never told is not known, one it told is, and one its driver says it starts with is that (decision 214)', () => {
+    const macro = (k?: DeviceStageKnows) => panel(CT, 'synths/synth1', k).groups[1]!.params[0]!;
+    expect(macro()).toMatchObject({ unknown: true });
+    expect(readoutOf(macro())).toBe('–');
+    const told = macro(knows({ [macro().name]: 64 }));
+    expect(told.unknown).toBeUndefined();
+    expect(readoutOf(told)).toBe('64');
   });
   it('the L6max: a send by the row it leaves by, an input’s switch at its router', () => {
     const d = driverOf('zoom-livetrak-l6max')!;

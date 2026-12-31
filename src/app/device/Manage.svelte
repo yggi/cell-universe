@@ -1,5 +1,6 @@
 <script lang="ts">
-  // A device's Manage › Device (decisions 147 and 167), never in front of an audience, every driver's alike: its driver
+  // A device's Manage › Device (decisions 147 and 167), never in front of an audience, every driver's alike: its
+  // facts (decision 214), its driver
   // and what it runs (its firmware, decision 077), what it can do each with whether this browser lets it (its
   // capabilities, decision 149's layers), what else is done with it there (a Read into a snapshot, its MIDI log), and
   // its page deleted, asked first with what goes and what stays (decision 136). A device no driver knows is handed to one
@@ -11,6 +12,7 @@
   import Firmware from '../blocks/Firmware.svelte';
   import { activitiesHere, type Activity } from '../contrib';
   import Icon from '../Icon.svelte';
+  import DeviceFacts from './DeviceFacts.svelte';
   import { ICONS } from '../icons';
   import { askDelete } from '../pages.svelte';
   import { hrefOf } from '../route.svelte';
@@ -39,6 +41,7 @@
 </script>
 
 <div class="manage">
+  <DeviceFacts {page} />
   <Section title="Its driver" level={3}>
     <p class="line">
       <b>{driver?.name ?? page.driver}</b><code class="soft">{page.driver}</code>{#if driver?.host}<span class="soft">

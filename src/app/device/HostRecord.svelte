@@ -1,5 +1,5 @@
 <script lang="ts">
-  // This computer's Use › Record (decision 150): the sample recorder and the background recorder on one sub-page, each as
+  // This computer's Play › Record (decision 150): the sample recorder and the background recorder on one sub-page, each as
   // the Record view and the audio tab draw it, then this session's takes. What it records goes into the library, not
   // onto a device's medium (decision 150's gap 3), so it is no driver's `recorder`.
   import { onMount } from 'svelte';

@@ -43,8 +43,9 @@
     <PlayNet {play} {hrefOf} grid label="What this computer plays" />
   {:else}
     <p class="soft small" data-computer-main>
-      No live part goes through this computer in this setup{#if stage.input.main.length}; its main chain: {stage.input.main.map((m) => m.title).join(' → ')}{/if}.{#if !heading}
-        <a href={page ? tierHref(page, 'cables/patch') : urlOf('setups', NOW, 'cables/patch')}>Add one on its Patch</a>.{/if}
+      No live part goes through this computer in this setup{#if stage.input.main.length}; its main chain: {stage.input.main
+          .map((m) => m.title)
+          .join(' → ')}{/if}.{#if !heading}{' '}<a href={page ? tierHref(page, 'cables/patch') : urlOf('setups', NOW, 'cables/patch')}>Add one on its Patch</a>.{/if}
     </p>
   {/if}
   {#if now.lines.length}

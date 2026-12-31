@@ -117,7 +117,8 @@ describe('this computer as a package (decision 149)', () => {
     expect(LOCAL_DRIVER.library).toBeTruthy();
     expect(LOCAL_DRIVER.clock?.leads).toBeTruthy();
     expect(LOCAL_DRIVER.recorder?.onto).toBe(RECORDS_INTO_LIBRARY);
-    expect(toolsOf(LOCAL_DRIVER).map((t) => t.id)).toEqual(['keys']);
+    // (its keys on its Play page, every playable device's, decision 214)
+    expect(toolsOf(LOCAL_DRIVER)).toEqual([]);
     expect(rendersHere(LOCAL_DRIVER)).toBe(true);
     expect(foundByPorts(LOCAL_DRIVER)).toBe(false);
     // its roles from those facts: an interface by its own interfaces, a recorder into the library

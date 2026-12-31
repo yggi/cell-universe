@@ -23,6 +23,7 @@
   import { PickButton } from '../ui/pick';
   import { listPick, pageChoice } from './pick.svelte';
   import { isCellsInstrument } from './instrument.svelte';
+  import { stepRecording } from './step-recording.svelte';
   import { session } from './session.svelte';
   import { setups } from './setups.svelte';
 
@@ -179,13 +180,18 @@
   let fixing = $state('');
   let problem = $state('');
 
+  /** What takes its keys while the steps of the channel it plays are written by them (decision 204): they are not played. */
+  const writes = () => (playable?.voice?.channel === undefined ? undefined : stepRecording.at(`${page.name}#${playable.voice.channel}`));
   function strike(note: number, velocity: number) {
+    const w = writes();
+    if (w) return void w.strike(note, velocity);
     const send = keys?.send;
     if (!send) return;
     held.set(note, send);
     send([0x90, note, Math.max(1, Math.min(127, velocity))]);
   }
   function unstrike(note: number) {
+    writes()?.letGo(note);
     held.get(note)?.([0x80, note, 0]);
     held.delete(note);
   }

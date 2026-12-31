@@ -16,9 +16,8 @@ import BundleView from '../BundleView.svelte';
 import CrateView from '../CrateView.svelte';
 import PdfView from '../PdfView.svelte';
 import MixerView from '../MixerView.svelte';
-import DevicePanel from '../DevicePanel.svelte';
 import { devices } from '../devices.svelte';
-import UseViews from '../device/UseViews.svelte';
+import RemoteControl from '../drivers/RemoteControl.svelte';
 import LightScreen from '../drivers/microcell/LightScreen.svelte';
 import { opened } from '../opened.svelte';
 import ScoreView from '../ScoreView.svelte';
@@ -103,7 +102,6 @@ export const bodies: Provider = {
       props: page,
     }),
     block({ id: 'snapshot', on: 'page', order: 10, when: (s) => isSnapshot(s.page), component: SnapshotBlock, props: page }),
-    block({ id: 'device', on: 'page', order: 0, when: (s) => s.page.kind === 'device', component: DevicePanel, props: (s) => ({ page: s.page }) }),
     block({
       id: 'slots',
       side: 'on',
@@ -136,8 +134,8 @@ export const bodies: Provider = {
       tool: 'remote',
       on: 'page',
       order: 30,
-      // in two views, Remote and, where it is an instrument, Setup (decision 181)
-      component: UseViews,
+      // its face as it stands, beside its Play page (decision 214)
+      component: RemoteControl,
       props: (s) => {
         const d = s.page.kind === 'device' ? driverFor(s.page) : undefined;
         // a microcell device's light mirrored on its face's screen (decision 164)

@@ -104,8 +104,9 @@ describe('what the providers offer where', () => {
 
   it("draws a page's body from its blocks, a driver's standing in for the generic, a card only the compact", () => {
     expect(ids(blocksHere(page('devices/ct')))).toEqual([
-      'device',
       'general',
+      // (its inside and its keys on its Play page, decision 214, not over its own)
+      'play',
       'driver',
       'names',
       'midi',
@@ -115,7 +116,6 @@ describe('what the providers offer where', () => {
       'samples',
       // the Circuit engine it holds (decision 167)
       'engines',
-      // (played on its Use › Voices, decision 181, not over its overview)
       'menus',
       'ct-synths',
       'samples-held',
@@ -123,6 +123,7 @@ describe('what the providers offer where', () => {
       'documents',
       'sample-routes',
       'ct-patches',
+      // (its projects' alone: its synths' are on its Play page)
       'programs',
       'ct-editor',
       'drums',
@@ -140,6 +141,7 @@ describe('what the providers offer where', () => {
     const ct = page('devices/ct');
     expect(sidesHere(ct)).toEqual(['on', 'for', 'do']);
     expect(activitiesHere(ct).map((a) => [a.group, a.id, a.block ? 'page' : 'action'])).toEqual([
+      ['control', 'play', 'page'],
       ['control', 'ct-patches', 'page'],
       ['control', 'programs', 'page'],
       ['control', 'sequence', 'page'],
@@ -172,8 +174,10 @@ describe('what the providers offer where', () => {
     expect(movedTier(ct, 'do/controls')).toBe('edit/midi');
     expect(movedTier(ct, 'control/controls')).toBe('edit/midi');
     expect(movedTier(ct, 'edit/controls')).toBe('edit/midi');
-    // with no device there it has no Remote, so Patches is Use's first, and Use itself
-    expect(movedTier(ct, 'control/ct-patches')).toBe('control');
+    // its inside is Play's first, so Play itself; its voices, once a view of its Remote, are there (decision 214)
+    expect(movedTier(ct, 'control/play')).toBe('control');
+    expect(movedTier(ct, 'control/remote/voices')).toBe('control');
+    expect(movedTier(ct, 'control/ct-patches')).toBe('control/ct-patches');
     expect(movedTier(ct, 'control')).toBe('control');
     expect(movedTier(ct, 'do/firmware')).toBe('manage');
     expect(movedTier(ct, 'manage/firmware')).toBe('manage');

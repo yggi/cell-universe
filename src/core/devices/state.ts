@@ -101,7 +101,7 @@ export interface DeviceParameter {
   readonly reads?: { readonly lo: number; readonly hi: number; readonly unit?: string; readonly step?: number };
   /**
    * A knob the voice is played by (a Circuit Tracks synth's eight macros, decision 181): where any of a part's
-   * parameters says so, its Use › Voices shows those and its patch alone, the rest being the patch's editing.
+   * parameters says so, its Play page shows those and its patch alone, the rest being the patch's editing.
    */
   readonly played?: boolean;
   /** Its word where it stands beside others of its part, in place of its name (`runs by`). */

@@ -69,14 +69,16 @@ try {
     `only the inquiry and the community's reads sent, got ${JSON.stringify(sent)}`,
   );
   expect(sent.includes('240,82,0,97,51,247'), 'its current program asked');
+  // (its facts on its Manage › Device, decision 214)
+  await page.evaluate(() => (location.hash = `${location.hash.split('/~')[0]}/~manage`));
   await page.getByText('Patch', { exact: true }).first().waitFor({ timeout: 5000 });
   expect((await page.getByText(/no program change in answer/).count()) === 0, 'its current program heard');
   await shot(page, '3-read');
 
   step('its inside (cell-universe#442): its input through the effects of the patch it plays, to its output, no mixer');
   {
-    const graph = page.getByRole('region', { name: 'Its graph' });
-    await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+    await page.evaluate(() => (location.hash = `${location.hash.split('/~')[0]}/~control/play`));
+    const graph = page.getByRole('region', { name: 'Its inside' });
     const flow = graph.locator('[data-stage-graph]');
     const titles = async () => (await flow.locator('[data-node]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
     const until = async (re) => {

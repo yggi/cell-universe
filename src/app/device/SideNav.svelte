@@ -1,7 +1,7 @@
 <script lang="ts">
   // Where a device's tiers are (decisions 091, 134 and 147), in one row under its head: its overview, named as the device
-  // is (the tab says whose page this is, the head's title scrolled away), then Use, Edit and
-  // Manage by when each is safe (Use while performing, Edit while preparing, Manage never in front of an audience). A
+  // is (the tab says whose page this is, the head's title scrolled away), then Play, Edit and
+  // Manage by when each is safe (Play while performing, Edit while preparing, Manage never in front of an audience). A
   // tier is its first sub-page (one view, one address): the open tier draws its icon and its name, then its other
   // sub-pages; a folded tier is its icon alone, a tap from its first sub-page, so every sub-page is two taps from the
   // overview. Wider than its room, the row scrolls sideways inside itself alone.

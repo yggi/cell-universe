@@ -85,8 +85,8 @@ try {
   await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~manage/history'));
   await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
-  // its Control part opens on its first tool, the mixer (decision 130)
-  await page.getByRole('link', { name: 'Use', exact: true }).first().click();
+  // its mixer, beside its Play page (decision 214)
+  await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~control/livetrak-mixer'));
   await mixer.getByText(/Heard 4 of 94 controls/).waitFor({ timeout: 5000 });
 
   step('a scene switched on the mixer: Scene C, every control unknown again');
@@ -322,11 +322,11 @@ try {
   expect(out.some((m) => m[2] === 51 && m[3] === 0) && send === 0, `the loop's send held at 0: ${JSON.stringify(out)}, ${send}`);
   await shot(page, '11-feedback-held');
 
-  step('its Stage: its channels as heard, its AUX and SUB MIX out by their jacks, its EFX by its type back into the master (cell-universe#442)');
-  await page.goto(`http://localhost:${port}/#/devices/devices/${name}`);
-  const graph = page.getByRole('region', { name: 'Its graph' });
+  step('its Play page: its channels as heard, its AUX and SUB MIX out by their jacks, its EFX by its type back into the master (cell-universe#442)');
+  await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~control/play`);
+  const graph = page.getByRole('region', { name: 'Its inside' });
   await graph.waitFor({ timeout: 15000 });
-  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+  await graph.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   const flow = graph.locator('[data-stage-graph]');
   const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
   await flow.locator('[data-node="mixer"]').waitFor({ timeout: 10000 });

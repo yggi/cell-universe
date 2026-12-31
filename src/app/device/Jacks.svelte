@@ -4,12 +4,13 @@
   // which channels (decision 127). MIDI's also holds the clock: who leads it in that setup and who follows; its controls
   // and its templates are MIDI's sections of their own (`MidiPage.svelte`). With no setup loaded it says so and offers to make one of what is
   // plugged in, or to run the app on one.
-  import { driverFor, type DevicePage, type Route, type RouteChannels, type SetupPage } from '../../core';
+  import { driverFor, type DevicePage, type Route, type RouteChannels } from '../../core';
   import { endOf } from '../host-page';
   import OutputPicker from '../OutputPicker.svelte';
   import HostInterfaces from './HostInterfaces.svelte';
+  import NoSetup from './NoSetup.svelte';
   import OutputRouting from '../OutputRouting.svelte';
-  import { hrefOf, pageHref } from '../route.svelte';
+  import { pageHref } from '../route.svelte';
   import { session } from '../session.svelte';
   import { setups } from '../setups.svelte';
   import { Dot, Section } from '@yggi/cell-ui/ui';
@@ -42,18 +43,6 @@
   /** A route's channels at each end, where it names them (decision 127): `1 2 → 5 6`. */
   const channels = (c: RouteChannels) => `${c.out?.join(' ') ?? 'all'} → ${c.in?.join(' ') ?? 'all'}`;
   const clock = $derived(setup?.clock);
-  let busy = $state(false);
-  /** A setup made of what is plugged in, saved and the app run on it (as Learn makes one, decision 129). */
-  async function make() {
-    busy = true;
-    try {
-      const name = await setups.save('What is plugged in', setups.current());
-      const made = name ? session.library?.pages.get(name) : undefined;
-      if (made?.kind === 'setup') setups.runOn(made as SetupPage);
-    } finally {
-      busy = false;
-    }
-  }
 </script>
 
 <div class="jacks-page">
@@ -103,13 +92,7 @@
       {/each}
     </Section>
   {:else}
-    <div class="none">
-      <p><Dot tone="look" /> No setup loaded: the app runs on what is plugged in, so {signal === 'midi' ? 'what it sends and takes' : 'where its sound goes'} is not known.</p>
-      <p class="acts">
-        <button type="button" class="primary" disabled={busy} onclick={make}>Make a setup of what is plugged in</button>
-        <a href={hrefOf('setups')}>Run the app on a setup…</a>
-      </p>
-    </div>
+    <NoSetup unknown={signal === 'midi' ? 'what it sends and takes' : 'where its sound goes'} />
   {/if}
 
   {#if signal === 'midi'}
@@ -167,17 +150,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     padding: 0 0.3rem;
-  }
-  .none {
-    border: 1px dashed var(--line-strong);
-    border-radius: 6px;
-    padding: 0.8rem 1rem;
-  }
-  .none p {
-    margin: 0.2rem 0;
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
   }
   .soft {
     color: var(--soft);

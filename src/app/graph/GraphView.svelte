@@ -10,18 +10,37 @@
   import RackGraph from './RackGraph.svelte';
   import type { NetView, RackView } from './view';
 
-  let { net, view, rack, label, before, after }: { net: Net; view: NetView; rack?: RackView | undefined; label: string; before?: Snippet; after?: Snippet } = $props();
+  let {
+    net,
+    view,
+    rack,
+    label,
+    before,
+    after,
+    how = drawn.as,
+    onhow = (v) => (drawn.as = v),
+  }: {
+    net: Net;
+    view: NetView;
+    rack?: RackView | undefined;
+    label: string;
+    before?: Snippet;
+    after?: Snippet;
+    /** How it is drawn and what a choice does, where that is not every graph's one choice. */
+    how?: Drawn;
+    onhow?: (v: Drawn) => void;
+  } = $props();
   const DRAWN = [
     { value: 'net', label: 'Net', title: 'Its nodes and every wire between them' },
     { value: 'grid', label: 'Grid', title: 'A line a part, read across' },
   ] as const;
   const RACK = { value: 'rack', label: 'Rack', title: 'A column a part, read down, everything set where it stands' } as const;
-  const as = $derived(drawn.as === 'rack' && !rack ? 'grid' : drawn.as);
+  const as = $derived(how === 'rack' && !rack ? 'grid' : how);
 </script>
 
 <div class="over">
   {@render before?.()}
-  <Segmented small label="How it is drawn" options={rack ? [...DRAWN, RACK] : DRAWN} value={as} onchange={(v: Drawn) => (drawn.as = v)} />
+  <Segmented small label="How it is drawn" options={rack ? [...DRAWN, RACK] : DRAWN} value={as} onchange={onhow} />
   {@render after?.()}
 </div>
 {#if as === 'rack' && rack}<RackGraph {net} {view} {rack} {label} />{:else if as === 'grid'}<Grid {net} {view} {label} />{:else}<NetGraph {net} {view} {label} />{/if}

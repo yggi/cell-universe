@@ -38,10 +38,11 @@ try {
   if (!name) throw new Error('no page for the NTS-1');
   await page.goto(`http://localhost:${port}/${name}`);
 
-  step('its Stage: its voice and its audio in, then its effects in turn, each by the type it is on');
-  const graph = page.getByRole('region', { name: 'Its graph' });
+  step('its Play page: its voice and its audio in, then its effects in turn, each by the type it is on');
+  await page.evaluate(() => (location.hash = `${location.hash.split('/~')[0]}/~control/play`));
+  const graph = page.getByRole('region', { name: 'Its inside' });
   await graph.waitFor({ timeout: 15000 });
-  await graph.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+  await graph.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   const flow = graph.locator('[data-stage-graph]');
   const said = async (id) => (await flow.locator(`[data-node="${id}"]`).innerText()).replace(/\s+/g, ' ');
   const until = async (id, re) => {

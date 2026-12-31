@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A sequencer's Use › Start · stop (decision 147): the clock's run (decision 080) started from the top, stopped and
+  // A sequencer's Play › Start · stop (decision 147): the clock's run (decision 080) started from the top, stopped and
   // continued, as the setup's own foot does, while this computer leads the clock it follows; else who leads it and where
   // that is set. Nothing new on the wire: Start, Stop, Continue and Song Position as its driver's clock follows them.
   import { driverFor, endTitle, type DevicePage } from '../../core';

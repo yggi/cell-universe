@@ -434,7 +434,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/computer/~control/run`);
   await page.getByRole('button', { name: "Who leads the app's clock" }).first().waitFor({ timeout: 5000 });
   check(true, 'its Run holds the clock: who leads, Start and Stop');
-  await page.goto(`http://localhost:${port}/#/devices/computer/~control/keys`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~control/play`);
   const plays = page.getByRole('combobox', { name: "What this computer's keys play" });
   await plays.waitFor({ timeout: 5000 });
   await plays.selectOption({ label: 'Synth 1 · Circuit Tracks' });
@@ -471,7 +471,7 @@ try {
   await page.waitForTimeout(800);
   const hostKept = await fileOf(page, 'devices/this-computer.md');
   check(!!hostKept && /^driver: local$/m.test(hostKept), 'its page kept as devices/this-computer.md, of driver local');
-  await page.goto(`http://localhost:${port}/#/devices/computer`);
+  await page.goto(`http://localhost:${port}/#/devices/computer/~manage`);
   await page.getByText('Say its roles…').first().waitFor({ timeout: 5000 });
   check(true, 'kept, its roles can be said and its notes kept, as any device’s');
   await page.goto(`http://localhost:${port}/#/devices`);

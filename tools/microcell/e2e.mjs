@@ -389,7 +389,7 @@ try {
     await fifth.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
     // read as it connects (added here), no click: its own manifest asked of it, its Pages out of reach
-    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth`);
+    await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage`);
     await fifth
       .getByText(/its own: 285 controls, read from it/)
       .first()
