@@ -7,13 +7,14 @@ import { pageLines, readPage, writePage, type Frontmatter, type Problem } from '
 import { writeYaml, type YamlValue } from './yaml';
 import { folderOf } from './names';
 import { cablesYaml, plugOf, routesOf, type JacksOf } from './cables';
-import { setOf, setYaml, valueAddress, type SetValue } from './layer';
+import { auditionsAsPages } from './audition';
+import { playsAsLayers, presetsAsLayers, setOf, setupsAsLayers, setYaml, valueAddress, type SetValue } from './layer';
 import { crossingsOf, mixOf, pageV10, pageV9, partsOf, partsOfCrossings, partYaml, playOfV7, type PlayMix, type PlayPart } from './play';
 import { cellsOfEngine, eventEngineOf, parametersOf } from '../events/processors';
 import { writePiece } from '@yggi/cells';
 
 /** The format this reader writes, as the library's page names it. */
-export const FORMAT = 'cell-universe/15';
+export const FORMAT = 'cell-universe/16';
 /**
  * Every format this reader reads: version 1's pages are read as version 2 names them; version 3 is version 2 with the
  * repository's kind (decision 040), version 4 version 3 with the setup's (decision 048), version 5 version 4 with a
@@ -23,7 +24,8 @@ export const FORMAT = 'cell-universe/15';
  * version 10 version 9 with cells' processors for the engines' (decision 188), version 11 version 10 with a feature's place on
  * the front panel (`panel: true`, decision 190), version 12 version 11 with groups among a chain's features (`split`, `parts` and `join`,
  * decision 193), version 13 version 12 with effects a play's parts share (`effects` and a strip's `sends` in its mix, decision 197), version 14 version 13 with a setup's changes to other pages and the plays it arms (`changes` and `stage`, decision 201), version 15 version 14
- * with a setup's cables, their plugs and splitters, for its routes (`cables`, decision 209); `migrateLibrary` writes any as version 15.
+ * with a setup's cables, their plugs and splitters, for its routes (`cables`, decision 209), version 16 version 15 with layers (decision 210): a page of values set at addresses, a play, a
+ * setup's `layers` and `set`, an audition below its page; `migrateLibrary` writes any as version 16.
  */
 export const FORMATS = [
   'cell-universe/1',
@@ -40,6 +42,7 @@ export const FORMATS = [
   'cell-universe/12',
   'cell-universe/13',
   'cell-universe/14',
+  'cell-universe/15',
   FORMAT,
 ] as const;
 /** Whether a library's format is `at` or later. */
@@ -59,7 +62,8 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /**
  * The kinds a page's `kind` may name: the items', the two that hold others (a bundle, a crate), a device, a repository
- * (version 3), a setup (version 4), a chain and a play (version 8, decision 184), and a layer (version 16's, read from 15, decision 210).
+ * (version 3), a setup (version 4), a chain and a play (version 8, decision 184), and a layer (version 16's, read from 15,
+ * decision 210). A layer with `parts` is a play: a page's `kind` here is `play` whichever way it is written.
  */
 export const KINDS = [...ITEM_KINDS, 'bundle', 'crate', 'device', 'repository', 'setup', 'chain', 'play', 'layer'] as const;
 
@@ -636,6 +640,8 @@ export interface PlayPage extends Common {
   readonly kind: 'play';
   /** The setup it is played with, where it names one (decision 129). */
   readonly setup?: string;
+  /** The values it sets on other pages while a setup arms it, as any layer's (decision 210). */
+  readonly set?: readonly SetValue[];
 }
 
 /** A layer (decision 210): values laid over other pages, each at its address; a device preset is one. */
@@ -804,7 +810,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
 
   const hasCells = CELLS_FENCE.test(page.body);
   const cells: CellsText | undefined = hasCells ? (typeof fm.id === 'string' ? { role: 'fragment', id: fm.id } : { role: 'piece' }) : undefined;
-  let kind = fm.kind;
+  // (a layer with parts is a play: version 16 writes one so, decision 210)
+  let kind = fm.kind === 'layer' && fm.parts !== undefined ? 'play' : fm.kind;
   if (v1 && typeof kind === 'string' && V1_KINDS[kind]) kind = fm.kind === 'set' && fm.slots === undefined ? 'crate' : V1_KINDS[kind];
   else if (!v1 && typeof kind === 'string' && V1_KINDS[kind] && kind !== V1_KINDS[kind])
     return { problems: [{ line: lineOf('kind'), message: `\`${kind}\` is version 1's kind; version 2 calls it a ${fm.kind === 'set' ? 'bundle or a crate' : V1_KINDS[kind]}` }] };
@@ -915,7 +922,8 @@ export function readEntry(name: string, markdown: string, format: FormatVersion 
     if (!formatAtLeast(format, 'cell-universe/7'))
       return { problems: [{ line: lineOf('kind'), message: `a ${kind} is a kind of cell-universe/8; this library is in ${format}, upgrade it first` }] };
     const setup = kind === 'play' && typeof fm.setup === 'string' ? linkedPage(fm.setup) : undefined;
-    result = { ...common(), kind, ...(setup ? { setup } : {}) };
+    const { set } = setOf(kind === 'play' ? fm.set : undefined);
+    result = { ...common(), kind, ...(setup ? { setup } : {}), ...(set.length ? { set } : {}) };
   } else if (kind === 'layer') {
     // version 15 reads one too: nothing writes them before version 16 (decision 210)
     if (!formatAtLeast(format, 'cell-universe/15'))
@@ -1230,6 +1238,7 @@ export function linksOf(page: LibraryPage): { readonly key: string; readonly pag
     const linksIn = (key: string, p: string) => [page.meta[key]].flat().some((l) => typeof l === 'string' && linkedPage(l) === p);
     for (const p of page.layers ?? []) out.push({ key: ['base', 'stage'].find((k) => linksIn(k, p)) ?? 'layers', page: p });
   }
+  if (page.kind === 'play') for (const p of new Set((page.set ?? []).map((s) => s.page))) out.push({ key: 'set', page: p });
   if (page.kind === 'layer') {
     for (const p of new Set(page.set.map((s) => s.page))) out.push({ key: 'set', page: p });
     // (an audition's: the score it is heard over, and its accompaniment's)
@@ -1362,9 +1371,10 @@ const scalar = (v: string): string => writeYaml({ v }).slice(3, -1);
  * A library of an earlier version written as the current one (`FORMAT`), each page by the fewest lines (decision 012, section 6): its page's format,
  * and `name` its `title`; a kind of version 1's its name in version 2 (a set with slots a bundle, without a crate; a
  * project a bundle with its layout); a config's `scheme` its `format`; `created` `added`; a page's plain name where a link
- * belongs its wiki link. A library of version 2, 3 or 4 changes only its page's `format`. The files to write; none for a library already current.
+ * belongs its wiki link. A library of version 2, 3 or 4 changes only its page's `format`. A jack is written by `jacksOf`
+ * and a place a setup sets in a play by `placeOf`, which the app knows. The files to write; none for a library already current.
  */
-export function migrateLibrary(texts: Readonly<Record<string, string>>, jacksOf?: JacksOf): { path: string; data: string }[] {
+export function migrateLibrary(texts: Readonly<Record<string, string>>, jacksOf?: JacksOf, placeOf?: (page: string, path: string) => string): { path: string; data: string }[] {
   const root = texts[`${LIBRARY_PAGE}.md`];
   if (root !== undefined) {
     const read = readLibraryPage(root);
@@ -1376,10 +1386,14 @@ export function migrateLibrary(texts: Readonly<Record<string, string>>, jacksOf?
       // (version 8's pages from version 7's, then version 9's from those: a file written twice is written as the last wrote it)
       const v8 = formatAtLeast(read.format, 'cell-universe/8') ? [] : toVersion8(texts);
       const v9 = formatAtLeast(read.format, 'cell-universe/9') ? [] : toVersion9({ ...texts, ...Object.fromEntries(v8.map((f) => [f.path, f.data])) });
-      // (the pages of versions 11 to 14 are version 10's; version 15 writes a setup's cables)
+      // (the pages of versions 11 to 14 are version 10's; version 15 writes a setup's cables, version 16 layers)
       const v10 = formatAtLeast(read.format, 'cell-universe/10') ? [] : toVersion10({ ...texts, ...Object.fromEntries([...v8, ...v9].map((f) => [f.path, f.data])) });
-      const v15 = toVersion15({ ...texts, ...Object.fromEntries([...v8, ...v9, ...v10].map((f) => [f.path, f.data])) }, jacksOf);
-      const files = new Map([...v8, ...v9, ...v10, ...v15].map((f) => [f.path, f.data]));
+      const files = new Map([...v8, ...v9, ...v10].map((f) => [f.path, f.data]));
+      const now = () => ({ ...texts, ...Object.fromEntries(files) });
+      const keep = (more: readonly { path: string; data: string }[]) => more.forEach((f) => files.set(f.path, f.data));
+      if (!formatAtLeast(read.format, 'cell-universe/15')) keep(toVersion15(now(), jacksOf));
+      // (each of version 16's parts over what the one before wrote, decision 210)
+      for (const part of [presetsAsLayers, (t: Readonly<Record<string, string>>) => setupsAsLayers(t, placeOf), auditionsAsPages, playsAsLayers]) keep(part(now()));
       return [{ path: `${LIBRARY_PAGE}.md`, data }, ...[...files].map(([path, d]) => ({ path, data: d }))];
     }
   }

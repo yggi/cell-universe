@@ -18,7 +18,7 @@ describe('an audition kept (decision 184, #350 step 8)', () => {
   it('is a play: the lead on the instrument, the accompaniment’s parts with their score, the keys a live part', () => {
     const p = auditionPlay(now);
     const page = performanceFrontmatter('Saw bass, auditioned', '2026-12-19T00:00:00Z', 'scores/seed/bassline-root-fifth', p);
-    expect(page.kind).toBe('play');
+    expect(page.kind).toBe('layer');
     expect(page.setup).toBe('[[setups/studio]]');
     const back = performanceOf(page);
     expect(back.voicings).toEqual(lead);

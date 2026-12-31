@@ -400,10 +400,10 @@ try {
       await changed.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail.push('the audition kept still shows a change'));
       const md = await page.evaluate(async () => {
         let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
-        for (const d of ['instruments', 'seed']) dir = await dir.getDirectoryHandle(d);
-        return (await (await dir.getFileHandle('saw-bass.md')).getFile()).text();
+        for (const d of ['instruments', 'seed', 'saw-bass']) dir = await dir.getDirectoryHandle(d);
+        return (await (await dir.getFileHandle('audition.md')).getFile()).text();
       });
-      if (!md.includes(`audition:\n  over: "[[${other}]]"`)) fail.push(`saw bass's page keeps no audition over ${other}:\n${md}`);
+      if (!md.includes(`over: "[[${other}]]"`)) fail.push(`saw bass has no audition's page over ${other}:\n${md}`);
       await page.reload();
       await over.waitFor({ timeout: 20000 }).catch(() => {});
       const now = ((await over.textContent().catch(() => '')) ?? '').trim();
@@ -420,12 +420,6 @@ try {
           const f = await dir.getFileHandle(parts.at(-1)).catch(() => null);
           return f && (await f.getFile()).text();
         }, path);
-      await page.evaluate(async () => {
-        const core = await import('/src/core/index.ts');
-        const { session } = await import('/src/app/session.svelte.ts');
-        const text = await session.textOf('instruments/seed/saw-bass');
-        await session.write(core.auditionsAsPages({ 'instruments/seed/saw-bass.md': text }));
-      });
       const kept = (await fileAt(`${saw}/audition.md`)) ?? '';
       if (!kept.includes(`over: "[[${other}]]"`) || (await fileAt(`${saw}.md`)).includes('audition:')) fail.push(`the audition is not a page of its own:\n${kept}`);
       await page.reload();
@@ -1914,7 +1908,7 @@ try {
         return (await (await dir.getFileHandle(`${at.at(-1)}.md`)).getFile()).text();
       }, path);
     const kept = await read(name).catch(() => '');
-    for (const want of ['kind: play', 'setup: "[[setups/chords]]"', 'from: computer', 'name: Keys', 'score: "[[scores/seed/', 'with-setup', 'chosen:', 'knobs:'])
+    for (const want of ['kind: layer', 'setup: "[[setups/chords]]"', 'from: computer', 'name: Keys', 'score: "[[scores/seed/', 'with-setup', 'chosen:', 'knobs:'])
       if (!kept.includes(want)) fail.push(`the kept audition lacks ${want}:\n${kept}`);
     let chords = '';
     for (let t = Date.now(); Date.now() - t < 10000 && !(chords = await read('setups/chords')).includes('name: Keys');) await page.waitForTimeout(200);

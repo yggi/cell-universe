@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fakeDevices, SCARLETT } from '../fakes/devices.mjs';
 import { keepNow } from './keep-now.mjs';
-import { choose } from '../pick.mjs';
+import { choose, pickKey } from '../pick.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -292,7 +292,7 @@ try {
   };
   await keepNow(page, port, 'Phones');
   await choose(page.getByLabel('The setup Phones is a layer on'), 'Studio');
-  await written('its base', (t) => t.includes('base: "[[setups/studio]]"'));
+  await written('its base', (t) => t.includes('layers: ["[[setups/studio]]"]'));
   await page.evaluate(() => (location.hash = '#/setups/setups/phones/~cables'));
   await page.locator('a.from', { hasText: 'from Studio' }).first().waitFor({ timeout: 10000 });
   expect((await page.locator('a.from', { hasText: 'from Studio' }).count()) >= 2, "Studio's routes said to come from it");
@@ -370,6 +370,15 @@ try {
   const evening = await layersPage();
   expect(!/^(base|stage|changes):/m.test(evening) && evening.includes('synth1.macro2.position": 20'), `written in the keys it uses:\n${evening}`);
 
+  step('layers laid over a setup from its page (decision 210): Wide taken away, and laid again');
+  const laid = page.getByRole('group', { name: 'Laid over it' });
+  await laid.getByRole('button', { name: 'Take Wide away' }).click({ timeout: 5000 });
+  for (let t = Date.now(); (await layersPage()).includes('layers/wide'); await page.waitForTimeout(100)) if (Date.now() - t > 10000) throw new Error('Wide never taken away');
+  await pickKey(laid.getByRole('button', { name: 'Lay over it' }), 'page:layers/wide');
+  for (let t = Date.now(); !(await layersPage()).includes('layers: ["[[setups/studio]]", "[[layers/wide]]"]'); await page.waitForTimeout(100))
+    if (Date.now() - t > 10000) throw new Error(`Wide never laid again:\n${await layersPage()}`);
+  await shot(page, '8-laid');
+
   step('the table of setups: Phones a layer on Studio, both matching what is plugged in');
   await page.goto(`http://localhost:${port}/#/setups`);
   const phonesRow = page.locator('table tbody tr', { hasText: 'Phones' });
@@ -378,7 +387,9 @@ try {
   expect(/Studio/.test(phonesSaid) && /matches/.test(phonesSaid), `Phones's row: ${phonesSaid.replace(/\n/g, ' / ')}`);
   await shot(page, '9-table');
 
-  step('a library of version 14 (decision 209): its setup keeps `routes` when changed, and Upgrade writes them as cables');
+  step(
+    'a library of version 14 (decisions 209 and 210): its setup keeps `routes` when changed, and Upgrade writes them as cables, its preset, its play and its setup’s base as layers',
+  );
   await page.evaluate(async () => {
     const library = await (await navigator.storage.getDirectory()).getDirectoryHandle('library');
     const write = async (dir, name, change) => {
@@ -397,6 +408,27 @@ try {
     in: Inputs
 `;
     await write(await library.getDirectoryHandle('setups'), 'studio.md', (t) => t.replace(/cables:\n(?: .*\n)+/, routes));
+    const make = async (folder, name, text) => {
+      const dir = await library.getDirectoryHandle(folder, { create: true });
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
+    };
+    await make(
+      'old',
+      'preset.md',
+      '---\nkind: processor\ntitle: Old preset\ntags: [device-preset]\nengine: circuit-tracks\nstream: audio\nsource: "[[devices/circuit-tracks]]"\nparameters:\n  synth1.macro1.position: 64\n---\n',
+    );
+    await make(
+      'old',
+      'play.md',
+      '---\nkind: play\ntitle: Old play\nparts:\n  - part: "0:1"\n    name: bass\n    chain:\n      instrument:\n        to: computer\n        transpose: 2\n---\n',
+    );
+    await make(
+      'old',
+      'setup.md',
+      '---\nkind: setup\ntitle: Old setup\ndevices: []\nbase: "[[setups/studio]]"\nstage: ["[[old/play]]"]\nchanges:\n  - page: "[[old/play]]"\n    of: its stage\n    path: voicings.0.transpose\n    value: 5\n    was: 2\n---\n',
+    );
   });
   await page.goto(`http://localhost:${port}/#/setups/setups/studio/~cables`);
   await page.reload();
@@ -418,6 +450,27 @@ try {
     `its routes as cables, its jacks by their ids:\n${upgraded}`,
   );
   await page.getByRole('button', { name: 'Upgrade the library' }).waitFor({ state: 'detached', timeout: 10000 });
+  const old = await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('old');
+    const text = async (n) => (await (await dir.getFileHandle(`${n}.md`)).getFile()).text();
+    const { session } = await import('/src/app/session.svelte.ts');
+    return {
+      preset: await text('preset'),
+      play: await text('play'),
+      setup: await text('setup'),
+      problems: session.library.problems.filter((p) => p.page.startsWith('old/')),
+      format: session.library.format,
+    };
+  });
+  expect(old.format === 'cell-universe/16' && !old.problems.length, `the upgraded library: ${old.format}, ${JSON.stringify(old.problems)}`);
+  expect(old.preset.includes('kind: layer') && old.preset.includes('"[[devices/circuit-tracks]].synth1.macro1.position": 64'), `the preset as a layer:\n${old.preset}`);
+  expect(old.play.includes('kind: layer') && old.play.includes('name: bass'), `the play as a layer:\n${old.play}`);
+  expect(
+    old.setup.includes('layers: ["[[setups/studio]]", "[[old/play]]"]') &&
+      old.setup.includes('"[[old/play]].parts.bass.transpose": 5') &&
+      !/^(base|stage|changes):/m.test(old.setup),
+    `the setup with its layers:\n${old.setup}`,
+  );
 } finally {
   await browser.close();
   process.kill(-vite.pid);

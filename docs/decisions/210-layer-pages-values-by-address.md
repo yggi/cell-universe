@@ -34,10 +34,12 @@ One graph has layers over it ([207](207-one-graph.md)); the pages have no word f
    It belongs to the page above it: shown under it, in no list of its own, and moved, copied and deleted with it.
    One left saying nothing is deleted.
 7. **A play becomes a layer and keeps its `parts` and `mix`** as they are written now (the owner's choice); the values other pages set on it are at addresses.
+   What makes a layer a play is its `parts`, written even where there are none; the app goes on calling it a play, and a query finds it among `plays`.
+   A play with a `set` of its own sets those values while a setup arms it.
 8. **Opening a layer sends nothing**: Send, or a setup's Load, does.
-9. **Version 16 comes in four parts, and a library is written as version 15 until the last is in**: the page and device presets; a setup's `layers` and `set`, for `base`, `stage` and `changes`; auditions as pages of their own; plays, and the upgrade.
-   This reader takes a layer in a library of version 15 already, `layers` and `set` on a setup, and an audition's page; `presetsAsLayers`, `setupsAsLayers` (`src/core/format/layer.ts`) and `auditionsAsPages` (`audition.ts` beside it) are the upgrade's parts for presets, setups and auditions, which nothing calls yet.
-   A setup that writes `layers` already keeps to it when it is changed, and a page with an audition below it keeps its audition there.
+9. **Version 16 is one upgrade**, though it was built in four parts, a library written as version 15 until the last was in: `presetsAsLayers`, `setupsAsLayers`, `playsAsLayers` (`src/core/format/layer.ts`) and `auditionsAsPages` (`audition.ts` beside it), each over what the one before wrote.
+   A library that isn't upgraded is read as it is and written as its version writes it: `session.layered` says which.
+   The seed alone is written as version 16 whichever library it is added to, since this reader takes a layer in both.
 
 ## Alternatives
 
@@ -49,6 +51,7 @@ One graph has layers over it ([207](207-one-graph.md)); the pages have no word f
 
 ## Consequences
 
+- A setup's page lays any layer, play or other setup over the one it stands on, and takes it away again; the order is the order they were laid in.
 - The subset of YAML is no longer cells' alone: a cells page never holds an address as a key, so cells reads what it did.
 - A preset whose device can't be told (no `source`, and none or several devices of its driver) stays a `processor` page, and is read as before.
 - A preset that became a layer is listed under Layers in the tree, not in the Processors table, which is of items.

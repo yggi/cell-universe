@@ -152,7 +152,7 @@ export function presetOf(state: MixerState, parts: readonly MixerPart[]): Record
   return Object.fromEntries(L6MAX_CONTROLS.filter((c) => parts.includes(partOf(c)) && state.values[c.id] !== undefined).map((c) => [c.id, state.values[c.id]!]));
 }
 
-/** A preset's page: a processor of audio, the mixer, its values by control id (decision 056). */
+/** A preset's page in a library before version 16: a processor of audio, the mixer, its values by control id (decision 056). */
 export function presetFrontmatter(title: string, added: string, values: Readonly<Record<string, number>>, device?: string): { [key: string]: YamlValue } {
   return {
     kind: 'processor',

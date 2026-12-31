@@ -201,7 +201,7 @@ describe('version 7 to 8 (decision 184)', () => {
     const files = Object.fromEntries(migrateLibrary(v7).map((f) => [f.path, f.data]));
     expect(Object.keys(files).sort()).toEqual(['processors/performances/s.md', 'setups/s.md', 'universe.md']);
     const play = fm(files['processors/performances/s.md']!);
-    expect(play).toMatchObject({ kind: 'play', title: 'S, live', source: '[[scores/s]]', tempo: 1.5, loop: true });
+    expect(play).toMatchObject({ kind: 'layer', title: 'S, live', source: '[[scores/s]]', tempo: 1.5, loop: true });
     // (then version 9's: its transposition the first of its own features, decision 186; version 10's: cells' Transpose, decision 188)
     expect(play.transpose).toBeUndefined();
     expect(play.events).toEqual([{ page: '[[processors/seed/transpose]]', values: { shift: 2 } }]);
@@ -378,6 +378,10 @@ describe('a feature on the front panel (decision 190 step 6, format 11)', () => 
   });
   it('a library of version 10 is written as 11 by its page alone', () => {
     const v10 = { 'universe.md': '---\nformat: cell-universe/10\n---\n', 'plays/a.md': '---\nkind: play\ntitle: A\n---\n' };
-    expect(migrateLibrary(v10)).toEqual([{ path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` }]);
+    // (and version 16's: a play a layer, decision 210)
+    expect(migrateLibrary(v10)).toEqual([
+      { path: 'universe.md', data: `---\nformat: ${FORMAT}\n---\n` },
+      { path: 'plays/a.md', data: '---\nkind: layer\ntitle: A\nparts: []\n---\n' },
+    ]);
   });
 });

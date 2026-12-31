@@ -148,10 +148,7 @@ try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('library')).getDirectoryHandle('processors');
     return (await (await dir.getFileHandle('podcast.md')).getFile()).text();
   });
-  expect(
-    preset.includes('kind: processor') && preset.includes('engine: livetrak-l6max') && preset.includes('level-1: 100') && preset.includes('eq-hi-2: 90'),
-    `the preset page:\n${preset}`,
-  );
+  expect(preset.includes('kind: layer') && preset.includes('mixer-preset') && preset.includes('.level-1": 100') && preset.includes('.eq-hi-2": 90'), `the preset page:\n${preset}`);
   await shot(page, '5-preset');
   await page.getByRole('button', { name: 'Send to LiveTrak L6max' }).click();
   await page.waitForTimeout(300);

@@ -31,7 +31,15 @@ export async function keepPreset(page: DevicePage, parts: readonly string[], tit
         {
           path: `${at}.md`,
           data: writePage({
-            frontmatter: devicePresetFrontmatter({ title: name, added: now(), driver: page.driver, device: page.name, values, tags: [DEVICE_PRESET_TAG, page.driver] }),
+            frontmatter: devicePresetFrontmatter({
+              title: name,
+              added: now(),
+              driver: page.driver,
+              device: page.name,
+              values,
+              tags: [DEVICE_PRESET_TAG, page.driver],
+              layered: session.layered,
+            }),
             body,
           }),
         },

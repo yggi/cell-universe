@@ -16,6 +16,8 @@ import {
   type Step,
   type SyncReport,
   type LibraryPage,
+  FORMAT,
+  formatAtLeast,
 } from '../core';
 import { canMirror, forgetMirror, pickMirror, readRecord, regrant, rememberedMirror, storageStanding, syncMirror } from '../web/mirror';
 import { backendFile, backendLazyFiles, readBackendRecord, syncBackend } from '../web/backend';
@@ -174,6 +176,11 @@ class Session {
   async textOf(name: string): Promise<string> {
     if (!this.store) throw new Error('The library is not open.');
     return new TextDecoder().decode(await readBytes(this.store, `${name}.md`));
+  }
+
+  /** Whether the library writes layers (version 16, decision 210): an earlier one keeps its own ways until it is upgraded. */
+  get layered(): boolean {
+    return formatAtLeast(this.library?.format ?? FORMAT, 'cell-universe/16');
   }
 
   /** Whether the library has a page of this name: what a new page's name must not be. */

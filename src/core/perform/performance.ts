@@ -328,11 +328,18 @@ export function performanceParts(p: Performance): PlayPart[] {
   return [...parts, ...(p.others ?? [])];
 }
 
-/** A performance's page (decision 184): a play, its source the score it performs. */
-export function performanceFrontmatter(title: string, added: string, score: string, p: Performance, tags: readonly string[] = []): { [key: string]: YamlValue } {
+/** A performance's page (decision 184): a play, its source the score it performs; a layer with parts (decision 210), `play` in a library before version 16. */
+export function performanceFrontmatter(
+  title: string,
+  added: string,
+  score: string,
+  p: Performance,
+  tags: readonly string[] = [],
+  kind: 'layer' | 'play' = 'layer',
+): { [key: string]: YamlValue } {
   const own = playFeatures(p);
   return {
-    kind: 'play',
+    kind,
     title,
     tags: [PERFORMANCE_TAG, ...tags.filter((t) => t !== PERFORMANCE_TAG)],
     added,

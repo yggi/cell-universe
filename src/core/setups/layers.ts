@@ -81,8 +81,11 @@ function layersUnder(page: SetupPage, pageOf: (name: string) => LibraryPage | un
       else if (l.kind === 'setup') {
         if (open.length > BASE_DEPTH) problems.push(`${page.title}: more than ${BASE_DEPTH} setups stand under it`);
         else if (!chain.some((c) => c.name === name)) lay(l);
-      } else if (l.kind === 'layer') {
-        if (!chain.some((c) => c.name === name)) chain.push({ name, changes: l.set.map((s) => ({ page: s.page, path: s.at, ...(s.value !== null ? { value: s.value } : {}) })) });
+      } else if (l.kind === 'layer' || (l.kind === 'play' && l.set)) {
+        // (a play that sets values besides, armed and laid)
+        if (l.kind === 'play') armed.add(name);
+        if (!chain.some((c) => c.name === name))
+          chain.push({ name, changes: (l.set ?? []).map((s) => ({ page: s.page, path: s.at, ...(s.value !== null ? { value: s.value } : {}) })) });
       } else if (l.kind === 'device' || l.kind === 'repository') problems.push(`${p.title}: ${l.title} is a ${l.kind}, not a layer`);
       else armed.add(name);
     }

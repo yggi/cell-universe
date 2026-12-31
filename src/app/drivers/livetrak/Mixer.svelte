@@ -13,7 +13,9 @@
     controlById,
     freeName,
     freeTitle,
+    MIXER_PRESET_TAG,
     presetFrontmatter,
+    presetLayer,
     presetOf,
     presetValues,
     slug,
@@ -95,7 +97,15 @@
         say: `Kept ${keepCount} controls as ${name}.`,
         creates: [`${at}.md`],
         write: [
-          { path: `${at}.md`, data: writePage({ frontmatter: presetFrontmatter(name, now(), keeping, page.name), body: `\nWhat ${page.title}'s mixer was heard set to.\n` }) },
+          {
+            path: `${at}.md`,
+            data: writePage({
+              frontmatter: session.layered
+                ? presetLayer({ title: name, added: now(), tags: [MIXER_PRESET_TAG, page.driver], device: page.name, values: keeping })
+                : presetFrontmatter(name, now(), keeping, page.name),
+              body: `\nWhat ${page.title}'s mixer was heard set to.\n`,
+            }),
+          },
         ],
       });
       title = '';

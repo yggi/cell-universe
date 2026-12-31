@@ -1,4 +1,4 @@
-# The library's format, version 15
+# The library's format, version 16
 
 How a library is laid out on disk, so that cell-universe, SilverBullet, cells and a person with a text editor all read it the same way ([decision 005](decisions/005-the-library-is-a-folder-of-pages.md)); what its kinds are and why is [decision 012](decisions/012-what-an-item-is.md), its repositories [decision 040](decisions/040-repositories.md), its setups [decision 048](decisions/048-setups.md), a recipe's curves and envelope and a multitrack's mix [decision 084](decisions/084-a-hull-a-mix-and-names-suggested.md), a recipe's channels [decision 088](decisions/088-a-recipes-channels-and-recording-in-the-background.md), and what plays sound, parts, chains and a mix, [decision 184](decisions/184-parts-chains-and-the-mix.md), with features set where they are used, [decision 186](decisions/186-format-9-stages-with-their-own-values.md), groups among them, [decision 193](decisions/193-groups-a-split-its-parts-and-a-join.md), effects its parts share, [decision 197](decisions/197-sends-in-plays.md), and a setup's cables, [decision 209](decisions/209-cables-with-plugs-format-15.md).
 The reader is `src/core/format/` and its tests; `fixtures/library-v1/` is a library of version 1 holding every kind of page, which the tests read and migrate.
@@ -382,6 +382,8 @@ mix:
 
 ### `play`
 
+A layer that has `parts` (version 16, [decision 210](decisions/210-layer-pages-values-by-address.md)), `kind: play` before; either is read, and called a play.
+
 What `perform` runs: its parts, each through its chain, into the mix, on one clock.
 A performance is a play whose parts are a score's; an audition is one whose instrument is pinned and whose part is `computer`; an audition with accompaniment adds a score's parts beside it.
 
@@ -399,7 +401,7 @@ A performance is a play whose parts are a score's; an audition is one whose inst
 | `outputs`   | optional, version 9's: where its audio goes, a list of `computer` (this computer's chosen output) or links to devices whose audio inputs it reaches |
 
 ```yaml
-kind: play
+kind: layer
 title: Groove, performed
 tags: [performance]
 source: '[[scores/groove]]'
@@ -449,7 +451,8 @@ mix:
 ### `layer`
 
 Values laid over other pages while it is on; the pages stay as they are ([decision 210](decisions/210-layer-pages-values-by-address.md)).
-Version 16's: this reader takes one in a library of version 15 too, and nothing writes one before a library is upgraded.
+Version 16's: this reader takes one in a library of version 15 too, and nothing but the seed writes one before a library is upgraded.
+A layer with `parts` is a play (`play` above), and may have a `set` too, its values set while a setup arms it.
 
 | Key   | Value                                                                                                       |
 | ----- | ----------------------------------------------------------------------------------------------------------- |
@@ -491,6 +494,18 @@ set:
 - A cells page is identified by cells' `e3:` identity, computed by cells and never stored (cells decision 106).
 - The hash is SHA-256 of the attachment's bytes, as written; a rendition is a derived file and is never a page.
 - A folder or file whose name begins with a dot is not the library's: readers skip it. `.renditions/` is cell-universe's cache of renditions ([decision 010](decisions/010-renditions.md)) `.peaks/` its cache of recordings' waveform peaks ([decision 030](decisions/030-peaks-are-kept-beside-the-library.md)) and `.heads/` its cache of the first second of recipes only their whole can give ([decision 121](decisions/121-a-recordings-head-plays-at-once.md)), each deletable at any time; a SilverBullet space opened on the library may need them in its ignore list. `.history/` is the one that is the library's own ([decision 176](decisions/176-the-librarys-history-kept-in-history.md)): its history, a JSON line a change or a moment in a file a month (`2026-12.jsonl`), synced with a folder mirror, never read as pages.
+
+## From version 15
+
+`migrateLibrary` writes a library of version 15 as version 16 ([decision 210](decisions/210-layer-pages-values-by-address.md)), each page in place, so links hold:
+
+- **A device preset** (a `processor` tagged `device-preset` or `mixer-preset`) becomes a `layer`, its `parameters` values in `set` on the device its `source` names, else on the library's one device of its driver; one whose device can't be told stays as it is, and is read as before.
+- **A setup's** `base` and `stage` become `layers`, its `changes` its `set`, with `was` beside it; a voice by its place in a play becomes one by its part.
+- **An audition** leaves its page for one below it; where a page that is no layer has that name already, it stays where it is.
+- **A play** changes its `kind` to `layer`, and has `parts` even where it had none.
+- Nothing else is touched. Until it is upgraded a library keeps its version, and its pages are written as that version writes them.
+
+Version 15 reads a layer and a play written as one, but writes a preset, a setup's layers and an audition in its own ways, which is why it is a version.
 
 ## From version 14
 
