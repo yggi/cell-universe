@@ -57,7 +57,7 @@
   {#each face.params as p (p.name)}
     {@const d = p.domain}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="param {d.kind}" onkeydowncapture={(e) => stepped(e, p)} class:turned={d.kind === 'choice' && turned(d.choices)} title={titleOf(p)}>
+    <div class="param {d.kind}" onkeydowncapture={(e) => stepped(e, p)} class:turned={d.kind === 'choice' && turned(d.choices)} class:unknown={p.unknown} title={titleOf(p)}>
       {#if d.kind === 'range'}
         <Knob
           value={shareOf(p)}
@@ -72,10 +72,17 @@
         <span class="reading">{readoutOf(p)}</span>
       {:else if d.kind === 'choice' && sideBySide(d.choices)}
         <span class="name">{p.label}</span>
-        <Segmented small label={named(p)} value={String(p.value)} options={d.choices.map((c) => ({ value: c, label: c }))} onchange={(v) => !disabled && onchange(p.name, v)} />
+        <Segmented
+          small
+          label={named(p)}
+          value={p.unknown ? '' : String(p.value)}
+          options={d.choices.map((c) => ({ value: c, label: c }))}
+          onchange={(v) => !disabled && onchange(p.name, v)}
+        />
       {:else if d.kind === 'choice' && !turned(d.choices)}
         <span class="name">{p.label}</span>
-        <select class="ghost small" aria-label={named(p)} value={String(p.value)} {disabled} onchange={(e) => onchange(p.name, e.currentTarget.value)}>
+        <select class="ghost small" aria-label={named(p)} value={p.unknown ? '' : String(p.value)} {disabled} onchange={(e) => onchange(p.name, e.currentTarget.value)}>
+          {#if p.unknown}<option value="" disabled>not known</option>{/if}
           {#each d.choices as c (c)}<option value={c}>{c}</option>{/each}
         </select>
       {:else if d.kind === 'choice'}
@@ -88,7 +95,7 @@
           onlift={() => onlift?.(p.name)}
         />
         <span class="name">{p.label}</span>
-        <span class="reading">{String(p.value)}</span>
+        <span class="reading">{readoutOf(p)}</span>
       {:else}
         <span class="name">{p.label}</span>
         <Toggle kind="switch" look="slide" on={p.value === true} label={named(p)} onmove={(x) => !disabled && onchange(p.name, x > 0)} />
@@ -162,6 +169,9 @@
     gap: 2px;
     min-width: 3.5rem;
     max-width: 100%;
+  }
+  .param.unknown :global([role='slider']) {
+    opacity: 0.55;
   }
   .param select {
     max-width: 100%;

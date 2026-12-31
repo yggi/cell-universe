@@ -2384,6 +2384,8 @@
     if (!midi || !handsVoice) return;
     return midi.tap((m) => {
       if (m.dir !== 'rx' || untrack(() => putOn).has(m.id)) return;
+      // (a device's channel whose steps are written on its face, over its audition here, takes every keyboard's keys: not played as well)
+      if (own && stepRecording.id !== undefined && stepRecording.id !== handsId) return;
       const [status = 0, note = 0, velocity = 0] = m.data;
       const kind = status & 0xf0;
       if (kind === 0x90 && velocity > 0) strikeKey(note, velocity);

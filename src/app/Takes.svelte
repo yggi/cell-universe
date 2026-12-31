@@ -1,6 +1,6 @@
 <script lang="ts">
   // This session's takes, newest first, each already a page in the library (decision 090): on the Record view and on
-  // this computer's Use › Record (decision 150).
+  // this computer's Play › Record (decision 150).
   import { recorder as r } from './record.svelte';
   import TakeRow from './TakeRow.svelte';
   import { Bar } from '@yggi/cell-ui/ui';

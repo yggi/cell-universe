@@ -272,8 +272,8 @@ try {
   step('the pedal: an effect played through by a tone from the computer, 0 programs, CC 7 alone');
   await page.goto(`http://localhost:${port}/#/probe`);
   const pedal = await page.getByRole('link', { name: 'FX Pedal' }).getAttribute('href');
-  // its role said on its page's Overview (decision 158)
-  await page.goto(`http://localhost:${port}/${pedal.replace('#/probe/', '#/devices/')}`);
+  // its role said on its Manage › Device (decisions 158 and 214)
+  await page.goto(`http://localhost:${port}/${pedal.replace('#/probe/', '#/devices/')}/~manage`);
   await page.getByRole('button', { name: 'Say its roles' }).click();
   await page.getByRole('group', { name: 'Its roles' }).getByLabel('Effect').check();
   // the person's word on its page, `roles:` (decision 102)

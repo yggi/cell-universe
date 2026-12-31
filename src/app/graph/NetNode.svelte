@@ -96,6 +96,8 @@
   class="node"
   class:jack={data.jack}
   class:chosen={isChosen(whole)}
+  class:mine={told?.chosen}
+  class:moment={told?.moment}
   class:faded={told?.faded}
   class:dragging={!!view.place || (data.plain && movable(data.id))}
   class:away={told?.standing}
@@ -250,6 +252,13 @@
   .node.jack {
     border-style: dashed;
     background: var(--bg);
+  }
+  .node.mine {
+    border-color: var(--text);
+  }
+  .node.moment {
+    border-color: var(--text);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent);
   }
   .node.chosen {
     outline: 2px solid var(--text);

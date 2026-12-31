@@ -1,8 +1,8 @@
 // A device described by hand end to end (decision 213), run by hand, not by verify: it needs Chromium and takes about 25 s.
 // Web MIDI is stubbed with a USB MIDI box no driver knows. The box is kept and given a jack that passes its USB on; a setup
 // is made of it; a synth with no port here is added by hand, named, with its jacks and channels, at the box's jack; its
-// programs and controls are named on its Names page, one with named values and one for a program alone; its keys and its
-// waveform go out by the box's port on the channel they are named on; a channel is renamed, one taken out and put back.
+// programs and controls are named on its Names page, one with named values and one for a program alone; its cable is
+// taken off and put back on its page; its keys and its waveform go out by the box's port on the channel they are named on; a channel is renamed, one taken out and put back.
 // SHOTS=<dir> keeps pictures.
 //   node tools/describe/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -97,7 +97,11 @@ try {
   await answer('Add');
   await page.waitForURL(/devices\/attic-synth/);
   await main.getByText('Main out').first().waitFor();
-  expect(/through MIDI Box/.test(await main.innerText()), 'its page says what it is reached through');
+  await main
+    .getByText(/Reached through MIDI Box/)
+    .filter({ visible: true })
+    .first()
+    .waitFor();
   await shot('3-its-page');
 
   step('its programs and controls named on its Names page');
@@ -143,8 +147,17 @@ try {
 
   step('its keys and its waveform played, out by the box’s port');
   await at('/devices/attic-synth');
-  await main.getByRole('button', { name: 'Stage', exact: true }).first().click();
-  await main.getByText('Voices', { exact: true }).last().click();
+  const outside = section('Its graph');
+  await outside.locator('[data-node="devices/midi-box"]').waitFor();
+  await shot('6-its-outside');
+  await outside.getByRole('button', { name: 'Grid' }).click();
+  const line = outside.locator('tr[data-jack]', { hasText: 'MIDI Box' });
+  await line.getByRole('button', { name: /^Take the cable to MIDI Box off/ }).click();
+  await outside.locator('tr[data-jack]', { hasText: 'MIDI Box' }).waitFor({ state: 'detached' });
+  await outside.getByLabel(/^Put a cable on .*, in$/).first().selectOption({ label: 'Out' }); // prettier-ignore
+  await line.waitFor();
+  await shot('6-its-jacks');
+  await at('/devices/attic-synth/~control');
   await main.getByText('waveform', { exact: true }).waitFor();
   await main.locator('select, button').filter({ hasText: 'square' }).first().waitFor();
   const choice = main.locator('select').filter({ hasText: 'square' }).first();
@@ -152,7 +165,6 @@ try {
   else await main.getByRole('button', { name: 'square' }).or(main.getByRole('radio', { name: 'square' })).first().click(); // prettier-ignore
   await page.waitForTimeout(300);
   await shot('6-its-face');
-  await at('/devices/attic-synth/~control/remote/voices');
   await main.getByText(/Reached through MIDI Box’s Out/).first().waitFor(); // prettier-ignore
   const key = main.getByRole('button', { name: /^C-?\d+$/ }).first();
   await key.scrollIntoViewIfNeeded();

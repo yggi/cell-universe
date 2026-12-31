@@ -87,7 +87,7 @@ export type DoGroup = 'control' | 'edit' | 'manage';
  * never in front of an audience.
  */
 export const DO_GROUPS: readonly { readonly id: DoGroup; readonly label: string; readonly icon: IconName; readonly hint: string; readonly when: string }[] = [
-  { id: 'control', label: 'Use', icon: 'play', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
+  { id: 'control', label: 'Play', icon: 'play', hint: 'play it, mix it, its effects', when: 'performance tools, while it is connected' },
   { id: 'edit', label: 'Edit', icon: 'edit', hint: 'its samples and voices, packs and patches', when: 'preparation, offline too; careful while performing' },
   { id: 'manage', label: 'Manage', icon: 'settings', hint: 'backup and restore, firmware, its modes', when: 'not in front of an audience' },
 ];
@@ -293,6 +293,8 @@ export interface Playable {
     /** Drawn as a list, not side by side: many to choose from, or long names. */
     readonly list?: boolean;
   };
+  /** A device's part played now, and one chosen by its part's id: what its graph and its keys agree on (decision 214). */
+  readonly parts?: { readonly now: string; readonly choose: (part: string) => void };
 }
 
 /** What the Checks page checks (decision 109): a setup, its page where it has one, else what is plugged in now. */

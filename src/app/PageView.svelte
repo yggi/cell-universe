@@ -41,7 +41,7 @@
   // its fenced blocks each drawn by its provider (decision 089), a query changed there on a page at home only
   const mine = $derived((void session.library, !!session.library?.pages.has(page.name)));
 
-  // a device's tiers (decisions 091, 130, 134 and 147): its own page, then Use, Edit and Manage, a sub-page each
+  // a device's tiers (decisions 091, 130, 134 and 147): its own page, then Play, Edit and Manage, a sub-page each
   // (`control/<id>`, `edit/<id>`, `manage/<id>`), each a page of its own
   const device = $derived(page.kind === 'device' ? page : null);
   // a setup's page has tiers of its own, Devices, Cables and Settings, its tables its sub-pages (decisions 152 and 156)
@@ -88,8 +88,7 @@
   </article>
 {:else if device && tiers.length}
   <article class:fit={!!tier}>
-    <!-- its overview draws its face large in its card; its tiers draw it small in the head -->
-    <PageHead {page} picture={!!tier} />
+    <PageHead {page} />
     <!-- drawn again when a driver is learned from what its device brought (decision 172): its controls and face its own -->
     {#key devices.learned}
       <SideNav {page} />

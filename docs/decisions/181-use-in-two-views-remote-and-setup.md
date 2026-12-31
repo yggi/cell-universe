@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-18 · **Status:** accepted, built (the owner, 2026-12-18: "the use page has two switchable views (like atlas/table for recordings), remote (the face …) and 'setup' (the full-powered audition widget for the devices instruments)"; "go ahead" on step 3 of #339) · Builds on [117](117-a-performances-knobs-on-a-devices-voice.md), [130](130-a-devices-page-its-face-and-roles-its-control-page-its-tools.md), [150](150-this-computers-page.md), [160](160-an-instrument-is-played-on-one-widget-its-audition-a-duet.md) and [179](179-pads-on-the-keyboards-surface.md)
 
+Since [214](214-a-devices-page-is-its-outside-and-play-its-inside.md) the tier is Play, its Setup view and this computer's Keys its first page, beside its Remote.
+
 ## Context
 
 A device that is an instrument was played over its overview (decision 130's play panel, an audition since 160), below its graph and its uses (177), while its Use › Remote held its face. Its voices' knobs (117) were reached only in a performance, one added at a time. This computer's keys stood on a Use › Keys of their own (150).

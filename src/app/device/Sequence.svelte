@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A sequencer's Use › Sequence (decision 163): what plays on it of its own, under its own clock. Its clock first: the
+  // A sequencer's Play › Sequence (decision 163): what plays on it of its own, under its own clock. Its clock first: the
   // run started, stopped and continued while this computer leads it, else who leads it (`Run.svelte`, decision 147).
   // Then its sequences as its driver says it holds them, unit within unit (a Circuit Tracks' project, scene and pattern):
   // the pages that keep its largest, each opened for what it holds (a project's patterns kept as scores). Then what of

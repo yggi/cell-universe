@@ -232,12 +232,12 @@ export function sidesHere(s: Subject): Side[] {
 }
 
 /**
- * A device's tiers past its overview (decisions 130, 139 and 147): Use (`control`, while performing), Edit (while
+ * A device's tiers past its overview (decisions 130, 139 and 147): Play (`control`, while performing), Edit (while
  * preparing; what is on it and for it folded into its General) and Manage (never in front of an audience), each a row of
  * sub-pages its driver's facts give it.
  */
 export type DeviceTier = DoGroup;
-export const TIER_LABELS: Readonly<Record<DeviceTier, string>> = { control: 'Use', edit: 'Edit', manage: 'Manage' };
+export const TIER_LABELS: Readonly<Record<DeviceTier, string>> = { control: 'Play', edit: 'Edit', manage: 'Manage' };
 
 /** The tier a thing done with a device is under: its group's. */
 export const tierOfActivity = (a: Pick<Activity, 'group'>): DoGroup => a.group;
@@ -258,7 +258,7 @@ export function movedTier(s: Subject, tier: string): string {
 }
 
 /**
- * A tier is its first sub-page (one view, one address): `control/remote` where Remote is Use's first is `control`, the
+ * A tier is its first sub-page (one view, one address): `control/play` is `control`, the
  * sub-page's own sections (`edit/general/x`) kept.
  */
 function asTier(s: Subject, tier: string): string {
@@ -285,10 +285,18 @@ function movedTo(s: Subject, tier: string): string {
     'do/controls': 'edit/midi',
     'manage/firmware': 'manage/driver',
     'do/firmware': 'manage/driver',
+    // its voices, a view of its Remote, and this computer's keys are its Play page (decision 214)
+    'control/remote/voices': 'control/play',
+    'control/remote/setup': 'control/play',
+    'control/keys': 'control/play',
   };
+  const has = (id: string) => activitiesHere(s).some((a) => a.id === id);
+  if (FOLDED[tier] === 'control/play' && !has('play')) return 'control';
   if (FOLDED[tier]) return FOLDED[tier]!;
+  // its programs, set on its Play page where its graph shows them all (decision 214)
+  if (tier === 'control/programs' && !has('programs')) return 'control';
   // a sequencer's Start · stop is its Sequence (decision 163)
-  if (tier === 'control/run' && activitiesHere(s).some((a) => a.id === 'sequence')) return 'control/sequence';
+  if (tier === 'control/run' && has('sequence')) return 'control/sequence';
   if (tier === 'do') return 'control';
   const [top, ...rest] = tier.split('/');
   const id = rest.join('/');

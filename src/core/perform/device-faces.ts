@@ -55,7 +55,12 @@ function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows): Fac
   const p = d.parameters?.find((x) => x.id === id);
   if (!p || p.address.kind === 'menu') return [];
   const known = k.value(id);
-  const base = { name: id, label, ...(known === undefined ? { about: 'not read yet' } : {}) };
+  const base = {
+    name: id,
+    label,
+    ...(known === undefined ? { about: 'not known yet' } : {}),
+    ...(known === undefined && p.initial === undefined ? { unknown: true as const } : {}),
+  };
   const choices = choicesOf(p, k);
   if (choices.length) {
     const at = (v: number) => [...choices].reverse().find((c) => c.value <= v)?.label ?? choices[0]!.label;

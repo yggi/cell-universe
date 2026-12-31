@@ -136,8 +136,8 @@ try {
   expect(routes.at(-1)[6] === 0x7f, `its route taken off: ${JSON.stringify(routes.at(-1))}`);
 
   step('its Stage (decision 196): the channels with an instrument of their own, as it holds them');
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
-  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control`);
+  await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   const flow = page.locator('[data-stage-graph]');
   await flow.locator('[data-node="voices"] [data-row="ch3"]').waitFor({ timeout: 10000 });
   const parts = await flow.locator('[data-node="voices"] [data-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-row')));

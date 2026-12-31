@@ -1371,8 +1371,8 @@ try {
   const add = page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first();
   if (await add.isVisible().catch(() => false)) await add.click();
   await page.waitForTimeout(1500);
-  // its audition on its Use › Setup (decisions 160 and 181): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/voices`);
+  // its audition on its Play page (decisions 160 and 214): a voice chosen, the lead locked to it, a beat under it on a kit of cells'
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/play`);
   const play = page.locator('section[aria-label="Play it"]');
   await play.waitFor({ timeout: 10000 });
   // its voices by the device (decision 068): the synths, its drums and the MIDI tracks
@@ -1721,9 +1721,8 @@ try {
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));
     await shot(page, '9-chain');
-    // the computer's device page opens into the same row, its Stage (decision 196)
-    await page.goto(`http://localhost:${port}/#/devices/computer`);
-    await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click({ timeout: 10000 });
+    // the computer's Play page opens on the same row (decisions 196 and 214)
+    await page.goto(`http://localhost:${port}/#/devices/computer/~control`);
     await page
       .locator('[data-computer-stage] [data-node="events-live:Circuit Tracks-0"]')
       .waitFor({ timeout: 10000 })
@@ -1886,17 +1885,21 @@ try {
 
   step('an audition kept (decision 184, #350 step 8): Synth 2 over the bassline with drums kept in Chords, a play of its own and the keys among the setup’s parts');
   {
-    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/remote/voices`);
+    await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~control/play`);
     const play = page.locator('section[aria-label="Play it"]');
     await play.waitFor({ timeout: 10000 });
     await play.getByRole('group', { name: 'Voice' }).getByRole('button', { name: 'Synth 2', exact: true }).click();
     await pickIn(play.getByRole('group', { name: 'Auto-play' }).getByLabel('Auto-play over'), 'Bassline');
     await play.getByRole('button', { name: 'Add drums' }).click();
     await play.getByRole('group', { name: 'Accompaniment' }).getByLabel('Accompaniment plays').waitFor({ timeout: 5000 });
-    // its patch picked and a macro turned on its Setup view, kept with it
-    const knobs = page.getByRole('region', { name: 'Knobs of Synth 2' });
-    await knobs.getByLabel('patch', { exact: true }).selectOption('6');
-    await knobs.getByRole('slider').first().fill('0.25');
+    // its patch picked and a macro turned on its face, kept with it; the patch asked before it goes (decision 153)
+    const knobs = page.locator('[data-node-face="synths/synth2"]');
+    await knobs.getByLabel(/plays$/).selectOption({ label: '7' });
+    await page.getByRole('dialog').getByText('Load without keeping').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Load', exact: true }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await knobs.getByRole('slider').first().focus();
+    await page.keyboard.press('ArrowUp');
     await play.getByRole('group', { name: 'Keep this audition' }).getByRole('button', { name: 'Keep in Chords' }).click();
     await page.waitForURL(/#\/processors\/processors\/performances\//, { timeout: 15000 }).catch(() => fail.push(`the kept audition not opened: ${page.url()}`));
     const name = decodeURIComponent(new URL(page.url()).hash.replace(/^#\/processors\//, '').split('/~')[0]);

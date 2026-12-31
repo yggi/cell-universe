@@ -1,19 +1,21 @@
 // A device's sub-pages every driver gets by what it declares (decision 147): Edit's General, Names (decision 213), MIDI and Audio and a
-// sampler's Samples and its Settings (decision 153); Use's Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
+// sampler's Samples and its Settings (decision 153); Play's own page, its inside and its keys (decision 214), its Programs (decision 153), Record for an interface or a recorder, Sequence for a sequencer (decision 163) and this computer's Start · stop; Manage's Device and
 // Probe. Each a block of the Do side in its tier, its roles named so the device's role cards offer it.
-import { driverFor, foundByPorts, hostLeads, running, toolsOf, type DevicePage } from '../../core';
+import { deviceGraph, driverFor, foundByPorts, hostLeads, running, type DevicePage } from '../../core';
+import { parametersIn } from '../../core/graph';
 import Names from '../describe/Names.svelte';
 import DeviceProbe from '../DeviceProbe.svelte';
 import History from '../blocks/History.svelte';
 import Engines from '../device/Engines.svelte';
 import General from '../device/General.svelte';
 import Library from '../device/Library.svelte';
-import HostKeys from '../device/HostKeys.svelte';
 import Jacks from '../device/Jacks.svelte';
 import Manage from '../device/Manage.svelte';
 import MenuSettings from '../device/MenuSettings.svelte';
 import MidiPage from '../device/MidiPage.svelte';
 import RecordFrom from '../device/RecordFrom.svelte';
+import Play from '../device/Play.svelte';
+import { devicePlayable } from '../device/play.svelte';
 import Programs from '../device/Programs.svelte';
 import Run from '../device/Run.svelte';
 import Sequence from '../device/Sequence.svelte';
@@ -129,28 +131,28 @@ export const tiersProvider: Provider = {
       component: RecordFrom,
       props: page,
     }),
-    // keys played into a voice of its own or a device's (decision 150), where a layer gives the tool: this computer's Use › Voices (decision 181)
+    // its inside, the part pressed with its face and its keys (decision 214), its first page: with the device or without
     block({
-      id: 'keys',
-      tool: 'keys',
+      id: 'play',
       side: 'do',
-      do: { group: 'control', label: 'Voices', icon: 'instrument', roles: ['control'] },
+      do: { group: 'control', label: 'Play', icon: 'play', roles: ['synthesizer', 'sampler', 'effect', 'sequencer', 'mixer', 'control', 'visual'] },
       on: 'page',
-      order: 45,
-      when: (s) => isDevice(s.page) && hasTool(s.page, 'keys'),
-      component: HostKeys,
+      order: 1,
+      when: (s) => isDevice(s.page) && (!!driverFor(s.page)?.graph || !!devicePlayable(s.page)),
+      component: Play,
       props: page,
     }),
-    // its programs, every driver's one way (decision 153): MIDI 1.0's on its channel where its driver says none of its own
+    // its programs, every driver's one way (decision 153): MIDI 1.0's on its channel where its driver says none of its own;
+    // those its graph shows on its Play page (decision 214)
     block({
       id: 'programs',
       side: 'do',
       do: { group: 'control', label: 'Programs', icon: 'import', roles: ['synthesizer', 'effect', 'mixer'] },
       on: 'page',
       order: 40,
-      when: (s) => isDevice(s.page) && programs.of(s.page).length > 0,
+      when: (s) => isDevice(s.page) && programsApart(s.page).length > 0,
       component: Programs,
-      props: page,
+      props: (s) => ({ page: s.page as DevicePage, only: programsApart(s.page as DevicePage) }),
     }),
     // a run of its own it leads (decision 167): this computer's clock deck, started and stopped
     block({
@@ -234,5 +236,10 @@ export const tiersProvider: Provider = {
 /** The probe speaks to it over MIDI: a driver that speaks MIDI, found on a port (this computer is found by none). */
 const speaksTo = (p: DevicePage) => hasMidiPage(p) && foundByPorts(driverFor(p));
 
-/** Whether its driver gives a tool of this id (decision 146), by a layer. */
-const hasTool = (p: DevicePage, id: string) => toolsOf(driverFor(p)).some((t) => t.id === id);
+/** The programs its graph doesn't show, by id: a page of their own for them. */
+function programsApart(p: DevicePage): readonly string[] {
+  const d = driverFor(p);
+  const g = d && deviceGraph(d);
+  const shown = new Set(g ? parametersIn(g) : []);
+  return programs.of(p).flatMap((x) => (shown.has(x.id) ? [] : [x.id]));
+}

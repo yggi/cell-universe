@@ -32,6 +32,7 @@
     type WireState,
   } from '../../core';
   import { netOf } from '../../core/graph';
+  import { attention } from '../attention/attention.svelte';
   import { devices } from '../devices.svelte';
   import NetGraph from '../graph/NetGraph.svelte';
   import type { NetView, PortAt, WireTold } from '../graph/view';
@@ -66,6 +67,7 @@
     outside = [],
     onadd,
     tall = false,
+    subject,
   }: {
     nodes: readonly Node[];
     wires: readonly Wire[];
@@ -99,6 +101,8 @@
     onadd?: ((device: string) => void) | undefined;
     /** Drawn as tall as the screen allows, as the setup's Overview does. */
     tall?: boolean;
+    /** The device the graph is about, where it is one's own page (decision 214): marked, and lit by what asks for attention about it. */
+    subject?: string | undefined;
   } = $props();
   const stop = watchTraffic();
   onDestroy(stop);
@@ -294,8 +298,15 @@
       const n = row === undefined ? nodeOf(node) : undefined;
       if (!n) return undefined;
       const voice = playingOn.get(n.id)?.[0];
+      // (what asks for attention about it: a moment lit, a lasting look or warning in its colour, decision 175)
+      const fresh = subject ? attention.freshFor({ subject: n.id }) : undefined;
+      const lasting = subject ? attention.lasting(n.id) : undefined;
       return {
-        word: subOf(n),
+        word: n.id === subject ? 'this device' : subOf(n),
+        chosen: n.id === subject,
+        moment: !!fresh,
+        ...(lasting?.tone === 'look' || lasting?.tone === 'warn' ? { verdict: lasting.tone } : {}),
+        ...(fresh || lasting ? { says: (fresh ?? lasting)!.says } : {}),
         part: n.id,
         ...(voice ? { colour: groupHex(voice.part) } : {}),
         href: n.device || isHost(n.id) ? hrefOf('devices', n.id) : undefined,

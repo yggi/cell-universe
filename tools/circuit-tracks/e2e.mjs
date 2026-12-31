@@ -130,11 +130,10 @@ try {
     const row = page.getByRole('navigation', { name: 'Its tiers' });
     // a tier drawn as its icon, named by its label (decision 135)
     const tabs = await row.getByRole('link').evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim()));
-    for (const want of ['Circuit Tracks', 'Use', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
-    // a tier is its first sub-page (decision 156): Use is the remote, no tab of its own, and the open tier says its name
-    if (tabs.includes('Remote')) fail.push(`Remote a tab beside Use: ${tabs.join(' | ')}`);
+    for (const want of ['Circuit Tracks', 'Play', 'Remote', 'Patches', 'Edit', 'Manage']) if (!tabs.includes(want)) fail.push(`the parts' row has no ${want}: ${tabs.join(' | ')}`);
+    // a tier is its first sub-page (decision 156), Play's its inside with its Remote a tab beside it (decision 214), and what is open says its name
     const open = await row.locator('a[aria-current="page"]').innerText();
-    if (open.trim() !== 'Use') fail.push(`the open tier not named: ${open}`);
+    if (open.trim() !== 'Remote') fail.push(`the open tier not named: ${open}`);
     if (tabs.includes('Patch editor')) fail.push('Edit’s tools laid out while Control is open');
     if (await page.getByRole('tablist', { name: 'Its tools' }).count()) fail.push('a second row of tabs under the parts');
     await page.getByRole('button', { name: 'Full screen' }).click();
@@ -320,8 +319,14 @@ try {
   if (!keptFind.some((v) => v?.includes('"query":"Initial"'))) fail.push(`the patch search is not kept for the device: ${JSON.stringify(keptFind)}`);
   await page.getByRole('search', { name: 'Find a patch' }).getByRole('button', { name: 'Clear' }).click();
 
-  step('Use › Programs (decision 153): Synth 2 to patch 7, warned and kept first as a page, then its program change; Synth 1 told not to warn again');
-  await at('control/programs');
+  step(
+    'Play, its programs under its synths’ faces (decisions 153 and 214): Synth 2 to patch 7, warned and kept first as a page, then its program change; Synth 1 told not to warn again',
+  );
+  await at('control/play');
+  const part = (name) => page.locator('section[aria-label="Play it"]').getByRole('group', { name: 'Voice' }).getByRole('button', { name, exact: true }).click();
+  const everyProgram = () => page.locator('details.loads:not([open]) > summary').click();
+  await part('Synth 2');
+  await everyProgram();
   await page.getByLabel('Synth 2 patch to load').selectOption({ label: '7' });
   const beforeProg = await page.evaluate(() => window.__sent.length);
   await page.locator('.program').filter({ hasText: 'Synth 2 patch' }).getByRole('button', { name: 'Load' }).click();
@@ -336,6 +341,8 @@ try {
   await page.waitForFunction((n) => window.__sent.slice(n).some((b) => b.length === 2 && b[0] === 0xc1), beforeProg, { timeout: 10000 });
   const prog = await page.evaluate((n) => window.__sent.slice(n).filter((b) => b.length === 2), beforeProg);
   if (JSON.stringify(prog) !== JSON.stringify([[0xc1, 6]])) fail.push(`Synth 2's program change: ${JSON.stringify(prog)}`);
+  await part('Synth 1');
+  if (await page.locator('details.loads:not([open])').count()) await everyProgram();
   await page.locator('.program').filter({ hasText: 'Synth 1 patch' }).getByRole('button', { name: 'Load' }).click();
   await warn
     .or(page.getByRole('dialog').filter({ hasText: 'Load Synth 1 patch' }))

@@ -1,5 +1,5 @@
 // A program loaded on a device, one way for every driver (decision 153): its driver's program parameters (core's
-// `programsOf`), drawn the same on every device's Use › Programs and its remote control. Before one that loses
+// `programsOf`), drawn the same on every device's Play page and its remote control. Before one that loses
 // something, the person is warned (a warning they may turn off for that device's program, kept in this browser) and
 // offered to keep what plays first: its driver's own way where its app half registers one (the Circuit Tracks' synth
 // patch kept as an instrument page), else what the state knows of the parts it resets kept as a preset (decision 145).
@@ -105,7 +105,11 @@ class Programs {
         choices: [
           ...(keep ? [{ id: 'keep', label: 'Keep first, then load', hint: `keeps ${keep.offers}` }] : []),
           { id: 'load', label: keep ? 'Load without keeping' : 'Load', hint: keep ? 'what plays now is lost unless the device saved it' : 'nothing here can keep what plays now' },
-          { id: 'quiet', label: 'Load, and don’t warn again', hint: `for ${page.title}’s ${select.label}; turned on again on its Programs page` },
+          {
+            id: 'quiet',
+            label: 'Load, and don’t warn again',
+            hint: `for ${page.title}’s ${select.label}; turned on again under “Every program” on its Play page, or on its Programs page`,
+          },
         ],
         value: keep ? 'keep' : 'load',
         confirm: 'Load',

@@ -21,6 +21,8 @@ export interface Told {
   readonly faded?: boolean | undefined;
   /** Lit as chosen, beside the one place whose face is open: a part's rows. */
   readonly chosen?: boolean | undefined;
+  /** Something is asked or said about it this moment (decision 175). */
+  readonly moment?: boolean | undefined;
   /** Why it stays where it is, in a word or two on it (`this page`). */
   readonly fixed?: { readonly word: string; readonly words: string } | undefined;
   /** Not here now, or left out of what the graph is of. */

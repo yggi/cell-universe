@@ -54,8 +54,8 @@ try {
   await page.keyboard.type('Add the seed');
   await page.keyboard.press('Enter');
   await page.waitForURL(/~manage\/engines/, { timeout: 30000 });
-  await page.goto(`http://localhost:${port}/#/devices/devices/protocell`);
-  await page.getByRole('group', { name: 'Its graph’s view' }).getByRole('button', { name: 'Stage' }).click();
+  await page.goto(`http://localhost:${port}/#/devices/devices/protocell/~control`);
+  await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   const flow = page.locator('[data-stage-graph]');
   const face = page.locator('[data-node-face]');
   const placeAt = (id) => (id.includes('/') ? flow.locator(`[data-node="${id.split('/')[0]}"] [data-row="${id.split('/')[1]}"] .row`) : flow.locator(`[data-node="${id}"] .title`));

@@ -134,7 +134,7 @@
       return { id, label: p.title, data: { t: 'page', page: p, home, mixed }, children };
     };
     /**
-     * A device's tiers, each a branch under it (decisions 091, 130 and 147): Use, Edit and Manage, each sub-page a row;
+     * A device's tiers, each a branch under it (decisions 091, 130 and 147): Play, Edit and Manage, each sub-page a row;
      * Edit's General holds what is on it as last read (the library's pages kept for its slots, in their order) and the
      * pages made or kept for it. Each tier is there while something is done in it, so the person always finds them.
      */
