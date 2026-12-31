@@ -27,7 +27,7 @@
   import { DRIVER_PROVIDERS } from '../drivers';
   import { channelsSet } from '../drivers/channels';
   import GraphView from '../graph/GraphView.svelte';
-  import { drawn } from '../graph/drawn.svelte';
+  import { drawn, type Drawn } from '../graph/drawn.svelte';
   import type { NetView, RackView } from '../graph/view';
   import Icon from '../Icon.svelte';
   import { pageHref } from '../route.svelte';
@@ -41,18 +41,26 @@
   import DeviceClock from './DeviceClock.svelte';
   import Programs from './Programs.svelte';
   import { deviceStage } from './node-set.svelte';
+  import type { Place } from './place.svelte';
   import { recallState } from './recall';
   import { untrack } from 'svelte';
 
   let {
     page,
-    chosen = $bindable(),
+    place,
+    show = 'both',
+    as = undefined,
     part,
     onpart,
     keep = false,
   }: {
     page: DevicePage;
-    chosen?: NodeAt | undefined;
+    /** What is pressed on it, shared by every drawing of it on the page (decision 221). */
+    place: Place;
+    /** Its graph with the face pressed under it, or one of the two, the other a block of its own. */
+    show?: 'both' | 'graph' | 'face';
+    /** How it is drawn first, where its page says. */
+    as?: Drawn | undefined;
     /** The part played beside it: shown at its instrument as it changes, where the place chosen is of another. */
     part?: string | undefined;
     /** A place of a part pressed. */
@@ -92,12 +100,12 @@
     ...more,
   });
   const whole = $derived(driver && deviceGraph(driver));
+  const chosen = $derived(place.at);
   /** The nodes gone into, outermost first: what is inside the last is drawn. */
-  let within = $state<readonly string[]>([]);
   const trail = $derived.by(() => {
     const out: { readonly id: string; readonly title: string; readonly graph: Graph }[] = [];
     let g = whole;
-    for (const id of within) {
+    for (const id of place.within) {
       const n = g?.nodes.find((x) => x.id === id);
       if (!n?.graph) break;
       out.push({ id, title: n.title, graph: n.graph });
@@ -115,17 +123,23 @@
   const net = $derived(same(graph && now && netOf(graph, { ...now, all })));
   /** A net, a grid or a rack, this device's own choice. */
   const how = $derived(
-    drawn.of(
-      page.name,
-      whole?.nodes.length ?? 0,
-      whole?.nodes.reduce((n, x) => n + x.rows.length, 0),
-    ),
+    place.as ??
+      as ??
+      drawn.of(
+        page.name,
+        whole?.nodes.length ?? 0,
+        whole?.nodes.reduce((n, x) => n + x.rows.length, 0),
+      ),
   );
+  // (a choice kept by this browser, but where the page says how: there it is this visit's)
+  const draw = (v: Drawn) => (as ? (place.as = v) : drawn.keep(page.name, v));
   const parts = $derived(whole ? soundingParts(whole) : []);
   const used = $derived(parts.filter((p) => !alias.has(p)));
   const online = $derived((void devices.found, devices.online(page)));
+  /** Read by its graph, or by its face where no graph of it is beside. */
+  const reads = $derived(show !== 'face' || !place.graphed);
   $effect(() => {
-    if (!online) return;
+    if (!online || !reads) return;
     const at = page;
     untrack(() => void recallState(at));
   });
@@ -133,7 +147,7 @@
   const name = $derived(page.name);
   $effect(() => {
     const watch = brings?.watch;
-    if (!online || !name || !watch) return;
+    if (!online || !reads || !name || !watch) return;
     return untrack(() => watch(page, () => used));
   });
   const node = $derived(graph?.nodes.find((n) => n.id === chosen?.node));
@@ -160,21 +174,21 @@
   // svelte-ignore state_referenced_locally
   let kept = keep;
   $effect(() => {
-    if (part === undefined || !drawable) return;
+    if (part === undefined || !drawable || show === 'face') return;
     untrack(() => {
       if (!whole || partAt(chosen) === part) return;
       if (kept) return void (kept = false);
       const n = whole.nodes.find((x) => x.role === 'instrument' && x.rows.some((r) => partOfRow(whole, r.id) === part));
       const r = n?.rows.find((x) => partOfRow(whole, x.id) === part);
       if (!n || !r) return;
-      within = [];
-      chosen = { node: n.id, row: r.id };
+      place.within = [];
+      place.at = { node: n.id, row: r.id };
     });
   });
   const isAt = (a: NodeAt | undefined, b: NodeAt) => a?.node === b.node && a.row === b.row;
   const into = (depth: number) => {
-    within = within.slice(0, depth);
-    chosen = undefined;
+    place.within = place.within.slice(0, depth);
+    place.at = undefined;
   };
   // (a rack has every place's face open: each read once, till what is known says something else)
   const opened = $derived.by(() => {
@@ -224,14 +238,14 @@
       return chosen;
     },
     choose: (at) => {
-      chosen = isAt(chosen, at) ? undefined : at;
-      const of = partAt(chosen);
+      place.at = isAt(chosen, at) ? undefined : at;
+      const of = partAt(place.at);
       if (of !== undefined) onpart?.(of);
     },
     aliases: () => (all = !all),
     enter: (id) => {
-      within = [...trail.map((t) => t.id), id];
-      chosen = undefined;
+      place.within = [...trail.map((t) => t.id), id];
+      place.at = undefined;
     },
     heard: (when) => !driver || heardNow(driver, when, knows),
   };
@@ -256,8 +270,8 @@
   </div>
 {/snippet}
 
-{#if net}
-  <GraphView {net} {view} {rack} {how} onhow={(v) => drawn.keep(page.name, v)} label="Inside {trail.at(-1)?.title ?? page.title}">
+{#if net && show !== 'face'}
+  <GraphView {net} {view} {rack} {how} onhow={draw} label="Inside {trail.at(-1)?.title ?? page.title}">
     {#snippet before()}
       {#if driver}<DeviceClock {driver} {knows} running={!!brings?.running?.(page)} disabled={!online} onset={set} />{/if}
     {/snippet}
@@ -276,11 +290,11 @@
     {/snippet}
   </GraphView>
 {/if}
-{#if panel && node && chosen && how !== 'rack'}
+{#if show !== 'graph' && panel && node && chosen && (how !== 'rack' || place.fixed)}
   <section class="node-face" aria-label="{title}’s face" data-node-face={chosen.row === undefined ? chosen.node : `${chosen.node}/${chosen.row}`}>
     <header>
       <h3>{title}</h3>
-      <button type="button" class="ghost icon" aria-label="Close {title}’s face" onclick={() => (chosen = undefined)}><Icon name="close" /></button>
+      {#if !place.fixed}<button type="button" class="ghost icon" aria-label="Close {title}’s face" onclick={() => (place.at = undefined)}><Icon name="close" /></button>{/if}
     </header>
     <div class="groups" class:strips={node.role === 'mixer' && !row}>
       {#key refused}{@render groups(panel.groups, title)}{/key}

@@ -8,6 +8,15 @@ import LampsFence from '../fences/LampsFence.svelte';
 import QueryFence from '../fences/QueryFence.svelte';
 import SetupFence from '../fences/SetupFence.svelte';
 import StatusFence from '../fences/StatusFence.svelte';
+import AboutBlock from '../fences/device/AboutBlock.svelte';
+import ControlsBlock from '../fences/device/ControlsBlock.svelte';
+import FaceBlock from '../fences/device/FaceBlock.svelte';
+import GraphBlock from '../fences/device/GraphBlock.svelte';
+import KeysBlock from '../fences/device/KeysBlock.svelte';
+import KnobsBlock from '../fences/device/KnobsBlock.svelte';
+import LibraryBlock from '../fences/device/LibraryBlock.svelte';
+import NamesBlock from '../fences/device/NamesBlock.svelte';
+import PartBlock from '../fences/device/PartBlock.svelte';
 import type { Provider } from './types';
 
 export const fences: Provider = {
@@ -19,6 +28,20 @@ export const fences: Provider = {
     { name: 'journal', component: JournalFence },
     { name: 'gauges', component: GaugesFence },
     { name: 'status', component: StatusFence },
+    // a device's (decision 221): what its Play, Edit and Manage pages are made of, and any other page may hold
+    { name: 'graph', device: GraphBlock },
+    { name: 'face', device: FaceBlock },
+    { name: 'keys', device: KeysBlock },
+    { name: 'knobs', device: KnobsBlock },
+    { name: 'names', device: NamesBlock },
+    { name: 'library', device: LibraryBlock },
+    { name: 'controls', device: ControlsBlock },
+    { name: 'about', device: AboutBlock },
+    { name: 'block', device: PartBlock },
+  ],
+  flows: [
+    { name: 'columns', least: '22rem', label: 'Beside each other' },
+    { name: 'cards', least: '24rem', cards: true, label: 'Cards' },
   ],
   layouts: [
     // the home (decision 174): its two domains side by side, the setup (what is plugged in, how it stands) large and the

@@ -9,6 +9,7 @@ import {
   isListed,
   auditionedBy,
   draftedBy,
+  tierPageOf,
   isPerformancePage,
   type Library,
   CELLS,
@@ -284,8 +285,8 @@ const crated = new WeakMap<Library, Set<string>>();
 export function listed(page: LibraryPage): boolean {
   const lib = session.library;
   if (!lib) return true;
-  // (a kept performance is read on its score's page, at home too, #272; an audition and a draft on theirs, decisions 210 and 211)
-  if (lib.pages.has(page.name)) return !isPerformancePage(page) && auditionedBy(page) === undefined && draftedBy(page) === undefined;
+  // (a kept performance is read on its score's page, at home too, #272; an audition and a draft on theirs, decisions 210 and 211; a device's page kept as text is that page, decision 221)
+  if (lib.pages.has(page.name)) return !isPerformancePage(page) && auditionedBy(page) === undefined && draftedBy(page) === undefined && !tierPageOf(page, (n) => lib.pages.get(n));
   let inCrates = crated.get(lib);
   if (!inCrates) crated.set(lib, (inCrates = cratedIn(lib.pages.values())));
   return isListed(page, {
