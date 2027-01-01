@@ -115,6 +115,7 @@ export {
   songFiles,
   songFolder,
   songJack,
+  songMoved,
   songsAmong,
   songSettings,
   songSound,

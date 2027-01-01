@@ -56,8 +56,8 @@ const byte = (x: number) => Math.max(0, Math.min(127, Math.round(x)));
 
 /**
  * A track's controls for a part. `level` 0 to 1 and `pan` -1 to 1 are its strip's: over the volume a track rests
- * at. On the cells route a volume is the level itself (fifth's `cells/parts.h`), on General MIDI's its square root (the
- * volume curve of General MIDI 2, 40 log).
+ * at, as its square root: a volume is heard squared on every route of the device's own (General MIDI 2's curve, 40 log; on
+ * cells fifth's `cells/sound.h`).
  * `channel` is given where the voice names none.
  */
 export function trackControls(tracks: SongTracks, voice: SongVoice, part: { readonly level: number; readonly pan: number; readonly channel: number }): Record<string, number> {
@@ -66,8 +66,7 @@ export function trackControls(tracks: SongTracks, voice: SongVoice, part: { read
   if (route === undefined) throw new Error('it has no such route');
   const own = voice.on === 'gear' ? Object.fromEntries(Object.entries(rest).filter(([k]) => GEAR.test(k))) : rest;
   const pan: Record<string, number> = part.pan ? { pan: byte(64 + 63 * part.pan) } : {};
-  const volume: Record<string, number> =
-    voice.on === 'gear' && part.level === 1 ? {} : { volume: byte((rest.volume ?? 100) * (voice.on === 'cells' ? part.level : Math.sqrt(part.level))) };
+  const volume: Record<string, number> = voice.on === 'gear' && part.level === 1 ? {} : { volume: byte((rest.volume ?? 100) * Math.sqrt(part.level)) };
   return {
     route,
     channel: voice.on === 'gear' ? voice.channel : part.channel,
@@ -173,6 +172,60 @@ export function readSong(
   }
 }
 
+/** A song on its way to another device's card (decision 224). */
+export interface MovedSong {
+  readonly folder: string;
+  readonly files: Map<string, Uint8Array>;
+  /** The instruments of cells it names that it doesn't bring and the device doesn't have by that name. */
+  readonly wants: readonly string[];
+  /** What the device won't play of it. */
+  readonly left: readonly string[];
+  readonly scenes: number;
+  readonly tracks: number;
+}
+
+/** What a scene sets that a device without a brain plays. */
+const PLAYED_SETS = /^(t\d+\.(mute|solo|swing|prob_bias)|clock\.swing)$/;
+
+/**
+ * A song's or scene's folder as another device that plays songs takes it: under the folder it keeps such in. One with
+ * tracks (`songTracks`) plays all of it; one without (protocell, yggi/microcell `brain/song_play.h`) plays the tracks
+ * on instruments of cells, as many as it has parts for. `sound` says what a track is on, for those it leaves out.
+ */
+export function songMoved(from: CardSong, files: ReadonlyMap<string, Uint8Array>, to: Manifest, sound: (track: number) => string): MovedSong | { readonly problem: string } {
+  const read = readSong(from.folder, files);
+  if ('problem' in read) return read;
+  const song = read.song as SongTold & { readonly scenes?: Readonly<Record<string, { readonly play?: object; readonly set?: object }>> };
+  const top = from.folder.slice(0, from.folder.lastIndexOf('/'));
+  const folder = `${to.files?.folders.includes(top) ? top : SONGS}/${from.name}`;
+  const scenes = Object.values(song.scenes ?? {});
+  const tracks = [...new Set(scenes.flatMap((s) => Object.keys(s.play ?? {})))].sort();
+  const named = song.instruments ?? {};
+  const has = new Set(to.engines.filter((e) => e.id === 'cells').flatMap((e) => e.factory));
+  const wants = [...new Set(tracks.flatMap((t) => named[t] ?? []))].filter((n) => !has.has(n) && !files.has(`${from.folder}/instruments/${n}.celb`));
+  const left: string[] = [];
+  if (!songTracks(to)) {
+    const on = tracks.filter((t) => named[t]);
+    const number = (t: string) => Number(t.slice(1));
+    left.push(...tracks.filter((t) => !named[t]).map((t) => `T${number(t)} (${sound(number(t))})`));
+    const most = to.cells?.wholes?.parts ?? on.length;
+    if (on.length > most) left.push(`${on.length - most} of its ${on.length} tracks of cells, those with the fewest notes: ${most} play at once there`);
+    left.push(...on.filter((t) => song.processors?.[t]?.some((p) => p)).map((t) => `the processors on T${number(t)}`));
+    if (scenes.some((s) => Object.keys(s.set ?? {}).some((id) => !PLAYED_SETS.test(id)))) left.push('the sounds and the tempo its scenes set');
+  }
+  return {
+    folder,
+    // (song.json last, as it is written)
+    files: new Map(
+      [...files].map(([path, b]) => [folder + path.slice(from.folder.length), b] as const).sort(([a], [b]) => Number(a.endsWith('/song.json')) - Number(b.endsWith('/song.json'))),
+    ),
+    wants,
+    left,
+    scenes: scenes.length,
+    tracks: tracks.length,
+  };
+}
+
 /** What a track of a song plays on. */
 export interface SongSound {
   readonly route: string;
@@ -197,7 +250,7 @@ function stripOf(tracks: SongTracks, route: string, volume: number | undefined, 
   const own = OWN_SOUNDS.has(route);
   const share = own && volume !== undefined ? volume / (tracks.rest.volume ?? 100) : 1;
   const three = (x: number) => Math.round(x * 1000) / 1000;
-  return { level: three(Math.min(1, route === 'CEL' ? share : share ** 2)), pan: own && pan !== undefined ? three(Math.max(-1, (pan - 64) / 63)) : 0 };
+  return { level: three(Math.min(1, share ** 2)), pan: own && pan !== undefined ? three(Math.max(-1, (pan - 64) / 63)) : 0 };
 }
 
 /** What a song's track plays on, by the device's routes; undefined where its route is none of them. */
