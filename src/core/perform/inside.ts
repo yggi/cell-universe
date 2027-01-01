@@ -10,6 +10,13 @@ export interface KeyNote {
   readonly end: number;
 }
 
+/** How long a note lights the wire it passes on at least, seconds: one shorter (a drum's, an arpeggio's) is seen too. */
+export const LIT_S = 0.12;
+
+/** Notes as a wire shows them pass: none shorter than `LIT_S`. */
+export const lasting = <T extends { readonly start: number; readonly end: number }>(notes: readonly T[]): T[] =>
+  notes.map((n) => ({ ...n, end: Math.max(n.end, n.start + LIT_S) }));
+
 /** What a processor shows of itself: the notes it is given (`held`), or those it gives (`chord`). */
 export type Inside = 'held' | 'chord';
 

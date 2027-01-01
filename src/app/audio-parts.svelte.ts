@@ -73,6 +73,20 @@ function metered(context: AudioContext, nodes: readonly AudioNode[], into: Audio
   };
 }
 
+/** What comes out past a chain of processors of audio, metered under its place (`pastMeter`) till it is stopped: a part's own, the main chain's. */
+export const pastMeter = (where: string): string => `past:${where}`;
+export function meterPast(where: string, context: AudioContext, out: AudioNode, into: AudioNode): () => void {
+  const at = pastMeter(where);
+  const quiet = metered(context, [out], into, ([x]) => {
+    audioMeters.of = { ...audioMeters.of, [at]: { input: x!, out: x!, latency: 0 } };
+  });
+  return () => {
+    quiet();
+    const { [at]: _, ...rest } = audioMeters.of;
+    audioMeters.of = rest;
+  };
+}
+
 /**
  * A group's mixer, its processors of audio, then its level and pan, into where the group goes (decision 193 step 5); an
  * effect the parts share the same, what they send it mixed as it comes in (decision 197).

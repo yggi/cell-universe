@@ -62,7 +62,7 @@ import {
 import { headFor, headsOf, knobCellOf, tempoOf, voiceLine, type CellsPerformance, type CellsVoice } from '../core/cells/perform';
 import { SWUNG, withSwing, type CellsPlayer } from '../core/cells/player';
 import { chainPlaying, chainTexts, laneOf, playChain, type Lane, type PlayedSends, type PlayedStrip, type SendInto } from './audio-chain';
-import { startAudioParts, startGroup, type AudioParts, type MixInto, type PlayedGroup } from './audio-parts.svelte';
+import { meterPast, startAudioParts, startGroup, type AudioParts, type MixInto, type PlayedGroup } from './audio-parts.svelte';
 import { heardOn } from './play-outputs';
 import { endlessText, paramsOf, partNames, textKnobCell, textPiece, type TextPart } from '../core/cells/score-text';
 import { knobTakesOf, sweepsOf, sweptPiece } from '../core/cells/sweeps';
@@ -78,6 +78,8 @@ import { patternOf } from '../core/cells/sequencer';
 import { ARRANGE_FEATURE } from '../core/events/arrange';
 import { TRANSPOSE_PAGE } from '../core/format/play';
 import { panelOfPage, performOf, replayOf, type Sounds } from '../web/cells/client';
+import type { ShellHeardOnset } from '@yggi/cells/web';
+import { LIT_S } from '../core/perform/inside';
 import { playLive, type LivePiece } from '../web/cells/live';
 import { sha256 } from '../web/codec';
 import { dropTake, readTake } from '../web/recorder/capture';
@@ -425,8 +427,16 @@ function livePiece(file: MidiFile, p: Performance, c: CellsVoicing, title: strin
 interface Throughs {
   readonly of: ReadonlyMap<number, readonly ThroughForm[]>;
   readonly pages: readonly { readonly name: string; readonly text: string }[];
+  /** Where each of its texts stands, by its id: its part, and its place among the play's own processors and then the part's. */
+  readonly places: ReadonlyMap<string, GivenAt>;
   /** What it was made of: a rebuild with other features or values can't take it. */
   readonly made: string;
+}
+
+/** A processor of events on a part's way: the play's own count first, then the part's. */
+interface GivenAt {
+  readonly part: string;
+  readonly n: number;
 }
 
 /** A short name for a text, the same for the same text. */
@@ -451,6 +461,7 @@ async function throughsOf(file: MidiFile, p: Performance, onCells: readonly numb
   const parts = scorePartsOf(file);
   const of = new Map<number, ThroughForm[]>();
   const pages: { name: string; text: string }[] = [];
+  const places = new Map<string, GivenAt>();
   const shiftOf = async (n: number) => {
     const page = pageNamed(TRANSPOSE_PAGE);
     return page && isItem(page) ? instrumentText(await processorText(page, { shift: n })) : undefined;
@@ -483,11 +494,14 @@ async function throughsOf(file: MidiFile, p: Performance, onCells: readonly numb
         // (named by what it is, so a text written again over other values hands cells another)
         const id = `cu_${vi}_${n}_${textHash(text!)}`;
         pages.push(throughPage(id, text!));
+        // (a transposition among them is no processor of the lane's: its notes are the next one's)
+        const at = n - (p.transpose ? 1 : 0);
+        if (at >= 0 && at < lane.events.length) places.set(id, { part: v.part, n: at });
         return { id, args: null };
       }),
     );
   }
-  return { of, pages, made: throughMade(p) };
+  return { of, pages, places, made: throughMade(p) };
 }
 
 /**
@@ -604,6 +618,66 @@ export const liveLevels = new (class {
 })();
 
 /**
+ * What each processor of events on a part's way gives out as cells plays it (cells#1291), while a stage's graph watches: the
+ * keys passing now, by `givenKey`; `known`, those cells says, in the play that plays from its text. Where it plays from
+ * notes laid beforehand cells has no processor to say it of, and the stage reads the score's.
+ */
+export const givenKey = (part: string, n: number): string => `${n} ${part}`;
+export const liveGives = new (class {
+  key = $state<string | null>(null);
+  known = $state.raw<ReadonlySet<string>>(new Set());
+  of = $state.raw<Readonly<Record<string, readonly number[]>>>({});
+  #places = new Map<string, GivenAt>();
+  #notes: { readonly at: string; readonly key: number; readonly start: number; readonly end: number }[] = [];
+  #watching = 0;
+
+  /** What a piece is probed for as it stands. */
+  get ask(): boolean | 'stages' {
+    return this.#watching > 0 ? 'stages' : probing();
+  }
+  /** Read while a graph is drawn; a function that stops it. */
+  watch(): () => void {
+    if (this.#watching++ === 0) live?.piece.probe(this.ask);
+    return () => {
+      if (--this.#watching === 0) live?.piece.probe(this.ask);
+    };
+  }
+  /** The processors of a play that plays from its text; more of them as it is moved onto other instruments. */
+  follow(key: string, places: ReadonlyMap<string, GivenAt>, more = false): void {
+    if (!more) ((this.#places = new Map()), (this.#notes = []), (this.of = {}));
+    for (const [id, at] of places) this.#places.set(id, at);
+    this.key = key;
+    this.known = new Set([...this.#places.values()].map((x) => givenKey(x.part, x.n)));
+  }
+  drop(): void {
+    this.key = null;
+    this.known = new Set();
+    this.of = {};
+    this.#places = new Map();
+    this.#notes = [];
+  }
+  /** The notes a piece said since the last frame, and those passing at the context's second `now`. */
+  take(got: readonly ShellHeardOnset[], rate: number, now: number): void {
+    for (const o of got) {
+      const at = o.stage && this.#places.get(o.stage.id);
+      if (at)
+        this.#notes.push({
+          at: givenKey(at.part, at.n),
+          key: Math.round(o.stage!.key) + 60,
+          start: o.time,
+          end: o.time + Math.max(LIT_S, o.end === null ? 0 : (o.end - o.frame) / rate),
+        });
+    }
+    if (!this.#notes.length && !Object.keys(this.of).length) return;
+    this.#notes = this.#notes.filter((n) => n.end > now);
+    const of: Record<string, number[]> = {};
+    for (const n of this.#notes) if (n.start <= now && !of[n.at]?.includes(n.key)) (of[n.at] ??= []).push(n.key);
+    for (const keys of Object.values(of)) keys.sort((a, b) => a - b);
+    if (JSON.stringify(of) !== JSON.stringify(this.of)) this.of = of;
+  }
+})();
+
+/**
  * Whether an end-to-end check asks what plays live to say each note it plays (cells' onset probe, #1161): it sets
  * `__probeLive`, and reads them on `__onsets`, each with `start`, the context's second the piece's first frame played at.
  */
@@ -633,12 +707,18 @@ async function meterLive({ key }: { readonly key: string }): Promise<void> {
     const all = piecesOf(key);
     if (!all.length) {
       if (liveLevels.key === key) ((liveLevels.key = null), (liveLevels.of = []));
+      if (liveGives.key === key) liveGives.drop();
       return;
     }
     // (each piece its own voices': two may call theirs the same)
     const peaks = all.map(({ piece }) => {
       const got = piece.onsets();
-      if (got.length) probed(got, piece.start);
+      if (got.length && probing())
+        probed(
+          got.filter((o) => !o.stage),
+          piece.start,
+        );
+      if (piece === live?.piece && liveGives.key === key) liveGives.take(got, piece.rate, audioOutput().context.currentTime);
       const f = piece.heard();
       const fresh = f && f.frame !== at.get(piece) ? f.readings.map((r) => [r.source, Math.max(r.peak[0], r.peak[1])] as const) : [];
       if (f) at.set(piece, f.frame);
@@ -1293,9 +1373,12 @@ export async function perform(
       const texts = await chainTexts(mainNames, mainValues);
       if ('why' in texts) notify(`Its main chain is passed by: ${texts.why}`, 'warn');
       else {
-        const played = await playChain(context, texts.features, node, undefined, mainValues);
+        const past = context.createGain();
+        past.connect(node);
+        const played = await playChain(context, texts.features, past, undefined, mainValues);
         const free = chainPlaying('main', played);
-        handed.push(() => (free(), played.close()));
+        const quiet = meterPast('main', context, past, node);
+        handed.push(() => (free(), quiet(), played.close(), past.disconnect()));
         into = played.head;
       }
     }
@@ -1378,7 +1461,8 @@ export async function perform(
           },
         });
         const free = audioFeaturesOf(v).length ? chainPlaying(`part:${v.part}`, lane.chain) : () => {};
-        handed.push(() => (free(), lane.close()));
+        const quiet = audioFeaturesOf(v).length ? meterPast(`part:${v.part}`, context, lane.strip.out, to.head) : () => {};
+        handed.push(() => (free(), quiet(), lane.close()));
       } catch (e) {
         notify(`${laneName(vi)} is not heard through its processors of audio: ${e instanceof Error ? e.message : String(e)}`, 'warn');
       }
@@ -1407,7 +1491,7 @@ export async function perform(
     // (the MIDI side's parts laid anew as it plays, once it plays)
     let reroute: ((parts: readonly Part[]) => void) | null = null;
     if (written) {
-      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: into, from, voices: true, probe: probing() });
+      piece = await playLive({ text: written.text, pages: cellsVoices.pages, sounds: cellsVoices.sounds, context, destination: into, from, voices: true, probe: liveGives.ask });
       loaded.set(piece, written.text);
       if (stopped()) return piece.close(); // stopped while it started
       for (const l of lanes) if (!l.align(piece.start)) notify('A part with processors of audio started too late to be laid on the rest: heard late.', 'warn');
@@ -1455,6 +1539,7 @@ export async function perform(
           return t ? [{ to: w.to, part: Math.max(0, i), words: `${at[i]?.label ?? 'a part'} on ${t.label}` }] : [];
         });
         now.take.take.moves.push({ frame: l.frame, load: r.text });
+        if (!('why' in th)) liveGives.follow(said.key, th.places, true);
         live = {
           ...now,
           cell: (vi, k) => textKnobCell(r.names.get(vi) ?? [], k),
@@ -1505,6 +1590,10 @@ export async function perform(
         },
       };
       recording = null;
+      // (watched since it was asked for, maybe)
+      piece.probe(liveGives.ask);
+      if (fromText && !('why' in through)) liveGives.follow(said.key, through.places);
+      else liveGives.drop();
     }
     const it = piece;
     const taken = live?.piece === it ? live.take : null;

@@ -631,6 +631,19 @@ try {
     if ((await page.evaluate(() => localStorage.getItem('cell-universe.lens.stage'))) !== 'net') fail.push('the net is not kept as the stage’s lens');
     // as it plays (decision 189 step 2): the parts heard lit, their meters moving; a part pointed at followed, the rest faded
     if (!(await graph.locator('[data-wire][data-lit]').count())) fail.push('no wire is lit on the graph as the band plays');
+    // (each by what passes on it: Channel 2's between its notes dark, the keys' by hand with none held)
+    const passes = await page.evaluate(async () => {
+      const seen = {};
+      const until = performance.now() + 4000;
+      while (performance.now() < until) {
+        await new Promise((r) => requestAnimationFrame(r));
+        for (const w of document.querySelectorAll('[data-stage-graph] [data-wire]')) (seen[w.dataset.wire] ??= { lit: 0, dark: 0 })[w.hasAttribute('data-lit') ? 'lit' : 'dark']++;
+      }
+      return seen;
+    });
+    const second = Object.entries(passes).find(([w]) => w.startsWith(`arrange/${ids[1]}>`))?.[1];
+    if (!second?.lit || !second.dark) fail.push(`Channel 2's notes light their wire ${JSON.stringify(second)}, not as they pass`);
+    if (Object.entries(passes).some(([w, x]) => w.startsWith('input-') && x.lit)) fail.push('the keys’ wire is lit with no key held');
     await page
       .waitForFunction(() => [...document.querySelectorAll('[data-stage-graph] [data-meter] i')].some((i) => parseFloat(i.style.width) > 0), undefined, { timeout: 5000 })
       .catch(() => fail.push('no meter moves on the graph’s mix as the band plays'));
@@ -1060,7 +1073,44 @@ try {
       .allTextContents()
       .catch(() => []);
     if (toast.some((t) => /can.t|not heard|error|No fragment/i.test(t))) fail.push(`the melody through the Arpeggiator: ${toast.join(' / ')}`);
+    // on the graph as it plays (decision 189): the wire out of the Arpeggiator lit by what cells says it gives out, its
+    // keys on it while the part is pointed at
+    await perform.getByRole('button', { name: 'Net', exact: true }).click();
+    const net = perform.locator('[data-stage-graph]');
+    await net.locator('[data-node^="events-"]').waitFor({ timeout: 5000 });
+    await net.locator('[data-node^="events-"]').hover();
+    const passed = await page.evaluate(async () => {
+      const { liveGives } = await import('/src/app/perform.svelte.ts');
+      const wires = [...document.querySelectorAll('[data-stage-graph] [data-wire][data-part]')];
+      const of = (pattern) => wires.find((w) => pattern.test(w.dataset.wire));
+      const at = [of(/> ?events-/), of(/^events-/), of(/^voice-/)];
+      const seen = { into: 0, out: 0, sound: 0 };
+      // (frames in a row it stands otherwise than cells says: one or two as it is drawn anew)
+      let run = 0;
+      let wrong = 0;
+      const words = new Set();
+      const until = performance.now() + 5000;
+      while (performance.now() < until) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const lit = at.map((w) => w?.hasAttribute('data-lit'));
+        Object.keys(seen).forEach((id, i) => (seen[id] += lit[i] ? 1 : 0));
+        run = lit[1] !== Object.values(liveGives.of).some((k) => k.length) ? run + 1 : 0;
+        wrong = Math.max(wrong, run);
+        for (const x of document.querySelectorAll('.wire-words')) words.add(x.textContent.trim());
+      }
+      return { wires: wires.map((w) => w.dataset.wire), known: [...liveGives.known], seen, wrong, words: [...words] };
+    });
+    console.log(`  (what passes on the graph: ${JSON.stringify(passed)})`);
+    await shot(page, '6e-wires');
+    if (passed.known.length !== 1) fail.push(`cells says what ${passed.known.length} processors give out, not the Arpeggiator's alone`);
+    if (!passed.seen.into || !passed.seen.out || !passed.seen.sound) fail.push(`a wire of the melody is never lit as it plays: ${JSON.stringify(passed.seen)}`);
+    if (passed.wrong > 5) fail.push(`the wire out of the Arpeggiator is not lit by what cells says: ${passed.wrong} frames`);
+    // (an octave over the melody's own: its keys, not the score's)
+    if (!passed.words.some((w) => /^[A-G][♯♭]?6/.test(w))) fail.push(`no key of the Arpeggiator’s said on its wire: ${JSON.stringify(passed.words)}`);
     await perform.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.waitForTimeout(200);
+    if (await net.locator('[data-wire][data-lit]').count()) fail.push('a wire stays lit on the graph once stopped');
+    await perform.getByRole('button', { name: 'Grid', exact: true }).click();
     await shot(page, '6e-through-text');
     await perform
       .getByRole('button', { name: /^Revert/ })
