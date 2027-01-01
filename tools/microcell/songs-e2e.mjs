@@ -3,11 +3,11 @@
 // Tracks the setup cables to fifth's Bus C, and this browser; a fake fifth whose firmware plays songs (its model, losing
 // every ninth part as a wire might): sent from the play's page, asked with what plays on its own sounds instead and what
 // isn't in it; its folder on the card read back; sent again unchanged; changed and sent over itself, what it held kept
-// first; undone. SHOTS=<dir> keeps pictures; SONG=<dir> the song's files.
+// first; undone; taken back; put on a fake protocell. SHOTS=<dir> keeps pictures; SONG=<dir> the song's files.
 //   node tools/microcell/songs-e2e.mjs      (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
@@ -28,6 +28,8 @@ await new Promise((resolve) =>
 );
 const browser = await chromium.launch();
 const shot = async (page, name) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
+
+const panelOf = (page) => page.getByRole('region', { name: 'Card' });
 
 const PLAY = (cutoff) => `---
 kind: play
@@ -76,11 +78,11 @@ cables:
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
   /** The app in a page of its own, a fifth plugged in with these files on its card (a fake's card lasts as long as its page). */
-  const tab = async (card) => {
+  const tab = async (card, also = []) => {
     const p = await context.newPage();
     p.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && fail.push(`console: ${m.text()}`));
     p.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
-    await p.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { card, dropPiece: 9 } }, ...CIRCUIT_TRACKS]);
+    await p.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { card, dropPiece: 9 } }, ...CIRCUIT_TRACKS, ...also]);
     await p.addInitScript(() => localStorage.setItem('cell-universe.setup-loaded', 'setups/desk'));
     return p;
   };
@@ -227,7 +229,7 @@ try {
 
   step('on its Card page, whole');
   await page.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/microcell-card`);
-  const panel = page.getByRole('region', { name: 'Card' });
+  const panel = panelOf(page);
   await panel.locator('li').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   expect((await panel.locator('li').count()) === Object.keys(files).length + 3, `its files listed: ${await panel.locator('li').allInnerTexts()}`);
@@ -307,6 +309,43 @@ try {
       '60,10,99,30,90',
     `set as it was: ${JSON.stringify(there.controls)}`,
   );
+
+  step('put on a protocell from there: what it won’t play said, its folder whole, chosen by number');
+  await page.close();
+  const bundled = JSON.parse(JSON.parse(readFileSync(new URL('../../src/core/devices/microcell/manifests.json', import.meta.url), 'utf8')).manifests.protocell.text);
+  const whole = bundled.controls.find((c) => c.id === 'play.whole');
+  const manifest = JSON.stringify({
+    ...bundled,
+    controls: [...bundled.controls.filter((c) => c.id !== 'play.song'), { ...whole, id: 'play.song', label: 'Song (0: none)', nrpn: 0xe1 }],
+    files: { folders: ['/songs'], largest: 16384 },
+  });
+  page = await tab({ ...files, ...SCENE }, [
+    { driver: 'microcell-protocell', options: { manifest, card: { '/songs/Aria/song.json': SCENE['/scenes/Verse/song.json'] }, dropPiece: 7 } },
+  ]);
+  dialog = page.getByRole('dialog');
+  await page.goto(`http://localhost:${port}/#/devices`);
+  await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click({ timeout: 30000 });
+  await page.waitForTimeout(2500);
+  await page.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/microcell-card`);
+  await panelOf(page).getByRole('button', { name: 'Put Night band on protocell' }).click({ timeout: 15000 });
+  await dialog.getByText(/kept on its card as the song “Night band”/).waitFor({ timeout: 20000 });
+  const told = await dialog.innerText();
+  console.log(`  ${told.replace(/\s+/g, ' ')}`);
+  expect(/Not in it: T2 \(Bus C\), T3 \(SAM2695\)\./.test(told), 'the tracks it can’t play said');
+  await shot(page, '7-to-protocell');
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await page
+    .getByText(/Night band is on protocell: choose song 2 to play it/)
+    .first()
+    .waitFor({ timeout: 30000 });
+  const put = await written();
+  expect(Object.keys(put).sort().join() === Object.keys(files).sort().join() && Object.keys(put).at(-1).endsWith('/song.json'), `its folder whole: ${Object.keys(put)}`);
+  expect(
+    Object.entries(files).every(([p, b]) => JSON.stringify(put[p]) === JSON.stringify(b)),
+    'each file as it was',
+  );
+  await panelOf(page).getByRole('button', { name: 'Put Verse on protocell' }).click();
+  await dialog.getByText(/Not in it: the processors on T4, what kit_808 plays \(neither protocell nor the library has it\)\./).waitFor({ timeout: 20000 });
 } catch (e) {
   fail.push(e instanceof Error ? e.message : String(e));
   for (const c of browser.contexts()) for (const p of c.pages()) await shot(p, `failed-${Date.now()}`);
@@ -318,4 +357,6 @@ if (fail.length) {
   console.error(fail.map((f) => `✗ ${f}`).join('\n'));
   process.exit(1);
 }
-console.log('✓ a play sent to fifth as a song: asked, written whole, sent over itself, undone, on its Card page, taken back and sent again; a scene made there taken');
+console.log(
+  '✓ a play sent to fifth as a song: asked, written whole, sent over itself, undone, on its Card page, taken back and sent again; a scene made there taken; put on a protocell',
+);

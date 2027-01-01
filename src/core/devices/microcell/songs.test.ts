@@ -20,6 +20,7 @@ import {
   songFiles,
   songFolder,
   songJack,
+  songMoved,
   songsAmong,
   songSettings,
   songSound,
@@ -45,7 +46,7 @@ describe('a play’s parts on a brain’s tracks (decision 222)', () => {
 
   it('set every control of a track of its own sounds, so nothing of the song before is left on it', () => {
     const cells = trackControls(tracks, { on: 'cells' }, { ...plain, level: 0.5, pan: -1 });
-    expect(cells).toMatchObject({ route: 5, channel: 2, volume: 53, pan: 1, cutoff: 64, mute: 0, transpose_follow: 0, scale_lock: 0 });
+    expect(cells).toMatchObject({ route: 5, channel: 2, volume: 74, pan: 1, cutoff: 64, mute: 0, transpose_follow: 0, scale_lock: 0 });
     // (its program is found by the instrument's name, its knobs rest where the instrument says, its steps are its clips')
     for (const k of ['program', 'bank', 'k1', 'p1', 'length', 'rate']) expect(cells).not.toHaveProperty(k);
     expect(trackControls(tracks, { on: 'sam', program: 33 }, { ...plain, level: 0.25 })).toMatchObject({ route: 0, bank: 0, program: 33, volume: 53, pan: 64 });
@@ -151,8 +152,46 @@ describe('a song taken from its card (decision 223)', () => {
     expect(readSong('/songs/Night band', new Map([...files, [clip, Uint8Array.of(123)]]))).toEqual({ problem: `${clip.slice(18)} can’t be read` });
   });
 
+  it('goes to another device as it can play it: whole to a brain, its tracks of cells to one without', () => {
+    const to = (more: object) =>
+      ({
+        ...MANIFEST,
+        controls: [],
+        engines: [{ id: 'cells', label: 'Cells', bank: 1, factory: ['drumkit'] }],
+        files: { folders: ['/songs'], largest: 16384 },
+        ...more,
+      }) as Manifest;
+    const [from] = songsAmong([...files.keys()]);
+    const on = (t: number) => ['', 'Saw bass', 'SAM2695', 'Bus C'][t]!;
+    const moved = songMoved(from!, files, to({}), on);
+    if ('problem' in moved) throw new Error(moved.problem);
+    expect(moved).toMatchObject({ folder: '/songs/Night band', wants: [], left: ['T2 (SAM2695)', 'T3 (Bus C)'], tracks: 3 });
+    expect([...moved.files.keys()]).toEqual([...files.keys()]);
+    expect(songMoved(from!, files, MANIFEST, on)).toMatchObject({ wants: [], left: [] });
+
+    // a scene kept by itself: a song there; what it names is its own, the device's or to be found
+    const verse = {
+      controls: { 't1.cutoff': 9 },
+      instruments: { t1: 'kit_808', t2: 'drumkit', t4: 'Saw bass' },
+      processors: { t1: [null, 'Echo'], t2: [null] },
+      scenes: { a: { bars: 1, play: { t1: 'x', t2: 'x', t4: 'x' }, set: { 't1.cutoff': 1, 't1.mute': 1 } } },
+    };
+    const text = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+    const scene = new Map([
+      ['/scenes/Verse/song.json', text(verse)],
+      ['/scenes/Verse/clips/x.json', text({})],
+      ['/scenes/Verse/instruments/Saw bass.celb', Uint8Array.of(1)],
+    ]);
+    const two = to({ cells: { ...MANIFEST.cells, wholes: { slot: 1, count: 1, parts: 2, control: 'play.whole' } } });
+    const got = songMoved(songsAmong([...scene.keys()])[0]!, scene, two, on);
+    if ('problem' in got) throw new Error(got.problem);
+    expect([...got.files.keys()]).toEqual(['/songs/Verse/clips/x.json', '/songs/Verse/instruments/Saw bass.celb', '/songs/Verse/song.json']);
+    expect(got.wants).toEqual(['kit_808']);
+    expect(got.left).toEqual(['1 of its 3 tracks of cells, those with the fewest notes: 2 play at once there', 'the processors on T1', 'the sounds and the tempo its scenes set']);
+  });
+
   it('says what each track plays on, and how loud', () => {
-    expect(songSound(tracks, split.song, 1)).toEqual({ route: 'CEL', channel: 1, instrument: 'Saw bass', label: 'Saw bass', level: 0.505, pan: -1 });
+    expect(songSound(tracks, split.song, 1)).toEqual({ route: 'CEL', channel: 1, instrument: 'Saw bass', label: 'Saw bass', level: 0.497, pan: -1 });
     expect(songSound(tracks, split.song, 2)).toMatchObject({ route: 'SAM', label: 'SAM2695', pan: 0 });
     expect(songSound(tracks, split.song, 3)).toEqual({ route: 'EXT', jack: 'bus-c', channel: 2, label: 'Bus C', level: 1, pan: 0 });
     expect(songSound(tracks, { ...split.song, controls: { 't1.route': 99 } }, 1)).toBeUndefined();

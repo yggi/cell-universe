@@ -24,12 +24,14 @@ import {
   scorePartsOf,
   setOf,
   setYaml,
+  SONGS,
   settingsKept,
   SONG_GLOBALS,
   songChannel,
   songFiles,
   songFolder,
   songJack,
+  songMoved,
   songSettings,
   songSound,
   songTracks,
@@ -64,7 +66,7 @@ import { openPerformance, playOnVoices, voiceFor, type HeardVoice } from '../../
 import { now, session } from '../../session.svelte';
 import { setups } from '../../setups.svelte';
 import { BROWSER, targets } from '../../targets.svelte';
-import { card } from './card.svelte';
+import { card, givesOf } from './card.svelte';
 import { manifestOf } from './program.svelte';
 import { takesOf } from './slots.svelte';
 
@@ -220,6 +222,54 @@ export async function sendSong(page: DevicePage, play: LibraryPage): Promise<boo
     });
   } catch (e) {
     notify(`${play.title} can’t be sent to ${page.title}: ${e instanceof Error ? e.message : String(e)}.`, 'error');
+    return false;
+  }
+}
+
+/** Whether a song on its card is one of a brain's, whose tracks can be parts of a play here. */
+export const hasTracks = (page: DevicePage): boolean => !!tracksOf(page);
+
+/** The other devices plugged in whose cards keep songs: what one on this card can be put on. */
+export const songPlayers = (page: DevicePage): DevicePage[] => devices.pages().filter((p) => p.name !== page.name && givesOf(p)?.folders.includes(SONGS) && devices.foundFor(p));
+
+/**
+ * A song on a device's card put on another's (decision 224): its folder read and kept, the instruments the other lacks
+ * encoded from the library's of that name, and what it won't play of it said as the person is asked.
+ */
+export async function copySong(page: DevicePage, from: CardSong, to: DevicePage): Promise<boolean> {
+  let files: ReadonlyMap<string, Uint8Array> | undefined;
+  const read = await card.takeFolder(page, from, (got) => {
+    files = got;
+    return Promise.resolve(`${from.name} read from ${page.title}.`);
+  });
+  if (!read || !files) return false;
+  try {
+    const tracks = tracksOf(page);
+    const song = readSong(from.folder, files);
+    const moved = songMoved(from, files, manifestOf(to)!, (t) => (tracks && 'song' in song && songSound(tracks, song.song as Song, t)?.label) || 'another sound');
+    if ('problem' in moved) throw new Error(moved.problem);
+    await cells.refresh();
+    const own = targets().filter((t) => t.kind === 'cells' && t.cells);
+    const takes = takesOf(to);
+    const left = [...moved.left];
+    const brought: [string, Uint8Array][] = [];
+    for (const name of moved.wants) {
+      const here = own.find((t) => plain(cardName(t.label, INSTRUMENT_NAME)) === plain(name));
+      const piece = here && (await encodeOf(here.id, await here.cells!(), here.label).catch(() => undefined));
+      if (piece && takes && !pieceProblem(piece, takes)) brought.push([`${moved.folder}/instruments/${name}.celb`, piece.code]);
+      else left.push(`what ${name} plays (neither ${to.title} nor the library has it)`);
+    }
+    return await card.putSong(to, {
+      title: from.name,
+      folder: moved.folder,
+      files: new Map([...brought, ...moved.files]),
+      scenes: moved.scenes,
+      tracks: moved.tracks,
+      left,
+      instead: [],
+    });
+  } catch (e) {
+    notify(`${from.name} can’t be put on ${to.title}: ${e instanceof Error ? e.message : String(e)}.`, 'error');
     return false;
   }
 }

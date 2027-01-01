@@ -11,6 +11,7 @@ import {
   isSnapshot,
   listCard,
   onCard,
+  songsAmong,
   readCardFile,
   writeCardFile,
   type BundlePage,
@@ -319,7 +320,11 @@ class Card {
       // (undone from the last on: its song.json goes before what it names)
       if (done.length) this.#undoable(page, `${title} sent to ${page.title} as a song`, [...done].reverse());
       await this.#look(page, link);
-      return done.length ? `${title} is on ${page.title}: choose “${name}” on its Songs screen to play it.` : `${page.title} already has ${title} as it is.`;
+      // (one without a screen has them by number, in the order of their names)
+      const numbered = manifestOf(page)?.controls.some((c) => c.id === 'play.song');
+      const at = songsAmong((this.of(page).files ?? []).map((f) => f.path)).map((s) => s.name);
+      const choose = numbered ? `choose song ${at.sort((a, b) => (a < b ? -1 : 1)).indexOf(name) + 1}` : `choose “${name}” on its Songs screen`;
+      return done.length ? `${title} is on ${page.title}: ${choose} to play it.` : `${page.title} already has ${title} as it is.`;
     });
   }
 

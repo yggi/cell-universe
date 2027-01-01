@@ -1,12 +1,12 @@
 <script lang="ts">
   // The files on a device's card (decision 218): folder by folder, backed up into the library in one press, and a backup
   // put back whole or file by file; those a backup has and the card doesn't are shown among them. A song on it is taken
-  // into the library as a score and a play (decision 223).
+  // into the library as a score and a play (decision 223), or put on another device that plays songs (decision 224).
   import { untrack } from 'svelte';
   import { cardPlace, songsAmong, type DevicePage } from '../../../core';
   import { devices } from '../../devices.svelte';
   import { card, givesOf } from './card.svelte';
-  import { takeSong } from './songs';
+  import { copySong, hasTracks, songPlayers, takeSong } from './songs';
 
   let { page }: { page: DevicePage } = $props();
   const folders = $derived(givesOf(page)?.folders ?? []);
@@ -15,6 +15,7 @@
   const files = $derived(now.files ?? []);
   const backups = $derived(card.backups(page));
   const songs = $derived(songsAmong(files.map((f) => f.path)));
+  const players = $derived(songPlayers(page));
   let chosen = $state('');
   const backup = $derived(backups.find((b) => b.page.name === chosen) ?? backups[0]);
   const ready = $derived(online && !now.busy && !!now.room?.there);
@@ -66,7 +67,12 @@
         <div class="bar song">
           <span class="name">{s.name}</span>
           <span class="soft small">{count(s.files.length)}</span>
-          <button type="button" class="small" disabled={!ready} aria-label="Take {s.name}" onclick={() => void takeSong(page, s)}>Take as a score</button>
+          {#if hasTracks(page)}<button type="button" class="small" disabled={!ready} aria-label="Take {s.name}" onclick={() => void takeSong(page, s)}>Take as a score</button>{/if}
+          {#each players as p (p.name)}
+            <button type="button" class="small" disabled={!ready || !!card.of(p).busy} aria-label="Put {s.name} on {p.title}" onclick={() => void copySong(page, s, p)}>
+              Put on {p.title}
+            </button>
+          {/each}
         </div>
       {/each}
       <ul>
