@@ -35,8 +35,6 @@ const GRIDS = [1, 2, 3, 4, 6, 8, 12, 24, 48, 240] as const;
 const START = 0.03;
 /** How far a note's end may be from where a line puts it, in ticks: a sixth of a sixty-fourth. */
 const ENDS = 0.5;
-/** The most levels the notes of a pitched line are written at; more are brought to the nearest of these. */
-const LEVELS = 8;
 const KITS = 'gm_kit';
 /** What a melodic part is played on in the text itself, by where its notes lie: below E3, and above. */
 const VOICES = ['ensemble_bass', 'ensemble_lead'] as const;
@@ -49,11 +47,8 @@ const levelOf = (velocity: number) => (velocity / 127) ** 2;
 /** A clip's name as a cell's: `bass-1` is `bass1`. */
 const cellName = (id: string) => id.replace(/[^a-z0-9]+(.)?/gi, (_, c: string | undefined) => (c ?? '').toUpperCase());
 
-/**
- * A line's hits in as few lines as hold them, one hit at a time in each. A level of a line beside it goes on through a
- * section's start (cells 0.43), so a pitched line has one level, and a drum its own (`&bd:0:.5`).
- */
-function lanes({ hits, length }: SongLine, drums: boolean): Hit[][] {
+/** A line's hits in as few lines as hold them, one hit at a time in each. */
+function lanes({ hits, length }: SongLine): Hit[][] {
   const out: Hit[][] = [];
   for (const h of hits) {
     // (one that sounds on past the line's end is said by a share of its step, its own)
@@ -62,20 +57,12 @@ function lanes({ hits, length }: SongLine, drums: boolean): Hit[][] {
       if (over) return false;
       const last = l.at(-1)!;
       const end = last.at + (last.times ? (last.times - 1) * last.every! : 0) + last.lasts;
-      return last.at < h.at && end <= h.at + 1.01 && (drums || last.velocity === h.velocity);
+      return last.at < h.at && end <= h.at + 1.01;
     });
     if (lane) lane.push(h);
     else out.push([h]);
   }
   return out;
-}
-
-/** Hits at no more than `LEVELS` velocities: a play recorded by hand has one for each note. */
-function levelled(hits: readonly Hit[]): readonly Hit[] {
-  const all = [...new Set(hits.map((h) => h.velocity))].sort((a, b) => a - b);
-  if (all.length <= LEVELS) return hits;
-  const wide = (all.at(-1)! - all[0]!) / LEVELS;
-  return hits.map((h) => ({ ...h, velocity: Math.round(all[0]! + wide * (Math.min(LEVELS - 1, Math.floor((h.velocity - all[0]!) / wide)) + 0.5)) }));
 }
 
 /** The coarsest grid that holds these times, in ticks, each within `near` of a step. */
@@ -154,9 +141,8 @@ export function joinSong(song: Song, clips: Readonly<Record<string, unknown>>): 
       const name = free(cellName(clip));
       sections.push({ track: t, clip, name });
       let first = true;
-      if (!drums && own.some((l) => levelled(l.hits) !== l.hits)) left.add(`velocities finer than ${LEVELS} levels a clip`);
       for (const line of own)
-        for (const lane of lanes(drums ? line : { ...line, hits: levelled(line.hits) }, drums)) {
+        for (const lane of lanes(line)) {
           const cell = first ? name : free(name);
           first = false;
           for (const h of lane)
@@ -169,8 +155,15 @@ export function joinSong(song: Song, clips: Readonly<Record<string, unknown>>): 
               drums ? `&${kit.get(k)!}${v === 127 ? '' : `:0:${significant(levelOf(v))}`}` : String(k - 60),
             ),
           );
-          const { velocity } = lane[0]!;
-          written.push(drums ? `&${cell}` : `&${cell} * &${t}${velocity === 127 ? '' : ` * ${significant(levelOf(velocity))}`}`);
+          // (a drum says its own level, `&bd:0:.5`; notes of several have a line of them beside, in step)
+          const velocities = new Set(lane.map((h) => h.velocity));
+          let level = velocities.has(127) ? '' : ` * ${significant(levelOf(lane[0]!.velocity))}`;
+          if (!drums && velocities.size > 1) {
+            const beside = free(`${cell}Level`);
+            body.push(writeLevels(beside, `&${name}Bar`, { length: line.length, hits: lane }));
+            level = ` * &${beside}`;
+          }
+          written.push(drums ? `&${cell}` : `&${cell} * &${t}${level}`);
         }
     }
     if (!written.length) continue;
@@ -228,20 +221,34 @@ export function joinSong(song: Song, clips: Readonly<Record<string, unknown>>): 
 const letters = (n: number) => (n < 26 ? String.fromCharCode(97 + n) : `z${n - 25}`);
 const clamp = (bpm: number) => Math.min(FASTEST, Math.max(SLOWEST, bpm));
 
-/** One line of cells: its notes at one share of the steps they are held, where one says all their lengths, else each as long as it is. */
-function writeLine(name: string, bar: string, line: SongLine, say: (key: number, velocity: number) => string): string {
+/** The steps a line is written on, and the one share of them its hits sound for, where there is one. */
+function stepsOf(line: SongLine): { readonly grid: number; readonly share?: number } {
   const starts = [line.length, ...line.hits.flatMap((h) => [h.at, (h.times ?? 0) * (h.every ?? 0)])];
   const coarse = gridOf(starts, START);
   const share = shareOf(line, coarse);
+  if (share !== undefined) return { grid: coarse, share };
   const ends = line.hits.flatMap((h) => [h.lasts, ...(h.times ? [h.every!] : [h.at + h.lasts])]);
-  const grid =
-    share !== undefined
-      ? coarse
-      : gridOf(
-          [...starts, ...ends],
-          ENDS / 2,
-          GRIDS.filter((g) => g >= coarse),
-        );
+  return {
+    grid: gridOf(
+      [...starts, ...ends],
+      ENDS / 2,
+      GRIDS.filter((g) => g >= coarse),
+    ),
+  };
+}
+const stepped = (name: string, bar: string, grid: number) => `&${name} step=${grid === 1 ? bar : `${bar}*${grid}`}`;
+
+/** The levels of a line's hits as a line beside it, on its steps, each held until another is struck. */
+function writeLevels(name: string, bar: string, line: SongLine): string {
+  const { grid } = stepsOf(line);
+  const turns = line.hits.filter((h, i) => h.velocity !== line.hits[i - 1]?.velocity);
+  const at = [0, ...turns.slice(1).map((h) => h.at), line.length].map((t) => Math.round((t * grid) / SONG_TICKS_PER_BEAT));
+  return `${stepped(name, bar, grid)} map=amp ${turns.map((h, i) => held(significant(levelOf(h.velocity)), at[i + 1]! - at[i]!)).join(' ')}`;
+}
+
+/** One line of cells: its notes at one share of the steps they are held, where one says all their lengths, else each as long as it is. */
+function writeLine(name: string, bar: string, line: SongLine, say: (key: number, velocity: number) => string): string {
+  const { grid, share } = stepsOf(line);
   const cells = (ticks: number) => Math.round((ticks * grid) / SONG_TICKS_PER_BEAT);
   const notes: string[] = [];
   if (cells(line.hits[0]!.at)) notes.push(held('~', cells(line.hits[0]!.at)));
@@ -256,7 +263,7 @@ function writeLine(name: string, bar: string, line: SongLine, say: (key: number,
     notes.push(held(`${struck}${h.chance !== undefined ? `?${significant(1 - h.chance)}` : ''}`, long));
     if (room > long) notes.push(held('~', room - long));
   }
-  return `&${name} step=${grid === 1 ? bar : `${bar}*${grid}`}${share === undefined || share === 1 ? '' : ` legato=${significant(share)}`} ${notes.join(' ')}`;
+  return `${stepped(name, bar, grid)}${share === undefined || share === 1 ? '' : ` legato=${significant(share)}`} ${notes.join(' ')}`;
 }
 
 /** The steps a hit is held for, of those there are to the next. */

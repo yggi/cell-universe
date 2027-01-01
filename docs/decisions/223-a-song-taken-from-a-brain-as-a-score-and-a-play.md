@@ -11,6 +11,7 @@ Scenes made on fifth, and songs put in order there, stay on its card.
 
 1. **_Take as a score_ on fifth's Card page, beside each song and each scene kept by itself**, reads its folder, keeps the files as they are (218) and makes two pages: a score and a play of it, in one step with one Undo.
 2. **The score is a text of cells**: each clip a section with its lines, the order a selector over the sections named by the scenes, a clip's restart in the same word, a scene's tempo in the tempo line, and a voice for each track.
+   Notes of several velocities have a line of levels beside them, which goes with its section (cells 0.44).
    Beside it is its MIDI, as cells writes it, so each track is a part.
 3. **What a pattern does by itself is written as what it plays**: swing, ratchets, ties, chances, Euclid lanes, flips and arpeggios.
    What cells has no words for is left out and named: controls a scene sets besides its tempo and mutes, touch motion, locks, drift of a Euclid lane, processors on a track.
@@ -39,6 +40,5 @@ Scenes made on fifth, and songs put in order there, stay on its card.
 ## Gaps
 
 - How an instrument's knobs are turned on fifth isn't heard here: `k1` to `k8` are places in the firmware's order (222), kept in `set` and sent back.
-- A pitched clip keeps at most 8 levels of velocity, and each level is a line of its own: a level that is a line doesn't start again with its section in cells 0.43.
 - Chances are drawn by cells here and by fifth there: the odds are the same, the draws aren't.
 - Tracks sent back are numbered in the order of the parts, so a song that leaves track 2 empty comes back without the gap.

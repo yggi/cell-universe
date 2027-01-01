@@ -1,7 +1,7 @@
 /**
  * The sequence of a sequencer written in cells, read as steps and written back: cells' own Sequencer holds a step's note,
  * velocity, gate, chance and ratchet each in a braid left free (its decision 143, `docs/language/processors.md`
- * @ v0.43.0), a device its core, whose cells have lost their names. So each braid is known by what the compiled piece
+ * @ v0.44.0), a device its core, whose cells have lost their names. So each braid is known by what the compiled piece
  * does with it (the line whose length, chance and strikes other lines give is the notes), never by its name, and is
  * rewritten in its place by cells (`withHeld`). A piece written otherwise has no steps to show, and why is said. Pure.
  */
