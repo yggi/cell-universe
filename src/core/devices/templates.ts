@@ -7,6 +7,7 @@
  * device page keeps learned controls, the device's own bytes beside it). Pure.
  */
 import type { NamedControl } from '../midi/controls';
+import type { Link } from './driver';
 import { linkedPage, linkTo } from '../format/library';
 import type { YamlValue } from '../format/yaml';
 import { writePage } from '../format/page';
@@ -60,6 +61,11 @@ export interface TemplateStore {
   readonly nameLength?: number;
   /** A template as the device's own bytes, as a write would send it: kept beside its page, so the page and its file agree. */
   readonly encode?: (t: ControlTemplate) => Uint8Array;
+  /**
+   * A template's own bytes put on the device as its template `n`, counted from 0 (decision 225): every one it holds handed
+   * to `keep` first, in `slot`'s bytes, and the new one read back; why not, in words, or null.
+   */
+  readonly write?: (link: Link, n: number, bytes: Uint8Array, keep: (was: Uint8Array) => Promise<void>) => Promise<string | null>;
   /** Where its reading comes from, and whether it was run on hardware. */
   readonly source: string;
 }

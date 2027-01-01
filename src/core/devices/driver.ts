@@ -291,6 +291,11 @@ export interface Driver {
   /** The firmware it was folded from (decision 077): the release, its chain from the root and the layers it has. */
   readonly firmware?: { readonly id: string; readonly line: string; readonly version: string; readonly chain: readonly string[]; readonly layers: readonly string[] };
   /**
+   * What it is on another firmware line it may run, by the line's name (decision 225): the same hardware folded from that
+   * line, taken where a device's page says it runs it (`driverFor`); absent, one line.
+   */
+  readonly lines?: Readonly<Record<string, Driver>>;
+  /**
    * A protocol it speaks over its link beyond a request and its reply (`ep133-sysex`), whose session the host opens as
    * the link's `session`; absent: requests are all it needs.
    */

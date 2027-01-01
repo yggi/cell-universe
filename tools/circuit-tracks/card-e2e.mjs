@@ -74,15 +74,12 @@ try {
   await shot('card-2');
   {
     await page.getByRole('link', { name: 'Night drive' }).first().click();
-    await page.getByText('Synth 1 · 1').first().waitFor({ timeout: 10000 });
-    check(true, 'the project page lists Synth 1 · 1');
+    await page.getByRole('button', { name: 'Synth 1 pattern 1, 1 note' }).click({ timeout: 10000 });
+    check(true, 'the project page shows Synth 1’s pattern 1 with a note in it');
     await shot('card-3');
+    await page.getByRole('button', { name: 'Save as score' }).first().click();
     await page
-      .getByRole('button', { name: /Save as score/ })
-      .first()
-      .click();
-    await page
-      .getByText(/^Saved 1 pattern of Night drive as scores/)
+      .getByText(/^Saved Night drive · Synth 1 · 1 as a score/)
       .first()
       .waitFor({ timeout: 10000 });
     const scores = await page.evaluate(async () => {

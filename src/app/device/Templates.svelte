@@ -3,7 +3,8 @@
   // Tracks' 8 MIDI templates, a controller's custom modes), every driver's told alike (`core/devices/templates.ts`): one
   // chosen at a time, each control what it sends, on which channel, over which range; kept as a page of its own, and the
   // pages kept for its driver listed. Where a cable of its setup leads a track of it to another device, what each control
-  // is there, by that device's names (decision 219). Read only: nothing here is sent to the device.
+  // is there, by that device's names (decision 219). One kept as a page is put on the device where its driver writes them
+  // (decision 225), what it holds kept first.
   import {
     cabledTo,
     driverFor,
@@ -23,7 +24,9 @@
     type TemplateStore,
   } from '../../core';
   import { sha256 } from '../../web/codec';
-  import { keep } from '../changes.svelte';
+  import { changes, keep, undoAction } from '../changes.svelte';
+  import { allowed } from '../drivers/allowed';
+  import { fileOf } from '../page-file';
   import { devices } from '../devices.svelte';
   import { dialogs } from '../dialogs.svelte';
   import { channelsSet } from '../drivers/channels';
@@ -91,6 +94,68 @@
     if (target?.kind === 'device') await newTemplateFor(page, target as DevicePage);
   }
 
+  /** Its templates' bytes kept as its snapshot has them, before one is replaced. */
+  const keepAll = async (device: DevicePage, bytes: Uint8Array) =>
+    void (await devices.keep(
+      device,
+      {
+        facts: [],
+        held: [{ slot: store.slot, name: store.label, kind: 'data', format: 'syx', ext: 'syx', bytes }],
+        placements: [{ slot: store.slot, name: store.label }],
+        problems: [],
+      },
+      undefined,
+      { part: true },
+    ));
+
+  /** A template kept as a page put on the device, in the place of one it holds. */
+  async function put(from: ItemPage) {
+    const one = store.label.replace(/s$/, '');
+    const id = await dialogs.choose({
+      title: `Which ${one} does “${from.title}” replace?`,
+      choices: Array.from({ length: store.count }, (_, n) => ({
+        id: String(n),
+        label: `${n + 1}${list.find((x) => x.index === n)?.name ? ` · ${list.find((x) => x.index === n)!.name}` : ''}`,
+      })),
+      value: String(t?.index ?? 0),
+      confirm: 'Next',
+    });
+    if (id === null) return;
+    const n = Number(id);
+    const yes = await allowed('destructive', {
+      title: `Put “${from.title}” on ${page.title} as ${one} ${n + 1}?`,
+      body: 'What it holds is read and kept in the library first.',
+      confirm: 'Replace',
+    });
+    if (!yes) return;
+    const { name } = page;
+    const write = async (bytes: Uint8Array): Promise<Uint8Array | undefined> => {
+      const device = devices.pages().find((p) => p.name === name);
+      if (!device) throw new Error('it is no longer here');
+      let was: Uint8Array | undefined;
+      const why = await devices.withLink(device, async (link) => ({
+        why: await store.write!(link, n, bytes, async (b) => {
+          was = b;
+          await keepAll(device, b);
+        }),
+      }));
+      const problem = typeof why === 'string' ? why : why.why;
+      if (problem) throw new Error(`${from.title} was not put on ${page.title}: ${problem}.`);
+      return was;
+    };
+    const ok = await session.task(`Putting ${from.title} on ${page.title}…`, async () => {
+      const was = await write(await fileOf(from));
+      const before = was && store.decode(was).templates.find((x) => x.index === n)?.bytes;
+      const made = changes.device(`${from.title} put on ${page.title} as ${one} ${n + 1}`, async () => {
+        if (before) await write(before);
+        await devices.sync(page);
+      });
+      session.offer = undoAction(() => made.id);
+      return `${from.title} is ${one} ${n + 1} of ${page.title}.`;
+    });
+    if (ok) await devices.sync(page);
+  }
+
   async function save(x: ControlTemplate) {
     const title = await dialogs.text({
       title: `Keep ${templateTitle(x, store.label)} as a page`,
@@ -127,7 +192,7 @@
   {:else}
     <p class="soft small">
       {store.label} as {page.title}
-      {live ? 'sent them this visit' : `was last read holding them${at ? `, ${at.slice(0, 16).replace('T', ' ')}` : ''}`}. Read only: nothing here is sent to it. Read as {store.source}.
+      {live ? 'sent them this visit' : `was last read holding them${at ? `, ${at.slice(0, 16).replace('T', ' ')}` : ''}`}. Read as {store.source}.
     </p>
     <div class="pick" role="tablist" aria-label={store.label}>
       {#each list as x (x.index)}
@@ -193,6 +258,9 @@
         <p class="line">
           <a href={pageHref(p)}>{p.title}</a>
           <span class="soft small">template {String(p.meta.template ?? '')}{target ? ` · for ${session.library?.pages.get(target)?.title ?? target}` : ''}</span>
+          {#if store.write && p.attachment && devices.foundFor(page)}
+            <button type="button" aria-label="Put {p.title} on {page.title}" onclick={() => put(p)} disabled={session.busy}>Put on it…</button>
+          {/if}
         </p>
       {/each}
     </Section>

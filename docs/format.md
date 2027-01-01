@@ -143,6 +143,7 @@ A bundle with a `device` and a `taken` is a **snapshot**: what the device held f
 What a device holds now is its latest snapshot; its snapshots in order are its history, each what changed from the one before (decision 087).
 `until` and `parameters` are keys a reader keeps without reading, so they are version 6's, not a new version.
 Slots matter where a device refers by number: a Circuit Tracks project plays the pack's patches and samples by their slots.
+A Circuit Tracks' pack files are placed as `packs/<pack>/<part>/<number>` (`packs/03/projects/08`), its pages' numbers counted from 1, and a Circuit Hacks own-synth patch kept is a `data` page whose `format` is `circuit-hacks-patch` (decision 225).
 
 ### `crate`
 

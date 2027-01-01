@@ -1,6 +1,6 @@
 /**
- * Lifted from Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982 (MIT): its `ccRead` and `ccDecode`, ported to a
- * `Link` and typed, read only; its notes in docs/NOTAS.md, line 1409.
+ * Lifted from Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982 (MIT): its `ccRead`, `ccWrite` and `ccDecode`, ported to
+ * a `Link` and typed; its notes in docs/NOTAS.md, line 1409.
  *
  * The Circuit Tracks' 8 MIDI templates (its CC presets: what MIDI 1 and 2's eight knobs send), kept in its internal
  * memory, not on the card. Circuit Hacks' reading of the stock firmware 1.2.1, run there on its author's unit; read here,
@@ -8,6 +8,7 @@
  *
  * - **A read:** `F0 00 20 29 01 64 07 00 40 42 <n> F7`, n 0 to 7, answered by `07 00 10 42 <n> <containers> F7`
  *   (`20` in place of `10`: no such template).
+ * - **A write:** `07 00 45 42 <n> <containers> F7`, answered by `15` where it is taken, `25` where not (its `ccWrite`).
  * - **Its containers:** `20 <length> <ASCII>` the name; `49 <knob> 02 00 00 <channel> <flags> 00 <number> <top>
  *   <bottom>` a knob sending a CC; `4C <knob> <type> 00 00 <channel> <flags> 00` then the number, top and bottom in two
  *   7-bit bytes each (the low first) another type; `41 <knob> 00` a knob that sends nothing. A container's length is its
@@ -142,6 +143,25 @@ export async function readTemplates(
   return { replies, templates, problems };
 }
 
+/**
+ * A template's reply put on the device as template `n`, the eight it holds read and handed to `keep` first, and read back
+ * as it stands there; why not, in words, or null.
+ */
+export async function writeTemplate(link: Link, n: number, reply: Uint8Array, keep: (was: Uint8Array) => Promise<void>): Promise<string | null> {
+  if (n < 0 || n >= TEMPLATES) return `it keeps ${TEMPLATES}`;
+  const said = decodeTemplate(reply);
+  if ('problem' in said) return said.problem;
+  const now = await readTemplates(link);
+  if (now.replies.length < TEMPLATES) return `what it holds could not be read to be kept (${now.problems.join('; ')})`;
+  await keep(joinReplies(now.replies));
+  const answers = (m: Uint8Array) => m.length > 10 && NOVATION.every((b, i) => m[i] === b) && m[6] === 0x07 && m[9] === 0x42 && m[10] === n && (m[8] === 0x15 || m[8] === 0x25);
+  const m = await link.request(Uint8Array.of(...NOVATION, 0x07, 0x00, 0x45, 0x42, n, ...reply.subarray(11, reply.length - 1), 0xf7), answers, 3000);
+  if (m?.[8] !== 0x15) return m ? 'the device refused it' : 'no answer in time';
+  const back = await link.request(templateRequest(n), isTemplateReply(n), 3000);
+  const stands = back && decodeTemplate(back);
+  return stands && !('problem' in stands) && JSON.stringify({ ...stands, index: 0 }) === JSON.stringify({ ...said, index: 0 }) ? null : 'it reads back otherwise';
+}
+
 const KINDS: Record<string, TemplateControl['kind']> = { cc: 'cc', nrpn14: 'nrpn', nrpn7: 'nrpn7', off: 'off' };
 
 /** A template read as every driver's are told (`../templates.ts`): its knobs `Knob 1` to `Knob 8`, its own reply its bytes. */
@@ -170,6 +190,13 @@ export const knobsOf = (t: Pick<ControlTemplate, 'controls'>): TemplateKnob[] =>
     return { knob, type: WIRE_KINDS[c.kind], channel: c.channel, bipolar: !!c.bipolar, number: c.number ?? 0, bottom: c.bottom, top: c.top };
   });
 
+/** Replies one after another, as a read keeps them. */
+export function joinReplies(replies: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(replies.reduce((n, r) => n + r.length, 0));
+  replies.reduce((at, r) => (out.set(r, at), at + r.length), 0);
+  return out;
+}
+
 /** The replies a read keeps one after another (`heldTemplates`), each `F0 … F7`, parted again. */
 export function partReplies(bytes: Uint8Array): Uint8Array[] {
   const out: Uint8Array[] = [];
@@ -190,6 +217,7 @@ export const CIRCUIT_TRACKS_TEMPLATES: TemplateStore = {
   trackChannel: 'the channel of the track chosen',
   // a template is MIDI 1's or MIDI 2's: their knobs send it on their channels
   trackParts: ['midi1', 'midi2'],
+  write: writeTemplate,
   controls: Array.from({ length: TEMPLATE_KNOBS }, (_, k) => `Knob ${k + 1}`),
   nameLength: 32,
   encode: (t) => Uint8Array.from(templateReply(t.index, { name: t.name.replace(/[^\x20-\x7e]/g, '').slice(0, 32), knobs: knobsOf(t) })),

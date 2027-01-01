@@ -39,6 +39,7 @@ export * from './mixer';
 export * from './clock';
 export * from './local/index';
 export * from './host';
+import { releaseOf } from './firmware';
 export * from './firmware';
 export * from './layers';
 export * from '../engines';
@@ -87,7 +88,10 @@ const DESCRIBED = new WeakMap<object, { readonly driver: Driver; readonly said: 
  * driver until it is edited or its driver is learned anew.
  */
 export function driverFor(page: Pick<DevicePage, 'driver'> & Partial<Pick<DevicePage, 'meta' | 'port' | 'audio'>>): Driver | undefined {
-  const driver = driverOf(page.driver);
+  const own = driverOf(page.driver);
+  // the line its page says it runs, where its driver knows that one too (decision 225)
+  const line = typeof page.meta?.firmware === 'string' ? releaseOf(page.meta.firmware)?.line : undefined;
+  const driver = (line && own?.lines?.[line]) || own;
   if (!driver || !page.meta || driver.host) return driver;
   const kept = DESCRIBED.get(page.meta);
   if (kept?.driver === driver) return kept.said;

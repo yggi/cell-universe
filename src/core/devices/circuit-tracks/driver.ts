@@ -11,14 +11,31 @@
 import { CIRCUIT_TRACKS_SOUND_PARAMETERS } from './sound';
 import { CIRCUIT_TRACKS_CLOCK, CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './clock';
 import { CIRCUIT_TRACKS_JACKS } from './jacks';
-import { foldFirmware, MIDI_1_0, PROBED_ON_DEMAND, type DeviceState, type Driver, type Firmware, type Hardware, type Held, type Link, type ReadOptions } from '../sdk';
+import {
+  foldFirmware,
+  hardwareOf,
+  MIDI_1_0,
+  PROBED_ON_DEMAND,
+  releaseOf,
+  type DeviceState,
+  type Driver,
+  type Firmware,
+  type Hardware,
+  type HardwareFamily,
+  type Held,
+  type Link,
+  type ReadOptions,
+} from '../sdk';
+import { CIRCUIT_TRACKS_MODEL } from '../../circuit/family';
+import { isPackSlot } from '../../circuit/usb';
+import { HACKS_LINE, OWN_PATCHES, readHacks } from './hacks';
 import { CIRCUIT_TRACKS_GRAPH } from './graph';
 import { CIRCUIT_TRACKS_SAMPLES, readCircuitSamples } from './samples';
 import { CIRCUIT_ENGINE, readPatchSysex } from '../../engines/circuit';
 import { PROJECT_FORMAT, SAMPLE_RATE, isCircuitPatch } from '../../circuit/pack';
 import { CIRCUIT_TRACKS_CONTROL } from './remote';
 import { currentPatch, currentPatches } from './sysex';
-import { CIRCUIT_TRACKS_TEMPLATES, NTS_1_TEMPLATE_PAGE, readTemplates } from './templates';
+import { CIRCUIT_TRACKS_TEMPLATES, joinReplies, NTS_1_TEMPLATE_PAGE, readTemplates } from './templates';
 import { circuitTracksModel } from './model';
 import { CIRCUIT_TRACKS_PADS } from './face';
 
@@ -37,25 +54,36 @@ export async function readCircuitTracks(link: Link, options: ReadOptions = {}): 
   // MIDI › Templates (`CIRCUIT_TRACKS_TEMPLATES`); a fact says how many, never a list that grows the page
   const templates = await readTemplates(link);
   problems.push(...templates.problems);
-  const facts = templates.templates.length ? [{ label: 'MIDI templates', value: `${templates.templates.length} read` }] : [];
+  // Circuit Hacks' build, where it runs one that says so (decision 225); a stock unit says nothing to the question
+  const firmware = await readHacks(link);
+  const facts = [
+    ...(firmware ? [{ label: 'Circuit Hacks', value: releaseOf(firmware)!.version }] : []),
+    ...(templates.templates.length ? [{ label: 'MIDI templates', value: `${templates.templates.length} read` }] : []),
+  ];
   if (templates.replies.length) held.push(heldTemplates(templates.replies));
-  const patches = held.map((h) => ({ slot: h.slot, name: h.name }));
-  if (!options.samples) return { facts, held, placements: patches, problems };
+  // (its packs are read on their own page, never here: what was kept of them stays said as it was)
+  const patches = [...held.map((h) => ({ slot: h.slot, name: h.name })), ...(options.placed ?? []).filter((p) => isPackSlot(p.slot))];
+  const runs = firmware ? { firmware } : {};
+  if (!options.samples) return { facts, held, placements: patches, problems, ...runs };
   const samples = await readCircuitSamples(link, options);
   return {
     facts: [...facts, ...samples.facts],
     held: [...held, ...samples.held],
     placements: [...patches, ...samples.placements],
     problems: [...problems, ...samples.problems],
+    ...runs,
   };
 }
 
 /** The MIDI templates as the device holds them: their replies, one after another, its slot `midi-templates`. */
-export const heldTemplates = (replies: readonly Uint8Array[]): Held => {
-  const bytes = new Uint8Array(replies.reduce((n, r) => n + r.length, 0));
-  replies.reduce((at, r) => (bytes.set(r, at), at + r.length), 0);
-  return { slot: 'midi-templates', name: 'MIDI templates', kind: 'data', format: 'syx', ext: 'syx', bytes };
-};
+export const heldTemplates = (replies: readonly Uint8Array[]): Held => ({
+  slot: 'midi-templates',
+  name: 'MIDI templates',
+  kind: 'data',
+  format: 'syx',
+  ext: 'syx',
+  bytes: joinReplies(replies),
+});
 
 /** A synth's patch as something the device holds, to be kept: its slot `synth-1` or `synth-2`, its 350-byte message. */
 export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, category: number, genre?: number): Held => ({
@@ -70,12 +98,16 @@ export const heldPatch = (synth: 0 | 1, bytes: Uint8Array, name: string, categor
   bytes,
 });
 
+/**
+ * What Novation's Circuits share as hardware (decision 225): their maker and their 32 pads; what their files and messages
+ * share, and what each has of its own, is `circuit/family.ts`. The Circuit Tracks is the one with a driver.
+ */
+export const CIRCUIT_FAMILY: HardwareFamily = { id: 'circuit', label: 'Novation Circuit', maker: 'Novation', padGrid: CIRCUIT_TRACKS_PADS };
+
 /** What no firmware changes: its ports, its other ports, its jacks, its rate and its recovery (decision 077). */
-export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
-  id: 'circuit-tracks',
-  padGrid: CIRCUIT_TRACKS_PADS,
-  name: 'Circuit Tracks',
-  maker: 'Novation',
+export const CIRCUIT_TRACKS_HARDWARE: Hardware = hardwareOf(CIRCUIT_FAMILY, {
+  id: CIRCUIT_TRACKS_MODEL.id,
+  name: CIRCUIT_TRACKS_MODEL.label,
   // its downloads by Novation, firmware and Components among them, seen 2026-12-07
   support: 'https://downloads.novationmusic.com/novation/circuit/circuit-tracks',
   documents: [
@@ -144,7 +176,7 @@ export const CIRCUIT_TRACKS_HARDWARE: Hardware = {
     ],
     seen: "drawn after Novation's pictures: eight macro knobs and the master filter over a grid of 32 pads",
   },
-};
+});
 
 /**
  * Novation's stock line, one release so far: 1.2, the latest Novation announced (novationmusic.com, "Circuit Tracks 1.2
@@ -258,7 +290,37 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
     },
     {
       id: 'packs-sent',
-      capability: { what: 'Packs sent', tier: 'replay', standing: 'planned', needs: ['midi'], via: "Components' traffic recorded and replayed", issue: '#5' },
+      capability: {
+        what: 'Packs, projects, scenes, patterns, patches and samples taken from its packs and put in them, what is there kept first',
+        tier: 'replay',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the file protocol Components speaks, as Circuit Hacks writes it (Ghillermo/CIRCUIT-HACKS-RC @ a8be982), a project’s send the same bytes as Components’ recorded (namirsab/circuit-tracks-tools @ f064cee); not yet run on the owner’s unit (decision 225)',
+        issue: '#5',
+      },
+      gives: {
+        tools: [
+          {
+            id: 'packs',
+            label: 'Packs',
+            group: 'manage',
+            icon: 'folder',
+            roles: [],
+            hint: 'its packs: projects, scenes, patterns, patches and samples, taken and put',
+            online: true,
+          },
+        ],
+      },
+    },
+    {
+      id: 'templates-sent',
+      capability: {
+        what: 'A MIDI template put on it, the one there kept first',
+        tier: 'replay',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the CC preset messages, as Circuit Hacks writes them (Ghillermo/CIRCUIT-HACKS-RC @ a8be982; decision 225)',
+      },
       gives: {},
     },
     // its clock (decision 080) and its synths', drums' and patch selects' parameters (decision 074), the guide's
@@ -272,8 +334,8 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
           units: ['Project', 'Scene', 'Pattern'],
           format: PROJECT_FORMAT,
           seen: 'Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982, read (its patterns; not run on hardware)',
-          comes: 'from its SD card, imported',
-          unread: ['its scenes and their chains', 'its arpeggiators and their settings', 'the project it plays now'],
+          comes: 'from its packs, taken on Manage › Packs, or from its SD card, imported',
+          unread: ['its arpeggiators and their settings', 'the project it plays now'],
         },
       },
     },
@@ -282,4 +344,48 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
   ],
 };
 
-export const CIRCUIT_TRACKS_DRIVER: Driver = foldFirmware(CIRCUIT_TRACKS_HARDWARE, CIRCUIT_TRACKS_STOCK);
+const HACKS_SOURCE = 'Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982 (MIT), read';
+
+/**
+ * Circuit Hacks' line (decision 225): a mod of the stock firmware, so a delta on it, its release read from a unit as it
+ * is asked (`hacks.ts`). None of its releases is named here, for none changes what this driver does.
+ */
+export const CIRCUIT_HACKS: Firmware = {
+  id: `${HACKS_LINE}@unread`,
+  line: HACKS_LINE,
+  version: 'unread',
+  seen: HACKS_SOURCE,
+  base: CIRCUIT_TRACKS_STOCK,
+  adds: [
+    {
+      id: OWN_PATCHES,
+      capability: {
+        what: 'The own-synth patches MIDI 1 and 2 play, taken from a pack and put in one, beside its synths’ patches',
+        tier: 'replay',
+        standing: 'done',
+        needs: ['midi'],
+        via: `the padding of its patch banks, over the stock file protocol (${HACKS_SOURCE}; decision 225)`,
+        issue: '#5',
+      },
+      gives: {},
+    },
+    {
+      id: 'longer-projects',
+      capability: {
+        what: 'Its longer projects taken and put whole, their extra lanes kept as a pattern or a scene is put in one',
+        tier: 'replay',
+        standing: 'done',
+        needs: ['midi'],
+        via: `the lanes it keeps after a project’s own bytes (${HACKS_SOURCE}; decision 225)`,
+        issue: '#5',
+      },
+      gives: {},
+    },
+  ],
+};
+
+/** The Circuit Tracks on its stock line, and on Circuit Hacks' where a unit's page says it runs that. */
+export const CIRCUIT_TRACKS_DRIVER: Driver = {
+  ...foldFirmware(CIRCUIT_TRACKS_HARDWARE, CIRCUIT_TRACKS_STOCK),
+  lines: { [HACKS_LINE]: foldFirmware(CIRCUIT_TRACKS_HARDWARE, CIRCUIT_HACKS) },
+};
