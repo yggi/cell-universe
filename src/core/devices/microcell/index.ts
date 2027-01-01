@@ -101,6 +101,7 @@ export {
 } from './cells';
 export {
   backOnTrack,
+  chainKept,
   cardName,
   gmProgramFor,
   INSTRUMENT_NAME,

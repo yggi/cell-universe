@@ -42,6 +42,6 @@ On fifth a play should come apart into scenes and clips, so that a verse can be 
 ## Gaps
 
 - A tempo outside fifth's 40 to 240 is halved or doubled, its bars with it.
-- A song's processors stay notes: fifth's own chains (217) are not used.
+- A play's processors stay notes, worked out here: fifth's own chains (217) are used only by a song that came from there with them ([223](223-a-song-taken-from-a-brain-as-a-score-and-a-play.md)).
 - A song on fifth's card is taken here by [223](223-a-song-taken-from-a-brain-as-a-score-and-a-play.md).
 - The knobs of a sent instrument rest where the play had them, and fifth's page shows them from there.

@@ -115,11 +115,13 @@ export function songFiles(
   title: string,
   { song, clips }: { readonly song: object; readonly clips: Readonly<Record<string, unknown>> },
   instruments: ReadonlyMap<string, Uint8Array>,
+  processors: ReadonlyMap<string, Uint8Array> = new Map(),
 ): Map<string, Uint8Array> {
   const at = songFolder(title);
   const text = (v: unknown) => Uint8Array.from(`${JSON.stringify(v)}\n`, (c) => c.charCodeAt(0));
   return new Map([
     ...[...instruments].map(([name, code]) => [`${at}/instruments/${name}.celb`, code] as const),
+    ...[...processors].map(([name, code]) => [`${at}/processors/${name}.celb`, code] as const),
     ...Object.entries(clips).map(([id, c]) => [`${at}/clips/${id}.json`, text(c)] as const),
     [`${at}/song.json`, text({ ...song, name: cardName(title) })] as const,
   ]);
@@ -148,6 +150,7 @@ export function songsAmong(paths: readonly string[]): CardSong[] {
 interface SongTold {
   readonly controls?: Readonly<Record<string, number>>;
   readonly instruments?: Readonly<Record<string, string>>;
+  readonly processors?: Readonly<Record<string, readonly (string | null)[]>>;
 }
 
 /** A song's folder read: the song as it says it is, not yet checked, and its clips by their names; or why it can't be. */
@@ -233,6 +236,29 @@ export const trackName = (track: number, label: string, standIn?: string): strin
 export function trackNamed(name: string): { readonly track: number; readonly label: string; readonly standIn?: string } | undefined {
   const m = /^T(\d+) (.+?)(?: \((.+)\))?$/.exec(name);
   return m ? { track: Number(m[1]), label: m[2]!, ...(m[3] ? { standIn: m[3] } : {}) } : undefined;
+}
+
+/**
+ * The processors a track's links hold, by name, from the songs kept of its card, the likeliest first: a link's control is
+ * a slot, and the song it was taken with says what was in it. `controls` are the track's now; undefined where none is
+ * known by name. The device's own (its steps) stay null, said by their control.
+ */
+export function chainKept(songs: readonly unknown[], track: number, controls: Readonly<Record<string, number>>): (string | null)[] | undefined {
+  const names: (string | null)[] = [];
+  for (const [id, slot] of Object.entries(controls)) {
+    const link = /^p(\d)$/.exec(id)?.[1];
+    if (!link || !slot) continue;
+    const k = Number(link) - 1;
+    const said = songs.flatMap((s) => {
+      const told = (s ?? {}) as SongTold;
+      const name = told.controls?.[`t${track}.${id}`] === slot ? told.processors?.[`t${track}`]?.[k] : undefined;
+      return typeof name === 'string' ? [name] : [];
+    })[0];
+    if (!said) continue;
+    while (names.length < k) names.push(null);
+    names[k] = said;
+  }
+  return names.length ? names : undefined;
 }
 
 /** What a play sets on a device, by control: its tracks' and the rest; empty where it sets nothing there. */

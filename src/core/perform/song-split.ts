@@ -20,6 +20,8 @@ export interface SplitPart {
   readonly controls: Readonly<Record<string, number>>;
   /** The instrument the song brings for it. */
   readonly instrument?: string;
+  /** The processors the device passes its notes through first, by their names in the song, as `Song.processors`. */
+  readonly processors?: readonly (string | null)[];
   readonly notes: readonly SplitNote[];
 }
 export interface SplitPlay {
@@ -126,7 +128,7 @@ function stepsOf(notes: readonly Tick[], ticks: number): Pick<StepsClip, 'length
   return null;
 }
 
-const sound = (p: SplitPart) => JSON.stringify([p.drums, p.instrument, Object.entries(p.controls).sort(([a], [b]) => (a < b ? -1 : 1))]);
+const sound = (p: SplitPart) => JSON.stringify([p.drums, p.instrument, p.processors, Object.entries(p.controls).sort(([a], [b]) => (a < b ? -1 : 1))]);
 const joined = (a: SplitPart, b: SplitPart): SplitPart => ({ ...a, name: `${a.name}, ${b.name}`, notes: [...a.notes, ...b.notes] });
 
 /** The parts on at most `most` tracks: drums of one sound one track; others of one sound joined only where there are too many, then the ones with the fewest notes left out. */
@@ -290,6 +292,7 @@ export function splitPlay(
   const controls: Record<string, number> = { 'clock.bpm': bpms[0]!, ...globals };
   for (const [t, p] of parts.entries()) for (const [id, v] of Object.entries({ ...p.controls, ...by(t + 1, p) })) controls[`t${t + 1}.${id}`] = v;
   const instruments = Object.fromEntries(parts.flatMap((p, t) => (p.instrument ? [[`t${t + 1}`, p.instrument]] : [])));
+  const processors = Object.fromEntries(parts.flatMap((p, t) => (p.processors?.length ? [[`t${t + 1}`, p.processors]] : [])));
   const song: Song = {
     format: 'microcell-song',
     version: 1,
@@ -298,6 +301,7 @@ export function splitPlay(
     ...(play.loops ? {} : { laps: 1 }),
     controls,
     ...(Object.keys(instruments).length ? { instruments } : {}),
+    ...(Object.keys(processors).length ? { processors } : {}),
     clips: Object.fromEntries([...got.clips].map(([id, c]) => [id, { kind: c.format === 'microcell-notes' ? 'notes' : 'steps' }])),
     scenes: Object.fromEntries(got.scenes),
     order: got.order.map(([id, n]): SongEntry => (n > 1 ? [id, n] : id)),

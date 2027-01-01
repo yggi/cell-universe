@@ -196,13 +196,18 @@ try {
     format: 'microcell-song',
     version: 1,
     name: 'Verse',
-    controls: { 'clock.bpm': 90, 'clock.swing': 58, 't4.route': 5, 't4.channel': 10, 't4.volume': 60, 't4.k3': 99, 'sam.reverb_time': 30 },
+    controls: { 'clock.bpm': 90, 'clock.swing': 58, 't4.route': 5, 't4.channel': 10, 't4.volume': 60, 't4.k3': 99, 't4.p2': 70, 'sam.reverb_time': 30 },
     instruments: { t4: 'kit_808' },
+    processors: { t4: [null, 'Echo'] },
     clips: { 'steps-1': song.clips[drums] },
     scenes: { verse: { bars: 4, play: { t4: 'steps-1' } } },
     order: ['verse'],
   };
-  const SCENE = { '/scenes/Verse/song.json': JSON.stringify(verse), '/scenes/Verse/clips/steps-1.json': String.fromCharCode(...files[`/songs/Night band/clips/${drums}.json`]) };
+  const SCENE = {
+    '/scenes/Verse/processors/Echo.celb': 'CELB echo',
+    '/scenes/Verse/song.json': JSON.stringify(verse),
+    '/scenes/Verse/clips/steps-1.json': String.fromCharCode(...files[`/songs/Night band/clips/${drums}.json`]),
+  };
   page = await tab({ ...files, ...SCENE });
   dialog = page.getByRole('dialog');
   await open();
@@ -225,7 +230,7 @@ try {
   const panel = page.getByRole('region', { name: 'Card' });
   await panel.locator('li').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
-  expect((await panel.locator('li').count()) === Object.keys(files).length + 2, `its files listed: ${await panel.locator('li').allInnerTexts()}`);
+  expect((await panel.locator('li').count()) === Object.keys(files).length + 3, `its files listed: ${await panel.locator('li').allInnerTexts()}`);
   await shot(page, '3-card');
 
   step('taken back from there: a score and a play, its tracks the parts, what stands in said');
@@ -279,7 +284,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage/microcell-card`);
   await panel.getByRole('button', { name: 'Take Verse' }).click();
   await page
-    .getByText(/Verse is in the library as a score and a play\. Here .* for kit_808 on T4\. Not in it: how the knobs of T4’s instrument are turned/)
+    .getByText(/Verse is in the library as a score and a play\. Here .* for kit_808 on T4\. Not in it: the processors on T4, how the knobs of T4’s instrument are turned/)
     .first()
     .waitFor({ timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -295,6 +300,8 @@ try {
   const all = await written();
   const there = text(all['/songs/Verse/song.json']);
   expect(there.instruments.t1 === 'kit_808' && !Object.keys(all).some((p) => /Verse\/instruments/.test(p)), `its own kit, by name: ${JSON.stringify(there.instruments)}`);
+  expect(JSON.stringify(there.processors) === '{"t1":[null,"Echo"]}' && there.controls['t1.p2'] === 70, `its processor, by name on its link: ${JSON.stringify(there.processors)}`);
+  expect(String.fromCharCode(...(all['/songs/Verse/processors/Echo.celb'] ?? [])) === 'CELB echo', 'and its file with it');
   expect(
     [there.controls['t1.volume'], there.controls['t1.channel'], there.controls['t1.k3'], there.controls['sam.reverb_time'], there.controls['clock.bpm']].join() ===
       '60,10,99,30,90',

@@ -14,6 +14,7 @@ Scenes made on fifth, and songs put in order there, stay on its card.
    Beside it is its MIDI, as cells writes it, so each track is a part.
 3. **What a pattern does by itself is written as what it plays**: swing, ratchets, ties, chances, Euclid lanes, flips and arpeggios.
    What cells has no words for is left out and named: controls a scene sets besides its tempo and mutes, touch motion, locks, drift of a Euclid lane, processors on a track.
+   A track's processors stay on its settings all the same, and the song sent back names them and brings their files again (contracts/song, minor 1), from the songs kept of the card.
 4. **The play puts each track on what it had there, where that is here**: the library's instrument of cells of the same name, or the synth the setup cables to that out.
    Otherwise an instrument of cells that fits its range stands in, and the part's name says so: `T4 kit_808 (Drum kit)`.
 5. **The track's settings are the play's `set`** (210), addressed to fifth: `[[devices/fifth]].t4.cutoff`.
