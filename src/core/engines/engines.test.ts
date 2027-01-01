@@ -13,14 +13,15 @@ describe('engines as packages (decision 155)', () => {
     expect(engineHold(CIRCUIT_TRACKS_DRIVER, CIRCUIT_ENGINE)).toBe('capability');
     expect(engineHold(NTS_1_MK2_DRIVER, 'logue')).toBe('capability');
     expect(engineHold(LOCAL_DRIVER, 'cells')).toBe('implementation');
-    expect(engineHold(LOCAL_DRIVER, CIRCUIT_ENGINE)).toBeUndefined();
+    expect(engineHold(LOCAL_DRIVER, CIRCUIT_ENGINE)).toBe('implementation');
+    expect(engineHold(LOCAL_DRIVER, 'logue')).toBeUndefined();
     expect(engineHold(CIRCUIT_TRACKS_DRIVER, 'cells')).toBeUndefined();
   });
 
   it('lists on this computer only engines it can render, and refuses one with no implementation', () => {
     for (const e of LOCAL_DRIVER.engines) expect(engineOf(e)?.implementation, e).toBeDefined();
     expect(implementsEngine(CELLS_ENGINE).gives.engines).toEqual(['cells']);
-    expect(() => implementsEngine(CIRCUIT_ENGINE_PACKAGE)).toThrow(/no implementation/);
+    expect(() => implementsEngine(engineOf('logue')!)).toThrow(/no implementation/);
   });
 
   it('takes a Circuit patch page as a voice of the circuit engine', () => {

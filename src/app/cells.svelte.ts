@@ -2,7 +2,7 @@
 // read by cells in its worker, filed as its layer and listed with its seed; a fragment's neighbours; a fragment heard
 // alone or a piece heard, and rendered into a recording page beside the others. cells computes; the library keeps.
 import { soundsFor } from './cells-sounds';
-import { isItem, PEAK_BLOCK, peaksOfWav, samplePages, type ItemPage } from '../core';
+import { converterOf, isItem, type ConvertFor, PEAK_BLOCK, peaksOfWav, samplePages, type ItemPage } from '../core';
 import { fileLayer, nearOf, renderOf, type EntryView } from '../web/cells/client';
 import { sha256 } from '../web/codec';
 import { keepPeaks } from '../web/peaks';
@@ -12,6 +12,7 @@ import { playback } from './playback.svelte';
 import { change, keep } from './changes.svelte';
 import { route } from './route.svelte';
 import { move } from './organize.svelte';
+import { renditions } from './renditions';
 import { pageNamed, remotes } from './remotes.svelte';
 import { now, session } from './session.svelte';
 
@@ -75,8 +76,10 @@ class Cells {
     return nearOf(id, k);
   }
 
-  /** A page's cells text as cells reads it: its whole file, for the worker to read; a remote repository's as it holds it. */
-  async textOf(page: ItemPage): Promise<string> {
+  /** A page's cells text as cells reads it: its whole file, for the worker to read; a remote repository's as it holds it; `at` the key it is for, where it is a rendition made for one. */
+  async textOf(page: ItemPage, at?: ConvertFor): Promise<string> {
+    // (another engine's patch: as its converter writes it, decision 226)
+    if (converterOf(page)) return (await renditions.of(page, at)).text;
     const remote = remotes.text(page.name);
     if (remote !== undefined) return remote;
     return await session.textOf(page.name);

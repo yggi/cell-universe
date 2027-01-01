@@ -7,6 +7,7 @@
  */
 import type { ItemPage } from '../format/library';
 import type { BroughtPage } from '../devices/driver';
+import type { Converter } from './converter';
 
 /** What a voice plays: pitches, drums on their keys, or notes passed on to an instrument (a processor). */
 export type VoiceRole = 'pitched' | 'drums' | 'passed';
@@ -15,6 +16,8 @@ export type VoiceRole = 'pitched' | 'drums' | 'passed';
 export interface Implementation {
   readonly by: 'cells' | 'web-audio';
   readonly via: string;
+  /** What writes its patches as voices of an engine that runs here (decision 226); absent: its pages are played as they are. */
+  readonly converter?: Converter;
 }
 
 export interface EnginePackage {

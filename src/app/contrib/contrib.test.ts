@@ -35,7 +35,7 @@ const lib = readLibrary({
   'repositories/studio.md': '---\nkind: repository\ntitle: Studio\nadapter: folder\naddress: Studio\nmode: sync\naccess: write\n---\n',
   'cells/hum.md': '---\ntitle: hum\n---\n\n```cells\n&a loop=A3\n```\n',
   'cells/low.md': '---\nid: low\n---\n\n```cells\n&low saw\n```\n',
-  'instruments/wobble.md': '---\nkind: instrument\ntitle: Wobble\nengine: circuit\nformat: syx\nfile: wobble.syx\n---\n',
+  'instruments/wobble.md': '---\nkind: instrument\ntitle: Wobble\nengine: circuit\nformat: syx\nattachment: wobble.syx\nhash: sha256:' + '0'.repeat(64) + '\n---\n',
   'cells/bass.md': '---\nid: bass\nkind: instrument\nengine: cells\ntags: [bass]\n---\n\n```cells\n&bass from (&cutoff)\n&bass s=saw lpf=60..3000 * &cutoff\n&cutoff .4\n```\n',
 });
 const page = (n: string) => ({ type: 'page', page: lib.pages.get(n)! }) as const;
@@ -260,17 +260,22 @@ describe('what the providers offer where', () => {
     expect(ids(actionsHere(page('s/kick')))).not.toContain('cells-hear');
   });
 
-  it('plays a Circuit Tracks patch from its page: MIDI asked for first, no keys until it is loaded (decision 123)', () => {
+  it('plays a Circuit Tracks patch from its page: on this computer, or on the device, MIDI asked for first and no keys until it is loaded (decisions 123 and 226)', () => {
     expect(ids(blocksHere(page('instruments/wobble')))).toContain('play');
     expect(ids(blocksHere(page('s/kick')))).not.toContain('play');
     const p = playableOf(lib.pages.get('instruments/wobble')!)!;
-    expect(p.lines.map((l) => l.fixes?.map((f) => f.id))).toEqual([['connect-midi']]);
-    expect(p.keys).toBeUndefined();
-    expect(p.voice).toBeUndefined();
+    // (with none plugged in, this computer plays it, decision 226)
+    expect(p.choices?.value).toBe('here');
+    expect(p).toMatchObject({ lines: [{ verdict: 'clear' }], voice: { id: 'instruments/wobble', kind: 'cells', engine: 'circuit' }, keys: { low: 48, high: 72 } });
+    p.choices!.choose('device');
+    const there = playableOf(lib.pages.get('instruments/wobble')!)!;
+    expect(there.lines.map((l) => l.fixes?.map((f) => f.id))).toEqual([['connect-midi']]);
+    expect(there.keys).toBeUndefined();
+    expect(there.voice).toBeUndefined();
+    p.choices!.choose('here');
     const here = ids(actionsHere(page('instruments/wobble')));
     expect(here).toContain('ct-use-in-setup');
-    expect(here).not.toEqual(expect.arrayContaining(['instrument-hear']));
-    expect(here).not.toContain('use-in-performance');
+    expect(here).toEqual(expect.arrayContaining(['instrument-hear', 'use-in-performance', 'cells-samples']));
     expect(ids(blocksHere(page('instruments/wobble')))).not.toContain('ct-patch-audition');
   });
 

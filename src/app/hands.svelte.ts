@@ -6,7 +6,7 @@
 // arpeggiator latched (decision 185 step 6) keeps the last chord held once its keys are let go, till a new one is struck.
 // Or through a sequencer (decision 203), run here by its keys and the transport, its steps pressed at their times.
 import { headFor, type Knob } from '../core/cells/perform';
-import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece } from '../core/cells/hands';
+import { handsKnobCell, handsPiece, handsPress, heldPiece, type HandsPiece, type MixedVoice } from '../core/cells/hands';
 import { instrumentOf, instrumentText } from '../core/cells/through';
 import { panelOfPage } from '../web/cells/client';
 import { HANDS_RING, playLive, type LivePiece } from '../web/cells/live';
@@ -37,6 +37,8 @@ interface Open {
   instrument: string;
   /** Of an instrument of several heads, the one its keys play (`headFor`). */
   head?: string;
+  /** The voices its head mixes, where it does: a key presses each. */
+  voices?: readonly MixedVoice[];
   hands: HandsPiece;
   /** The keys held, in the order struck: an arpeggiator's `&held`; latched, the last chord's, kept once let go. */
   order: number[];
@@ -167,9 +169,10 @@ export class Hands {
         else this.waited = m.wait;
         return;
       }
-      const press = handsPress(open.hands, note, velocity);
-      if (!press) return;
-      const m = await piece.press(press.voice, press.key, press.velocity);
+      // (each voice its head mixes)
+      const pressed = await Promise.all(handsPress(open.hands, note, velocity).map((p) => piece.press(p.voice, p.key, p.velocity)));
+      const m = pressed.find((p) => !p.ok) ?? pressed[0];
+      if (!m) return;
       if (this.#open !== open) return;
       if (!m.ok) this.problem = `${note} wasn’t pressed: cells refused it.`;
       else this.waited = m.wait;
@@ -201,8 +204,7 @@ export class Hands {
             open.order.map((n) => open.velocities.get(n) ?? 100),
           ),
         ));
-      const press = handsPress(open.hands, note);
-      if (press) await piece.release(press.voice, press.key);
+      await Promise.all(handsPress(open.hands, note).map((p) => piece.release(p.voice, p.key)));
     } catch {
       // (its shell closed meanwhile, or never opened: what it held went with it)
     }
@@ -220,6 +222,7 @@ export class Hands {
           drums: false,
           knobs,
           ...(open.head ? { head: open.head } : {}),
+          ...(open.voices ? { voices: open.voices } : {}),
           ...(open.fragment ? { through: open.fragment } : {}),
           ...(open.own ? { piece: open.own } : {}),
         });
@@ -264,6 +267,7 @@ export class Hands {
       const panel = await panelOfPage(target.id, text).catch(() => null);
       const members = drums ? (panel?.members ?? undefined) : undefined;
       const head = drums ? undefined : headFor(panel?.heads ?? [], wanted);
+      const voices = !drums && panel?.voices.length ? panel.voices : undefined;
       // (a processor's page: its own piece, over `&in` or `&held`, the keys held its input; else its first fragment, #272)
       const processor = through?.includes('/') ? pageNamed(through) : undefined;
       // (an engine's page the piece its parameters write, as a stage plays it, decision 066)
@@ -276,6 +280,7 @@ export class Hands {
         drums,
         ...(members ? { members } : {}),
         ...(head ? { head } : {}),
+        ...(voices ? { voices } : {}),
         ...(knobs ? { knobs } : {}),
         ...(fragment ? { through: fragment } : {}),
         ...(piece && !pattern ? { piece } : {}),
@@ -283,7 +288,7 @@ export class Hands {
       if (processor && !hands.held && !pattern) this.problem = `${processor.title} has no voice to play its notes on, nor a fragment its keys go through: they play note for note.`;
       const { sounds } = await soundsFor(text);
       // (cells' latch chosen on its card: the last chord kept once its keys are let go, as the engine's was)
-      return { text, instrument, head, hands, sounds, piece, fragment, pattern, latch: !!piece && !pattern && latchedText(piece) };
+      return { text, instrument, head, voices, hands, sounds, piece, fragment, pattern, latch: !!piece && !pattern && latchedText(piece) };
     })();
     const { context, node } = audioOutput();
     void context.resume();
@@ -301,7 +306,7 @@ export class Hands {
       // (both set once its text is read: every key waits behind it)
       instrument: '',
       hands: { text: '' },
-      piece: ready.then(async ({ text, instrument, head, hands, sounds, piece, fragment, pattern, latch }) => {
+      piece: ready.then(async ({ text, instrument, head, voices, hands, sounds, piece, fragment, pattern, latch }) => {
         open.instrument = instrument;
         if (latch) {
           open.latch = true;
@@ -310,6 +315,7 @@ export class Hands {
         if (piece && !pattern) open.own = piece;
         if (fragment) open.fragment = fragment;
         if (head) open.head = head;
+        if (voices) open.voices = voices;
         open.hands = hands;
         const live = await playLive({ text: hands.text, pages: [{ name: target.id, text }], sounds, context, destination: node, ring: HANDS_RING });
         if (pattern && this.#open === open) {
@@ -323,8 +329,8 @@ export class Hands {
             return ms / 1000 + offset;
           };
           const press = (note: number, velocity: number, ms: number) => {
-            const p = handsPress(open.hands, note, velocity);
-            if (p) void (velocity ? live.press(p.voice, p.key, p.velocity, at(ms)) : live.release(p.voice, p.key, at(ms))).catch(() => {});
+            for (const p of handsPress(open.hands, note, velocity))
+              void (velocity ? live.press(p.voice, p.key, p.velocity, at(ms)) : live.release(p.voice, p.key, at(ms))).catch(() => {});
           };
           open.sequencer = new SequencerRun({ pattern, by: this.#playedBy(this.values[page]) }, press, () => this.bpm, undefined, {
             // (a part of a score: its keys are written where they are struck, whatever they go through, `Struck`)

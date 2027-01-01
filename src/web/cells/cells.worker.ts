@@ -22,6 +22,7 @@ import {
 } from '../../core/cells/cells';
 import { CELLS_KIT, instrumentOf, instrumentText, scoreThrough } from '../../core/cells/through';
 import { drumMembersOf, headFor, headsOf, isCollection, panelOf, rangeOf } from '../../core/cells/perform';
+import { mixedVoices } from '../../core/cells/hands';
 import { encodeInstrument } from '../../core/cells/encode';
 import { midiIn, sectionsIn } from '../../core/cells/sections';
 import { sweptPiece } from '../../core/cells/sweeps';
@@ -114,13 +115,16 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
       if (text === undefined) return post({ type: 'problem', id: m.id, problem: 'the page is no cells page' });
       const resolve = resolverOf(withPages(layer, [{ name: m.name, text: m.page }]));
       const kit = isCollection(text);
+      const heads = kit ? [] : headsOf(text);
+      const own = kit || heads.length > 1 ? undefined : instrumentOf(m.page);
       post({
         type: 'panel',
         id: m.id,
         knobs: kit ? [] : panelOf(text, { resolve }),
         members: drumMembersOf(text, { resolve }),
-        heads: kit ? [] : headsOf(text),
+        heads,
         range: kit ? null : rangeOf(text, { resolve }),
+        voices: own ? mixedVoices(own, { resolve }) : [],
       });
     } else {
       let text: string;

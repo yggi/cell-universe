@@ -49,6 +49,7 @@ export * from './audio/crossover';
 export * from './cells/effect';
 export * from './cells/samples';
 export * from './engines/circuit/patch';
+export * from './engines/circuit/cells';
 export * from './engines/circuit/sketch';
 export * from './circuit/pack';
 export * from './circuit/project';

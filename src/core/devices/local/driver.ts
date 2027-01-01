@@ -9,6 +9,7 @@ import {
   BROWSER_SYNTH_ENGINE,
   RECORDS_INTO_LIBRARY,
   CELLS_ENGINE,
+  CIRCUIT_ENGINE_PACKAGE,
   SAMPLES_ENGINE,
   SEED_SCORE_PAGES,
   implementsEngine,
@@ -119,6 +120,7 @@ export const LOCAL_LAYERS: readonly Layer[] = [
   implementsEngine(CELLS_ENGINE),
   implementsEngine(BROWSER_SYNTH_ENGINE),
   implementsEngine(SAMPLES_ENGINE),
+  implementsEngine(CIRCUIT_ENGINE_PACKAGE),
   // the scores its voices are auditioned with, brought to a library (#272)
   {
     id: 'auditions',

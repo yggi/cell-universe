@@ -5,7 +5,9 @@ import {
   ARRANGE_FEATURE,
   arrangeNotes,
   CELLS_ENGINE,
+  converterOf,
   engineCells,
+  engineOf,
   engineOfFeature,
   eventEngineOf,
   isSoundEngine,
@@ -44,30 +46,39 @@ import { route } from './route.svelte';
 
 export type { AuditionTarget } from './targets.svelte';
 
-/** An instrument or a kit of cells: a voice of this computer's cells engine (decision 149). */
-const isCellsInstrument = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'instrument' && !!CELLS_ENGINE.voice?.(p as ItemPage);
+/** An instrument or a kit cells plays here: written in cells (decision 149), or a patch of another engine written so (decision 226). */
+const isHeardInCells = (p: { kind: string }): p is ItemPage =>
+  isItem(p as ItemPage) && p.kind === 'instrument' && (!!CELLS_ENGINE.voice?.(p as ItemPage) || !!converterOf(p as ItemPage));
 
 /** Every instrument of cells in the library as where an audition plays (decision 052): always offered, rendered here. */
 export function cellsTargets(): AuditionTarget[] {
   return (
     everyPage()
-      .filter(isCellsInstrument)
-      // (those offered for auditions first, the seed's own, so a part's first voice is one of them; then by title)
-      .sort((a, b) => Number(b.tags.includes('audition')) - Number(a.tags.includes('audition')) || a.title.localeCompare(b.title))
+      .filter(isHeardInCells)
+      // (those offered for auditions first, the seed's own, so a part's first voice is one of them; patches of other engines last; then by title)
+      .sort(
+        (a, b) =>
+          Number(!!converterOf(a)) - Number(!!converterOf(b)) || Number(b.tags.includes('audition')) - Number(a.tags.includes('audition')) || a.title.localeCompare(b.title),
+      )
       .map(cellsTarget)
   );
 }
 
 /** An instrument of cells' page as where notes play: rendered by cells, a kit's drums on their keys. */
 export function cellsTarget(p: ItemPage): AuditionTarget {
+  const engine = converterOf(p) ? engineOf(p.engine) : undefined;
   return {
     id: p.name,
     label: p.title,
-    group: hostWords(),
-    engine: CELLS_ENGINE.id,
+    group: engine ? `${engine.label} patches, ${hostWords().toLowerCase()}` : hostWords(),
+    engine: engine?.id ?? CELLS_ENGINE.id,
     kind: 'cells' as const,
     role: CELLS_ENGINE.voice?.(p) === 'drums' ? ('drums' as const) : ('pitched' as const),
-    about: p.tags.includes('drums') ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.' : 'An instrument of cells’, rendered in its worker.',
+    about: engine
+      ? `A ${engine.label} patch written as an instrument of cells’, rendered in its worker: an approximation.`
+      : p.tags.includes('drums')
+        ? 'A kit of cells’, rendered in its worker; drum scores are heard on it.'
+        : 'An instrument of cells’, rendered in its worker.',
     page: p.name,
     tags: p.tags.filter((t) => t !== 'audition' && t !== 'cells'),
     cells: () => cells.textOf(p),
