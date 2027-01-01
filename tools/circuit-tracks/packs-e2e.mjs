@@ -85,7 +85,7 @@ try {
   await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Add to the library' && b.disabled));
   await add.click();
   await add.waitFor({ state: 'detached' });
-  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~manage/ct-packs`);
+  await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~edit/ct-packs`);
   check(!(await commands()).length, 'no file session opened by opening the page');
   await on('Read its packs').click();
   await idle();
@@ -159,6 +159,7 @@ try {
   await on('Take into the library').click();
   await page.waitForURL(/#\/bundles\/packs\/mine/);
   check(await page.getByText('Fat Bass').first().isVisible(), 'the pack taken whole');
+  // (its address while it stood under Manage leads there)
   await page.goto(`http://localhost:${port}/#/devices/devices/circuit-tracks/~manage/ct-packs`);
   await idle();
   await on('Send a pack…').click();

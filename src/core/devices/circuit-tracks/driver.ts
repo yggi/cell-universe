@@ -303,7 +303,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
           {
             id: 'packs',
             label: 'Packs',
-            group: 'manage',
+            group: 'edit',
             icon: 'folder',
             roles: [],
             hint: 'its packs: projects, scenes, patterns, patches and samples, taken and put',
@@ -334,7 +334,7 @@ export const CIRCUIT_TRACKS_STOCK: Firmware = {
           units: ['Project', 'Scene', 'Pattern'],
           format: PROJECT_FORMAT,
           seen: 'Ghillermo/CIRCUIT-HACKS-RC tools/sd_app.html @ a8be982, read (its patterns; not run on hardware)',
-          comes: 'from its packs, taken on Manage › Packs, or from its SD card, imported',
+          comes: 'from its packs, taken on Edit › Packs, or from its SD card, imported',
           unread: ['its arpeggiators and their settings', 'the project it plays now'],
         },
       },
