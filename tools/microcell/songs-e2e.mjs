@@ -7,7 +7,7 @@
 //   node tools/microcell/songs-e2e.mjs      (starts Vite on a free port, and stops it)
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { CIRCUIT_TRACKS, fakeDevices } from '../fakes/devices.mjs';
@@ -312,16 +312,7 @@ try {
 
   step('put on a protocell from there: what it won’t play said, its folder whole, chosen by number');
   await page.close();
-  const bundled = JSON.parse(JSON.parse(readFileSync(new URL('../../src/core/devices/microcell/manifests.json', import.meta.url), 'utf8')).manifests.protocell.text);
-  const whole = bundled.controls.find((c) => c.id === 'play.whole');
-  const manifest = JSON.stringify({
-    ...bundled,
-    controls: [...bundled.controls.filter((c) => c.id !== 'play.song'), { ...whole, id: 'play.song', label: 'Song (0: none)', nrpn: 0xe1 }],
-    files: { folders: ['/songs'], largest: 16384 },
-  });
-  page = await tab({ ...files, ...SCENE }, [
-    { driver: 'microcell-protocell', options: { manifest, card: { '/songs/Aria/song.json': SCENE['/scenes/Verse/song.json'] }, dropPiece: 7 } },
-  ]);
+  page = await tab({ ...files, ...SCENE }, [{ driver: 'microcell-protocell', options: { card: { '/songs/Aria/song.json': SCENE['/scenes/Verse/song.json'] }, dropPiece: 7 } }]);
   dialog = page.getByRole('dialog');
   await page.goto(`http://localhost:${port}/#/devices`);
   await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click({ timeout: 30000 });

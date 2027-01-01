@@ -391,7 +391,7 @@ try {
     // read as it connects (added here), no click: its own manifest asked of it, its Pages out of reach
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~manage`);
     await fifth
-      .getByText(/its own: 285 controls, read from it/)
+      .getByText(`its own: ${JSON.parse(theirs).controls.length} controls, read from it`)
       .first()
       .waitFor({ timeout: 30000 })
       .catch(() => fail.push("fifth isn't read as it connects, or its page doesn't say the manifest it brought was read"));
