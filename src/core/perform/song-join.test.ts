@@ -155,8 +155,8 @@ describe('a song joined into a score of cells (decision 223)', () => {
 &song over=&sections step=1m/2 label="intro · verse · verse · verse · verse · rest" [0] [0,1,2]@2 [0,1,2]@2 ~
 
 &bass1 step=&bass1Bar legato=.13 -24 ~ -24?.6 ~
-&bass1b step=&bass1Bar legato=.13 [-12|-5] ~@3
-&bass1c step=&bass1Bar legato=.13 ~ [-12|-5] [-12|-5] [-12|-5]
+&bass1b step=&bass1Bar legato=.13 [-12|-5] [-12|-5] [-12|-5] [-12|-5]
+&bass1bLevel step=&bass1Bar map=amp 1 .7098@3
 &beat step=&beatBar*4 legato=.67 &bd ~@7 [&sd:0:.5022 &sd:0:.5022] ~@7
 &clap step=&clapBar legato=.17 ~ &t4cp ~@2
 
@@ -164,7 +164,7 @@ describe('a song joined into a score of cells (decision 223)', () => {
 &bd, &sd from gm_kit
 &t4cp=cp from gm_kit
 
-&out map=sample [&bass1 * &t1, &bass1b * &t1, &bass1c * &t1 * .7098, &beat, &clap]`);
+&out map=sample [&bass1 * &t1, &bass1b * &t1 * &bass1bLevel, &beat, &clap]`);
     expect(j.left).toEqual([
       'what its scenes set besides the tempo (t1.cutoff)',
       'the processors on T1',
@@ -175,6 +175,26 @@ describe('a song joined into a score of cells (decision 223)', () => {
     expect(j.tracks.map((t) => [t.track, t.drums, t.voices])).toEqual([[1, false, ['t1']], [3, true, ['bd', 'sd']], [4, true, ['t4cp']]]); // prettier-ignore
     expect([j.loops, j.seconds]).toEqual([true, 4 + (8 * 4 * 60) / 90 + 4]);
     expect(played(j.text, 4).every((n) => n[3] === 36 || n[3] === 48 || n[3] === 55)).toBe(true);
+  });
+
+  it.each([
+    ['restart', 0],
+    ['resume', 16],
+    ['free', 48],
+  ] as const)('a clip keeps each note’s velocity in one line, its levels going as it does when it comes on again: %s', (restart, from) => {
+    // (20 steps, each of a velocity of its own, on for 16, off for 32 and on again)
+    const velocity = (i: number) => 20 + (i % 20) * 4;
+    const s = song({
+      clips: { a: { kind: 'steps', restart }, b: { kind: 'steps' } },
+      scenes: { on: { bars: 1, play: { t1: 'a' } }, off: { bars: 2, play: { t2: 'b' } } },
+      order: ['on', 'off', 'on'],
+    });
+    const long = Array.from({ length: 20 }, (_, i) => ({ i, notes: [[36, velocity(i)]], gate: 50 }));
+    const j = join(s, { a: steps(long, { length: 20 }), b: steps([{ i: 0, notes: [[60, 100]] }]) });
+    expect(j.left).toEqual([]);
+    const got = played(j.text, j.seconds).filter((n) => n[0] === 't1');
+    expect(new Set(got.map((n) => n[3]))).toEqual(new Set([36]));
+    expect(got.map((n) => n[4])).toEqual([0, from].flatMap((top) => Array.from({ length: 16 }, (_, i) => velocity(top + i))));
   });
 
   it('says why a song is none', () => {
