@@ -2,7 +2,7 @@
 // context, a cells page's body read by cells in place of the line that only named it, and its actions: heard, rendered,
 // opened among the fragments nearest it (decision 042); an instrument of cells played from its page, its keys auto-playing
 // an audition on it, its knobs there (decisions 122 and 125).
-import { isItem, type ItemPage } from '../../core';
+import { converterOf, isItem, type ItemPage } from '../../core';
 import { cellsTarget, cellsTargets, isCellsProcessor } from '../auditions.svelte';
 import CellsPage from '../CellsPage.svelte';
 import InstrumentPanel from '../InstrumentPanel.svelte';
@@ -60,7 +60,8 @@ export const cellsProvider: Provider = {
       label: 'Render samples',
       icon: 'render',
       hint: 'each note over its range, a recording with its note, gathered in a crate',
-      when: (s) => isItem(s.page) && isCellsInstrument(s.page) && !s.page.tags.includes('drums'),
+      // (a patch of another engine as its converter writes it for each key, decision 226)
+      when: (s) => isItem(s.page) && ((isCellsInstrument(s.page) && !s.page.tags.includes('drums')) || !!converterOf(s.page)),
       run: (s) => isItem(s.page) && renderSamples(s.page),
     }),
     action({

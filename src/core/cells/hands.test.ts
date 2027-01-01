@@ -5,7 +5,7 @@ import { SEED_PITCHED, seedKit } from '../seed/instruments';
 import { SEED_CELLS_PROCESSORS } from '../seed';
 import { layerOf } from './cells';
 import { codeShifts, compileSource, pieceMidi } from '@yggi/cells';
-import { HANDS_VOICE, HELD_ARP, handsKnobCell, handsPiece, handsPress, heldPiece } from './hands';
+import { HANDS_VOICE, HELD_ARP, handsKnobCell, handsPiece, handsPress, heldPiece, mixedVoices } from './hands';
 import { membersOf } from './perform';
 
 const kit = seedKit(
@@ -28,8 +28,24 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     expect(piece.text).toMatch(new RegExp(`^&${HANDS_VOICE}=siren loop=C4 from synthfx$`, 'm'));
     const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
     expect(player.load(piece.text).ok).toBe(true);
-    const press = handsPress(piece, 72, 100)!;
+    const press = handsPress(piece, 72, 100)[0]!;
     expect(player.press(press.voice, press.key, press.velocity).ok).toBe(true);
+    expect(peak(player.render(24000).mix[0])).toBeGreaterThan(0.005);
+  });
+
+  it('presses every voice a head mixes, each as far from the key as it is tuned', () => {
+    expect(mixedVoices('seed_saw_bass', { resolve })).toEqual([]);
+    const voices = mixedVoices('ensemble_keys', { resolve });
+    expect(voices).toEqual([
+      { voice: `${HANDS_VOICE}_keysBody`, semitones: expect.closeTo(0, 2) },
+      { voice: `${HANDS_VOICE}_keysShine`, semitones: expect.closeTo(12, 2) },
+    ]);
+    const piece = handsPiece({ instrument: 'ensemble_keys', drums: false, voices });
+    const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
+    expect(player.load(piece.text).ok).toBe(true);
+    const presses = handsPress(piece, 48, 127);
+    expect(presses.map((p) => Math.round(p.key!))).toEqual([-12, 0]);
+    for (const p of presses) expect(player.press(p.voice, p.key, p.velocity).ok).toBe(true);
     expect(peak(player.render(24000).mix[0])).toBeGreaterThan(0.005);
   });
 
@@ -39,7 +55,7 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     const player = createPlayer({ sampleRate: 48000, compile: { resolve } });
     expect(player.load(piece.text).ok).toBe(true);
     expect(peak(player.render(4800).mix[0])).toBe(0);
-    const press = handsPress(piece, 36, 100)!;
+    const press = handsPress(piece, 36, 100)[0]!;
     expect(press).toEqual({ voice: HANDS_VOICE, key: -24, velocity: 100 / 127 });
     expect(player.press(press.voice, press.key, press.velocity).ok).toBe(true);
     expect(peak(player.render(9600).mix[0])).toBeGreaterThan(0.005);
@@ -53,8 +69,8 @@ describe('an instrument of cells played by hand (#202 rung 3, cells decision 129
     const seed = handsPiece({ instrument: 'seed_kit', drums: true, members: membersOf(kit.text, { resolve }) });
     expect(seed.pads?.get(36)).toBe('bd');
     expect(seed.pads?.get(38)).toBe('sd');
-    expect(handsPress(seed, 38, 127)).toEqual({ voice: 'sd', velocity: 1 });
-    expect(handsPress(seed, 100)).toBeNull();
+    expect(handsPress(seed, 38, 127)).toEqual([{ voice: 'sd', velocity: 1 }]);
+    expect(handsPress(seed, 100)).toEqual([]);
     // (cells' own kit heard: the seed's recordings aren't in this test)
     const piece = handsPiece({ instrument: 'gm_kit', drums: true, members: ['bd', 'sd'] });
     const player = createPlayer({ sampleRate: 48000, compile: { resolve } });

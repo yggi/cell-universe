@@ -2,6 +2,7 @@
 // rendered by cells in its worker as a one-note piece with the knobs as turned on its page, kept as recording pages
 // with their `note` under recordings/rendered/<instrument>/, and gathered in a crate named after it.
 import {
+  converterOf,
   noteName,
   PEAK_BLOCK,
   peaksOfWav,
@@ -59,7 +60,7 @@ export async function renderSamples(page: ItemPage): Promise<boolean> {
   const keys = sampleKeys(spread);
   cells.busy = page.name;
   return session
-    .task(`Rendering samples of ${page.title}…`, async (own) => {
+    .task(`Rendering samples of ${page.title}…`, async (task) => {
       const { sounds, problems } = await soundsFor(text);
       const dir = `recordings/rendered/${slug(page.title, 'instrument')}`;
       const added = now();
@@ -68,9 +69,17 @@ export async function renderSamples(page: ItemPage): Promise<boolean> {
       const made = new Set<string>();
       const said = new Set(problems);
       for (const [i, key] of keys.entries()) {
-        own.progress = `Rendering ${noteName(key)}, ${i + 1} of ${keys.length}…`;
+        task.progress = `Rendering ${noteName(key)}, ${i + 1} of ${keys.length}…`;
         const title = `${page.title} ${noteName(key)}`;
-        const r = await performOf(samplePerformance(key, spread, id, title, knobs), [{ name: page.name, text }], undefined, sounds as Sounds, spread.tail);
+        // (a rendition of another engine's patch made for this key, so what follows the keyboard is where it puts it, decision 226)
+        const own = converterOf(page) ? await cells.textOf(page, { key }) : text;
+        const r = await performOf(
+          samplePerformance(key, spread, instrumentOf(own) ?? id, title, knobs),
+          [{ name: page.name, text: own }],
+          undefined,
+          sounds as Sounds,
+          spread.tail,
+        );
         for (const d of r.diagnostics) said.add(d);
         const got = await samplePages(
           { name: `${title}.wav`, bytes: r.wav },
@@ -95,7 +104,7 @@ export async function renderSamples(page: ItemPage): Promise<boolean> {
         if (!('problem' in peaks) && peaks.block === PEAK_BLOCK) await keepPeaks(session.store!, got.hash, peaks);
       }
       const crate = newCrate(`${page.title} samples`, members, session.taken, added);
-      own.progress = `Keeping ${keys.length} samples…`;
+      task.progress = `Keeping ${keys.length} samples…`;
       const notes = [...said].slice(0, 5);
       await keep({ say: `${keys.length} samples of ${page.title} rendered.${notes.length ? ` cells said: ${notes.join('; ')}.` : ''}`, write: [...files, crate] });
       route.go('crates', crate.path.replace(/\.md$/, ''));

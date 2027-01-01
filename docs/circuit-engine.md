@@ -2,6 +2,7 @@
 
 What is known of the synth engine of Novation's Circuit and Circuit Tracks, block by block, each fact with its source, so the engine can be implemented on this computer (decision 155, #279) without guessing where a document answers.
 The patch's bytes, fields, ranges and defaults are code already (`src/core/engines/circuit/`); this page says what each field does and how it sounds, which the code doesn't.
+This computer plays a patch by writing it in cells from what this page knows (`cells.ts` and `curves.ts` there, decision [226](decisions/226-a-patch-of-another-engine-heard-as-a-rendition-in-cells.md)), each guess replaced there once measured.
 Nothing here is run on hardware yet: the curves marked **measure** wait for #60.
 
 ## Sources

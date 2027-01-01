@@ -1,5 +1,6 @@
 // What the page and the cells worker say to each other (decision 039): the library's cells pages in, cells' catalogue,
 // a fragment's neighbours and a render out.
+import type { MixedVoice } from '../../core/cells/hands';
 import type { MidiFile } from '../../core/midi/smf';
 import type { CellsPerformance, Knob } from '../../core/cells/perform';
 import type { Piece } from '../../core/devices/microcell';
@@ -121,6 +122,8 @@ export type FromCells =
       readonly heads: readonly string[];
       /** Where it sounds good, its head's `range=`, as MIDI notes; null where it says nothing (decision 128). */
       readonly range: { readonly lo: number; readonly hi: number } | null;
+      /** The voices its head mixes, each pressed by a key played by hand (`mixedVoices`); none where it is one. */
+      readonly voices: readonly MixedVoice[];
     }
   | { readonly type: 'encode'; readonly id: number; readonly piece: Piece }
   | { readonly type: 'sections'; readonly id: number; readonly sections: readonly { readonly at: number; readonly label: string }[] }

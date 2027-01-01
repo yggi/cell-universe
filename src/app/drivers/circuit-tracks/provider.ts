@@ -7,6 +7,7 @@ import {
   CIRCUIT_TRACKS_CONTROL,
   initialPatch,
   patchPageFiles,
+  patchSysex,
   readPatchSysex,
   type DevicePage,
   type ItemPage,
@@ -35,6 +36,7 @@ import { registerWhole } from '../wholes';
 import { registerProgramKeeper } from '../../programs.svelte';
 import { fileOf } from '../../page-file';
 import { patchPlayable } from './play.svelte';
+import { renditions } from '../../renditions';
 import { dialogs } from '../../dialogs.svelte';
 import { setups } from '../../setups.svelte';
 import type { SetupPage } from '../../../core';
@@ -49,6 +51,12 @@ function patchOfOpen(page: ItemPage): Uint8Array | null {
   const read = opened.page === page && opened.file ? readPatchSysex(opened.file) : null;
   return read && !('problem' in read) ? read.body : null;
 }
+
+// played here, a patch page sounds as its editor stands (decision 226)
+renditions.draftsFrom((page) => {
+  const draft = isPatch(page) ? drafts.of(page.name) : undefined;
+  return draft && patchSysex(draft);
+});
 
 // a setup's load of a patch page into a synth (cell-universe#93): the working memory's own Load and Revert, asked once by the setup
 registerWhole(CIRCUIT_TRACKS_DRIVER.id, {
@@ -154,7 +162,8 @@ export const circuitTracks: Provider = {
       ),
     }),
   },
-  // a patch page played from it (decision 123): plugged in, loaded into a synth, then keys on that synth
+  // a patch page played from it: on this computer as it is (decision 226), or plugged in, loaded into a synth, then keys
+  // on that synth (decision 123)
   playables: (page) => (isPatch(page) ? patchPlayable(page, () => bodyOf(page)) : undefined),
   // what each synth plays, at a glance (decision 158): its working memory, else what it was last read holding
   glances: [

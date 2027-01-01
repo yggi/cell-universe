@@ -102,7 +102,7 @@ describe('this computer as a package (decision 149)', () => {
     expect(DRIVERS.filter((d) => d.host)).toEqual([LOCAL_DRIVER]);
     expect(LOCAL_DRIVER.clock?.sends).toMatchObject({ jacks: ['usb'], passes: false });
     expect(LOCAL_DRIVER.clock?.takes?.jacks).toEqual(['usb']);
-    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(13);
+    expect(LOCAL_DRIVER.capabilities.map((c) => c.what)).toHaveLength(14);
   });
 
   it('has an inside a setup fills, none of its own (decision 196)', () => {
@@ -144,10 +144,10 @@ describe('this computer, named in one place (decision 149)', () => {
 });
 
 describe('this computer’s engines (decisions 149 and 155)', () => {
-  it('implements cells, its synth and its samples, a layer each, and no planned cells driver is left', () => {
-    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth', 'samples']);
-    expect(LOCAL_DRIVER.engines.map((e) => engineHold(LOCAL_DRIVER, e))).toEqual(['implementation', 'implementation', 'implementation']);
-    expect(LOCAL_LAYERS.filter((l) => l.id.startsWith('engine:')).map((l) => l.id)).toEqual(['engine:cells', 'engine:browser-synth', 'engine:samples']);
+  it('implements cells, its synth, its samples and the Circuit’s through cells, a layer each, and no planned cells driver is left', () => {
+    expect(LOCAL_DRIVER.engines).toEqual(['cells', 'browser-synth', 'samples', 'circuit']);
+    expect(LOCAL_DRIVER.engines.map((e) => engineHold(LOCAL_DRIVER, e))).toEqual(['implementation', 'implementation', 'implementation', 'implementation']);
+    expect(LOCAL_LAYERS.filter((l) => l.id.startsWith('engine:')).map((l) => l.id)).toEqual(['engine:cells', 'engine:browser-synth', 'engine:samples', 'engine:circuit']);
     expect(DRIVERS.some((d) => d.id === 'cells')).toBe(false);
   });
 

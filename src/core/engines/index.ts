@@ -1,15 +1,18 @@
 /**
  * The engines the app knows, as packages (decisions 007, 149 and 155): those this computer implements (cells, the
- * browser's synth) and those only a device has (the Circuit Tracks' `circuit`, the NTS-1's `logue`, the planned drivers'
+ * browser's synth, the Circuit's through cells) and those only a device has (the NTS-1's `logue`, the planned drivers'
  * `dx7` and `bl00mbox`). Every engine a driver names is one of these (`engines.test.ts`). Pure.
  */
 import { BROWSER_SYNTH_ENGINE } from './browser-synth';
 import { CELLS_ENGINE } from './cells';
 import { CIRCUIT_ENGINE_PACKAGE } from './circuit';
 import { SAMPLES_ENGINE } from './samples';
+import type { ItemPage } from '../format/library';
+import type { Converter } from './converter';
 import type { EnginePackage } from './engine';
 
 export * from './engine';
+export * from './converter';
 export { CELLS_ENGINE } from './cells';
 export { BROWSER_SYNTH_ENGINE } from './browser-synth';
 export { SAMPLES_ENGINE } from './samples';
@@ -43,5 +46,11 @@ export const ENGINES: readonly EnginePackage[] = [
   CHIP_MELODY_ENGINE,
   CHIP_RHYTHM_ENGINE,
 ];
+
+/** What writes an item's file as a voice this computer plays (decision 226): its engine's converter, where its file is in the format that reads. */
+export const converterOf = (p: Pick<ItemPage, 'kind' | 'engine' | 'format' | 'attachment'>): Converter | undefined => {
+  const c = p.kind === 'instrument' && p.attachment ? engineOf(p.engine)?.implementation?.converter : undefined;
+  return c?.format === p.format ? c : undefined;
+};
 
 export const engineOf = (id: string | undefined): EnginePackage | undefined => ENGINES.find((e) => e.id === id);

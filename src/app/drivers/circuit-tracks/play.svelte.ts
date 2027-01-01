@@ -2,10 +2,13 @@
 // working memory, notes allowed; what its synths play read on its own as the page opens, without a question (a read);
 // each fix the page's own (MIDI connected, the synths read, the patch loaded as its Load into Synth does, notes allowed
 // this visit), and once they hold, keys on the synth that holds it, on that synth's channel,
-// and that synth as the voice their auto-play performs on (decision 125).
-import { FIX_ALLOW, FIX_CONNECT, FIX_READ, loadOf, loadableReadiness, patchOf, type ItemPage } from '../../../core';
+// and that synth as the voice their auto-play performs on (decision 125). Or played by this computer, the patch written as
+// an instrument of cells (decision 226): what its page opens on while no Circuit Tracks is plugged in.
+import { converterOf, FIX_ALLOW, FIX_CONNECT, FIX_READ, loadOf, loadableReadiness, patchOf, type ItemPage } from '../../../core';
 import type { Playable } from '../../contrib/types';
 import { devices } from '../../devices.svelte';
+import { cellsTarget } from '../../auditions.svelte';
+import { hands } from '../../hands.svelte';
 import { voiceTargets } from '../../device-targets';
 import { verdictFor } from '../../impacts.svelte';
 import { channelsFor, memory, onlineCircuits, type Synth } from './memory.svelte';
@@ -17,6 +20,9 @@ const HIGH = 72;
 /** The devices notes were allowed to this visit, where the person's allowance asks first. */
 const allowed = $state<Record<string, true>>({});
 
+/** Where a patch page is played this visit, where the person chose: this computer, or the device. */
+let where = $state<'here' | 'device' | undefined>();
+
 const nameOf = (body: Uint8Array | null) => {
   const p = body && patchOf(body);
   return p && !('problem' in p) ? p.name : undefined;
@@ -25,6 +31,29 @@ const nameOf = (body: Uint8Array | null) => {
 /** A patch page played, its body as the page's editor stands (a draft, else its file). */
 export function patchPlayable(page: ItemPage, body: () => Promise<Uint8Array | null>): Playable {
   const device = onlineCircuits()[0];
+  // (a patch page with no file of its own has nothing to write as cells)
+  const choices = converterOf(page) && {
+    label: 'Played by',
+    options: [
+      { value: 'here', label: 'This computer' },
+      { value: 'device', label: device?.title ?? 'Circuit Tracks' },
+    ],
+    value: where ?? (device ? 'device' : 'here'),
+    choose: (v: string) => {
+      where = v === 'here' ? 'here' : 'device';
+      hands.close(page.name);
+    },
+  };
+  if (choices?.value === 'here') {
+    const voice = cellsTarget(page);
+    return {
+      lines: [{ verdict: 'clear', says: 'Played by cells on this computer, an approximation: what it leaves out is said below.' }],
+      fix: () => {},
+      keys: { low: LOW, high: HIGH, label: `${page.title} on this computer`, send: (d) => hands.send(page.name, voice, d, undefined) },
+      voice,
+      choices,
+    };
+  }
   const synths = device ? memory.of(device).synths : undefined;
   // what its synths play, read without asking (a read changes nothing): once a visit, after this is drawn
   if (device && synths?.some((s) => !s.body)) queueMicrotask(() => memory.look(device));
@@ -59,6 +88,7 @@ export function patchPlayable(page: ItemPage, body: () => Promise<Uint8Array | n
   const voice = target && { ...target, output: () => (devices.foundFor(device!)?.output ? { send: (d: number[], when?: number) => void send(d, when) } : undefined) };
   return {
     lines,
+    ...(choices ? { choices } : {}),
     async fix(id) {
       if (id === FIX_CONNECT) return devices.connect();
       if (!device) return;

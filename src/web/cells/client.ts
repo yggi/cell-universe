@@ -1,4 +1,5 @@
 // The page's way to the cells worker (decision 039): one worker, made when first asked, each request answered by id.
+import type { MixedVoice } from '../../core/cells/hands';
 import type { CellsDiagnostic, EntryView, FromCells, RemotePage, ToCells } from './messages';
 import { workerRpc } from '../rpc';
 import type { CellsPerformance, Knob } from '../../core/cells/perform';
@@ -86,9 +87,10 @@ export async function panelOfPage(
   readonly members: readonly string[] | null;
   readonly heads: readonly string[];
   readonly range: { readonly lo: number; readonly hi: number } | null;
+  readonly voices: readonly MixedVoice[];
 }> {
   const m = await ask({ type: 'panel', name, page });
-  return m.type === 'panel' ? { knobs: m.knobs, members: m.members, heads: m.heads, range: m.range } : fail(m);
+  return m.type === 'panel' ? { knobs: m.knobs, members: m.members, heads: m.heads, range: m.range, voices: m.voices } : fail(m);
 }
 
 /** An instrument's page as a device takes it (decision 192): its bytecode and what a reader of it needs, its knobs resting at `knobs`, or why not (thrown). */

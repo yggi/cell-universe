@@ -23,7 +23,9 @@
   import { route } from '../../route.svelte';
   import { now, session } from '../../session.svelte';
   import { keep } from '../../changes.svelte';
+  import { hands } from '../../hands.svelte';
   import PatchEditor from './PatchEditor.svelte';
+  import Rendition from './Rendition.svelte';
   import { drafts, memory, onlineCircuits } from './memory.svelte';
   import { categoryHue, sketchWords } from './sketches.svelte';
 
@@ -42,6 +44,8 @@
   const same = (a: Uint8Array, b: Uint8Array | null) => !!b && a.length === b.length && a.every((x, i) => x === b[i]);
   function draft(next: Uint8Array): void {
     drafts.set(page.name, same(next, original) ? undefined : next);
+    // (played here, its next key plays it as edited, decision 226)
+    hands.close(page.name);
   }
   function onset(f: PatchField, v: number): void {
     if (!body) return;
@@ -53,6 +57,7 @@
   function reset(): void {
     const was = body;
     drafts.set(page.name, undefined);
+    hands.close(page.name);
     if (!was || !original) return;
     for (const f of changedFields(was, original)) for (const p of playing) memory.set(p.device, p.synth, f, fieldValue(original, f));
   }
@@ -107,6 +112,8 @@
         </span>
       {/if}
     </div>
+
+    <Rendition {body} />
 
     <PatchEditor {body} from={original} live={playing.length > 0} {onset} />
   </div>
