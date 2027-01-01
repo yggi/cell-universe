@@ -93,7 +93,8 @@ import { keepJson, keptJson } from './kept';
 import { playback } from './playback.svelte';
 import { playParts, timed, timedControls, type Part, type TransposeMode } from './player';
 import { everyPage, pageNamed } from './remotes.svelte';
-import { isEventProcessor, isMidiScore, midiOf, movedBy, processorText, throughFeatures } from './auditions.svelte';
+import { isEventProcessor, isPerformable, midiOf, movedBy, processorText, throughFeatures } from './auditions.svelte';
+import { besideText, takenOn } from './pieces.svelte';
 import { partInputs } from './part-inputs.svelte';
 import { HOST_PAGE } from './host-page';
 import { devices } from './devices.svelte';
@@ -120,9 +121,18 @@ export function suggestionsFor(part: ScorePart, list: readonly AuditionTarget[] 
   return list.filter((t) => t.role === 'pitched' && named(t)).slice(0, 6);
 }
 
-/** Every part on the voice first given it. */
-export const defaultPerformance = (parts: readonly ScorePart[], list: readonly AuditionTarget[] = declared()): Performance =>
-  plainPerformance(parts.flatMap((p) => (voiceFor(p, list) ? [{ part: p.id, to: voiceFor(p, list)!.id }] : [])));
+/** Every part on the voice first given it, `first` where it names one. */
+export const defaultPerformance = (
+  parts: readonly ScorePart[],
+  list: readonly AuditionTarget[] = declared(),
+  first: (part: ScorePart) => AuditionTarget | undefined = () => undefined,
+): Performance =>
+  plainPerformance(
+    parts.flatMap((p) => {
+      const to = first(p) ?? voiceFor(p, list);
+      return to ? [{ part: p.id, to: to.id }] : [];
+    }),
+  );
 
 /** Every part on one voice (an audition: a score heard on the voice its page is). */
 export const allOn = (parts: readonly ScorePart[], to: AuditionTarget, transpose = 0): Performance => ({
@@ -146,7 +156,8 @@ export function lastPerformance(page: string, parts: readonly ScorePart[], list:
 
 /**
  * What a score's page starts its play as, nothing changed here: a performance kept of it, every voice of it declared
- * here (a cells piece's on the instruments it takes, decision 140), else each part on its suggested voice.
+ * here (a cells piece's on the instruments it takes, decision 140), else each part on the instrument a piece's own text
+ * takes for it where that is here (#520), else on its suggested voice.
  */
 export function pageDefault(page: string, parts: readonly ScorePart[], list: readonly AuditionTarget[] = declared()): Performance {
   const ids = new Set(list.map((t) => t.id));
@@ -154,7 +165,7 @@ export function pageDefault(page: string, parts: readonly ScorePart[], list: rea
     .map((x) => performanceOf(x.meta))
     .find((x) => x.voicings.length && x.voicings.every((v) => ids.has(v.to)));
   // (a score loops by default, as cells loops a piece; the Loop toggle lets it end after its lap, decision 190)
-  return own ?? { ...defaultPerformance(parts, list), loop: true };
+  return own ?? { ...defaultPerformance(parts, list, (part) => takenOn(page, part, list)), loop: true };
 }
 
 export const keepPerformance = (page: string, p: Performance): void => keepJson(KEY(page), performanceParameters(p));
@@ -213,7 +224,7 @@ export function setupPlay(setup: string): LibraryPage | undefined {
 export async function startSetupPlay(setup: string): Promise<string | undefined> {
   const kept = setupPlay(setup);
   const source = kept?.source && 'page' in kept.source ? pageNamed(kept.source.page) : undefined;
-  if (!kept || !source || !isMidiScore(source)) return undefined;
+  if (!kept || !source || !isPerformable(source)) return undefined;
   const file = await midiOf(source);
   await perform(file, performanceOf(kept.meta), { key: `performance:${kept.name}`, title: kept.title, page: kept.name });
   return kept.title;
@@ -1193,7 +1204,7 @@ async function accompaniedOf(file: MidiFile, p: Performance): Promise<{ readonly
   const read = new Map<string, MidiFile>();
   for (const n of names) {
     const page = pageNamed(n);
-    if (page && isMidiScore(page))
+    if (page && isPerformable(page))
       await midiOf(page).then(
         (f) => read.set(n, f),
         () => notify(`${page.title} can’t be read: its parts are left out.`, 'warn'),
@@ -1285,6 +1296,13 @@ export async function perform(
   // its own text where its parts allow (decision 154), its tempo set on it as it starts; else its notes
   const through = text ? await throughsOf(file, p, cellsVoices.of) : { why: 'it has no text of cells' };
   if (!('why' in through)) cellsVoices.pages.push(...through.pages);
+  // (what the rest of its text takes of the person's: their fragments, the recordings its own voices name, #520)
+  if (typeof text === 'string') {
+    const beside = await besideText(text);
+    cellsVoices.pages.push(...beside.pages.filter((x) => !cellsVoices.pages.some((y) => y.name === x.name)));
+    Object.assign(cellsVoices.sounds, beside.sounds);
+    if (beside.problems.length) notify(`Heard without ${beside.problems.join('; ')}.`, 'warn');
+  }
   let own = text ? scoreText(text, file, p, cellsVoices, through) : null;
   const ownBpm = scoreBpm(file.tempos[0]?.micros, p.tempo);
   let ownTempo: { readonly free: number; readonly lo: number; readonly hi: number } | null = null;
@@ -1727,7 +1745,7 @@ export interface OnCells {
  */
 export async function playOnCells(page: LibraryPage): Promise<OnCells> {
   const source = page.source && 'page' in page.source ? pageNamed(page.source.page) : undefined;
-  if (!source || !isMidiScore(source)) throw new Error('it has no MIDI score of its own');
+  if (!source || !isPerformable(source)) throw new Error('it has no score of its own');
   const { file, performance } = await accompaniedOf(await midiOf(source), performanceOf(page.meta));
   const p = mixed(performance, true);
   const here = declared();
@@ -1799,7 +1817,7 @@ export interface HeardOnVoices {
 /** What a kept play's voices are given to play, wherever each is, plugged in or not. */
 export async function playOnVoices(page: LibraryPage): Promise<HeardOnVoices> {
   const source = page.source && 'page' in page.source ? pageNamed(page.source.page) : undefined;
-  if (!source || !isMidiScore(source)) throw new Error('it has no MIDI score of its own');
+  if (!source || !isPerformable(source)) throw new Error('it has no score of its own');
   const { file, performance } = await accompaniedOf(await midiOf(source), performanceOf(page.meta));
   const p = mixed(performance, true);
   const rig = rigOf(p, rigKnows);

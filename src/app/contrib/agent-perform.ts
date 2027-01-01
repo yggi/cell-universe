@@ -5,22 +5,19 @@
 // the library's one history the person can undo (decision 062). Only notes are sent to a device (decision 020).
 import {
   TRANSPOSE_RANGE,
-  isItem,
   performanceOf,
   plainPerformance,
-  readMidi,
   said,
   scorePartsOf,
   isPerformancePage,
   type ItemPage,
   type LibraryPage,
-  type MidiFile,
   type Performance,
   type ScorePart,
   type Schema,
 } from '../../core';
 import type { Choice } from '../../core/perform/performance';
-import { fileOf } from '../page-file';
+import { isPerformable, midiOf } from '../auditions.svelte';
 import { lastPerformance, perform, performancePlan, performancesOf } from '../perform.svelte';
 import { playback } from '../playback.svelte';
 import { pageNamed } from '../remotes.svelte';
@@ -32,7 +29,7 @@ import type { AgentTool } from './types';
 function scoreNamed(name: string): ItemPage {
   const p = pageNamed(String(name).replace(/\.md$/, ''));
   if (!p) throw new Error(`No page ${name}: library_query with \`scores\` lists them.`);
-  if (!isItem(p) || p.kind !== 'score' || p.format !== 'midi') throw new Error(`${p.name} is no MIDI score.`);
+  if (!isPerformable(p)) throw new Error(`${p.name} is no MIDI score and no piece of cells.`);
   return p;
 }
 
@@ -43,12 +40,6 @@ function keptNamed(name: string): { readonly kept: LibraryPage; readonly score: 
   const source = p.source && 'page' in p.source ? p.source.page : undefined;
   if (!source) throw new Error(`${p.name} names no score.`);
   return { kept: p, score: scoreNamed(source) };
-}
-
-async function scoreFile(page: ItemPage): Promise<MidiFile> {
-  const f = readMidi(await fileOf(page));
-  if ('problem' in f) throw new Error(`${page.name} can’t be read: ${f.problem}.`);
-  return f;
 }
 
 const partShown = (p: ScorePart) => ({ id: p.id, label: p.label, notes: p.notes, range: p.range, drums: p.drums });
@@ -167,7 +158,7 @@ const scoreParts: AgentTool = {
   name: 'score_parts',
   title: 'A score’s parts and the voices for them',
   description:
-    'A MIDI score’s parts (each a track’s notes on one channel: its id, label, how many notes, lowest and highest key, whether drums), the voices there are now to perform it on (each device plugged in’s voices: a synth on its channel, drums, a group of pads; cells’ instruments, rendered; this browser’s synth), how the person last performed it in this browser, and the performances kept of it.',
+    'A score’s parts, a MIDI score’s or a piece of cells’ (each a track’s notes on one channel: its id, label, how many notes, lowest and highest key, whether drums), the voices there are now to perform it on (each device plugged in’s voices: a synth on its channel, drums, a group of pads; cells’ instruments, rendered; this browser’s synth), how the person last performed it in this browser, and the performances kept of it.',
   input: {
     type: 'object',
     properties: { score: { type: 'string', description: 'The score’s page, as library_query names it' } },
@@ -178,7 +169,7 @@ const scoreParts: AgentTool = {
   run: async (args) => {
     open();
     const page = scoreNamed(String(args.score));
-    const parts = scorePartsOf(await scoreFile(page));
+    const parts = scorePartsOf(await midiOf(page));
     const list = declared();
     const kept = performancesOf(page.name);
     return said(
@@ -197,7 +188,7 @@ const performScore: AgentTool = {
   name: 'perform_score',
   title: 'Perform a score',
   description:
-    'Performs a MIDI score as the app’s one playback, which the person sees in the bar and can stop: from a kept performance (`performance`), or the score as the person last performed it (`score`), each changed by what else is given. Cells’ voices are rendered first, then every voice starts on one clock. Only notes go to a device. It answers once it has begun; stop_playing stops it.',
+    'Performs a score, a MIDI score or a piece of cells, as the app’s one playback, which the person sees in the bar and can stop: from a kept performance (`performance`), or the score as the person last performed it (`score`), each changed by what else is given. Cells’ voices are rendered first, then every voice starts on one clock. Only notes go to a device. It answers once it has begun; stop_playing stops it.',
   input: {
     type: 'object',
     properties: {
@@ -211,7 +202,7 @@ const performScore: AgentTool = {
     open();
     if (!args.score === !args.performance) throw new Error('Give a score or a performance, one of them.');
     const { score, kept } = args.performance ? keptNamed(String(args.performance)) : { score: scoreNamed(String(args.score)), kept: undefined };
-    const file = await scoreFile(score);
+    const file = await midiOf(score);
     const parts = scorePartsOf(file);
     const list = declared();
     const p = asked(args, kept ? performanceOf(kept.meta) : lastPerformance(score.name, parts, list), parts, list);
@@ -259,7 +250,7 @@ const keepPerformance: AgentTool = {
   run: async (args) => {
     open();
     const score = scoreNamed(String(args.score));
-    const parts = scorePartsOf(await scoreFile(score));
+    const parts = scorePartsOf(await midiOf(score));
     const list = declared();
     const p = asked(args, args.voices !== undefined ? plainPerformance() : lastPerformance(score.name, parts, list), parts, list);
     if (!p.voicings.length) throw new Error('No part has a voice: give voices.');

@@ -39,6 +39,7 @@ import { session } from './session.svelte';
 import { change } from './changes.svelte';
 import { notify } from './notify.svelte';
 import { fileOf } from './page-file';
+import { isPiece, pieceOf } from './pieces.svelte';
 import { route } from './route.svelte';
 
 export type { AuditionTarget } from './targets.svelte';
@@ -88,6 +89,9 @@ export const isAudioProcessor = (p: { kind: string }): p is ItemPage => isAudioC
 export const isCellsProcessor = (p: ItemPage): boolean => p.engine === CELLS_ENGINE.id && !!p.cells && p.stream !== 'audio';
 export const isMidiScore = (p: { kind: string }): p is ItemPage => isItem(p as ItemPage) && p.kind === 'score' && (p as ItemPage).format === 'midi' && !!(p as ItemPage).attachment;
 
+/** A score to perform (#520): one kept as MIDI, or a piece of cells with no MIDI beside it, its notes cells' own. */
+export const isPerformable = (p: { kind: string }): p is ItemPage => isMidiScore(p) || isPiece(p);
+
 /** The order auditions are offered in, by a tag each may have; the rest after, by title. */
 const ORDER = ['bassline', 'chords', 'melody', 'arpeggiator', 'step-sequencer'];
 const rank = (p: ItemPage) => {
@@ -122,9 +126,12 @@ export function defaultInput(): ItemPage | undefined {
   return all.find((p) => p.tags.includes('chords') && p.tags.includes('audition')) ?? all.find((p) => p.tags.includes('chords')) ?? all[0];
 }
 
-/** A score page's MIDI file, read. */
+/** A score's MIDI: its page's file, or a piece's as cells writes it, made as it is asked for and not kept. */
+export const scoreBytes = async (page: ItemPage): Promise<Uint8Array> => (isPiece(page) ? (await pieceOf(page)).bytes : fileOf(page));
+
+/** A score page's MIDI, read. */
 export async function midiOf(page: ItemPage): Promise<MidiFile> {
-  const read = readMidi(await fileOf(page));
+  const read = readMidi(await scoreBytes(page));
   if ('problem' in read) throw new Error(`${page.title}: ${read.problem}`);
   return read;
 }

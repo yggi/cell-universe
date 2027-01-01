@@ -3,7 +3,8 @@
   // back into the page with an Undo. Its score's own page performs it too, recalled from its list.
   import { untrack } from 'svelte';
   import { isItem, type ItemPage } from '../core';
-  import { fileOf } from './page-file';
+  import { scoreBytes } from './auditions.svelte';
+  import { isPiece } from './pieces.svelte';
   import { pageNamed } from './remotes.svelte';
   import { pageHref } from './route.svelte';
   import ScoreView from './ScoreView.svelte';
@@ -15,16 +16,21 @@
   // read again only when the score itself changes, not as the library around it does: a page written while it plays
   // (a control bound onto a setup) leaves it playing
   const scoreFile = $derived(score && isItem(score) && score.kind === 'score' ? `${score.name} ${score.hash ?? ''}` : '');
+  // (a piece of cells' notes are its text's: read again with its page, the same bytes where its text is as it was)
+  const piece = $derived(score && isPiece(score) ? score : undefined);
+  let of = '';
   let bytes = $state.raw<Uint8Array | null>(null);
   let problem = $state('');
   $effect(() => {
     void scoreFile;
+    void piece;
     const s = untrack(() => score);
-    bytes = null;
+    if (!piece || of !== s?.name) bytes = null;
+    of = s?.name ?? '';
     problem = '';
     if (!s || !isItem(s) || s.kind !== 'score') return;
     let gone = false;
-    void fileOf(s)
+    void scoreBytes(s)
       .then((b) => !gone && (bytes = b))
       .catch((e: unknown) => !gone && (problem = e instanceof Error ? e.message : String(e)));
     return () => (gone = true);

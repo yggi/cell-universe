@@ -5,19 +5,19 @@
 import { isItem, scorePartsOf, type ItemPage, type LibraryPage, type MidiFile, type Performance, type SetupChange } from '../../core';
 import type { ScoreText } from '../perform.svelte';
 import { overPlay } from '../../core/perform/play-place';
-import { cellsBlockOf } from '../../core/cells/block';
 import { cellsPlayerOf } from '../../core/cells/player';
 import { play as playWav } from '../audio';
-import { isMidiScore, midiOf } from '../auditions.svelte';
+import { isPerformable, midiOf } from '../auditions.svelte';
+import { scoreTextOf } from '../pieces.svelte';
 import { notify } from '../notify.svelte';
 import { fileOf } from '../page-file';
 import { playback } from '../playback.svelte';
 import { play as playNotes, timed } from '../player';
 import { savedStageOf } from '../stage/saved-stage';
 
-/** Whether a page can be heard as it is: a WAV recording, or a score kept as MIDI. */
+/** Whether a page can be heard as it is: a WAV recording, a score kept as MIDI, or a piece of cells. */
 export const audible = (p: LibraryPage | undefined): p is LibraryPage =>
-  !!p && isItem(p) && !!p.attachment && ((p.kind === 'recording' && (p.format ?? 'wav') === 'wav') || isMidiScore(p));
+  !!p && isItem(p) && ((p.kind === 'recording' && !!p.attachment && (p.format ?? 'wav') === 'wav') || isPerformable(p));
 
 export const hearing = {
   /** Whether this page is what plays now, as saved or on its stage. */
@@ -71,12 +71,11 @@ export async function playAsSaved(what: {
 }): Promise<void> {
   // (read as it plays: the performer's module loads after the app's state, as a page's stage does)
   const { perform, pageDefault } = await import('../perform.svelte');
-  const { cells } = await import('../cells.svelte');
   const page = what.page;
   if (!what.file && !page) throw new Error('nothing to play');
   const file = what.file ?? (await midiOf(page!));
   let text = what.text;
-  if (text === undefined && page?.cells) text = cellsBlockOf(await cells.textOf(page))?.text;
+  if (text === undefined && page?.cells) text = await scoreTextOf(page);
   const player = text === undefined && page && !page.cells ? cellsPlayerOf(file, page.title) : undefined;
   const parts = scorePartsOf(file);
   const base = what.performance ?? pageDefault(page?.name ?? what.key, parts);

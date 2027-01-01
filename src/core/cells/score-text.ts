@@ -164,6 +164,11 @@ export function textPiece(text: string, parts: readonly TextPart[]): { readonly 
   return { text: out.join('\n') };
 }
 
+/** What a piece's voices are taken from, by the voice's name, bare (`bass`, `bd`): the fragment's id (`zell_bass`). */
+export function takenIn(text: string): ReadonlyMap<string, string> {
+  return new Map(references(text).flatMap((r) => (r.names ?? []).map((n) => [bare(n), r.id] as const)));
+}
+
 /** An instrument's optional parameters, bare, as its signature names them: what a line taking from it may give it. */
 export const paramsOf = (text: string): readonly string[] => (signatureOf(text)?.optional ?? []).map(bare);
 

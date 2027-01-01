@@ -109,6 +109,12 @@ export async function midiOfText(text: string, title: string, seconds: number) {
   return m.type === 'midi' ? m.bytes : fail(m);
 }
 
+/** As much of a piece as cells' MIDI out takes, by its text and the person's fragments it takes, a track a voice; or why not (thrown). */
+export async function midiOfPiece(text: string, title: string, pages: readonly { readonly name: string; readonly text: string }[]) {
+  const m = await ask({ type: 'midi', text, title, pages });
+  return m.type === 'midi' ? m.bytes : fail(m);
+}
+
 /** A score's MIDI file run through a processor page's cells block (decision 059), in the worker: the notes it plays. */
 export async function eventsOf(midi: Uint8Array, page: string, title: string) {
   const m = await ask({ type: 'events', midi, page, title });

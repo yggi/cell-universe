@@ -52,7 +52,7 @@ import {
   type SongVoice,
   type SplitPart,
 } from '../../../core';
-import { cellsBlockOf } from '../../../core/cells/block';
+import { scoreTextOf } from '../../pieces.svelte';
 import { knobMessages } from '../../../core/perform/device-knobs';
 import type { Song } from '../../../core/perform/song';
 import { encodeOf, midiOfText, sectionsOf } from '../../../web/cells/client';
@@ -188,7 +188,7 @@ export async function sendSong(page: DevicePage, play: LibraryPage): Promise<boo
       parts.push({ name: part.name, drums: part.drums, controls, ...(instrument ? { instrument } : {}), ...(chain ? { processors: chain } : {}), notes });
     }
 
-    const text = isItem(heard.source) && heard.source.cells ? cellsBlockOf(await cells.textOf(heard.source))?.text : undefined;
+    const text = isItem(heard.source) && heard.source.cells ? await scoreTextOf(heard.source) : undefined;
     // (a text cells can't read any more leaves the score with no sections, not the play unsent)
     const sections = text ? await sectionsOf(text).catch(() => []) : [];
     const split = splitPlay(

@@ -28,4 +28,9 @@ A part's voice was chosen in a `<select>` of every target, which grew to 30 line
 - A score's text and its notes can part: edit one and the other stays. A performance plays the notes where the notes are being edited, and plays the text only where the text names every part.
 - The end-to-end runs choose a voice in the chooser (`chooseIn`), a part by its name (`Choose …`), the whole moved in the transport's list.
 - A play that loops plays that text with its bar's `laps=` left out (`endlessText`), so it goes round with no end; one that doesn't keeps it and ends itself, and Loop turned on as it plays swaps the endless text in on its beat (#417).
-- Left: a cells piece page of the person's own (no MIDI) performed the same way, its notes drawn from cells' MIDI out on the fly; this computer's Keys on the chooser too.
+- A piece page with no MIDI beside it is performed the same way (#520, `src/app/pieces.svelte.ts`): cells' MIDI out of its text is made in the worker as the page opens, held while it is open and never kept, and stands where a score's file stands.
+  It is as long as cells takes the piece to be: whole where it ends, once round with the rest it ends on where it loops, a minute where it does neither.
+  Each part starts on the instrument its text takes for it where the library has it, by its id, else on the seed's default for it (140), else on one that fits it.
+  The person's fragments and recordings its text names go to cells with it.
+  Its notes edited are saved as a score of the person's, the piece left as it is.
+- Left: this computer's Keys on the chooser too.

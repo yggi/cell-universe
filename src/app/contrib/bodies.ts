@@ -20,6 +20,8 @@ import { devices } from '../devices.svelte';
 import RemoteControl from '../drivers/RemoteControl.svelte';
 import LightScreen from '../drivers/microcell/LightScreen.svelte';
 import { opened } from '../opened.svelte';
+import PieceScore from '../PieceScore.svelte';
+import { isPiece } from '../pieces.svelte';
 import ScoreView from '../ScoreView.svelte';
 import TraceView from '../TraceView.svelte';
 import { block, glance, type GlanceCell, type Provider } from './types';
@@ -73,6 +75,8 @@ export const bodies: Provider = {
       component: ScoreView,
       props: (s) => ({ bytes: opened.file, title: s.page.title, page: s.page as ItemPage }),
     }),
+    // a piece of cells with no MIDI beside it (#520): performed as a score is, its notes as cells writes them
+    block({ id: 'piece', on: 'page', order: 10, when: (s) => isPiece(s.page), component: PieceScore, props: page }),
     block({
       id: 'trace',
       on: 'page',
