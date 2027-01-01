@@ -72,7 +72,9 @@ try {
   step('a seed fragment, read-only, heard');
   await page.evaluate(() => (location.hash = '#/scores/repositories/cells/fragments/bass/01-root-bass'));
   await page.getByRole('heading', { name: 'root_bass' }).waitFor({ timeout: 10000 });
-  if (!(await page.locator('pre[aria-label="Its cells text"]').count())) fail.push('no cells text shown on the seed page');
+  // (its text, folded, is in the page a moment after its name)
+  const shown = page.locator('pre[aria-label="Its cells text"]').first().waitFor({ state: 'attached', timeout: 10000 });
+  await shown.catch(() => fail.push('no cells text shown on the seed page'));
   if (await page.getByRole('button', { name: 'Save' }).count()) fail.push('a seed page offers Save');
   if (await actions.getByRole('button', { name: /Rename|Delete/ }).count()) fail.push('a seed page offers Rename or Delete');
   await page.getByRole('button', { name: 'Hear', exact: true }).click();
@@ -99,13 +101,13 @@ try {
   const before = await editor.inputValue();
   const t1 = await page.evaluate(() => performance.now());
   await editor.fill(before.replace('step=2n 0 0', 'step=2n 0 0 ((('));
-  await said.locator('li.error').first().waitFor({ timeout: 10000 });
+  await said.locator('li.error').first().waitFor({ state: 'attached', timeout: 10000 });
   console.log(`it said: ${(await said.locator('li').first().textContent())?.trim()}`);
   await editor.fill(before.replace('step=2n 0 0', 'step=2n 0 4'));
   await said.getByText('cells finds nothing wrong.').waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Hear as edited' }).waitFor();
   await editor.press('Control+s');
-  await page.getByText('root_bass_mine saved.').first().waitFor({ timeout: 10000 });
+  await page.getByText('root_bass_mine saved.').first().waitFor({ state: 'attached', timeout: 10000 });
   await longSince(t1, 'while editing');
   await shot(page, 'cells-edit');
   if (!(await opfs('library/cells/bass/01-root-bass.md'))?.includes('step=2n 0 4')) fail.push('the edit was not saved');
