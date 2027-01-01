@@ -98,7 +98,7 @@ try {
       }
     }, files);
   await page.goto(`http://localhost:${port}/#/devices`);
-  await page.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+  await page.getByText(/fifth/).filter({ visible: true }).first().waitFor({ timeout: 30000 });
   for (let left = 2; left; left--) {
     await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await page.waitForTimeout(2000);
@@ -155,6 +155,7 @@ try {
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page
     .getByText(/Night band is on fifth: choose “Night band” on its Songs screen/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await shot(page, '2-sent');
@@ -187,6 +188,7 @@ try {
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page
     .getByText(/fifth already has Night band as it is/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 20000 });
   expect((await sent(0x5d)) === before, 'nothing written');
@@ -218,6 +220,7 @@ try {
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page
     .getByText(/Night band is on fifth/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   const again = await written();
@@ -263,6 +266,7 @@ try {
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page
     .getByText(/Night band is on fifth|fifth already has Night band as it is/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await page.waitForTimeout(500);
@@ -297,6 +301,7 @@ try {
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page
     .getByText(/Verse is on fifth/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   const all = await written();
@@ -327,6 +332,7 @@ try {
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page
     .getByText(/Night band is on protocell: choose song 2 to play it/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   const put = await written();

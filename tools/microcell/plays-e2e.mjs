@@ -65,6 +65,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/protocell/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
@@ -117,6 +118,7 @@ try {
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page
     .getByText(/Night band is play 1 of protocell, and plays now/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 20000 });
   expect(
@@ -151,6 +153,7 @@ try {
   await dialog.getByRole('button', { name: 'Replace' }).click();
   await page
     .getByText(/Night band is play 1 of protocell/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 20000 });
   await page.waitForTimeout(1500);

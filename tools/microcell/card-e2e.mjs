@@ -41,7 +41,7 @@ try {
   page.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
   await page.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { manifest, card: CARD, dropPiece: 5 } }]);
   await page.goto(`http://localhost:${port}/#/devices`);
-  await page.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+  await page.getByText(/fifth/).filter({ visible: true }).first().waitFor({ timeout: 30000 });
   await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
   await page.waitForTimeout(2500);
   const panel = page.getByRole('region', { name: 'Card' });
