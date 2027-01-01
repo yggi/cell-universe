@@ -42,7 +42,7 @@ import { notify } from '../../notify.svelte';
 import { session } from '../../session.svelte';
 import { states } from '../../states.svelte';
 import { channelsSet } from '../channels';
-import { allowed } from './allowed';
+import { allowed } from '../allowed';
 import { manifestOf } from './program.svelte';
 
 /** What a device's page says it takes, where its firmware takes pieces of cells. */

@@ -17,6 +17,8 @@
 import type { MidiToWrite } from '../midi/smf';
 
 export const PROJECT_NAME_AT = 0x10;
+/** Its tempo in beats a minute, a byte (namirsab/circuit-tracks-tools docs/ncs-format.md @ f064cee, MIT; its example projects). */
+export const PROJECT_TEMPO_AT = 0x34;
 export const PATTERNS_PER_TRACK = 8;
 export const STEPS = 32;
 
@@ -38,11 +40,11 @@ export const PROJECT_DRUM_NOTES = [60, 62, 64, 65] as const;
 const SYNTHS_AT = 0x2e4;
 const MIDI_AT = 0x1a27c;
 const DRUMS_AT = 0xcd74;
-const NOTE_PATTERN = 0xca8;
-const DRUM_PATTERN = 0x6a8;
-const STEP = 28;
-const NOTE_SETTINGS = 0x380;
-const DRUM_SETTINGS = 0x80;
+export const NOTE_PATTERN = 0xca8;
+export const DRUM_PATTERN = 0x6a8;
+export const STEP_BYTES = 28;
+export const NOTE_SETTINGS = 0x380;
+export const DRUM_SETTINGS = 0x80;
 /** Ticks a step at 480 a quarter, by the rate's number: 1/32T, 1/32, 1/16T, 1/16, 1/8T, 1/8, 1/4T, 1/4. */
 export const STEP_TICKS = [40, 60, 80, 120, 160, 240, 320, 480] as const;
 export const RATE_NAMES = ['1/32T', '1/32', '1/16T', '1/16', '1/8T', '1/8', '1/4T', '1/4'] as const;
@@ -76,14 +78,15 @@ export function projectName(ncs: Uint8Array): string {
     .trim();
 }
 
-const offsetOf = (track: number, index: number): number =>
+/** Where a track’s pattern begins in the file. */
+export const patternAt = (track: number, index: number): number =>
   track < 2 ? SYNTHS_AT + NOTE_PATTERN * (8 * track + index) : track < 4 ? MIDI_AT + NOTE_PATTERN * (8 * (track - 2) + index) : DRUMS_AT + DRUM_PATTERN * (8 * (track - 4) + index);
 
 function notePattern(b: Uint8Array, track: number, index: number): Pattern {
-  const o = offsetOf(track, index);
+  const o = patternAt(track, index);
   const notes: PatternNote[] = [];
   for (let s = 0; s < STEPS; s++) {
-    const q = o + s * STEP;
+    const q = o + s * STEP_BYTES;
     for (let u = 0; u < 6; u++) {
       if (!((b[q]! >> u) & 1)) continue;
       const a = q + 4 + 4 * u;
@@ -95,7 +98,7 @@ function notePattern(b: Uint8Array, track: number, index: number): Pattern {
 }
 
 function drumPattern(b: Uint8Array, track: number, index: number): Pattern {
-  const o = offsetOf(track, index);
+  const o = patternAt(track, index);
   const key = PROJECT_DRUM_NOTES[track - 4]!;
   const notes: PatternNote[] = [];
   for (let s = 0; s < STEPS; s++) {

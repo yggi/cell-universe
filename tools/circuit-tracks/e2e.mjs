@@ -74,6 +74,18 @@ try {
     await page.getByRole('button', { name: 'Keep as a page…' }).click();
     await page.getByRole('button', { name: 'Keep', exact: true }).click();
     await page.getByText('Kept as').waitFor({ timeout: 10000 });
+    // the page put back on the device as template 3 (decision 225), what it holds kept first
+    await page.getByRole('button', { name: /^Put .* on Circuit Tracks/ }).click();
+    const d = page.getByRole('dialog');
+    await d.getByText('3', { exact: true }).click();
+    await d.getByRole('button', { name: 'Next', exact: true }).click();
+    await d.getByRole('button', { name: 'Replace', exact: true }).click();
+    await page
+      .getByText(/ is MIDI template 3 of Circuit Tracks/)
+      .first()
+      .waitFor({ timeout: 10000 });
+    const put = await page.evaluate(() => window.__sent.filter((b) => b[6] === 7 && b[8] === 0x45).map((b) => b[10]));
+    if (put.join() !== '2') fail.push(`one template put, as the third: ${put}`);
     await shot(page, '3b-templates');
   }
 

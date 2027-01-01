@@ -26,6 +26,7 @@ import RemoteControl from '../RemoteControl.svelte';
 import Screen from './Screen.svelte';
 import { channelsFor, drafts, memory, onlineCircuits, type Synth } from './memory.svelte';
 import PatchPage from './PatchPage.svelte';
+import Packs from './Packs.svelte';
 import Patches from './Patches.svelte';
 import SynthEditor from './SynthEditor.svelte';
 import WorkingMemory from './WorkingMemory.svelte';
@@ -227,6 +228,17 @@ export const circuitTracks: Provider = {
       component: SynthEditor,
       props: (s) => ({ page: s.page }),
     }),
+    block({
+      id: 'ct-packs',
+      side: 'do',
+      // its packs over USB, each slot taken and put (decision 225)
+      tool: 'packs',
+      on: 'page',
+      when: (s) => isCircuit(s.page),
+      order: 45,
+      component: Packs,
+      props: (s) => ({ page: s.page }),
+    }),
     block({ id: 'ct-patch', on: 'page', when: (s) => isPatch(s.page), order: 10, component: PatchPage, props: (s) => ({ page: s.page }) }),
     block({
       id: 'ct-project',
@@ -234,7 +246,7 @@ export const circuitTracks: Provider = {
       when: (s) => s.page.kind === 'bundle' && s.page.format === PROJECT_FORMAT,
       replaces: 'bundle',
       order: 10,
-      // its patterns listed and saved as scores (Circuit Hacks' reading of the file, `src/core/circuit/project.ts`)
+      // its patterns and scenes saved as scores (Circuit Hacks' reading of the file, `src/core/circuit/project.ts`)
       component: ProjectPatterns,
       props: (s) => ({ page: s.page }),
     }),

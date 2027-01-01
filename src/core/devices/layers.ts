@@ -12,7 +12,7 @@ import type { EngineHold, EnginePackage } from '../engines';
 import { foldList } from '../layers';
 
 /** What a layer may give a driver: anything but its hardware, its capabilities (each layer's own) and its firmware. */
-export type LayerGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware'>>;
+export type LayerGives = Partial<Omit<Driver, keyof Hardware | 'capabilities' | 'firmware' | 'lines'>>;
 
 /** A layer of a driver, by id: what it is in a line, what it gives, the layers it stands on and the fields it takes over. */
 export interface Layer {

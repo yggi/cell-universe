@@ -95,7 +95,7 @@ describe('the device framework', () => {
     expect(state.facts[0]).toEqual({ label: 'Manufacturer id', value: '00 20 76' });
   });
 
-  it("reads the Circuit Tracks' two current patches by the documented dump request, then its MIDI templates as Circuit Hacks does, and nothing else", async () => {
+  it("reads the Circuit Tracks' two current patches by the documented dump request, then its MIDI templates and its mod's build as Circuit Hacks does, and nothing else", async () => {
     const link = fake((b) => (b[6] === 0x40 ? patchSysex(patch(b[7] ? 'Pad Two' : 'Bass One'), b[7] as 0 | 1) : null));
     const state = await readCircuitTracks(link);
     expect(link.sent).toEqual([
@@ -103,6 +103,8 @@ describe('the device framework', () => {
       [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x40, 0x01, 0xf7],
       // the first template asked for, unanswered here: no other
       [0xf0, 0x00, 0x20, 0x29, 0x01, 0x64, 0x07, 0x00, 0x40, 0x42, 0x00, 0xf7],
+      // whether it runs Circuit Hacks (decision 225): a stock unit says nothing
+      [0xf0, 0x7d, 0x43, 0x54, 0x00, 0x23, 0, 0, 0, 0, 0, 0, 0, 0xf7],
     ]);
     expect(state.held.map((h) => [h.slot, h.name, h.bytes.length])).toEqual([
       ['synth-1', 'Bass One', 350],

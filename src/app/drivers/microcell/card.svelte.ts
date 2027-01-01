@@ -30,7 +30,7 @@ import { devices } from '../../devices.svelte';
 import { notify } from '../../notify.svelte';
 import { fileOf } from '../../page-file';
 import { session } from '../../session.svelte';
-import { allowed } from './allowed';
+import { allowed } from '../allowed';
 import { manifestOf } from './program.svelte';
 
 /** What a device's page says of its card, where its firmware gives its files. */
