@@ -30,7 +30,7 @@ The owner's unit runs the Circuit Hacks firmware, which keeps patches of its own
 
 ## Consequences
 
-- Built: the _Packs_ page under Manage (`src/app/drivers/circuit-tracks/Packs.svelte`), and _Put on…_ beside a MIDI template kept as a page.
+- Built: the _Packs_ page under Edit, a page of its own since a pack holds both what it plays with and what it plays (the owner, 2027-01-01: "packs goes to edit, not manage"; `src/app/drivers/circuit-tracks/Packs.svelte`), and _Put on…_ beside a MIDI template kept as a page.
 - A project's send is held byte for byte to a recording of Components' (`fixtures/circuit/components-sends-a-project.syx.gz`), and a scene's layout to a project saved by a device (`scene-3-to-6.ncs.gz`), both from namirsab/circuit-tracks-tools @ f064cee (MIT).
 - The device says which build of Circuit Hacks it runs only from Beta 5.47 on; silence is not taken as proof of Novation's firmware.
 - Circuit Hacks' Beta 7.60 holds 128 samples a pack; 64 are reached here.
