@@ -33,6 +33,8 @@ export interface FaceParam {
   readonly later?: string;
   /** Not known yet: `value` is only where a hand starts from. */
   readonly unknown?: true;
+  /** Set elsewhere alone, and where (a device's menu, decision 227): said, never turned. */
+  readonly fixed?: string;
 }
 
 /** A widget of a feature's own beside its parameters. */

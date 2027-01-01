@@ -3,7 +3,7 @@ import { CIRCUIT_TRACKS_DRIVER, LIVETRAK_L6MAX_DRIVER } from '../devices';
 import { relinked } from '../library/organize';
 import { presetFor, planLoad } from '../setups/loads';
 import { isDevicePreset, isMixerPreset, presetDevice, presetDriver } from '../setups/presets';
-import { UNKNOWN_STATE, channelsFor, presetValues } from '../index';
+import { UNKNOWN_STATE, channelsFor, L6MAX_MIX } from '../index';
 import { givenBy, presetsAsLayers, setOf, setYaml, valueAddress, valueAddressOf } from './layer';
 import { linksOf, readEntry, readLibrary, type DevicePage, type LayerPage, type LibraryPage } from './library';
 import { writePage } from './page';
@@ -114,7 +114,7 @@ describe('device presets as layers', () => {
     // its device's page gone, its tags say the driver
     expect(presetDriver(wide, () => undefined)).toBe(CIRCUIT_TRACKS_DRIVER.id);
     expect([isMixerPreset(podcast), isMixerPreset(wide), isDevicePreset(podcast)]).toEqual([true, false, false]);
-    expect(presetValues(givenBy(podcast.meta))).toEqual({ 'level-1': 100 });
+    expect(L6MAX_MIX.presetValues(givenBy(podcast.meta))).toEqual({ 'level-1': 100 });
     const plan = (page: LibraryPage) =>
       planLoad(
         { device: 'devices/circuit', part: 'synth1', preset: page.name },

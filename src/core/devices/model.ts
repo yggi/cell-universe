@@ -21,6 +21,8 @@ export interface ModelPort {
   readonly spoken: boolean;
   /** Its notes are played here (decision 164), not on the port it is spoken to by. */
   readonly plays?: boolean;
+  /** Its driver's requests are answered here (decision 227), not on the port it is spoken to by. */
+  readonly reads?: boolean;
   readonly seen: string;
 }
 
@@ -111,7 +113,7 @@ export interface ModelSpec {
   readonly sounds?: readonly Sounds[];
   /** Its channels where they are not its parts' defaults. */
   readonly channels?: Readonly<Record<string, number>>;
-  /** A message beyond a parameter's or a note's, on the port it is spoken to by: what it sends back; null where not its. */
+  /** A message beyond a parameter's or a note's, on the port it is read over, else spoken to by: what it sends back there; null where not its. */
   readonly receive?: (bytes: ArrayLike<number>) => (readonly number[])[] | null;
   /** An operation beyond `set` and `channel`: what it sends; null where not its. */
   readonly operate?: (op: Operation) => (readonly number[])[] | null;
@@ -126,6 +128,7 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
   const spoken = spec.ports.find((p) => p.spoken)?.id;
   // where its notes are played: a sibling's port that plays (decision 164), else the port it is spoken to by
   const playing = spec.ports.find((p) => p.plays)?.id ?? spoken;
+  const reading = spec.ports.find((p) => p.reads)?.id ?? spoken;
   const held = new Set<string>();
   let state: ParameterState = UNKNOWN_STATE;
   // what a held key sounds on: the sounds whose parts are on its channel and whose keys it is
@@ -147,14 +150,15 @@ export function parameterModel(driver: Driver, spec: ModelSpec): DeviceModel {
       return channels;
     },
     receive(bytes, port, at) {
-      if (!bytes.length || (port !== spoken && port !== playing)) return [];
+      if (!bytes.length) return [];
+      if (port === reading) {
+        const own = spec.receive?.(bytes);
+        if (own) return own.map((b) => ({ port, bytes: b }));
+      }
+      if (port !== spoken && port !== playing) return [];
       const kind = bytes[0]! & 0xf0;
       const channel = (bytes[0]! & 0x0f) + 1;
       const note = kind === 0x90 || kind === 0x80;
-      if (port === spoken) {
-        const own = spec.receive?.(bytes);
-        if (own) return on(own);
-      }
       // its notes held where they are played (decision 164); a port that only plays takes nothing else
       if (note) {
         if (port === playing) {
@@ -220,12 +224,15 @@ export const modelOf = (driver: Driver, options?: Readonly<Record<string, unknow
 /** The port a model is spoken to by. */
 export const spokenPort = (model: DeviceModel): ModelPort | undefined => model.ports.find((p) => p.spoken);
 
+/** The port a model's driver reads it over (decision 227): its own for that, else the one it is spoken to by. */
+const readPort = (model: DeviceModel): string => (model.ports.find((p) => p.reads) ?? spokenPort(model))?.id ?? '';
+
 /**
- * A model as a driver's link, for its tests: a request answered by the first reply that fits, at once, else none; a
+ * A model as a driver's link, for its tests, over `port`, by default the one it is spoken to by (`read`, the one it is read over): a request answered by the first reply that fits, at once, else none; a
  * pause nothing. What it sent that no request took is kept in `heard`.
  */
-export function modelLink(model: DeviceModel, at: () => string = () => '1970-01-01T00:00:00.000Z'): Link & { readonly heard: Emitted[] } {
-  const port = spokenPort(model)?.id ?? '';
+export function modelLink(model: DeviceModel, at: () => string = () => '1970-01-01T00:00:00.000Z', over?: 'read'): Link & { readonly heard: Emitted[] } {
+  const port = over === 'read' ? readPort(model) : (spokenPort(model)?.id ?? '');
   const heard: Emitted[] = [];
   return {
     heard,

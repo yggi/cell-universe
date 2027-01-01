@@ -300,7 +300,7 @@
       {#key refused}{@render groups(panel.groups, title)}{/key}
     </div>
     {#if panel.says}<p class="soft small">{panel.says}</p>{/if}
-    {#if !online && panel.groups.length}<p class="soft small">Plug in {page.title} to set it.</p>{/if}
+    {#if !online && panel.groups.some((g) => g.params.some((p) => !p.fixed))}<p class="soft small">Plug in {page.title} to set it.</p>{/if}
     {#if loads.length}
       <details class="loads">
         <summary>Every program, and the warning before one</summary>

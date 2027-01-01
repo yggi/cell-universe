@@ -7,7 +7,7 @@ import { parametersFrontmatter, type Holds } from './history';
 import { slug, type LibraryFile, type Sha256, pageHash } from '../format/names';
 import { answersAs } from './package';
 import type { Identity } from './identity';
-import { driverWords, fitsPort, pageFor, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
+import { driverWords, fitsPort, pageFor, readsBy, type DeviceState, type Driver, type Kept, type PortPattern } from './driver';
 import type { AudioFound } from './audio';
 import { DRIVERS } from './packages';
 import { describedBy } from './said';
@@ -118,8 +118,18 @@ export interface Found {
   readonly output?: Port;
   /** The pattern it was found by, with where that was seen (decision 081). */
   readonly by?: PortPattern;
-  /** Its other ports, known as its and never spoken to (decision 081). */
+  /** Its other ports, known as its (decision 081): none spoken to but one its driver names, for its notes (decision 164) or its reads (decision 227). */
   readonly others?: readonly { readonly role: string; readonly label: string; readonly input?: Port; readonly output?: Port }[];
+}
+
+/** A found device by the ports its driver's requests go to (decision 227): itself, or its sibling that is read; a string where that one isn't here. */
+export function foundToRead(found: Found): Found | string {
+  const role = readsBy(found.driver);
+  if (role === undefined) return found;
+  const o = found.others?.find((x) => x.role === role);
+  if (!o) return `${found.name} is read over another of its ports, ${found.driver.siblings!.find((s) => s.role === role)!.label}, which isn't listed here`;
+  const { input: _i, output: _o, ...rest } = found;
+  return { ...rest, ...(o.input ? { input: o.input } : {}), ...(o.output ? { output: o.output } : {}) };
 }
 
 /**

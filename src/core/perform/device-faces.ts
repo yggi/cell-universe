@@ -53,13 +53,15 @@ function choicesOf(parameter: DeviceParameter, k: DeviceStageKnows): { readonly 
 /** A parameter as a face takes it. */
 function paramOf(d: Driver, id: string, label: string, k: DeviceStageKnows): FaceParam[] {
   const p = d.parameters?.find((x) => x.id === id);
-  if (!p || p.address.kind === 'menu') return [];
+  if (!p) return [];
   const known = k.value(id);
   const base = {
     name: id,
     label,
     ...(known === undefined ? { about: 'not known yet' } : {}),
     ...(known === undefined && p.initial === undefined ? { unknown: true as const } : {}),
+    // what only a menu sets is said as it is known, never turned here (decision 227)
+    ...(p.address.kind === 'menu' ? { fixed: p.address.where } : {}),
   };
   const choices = choicesOf(p, k);
   if (choices.length) {

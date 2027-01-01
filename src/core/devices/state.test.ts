@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVERS } from './index';
 import { midiPartsOf } from './driver';
-import { L6MAX_PARAMETERS } from './livetrak/parameters';
 import { LIVETRAK_L6MAX_DRIVER } from './livetrak/driver';
-import { followMixer, overwrites, setMessages, UNHEARD } from './livetrak/mixer';
+import { L6MAX_MIX, UNHEARD } from './livetrak/mixer';
 import { EP133_PARAMETERS } from './ep-133/parameters';
 import {
   UNKNOWN_STATE,
@@ -23,6 +22,7 @@ import {
 const AT = '2026-12-07T10:00:00.000Z';
 const LATER = '2026-12-07T10:00:05.000Z';
 const ch = { mixer: 1 };
+const L6MAX_PARAMETERS = LIVETRAK_L6MAX_DRIVER.parameters!;
 const byId = (id: string) => L6MAX_PARAMETERS.find((p) => p.id === id)!;
 
 describe("every driver's parameters", () => {
@@ -44,9 +44,28 @@ describe("every driver's parameters", () => {
 
   it('the L6max declares its 94 controls, its scene and its menus; only the USB buttons and the menus that route are flow', () => {
     expect(L6MAX_PARAMETERS.filter((p) => p.address.kind === 'cc')).toHaveLength(94);
-    expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'flow').map((p) => p.id)).toEqual(['usb-1-2', 'usb-3-4', 'usb-audio-mode', 'midi-out-mode']);
-    expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'reach').map((p) => p.id)).toEqual(['mixer-control-via-midi', 'midi-channel']);
-    expect(LIVETRAK_L6MAX_DRIVER.parameters).toEqual(L6MAX_PARAMETERS);
+    expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'flow').map((p) => p.id)).toEqual([
+      'usb-1-2',
+      'usb-3-4',
+      'midi-out-mode',
+      'recorder-mode',
+      ...[1, 2].flatMap((a) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `aux-${a}-point-${n}`)),
+      'usb-audio-mode',
+      'usb-mix-minus',
+      'monitor-point',
+      'sub-out-point',
+      'pad-clock-source',
+    ]);
+    expect(L6MAX_PARAMETERS.filter((p) => p.aspect === 'reach').map((p) => p.id)).toEqual([
+      'mixer-control-via-midi',
+      'midi-channel',
+      'battery-type',
+      'auto-power-off',
+      'pad-1-note',
+      'pad-2-note',
+      'pad-3-note',
+      'pad-4-note',
+    ]);
   });
 });
 
@@ -82,7 +101,7 @@ describe('a state followed', () => {
     let mixer = UNHEARD;
     let state: ParameterState = UNKNOWN_STATE;
     for (const m of messages) {
-      mixer = followMixer(mixer, m, 1);
+      mixer = L6MAX_MIX.follow(mixer, m, 1);
       state = follow(state, L6MAX_PARAMETERS, m, ch, 'heard', AT);
     }
     expect(Object.fromEntries(Object.entries(state.values).map(([id, k]) => [id, k.value]))).toEqual({ ...mixer.values, 'mute-1': 127, 'efx-type': 21 });
@@ -91,8 +110,8 @@ describe('a state followed', () => {
     expect(valueWords(byId('efx-type'), 30)).toBe('Hall');
   });
 
-  it('forgets what MIDI reaches when a scene is recalled, keeping what the person said of a menu', () => {
-    let state = assign(UNKNOWN_STATE, L6MAX_PARAMETERS, { 'usb-audio-mode': 1 }, 'said', AT);
+  it('forgets what MIDI reaches when a scene is recalled, keeping what the person said of a menu but what the scene holds', () => {
+    let state = assign(UNKNOWN_STATE, L6MAX_PARAMETERS, { 'usb-audio-mode': 1, 'hall-decay': 40, 'aux-1-point-2': 1 }, 'said', AT);
     state = follow(state, L6MAX_PARAMETERS, [0xb0, 81, 100], ch, 'heard', AT);
     state = follow(state, L6MAX_PARAMETERS, [0xc0, 1], ch, 'heard', LATER);
     expect(state.values).toEqual({ 'usb-audio-mode': { value: 1, how: 'said', at: AT }, scene: { value: 1, how: 'heard', at: LATER } });
@@ -111,7 +130,7 @@ describe('an assignment applied as a diff', () => {
 
   it("gives the way back of what was heard and the unheard, as the mixer's overwrites, leaving out what stays", () => {
     const d = diff(state, L6MAX_PARAMETERS, preset);
-    const mixer = overwrites({ values: { 'level-1': 100, 'level-2': 40 } }, { 'level-1': 90, 'level-2': 40, 'pan-1': 64 });
+    const mixer = L6MAX_MIX.overwrites({ values: { 'level-1': 100, 'level-2': 40 } }, { 'level-1': 90, 'level-2': 40, 'pan-1': 64 });
     expect(d.back).toEqual({ 'level-1': 100 });
     expect(mixer.back).toEqual({ 'level-1': 100, 'level-2': 40 });
     expect(d.same).toEqual(['level-2']);
@@ -122,7 +141,7 @@ describe('an assignment applied as a diff', () => {
 
   it('sends what MIDI reaches as the mixer would, and nothing for a menu', () => {
     const d = diff(UNKNOWN_STATE, L6MAX_PARAMETERS, { 'level-1': 90, 'pan-1': 64, 'usb-audio-mode': 1 });
-    expect(messagesFor(d.changes, { mixer: 4 })).toEqual(setMessages({ 'level-1': 90, 'pan-1': 64 }, 4));
+    expect(messagesFor(d.changes, { mixer: 4 })).toEqual(L6MAX_MIX.setMessages({ 'level-1': 90, 'pan-1': 64 }, 4));
     expect(messagesFor(diff(UNKNOWN_STATE, L6MAX_PARAMETERS, { scene: 2 }).changes, ch)).toEqual([[0xc0, 2]]);
   });
 });

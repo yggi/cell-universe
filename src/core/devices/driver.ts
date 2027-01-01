@@ -157,6 +157,8 @@ export interface DeviceState {
   readonly placements: readonly Placement[];
   /** What could not be read, in words. */
   readonly problems: readonly string[];
+  /** Its parameters' values as read, by id (decision 227): known as read from then on. */
+  readonly values?: Readonly<Record<string, number>>;
   /** The firmware release it said it runs, `<line>@<version>` (decision 077), where its read asks it. */
   readonly firmware?: string;
   /** Who it said it is, where its read asked (the generic driver's, decision 081): a driver it answers as is its own (decision 126). */
@@ -199,10 +201,15 @@ export interface SiblingPorts {
    * a channel's mode (CC 120–127) go here; the patch sends all it passes here, and hears what the device plays here.
    */
   readonly plays?: boolean;
+  /** Its driver's requests go here, not on the port its controls are on (decision 227): a mixer's settings, answered on its editor's port. */
+  readonly reads?: boolean;
 }
 
 /** The sibling port a driver's notes are played on (decision 164), by its role; none where they go to its main port. */
 export const playsBy = (driver: Pick<Driver, 'siblings'> | undefined): string | undefined => driver?.siblings?.find((s) => s.plays)?.role;
+
+/** The sibling port a driver's requests go to (decision 227), by its role; none where they go to its main port. */
+export const readsBy = (driver: Pick<Driver, 'siblings'> | undefined): string | undefined => driver?.siblings?.find((s) => s.reads)?.role;
 
 /** A message that plays rather than sets (decision 164): a note on or off, its pressure, a bend, a channel's mode (CC 120–127). */
 export function isPlayed(data: ArrayLike<number>): boolean {

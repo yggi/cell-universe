@@ -25,6 +25,7 @@ class States {
   constructor() {
     // a snapshot keeps what is known, not what is assumed (decision 087)
     devices.knownOf = (page) => Object.fromEntries(Object.entries(this.of(page).values).flatMap(([id, k]) => (k.how === 'assumed' ? [] : [[id, k.value] as const])));
+    devices.readAs = (page, values) => this.know(page, values, 'read');
     // follow the wire whenever MIDI is connected, again on a reconnection
     $effect.root(() => {
       $effect(() => {
@@ -57,9 +58,11 @@ class States {
     this.#settle(page);
   }
 
-  /** Everything known of a device let go: nothing known until heard, sent, read or said again. */
-  forget(page: Pick<DevicePage, 'name'>): void {
-    this.#states.delete(page.name);
+  /** What messages told of a device let go (its channel was another's): known once heard or sent again. What its menus set stays. */
+  forget(page: DevicePage): void {
+    const menus = new Set(parametersOf(page).flatMap((p) => (p.address.kind === 'menu' ? [p.id] : [])));
+    const state = this.#states.get(page.name);
+    if (state) this.#states.set(page.name, { ...state, values: Object.fromEntries(Object.entries(state.values).filter(([id]) => menus.has(id))) });
   }
 
   /** A message over the wire folded into its device's state: heard where the device sent it, sent where the app did. */

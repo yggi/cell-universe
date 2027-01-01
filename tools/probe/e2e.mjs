@@ -96,8 +96,8 @@ function fakes() {
   const names = ['L6max MIDI I/O Port', 'L6max Mixer Control Port', 'for L6 Editor Port'];
   const mixer = async (b) => {
     if ((b[0] & 0xf0) !== 0xb0) return;
-    const { L6MAX_CONTROLS } = await core;
-    const c = L6MAX_CONTROLS.find((x) => x.cc === b[1]);
+    const { L6MAX_MIX } = await core;
+    const c = L6MAX_MIX.controls.find((x) => x.cc === b[1]);
     if (c) values[c.id] = b[2];
     update();
   };
@@ -198,9 +198,9 @@ try {
   const verdict = await row('Audio paths').locator('.cell-ui-dot').getAttribute('class');
   expect(/warn/.test(verdict ?? ''), `its row's dot warns of the loop: ${verdict}`);
   const last = await page.evaluate(async () => {
-    const { L6MAX_CONTROLS } = await import('/src/core/index.ts');
+    const { L6MAX_MIX } = await import('/src/core/index.ts');
     const at = {};
-    for (const [id, s, cc, val] of window.__sent) if (id === 'out2' && (s & 0xf0) === 0xb0) at[L6MAX_CONTROLS.find((c) => c.cc === cc)?.id] = val;
+    for (const [id, s, cc, val] of window.__sent) if (id === 'out2' && (s & 0xf0) === 0xb0) at[L6MAX_MIX.controls.find((c) => c.cc === cc)?.id] = val;
     return at;
   });
   const left = Object.entries(last).filter(([id, val]) => /^(level|aux-1|aux-2|sub-mix)-\d$/.test(id) && val !== 0);

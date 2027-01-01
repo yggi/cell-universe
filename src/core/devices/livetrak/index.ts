@@ -2,6 +2,8 @@ export * from './jacks';
 export * from './driver';
 export * from './mixer';
 export * from './parameters';
+export * from './settings';
+export * from './dump';
 export * from './model';
 export * from './graph';
 import { driverPackage } from '../sdk';

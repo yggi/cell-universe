@@ -57,7 +57,7 @@ describe('a grid (decision 207)', () => {
   });
   it('puts nodes alike in one column, and what a switch chooses between on the line it goes on', () => {
     const g = gridOf(laid('zoom-livetrak-l6max'));
-    expect(g.columns.map((c) => c.id)).toEqual(['ch-7-in ch-8-in', 'mixer', 'compressor', 'efx']);
+    expect(g.columns.map((c) => c.id)).toEqual(['ch-7-in ch-8-in', 'mixer', 'pads', 'efx', 'bus', 'compressor', 'sub-out', 'monitor-point']);
     expect(line(g, 'CH 7').cells[0]!.rows.map((r) => [r.ends.map((e) => e.label), r.row.when?.on])).toEqual([
       [['INPUT 7 (L/R)'], false],
       [['USB · 1-2'], true],

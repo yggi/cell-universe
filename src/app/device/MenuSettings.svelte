@@ -1,6 +1,6 @@
 <script lang="ts">
-  // A device's Manage › Settings (decisions 153 and 215): what only its own menus set, which nothing here sends or hears, each where
-  // it is set on the device, as it leaves the factory, as known now and how, and as its history last kept it; the person
+  // A device's Manage › Settings (decisions 153 and 215): what only its own menus set, which nothing here sends, each where
+  // it is set on the device, as it leaves the factory, as known now and how, and as its history last kept it; a read tells the ones its driver can ask for (decision 227), and the person
   // says what each is set to, kept in its state as said (nothing is sent). A setup's Use › Settings checks the ones it needs.
   import { holdsOf, knownWords, valueWords, type DevicePage, type DeviceParameter } from '../../core';
   import { Table, Dot } from '@yggi/cell-ui/ui';
@@ -38,7 +38,7 @@
 {/snippet}
 
 <section class="settings" aria-label="Its settings">
-  <p class="soft">Set only on {page.title} itself: nothing here sends or hears them. Say what each is set to, and setups check against it.</p>
+  <p class="soft">Set only on {page.title} itself: nothing here sends them. What a read of it tells stands as known; say the rest, and setups check against it.</p>
   <Table columns={COLUMNS} {rows} key={(p) => p.id} {cell} label="{page.title}'s settings set on the device" empty="Its driver names no setting of its menus." />
 </section>
 

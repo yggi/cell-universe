@@ -1,25 +1,27 @@
 <script lang="ts">
-  // A mixer preset's page (decision 056): the values it holds on the L6max's strips, "–" where it holds none, and sent to
-  // an L6max plugged in, asked first where it sets a control never heard there, with an Undo.
-  import { givenBy, presetValues, type DevicePage, type LibraryPage, LIVETRAK_L6MAX_DRIVER } from '../../../core';
+  // A mixer preset's page (decision 056): the values it holds on its mixer's strips, "–" where it holds none, and sent to
+  // one plugged in, asked first where it sets a control never heard there, with an Undo.
+  import { givenBy, mixerNamed, mixerOfPreset, type DevicePage, type LibraryPage } from '../../../core';
   import { devices } from '../../devices.svelte';
+  import { session } from '../../session.svelte';
   import { mixers } from './mixer.svelte';
   import Strips from './Strips.svelte';
 
   let { page }: { page: LibraryPage } = $props();
-  const values = $derived(presetValues(givenBy(page.meta)));
+  const map = $derived(mixerOfPreset(page, (n) => session.library?.pages.get(n)));
+  const values = $derived(map.presetValues(givenBy(page.meta)));
   const count = $derived(Object.keys(values).length);
-  const mixersOnline = $derived(devices.pages().filter((p): p is DevicePage => p.driver === LIVETRAK_L6MAX_DRIVER.id && !!devices.foundFor(p)));
+  const mixersOnline = $derived(devices.pages().filter((p): p is DevicePage => mixerNamed(p.driver) === map && !!devices.foundFor(p)));
 </script>
 
 <section class="preset" aria-label="{page.title}'s values">
   <p class="head">
-    <span class="soft small">{count} of the L6max's controls; the rest are left as they are when it is sent.</span>
+    <span class="soft small">{count} of the {map.model.model}'s controls; the rest are left as they are when it is sent.</span>
     {#each mixersOnline as d (d.name)}
       <button type="button" class="primary" disabled={!count} onclick={() => mixers.apply(d, values, page.title)}>Send to {d.title}</button>
-    {:else}<span class="soft small">Plug in an L6max to send it.</span>{/each}
+    {:else}<span class="soft small">Plug in an {map.model.model} to send it.</span>{/each}
   </p>
-  <Strips {values} />
+  <Strips {map} {values} />
 </section>
 
 <style>

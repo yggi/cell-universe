@@ -48,6 +48,7 @@ import {
   type RemoteControl,
   type ReadOptions,
   isPlayed,
+  foundToRead,
   playsBy,
   isOwnInterface,
   fnv1a,
@@ -564,6 +565,12 @@ class Devices {
     return this.withLink(page, (link) => control.recall!(link, channels));
   }
 
+  /** A link over the ports a found device's driver sends its requests to (decision 227); a string says why there is none. */
+  #linkTo(found: Found): ReturnType<Midi['linkTo']> {
+    const to = foundToRead(found);
+    return typeof to === 'string' ? to : this.midi!.linkTo(to);
+  }
+
   /**
    * A link to a plugged-in device for the time `run` takes (a driver's documented request and its reply, or a write a
    * decision allows: decision 004), closed after. A string says why there is none.
@@ -571,7 +578,7 @@ class Devices {
   async withLink<T>(page: DevicePage, run: (link: Link) => Promise<T>): Promise<T | string> {
     const found = this.foundFor(page);
     if (!this.midi || !found) return `${page.title} is not plugged in`;
-    const link = this.midi.linkTo(found);
+    const link = this.#linkTo(found);
     if (typeof link === 'string') return link;
     try {
       return await run(link);
@@ -642,6 +649,9 @@ class Devices {
    */
   knownOf: (page: DevicePage) => Readonly<Record<string, number>> = () => ({});
 
+  /** What a read says its parameters are (decision 227), taken into its state by `states`. */
+  readAs: (page: DevicePage, values: Readonly<Record<string, number>>) => void = () => {};
+
   /**
    * A device's state kept as a span of its history (decision 087): what it held that the library lacks kept beside it,
    * after a read and before a write of what the write overwrites (decision 004). Where it holds what its last snapshot
@@ -684,7 +694,7 @@ class Devices {
     const found = this.foundFor(page);
     const driver = driverFor(page);
     if (!this.midi || !found || !driver?.read) throw new Error(`${page.title} is not plugged in, or its driver reads nothing yet.`);
-    const link = this.midi.linkTo(found);
+    const link = this.#linkTo(found);
     if (typeof link === 'string') throw new Error(link);
     this.reading = page.name;
     let state: DeviceState;
@@ -702,6 +712,7 @@ class Devices {
     }
     const at = now();
     this.live = { ...this.live, [page.name]: { state, at } };
+    if (state.values) this.readAs(page, state.values);
     const snap = await this.keep(page, state, at);
     // the release it said it runs kept on its page, as last read (decision 077)
     if (state.firmware && state.firmware !== page.firmware) await setFirmware(page, state.firmware, `${page.title} runs ${state.firmware}, as read.`);

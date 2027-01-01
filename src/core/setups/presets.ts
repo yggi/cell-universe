@@ -10,7 +10,7 @@
 import { DEVICE_PRESET_TAG, MIXER_PRESET_TAG, presetLayer } from '../format/layer';
 import { linkTo, type LibraryPage } from '../format/library';
 import type { YamlValue } from '../format/yaml';
-import { driverOf, L6MAX_ENGINE } from '../devices';
+import { driverOf, L6MAX_MIX, mixerNamed, type LiveTrakMixer } from '../devices';
 import { partOfParameter, valueWords, type DeviceParameter, type ParameterState } from '../devices/state';
 
 /** What a preset kept now holds: each known value of the parts chosen (every part where none are), recalls left out. */
@@ -78,9 +78,12 @@ export function presetDriver(page: LibraryPage, pageOf: (name: string) => Librar
 export const isDevicePreset = (page: LibraryPage, driver?: string, pageOf: (name: string) => LibraryPage | undefined = () => undefined): boolean =>
   (page.kind === 'processor' || page.kind === 'layer') && page.tags.includes(DEVICE_PRESET_TAG) && (driver === undefined || presetDriver(page, pageOf) === driver);
 
-/** Whether a page is a preset of the L6max's mixer (decision 056): a processor of its engine, or a layer tagged so. */
+/** Whether a page is a preset of a LiveTrak's mixer (decision 056): a processor of its engine, or a layer tagged so. */
 export const isMixerPreset = (page: LibraryPage): boolean =>
-  (page.kind === 'processor' && page.engine === L6MAX_ENGINE) || (page.kind === 'layer' && page.tags.includes(MIXER_PRESET_TAG));
+  (page.kind === 'processor' && !!mixerNamed(page.engine)) || (page.kind === 'layer' && page.tags.includes(MIXER_PRESET_TAG));
+
+/** The mixer a mixer preset is for, by its engine or its device; the L6max's where neither says, the one there was before decision 227. */
+export const mixerOfPreset = (page: LibraryPage, pageOf: (name: string) => LibraryPage | undefined): LiveTrakMixer => mixerNamed(presetDriver(page, pageOf)) ?? L6MAX_MIX;
 
 /**
  * A title no page in a folder has (`Bass`, then `Bass 2`, `Bass 3`): two pages of one folder never share a title, so a

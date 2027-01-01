@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { patchOf } from '../engines/circuit';
 import { currentPatches, FOLLOWED, loadCurrentPatch, readNotice, renamedPatch, initialPatch, CIRCUIT_TRACKS_DRIVER } from './circuit-tracks/index';
 import { DRIVERS, discover, discoverAudio, driverByIdentity, EP_133_DRIVER } from './index';
-import { LIVETRAK_L6MAX_DRIVER, recallMessage, setMessages } from './livetrak/index';
+import { L6MAX_MIX, LIVETRAK_L6MAX_DRIVER, recallMessage } from './livetrak/index';
 import { audioPortsOf, modelLink, modelOf, portsOf, spokenPort, type DeviceModel } from './model';
 import { follow, UNKNOWN_STATE } from './state';
 import { channelsFor } from './driver';
@@ -20,11 +20,12 @@ const nameOf = (bytes: Uint8Array) => {
 describe('every model', () => {
   const models = DRIVERS.flatMap((d) => (d.model ? [[d.id, modelOf(d)!] as const] : []));
 
-  it('is the Circuit Tracks’, the EP-133’s, the L6max’s, ChromaField’s, ChipCell’s, SoundPal’s, Companion’s, fifth’s, protocell’s, the NTS-1’s, the MS-70CDR’s and the soundcard’s so far', () => {
+  it('is the Circuit Tracks’, the EP-133’s, the L6max’s and L6’s, ChromaField’s, ChipCell’s, SoundPal’s, Companion’s, fifth’s, protocell’s, the NTS-1’s, the MS-70CDR’s and the soundcard’s so far', () => {
     expect(models.map(([id]) => id)).toEqual([
       'circuit-tracks',
       'ep-133',
       'zoom-livetrak-l6max',
+      'zoom-livetrak-l6',
       'microcell-chromafield',
       'microcell-chipcell',
       'microcell-soundpal',
@@ -191,7 +192,7 @@ describe('the L6max’s model', () => {
   it('takes a preset as the app sends it, and forgets it all on a scene’s recall', () => {
     const model = l6();
     const link = modelLink(model, () => AT);
-    for (const m of setMessages({ 'level-1': 100, 'eq-hi-2': 90 }, 1)) link.send(Uint8Array.from(m));
+    for (const m of L6MAX_MIX.setMessages({ 'level-1': 100, 'eq-hi-2': 90 }, 1)) link.send(Uint8Array.from(m));
     expect(Object.fromEntries(Object.entries(model.state.values).map(([k, v]) => [k, v.value]))).toEqual({ 'level-1': 100, 'eq-hi-2': 90 });
     link.send(Uint8Array.from(recallMessage(1, 1)));
     expect(Object.keys(model.state.values)).toEqual(['scene']);

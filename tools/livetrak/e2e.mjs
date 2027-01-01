@@ -59,6 +59,21 @@ try {
   const mixer = page.locator('section.mixer');
   await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
 
+  step('read as it came over ZOOM L6 Editor’s port alone, as the editor was recorded asking: its firmware and three settings (decision 227)');
+  const asked = await page.evaluate(() => window.__fakes.log.map((m) => [m.to, ...m.bytes]));
+  expect(
+    asked.length === 6 && asked.every((m) => m[0] === 'for L6 Editor Port') && asked[1].join() === ['for L6 Editor Port', 0xf0, 0x52, 0, 0, 0x2b, 0xf7].join(),
+    `the identity request, the dump's and four pads': ${JSON.stringify(asked)}`,
+  );
+  await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~manage/menus'));
+  const settings = page.getByRole('table', { name: /settings set on the device/ });
+  const row = (text) => settings.getByRole('row').filter({ hasText: text });
+  await row('Monitor Point').getByText(/^read/).waitFor({ timeout: 10000 });
+  expect(/not known/.test(await row('Hall · Decay').innerText()), 'what its dump is not known to hold stands unknown');
+  await shot(page, '1b-settings');
+  await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~control/livetrak-mixer'));
+  await mixer.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
+
   step('CH 1 level and CH 4 mute moved on the mixer: followed');
   await page.evaluate(
     (ops) => ops.forEach((op) => window.__fakes.operate('zoom-livetrak-l6max', op)),
@@ -81,10 +96,11 @@ try {
     for await (const [n, h] of dir.entries()) if (n.endsWith('.md')) out.push(await (await h.getFile()).text());
     return out;
   });
-  expect(kept.length === 1 && /\nparameters:/.test(kept[0]), `one snapshot with its parameters: ${kept.length}`);
+  expect(kept.length === 2 && kept.every((k) => /\nparameters:/.test(k)), `its read and what was heard, each with its parameters: ${kept.length}`);
   // its history on Manage › History since decision 151
   await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~manage/history'));
-  await page.getByText(/Began with 0 slots and 4 parameters known/).waitFor({ timeout: 5000 });
+  // (three of them read on its editor's port as it came, decision 227)
+  await page.getByText(/Began with 0 slots and 3 parameters known/).waitFor({ timeout: 5000 });
   await shot(page, '2b-history');
   // its mixer, beside its Play page (decision 214)
   await page.evaluate(() => (location.hash = location.hash.replace(/\/~.*$/, '') + '/~control/livetrak-mixer'));
@@ -105,7 +121,15 @@ try {
   await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('level-1', 10));
   await mixer.getByText(/Heard 1 of 94/).waitFor({ timeout: 5000 });
 
-  const sentSince = (n) => page.evaluate((k) => window.__fakes.log.slice(k).map((m) => [m.to, ...m.bytes]), n);
+  const sentSince = (n) =>
+    page.evaluate(
+      ([k, control]) =>
+        window.__fakes.log
+          .filter((m) => m.to === control)
+          .slice(k)
+          .map((m) => [m.to, ...m.bytes]),
+      [n, CONTROL],
+    );
   const sent = await sentSince(0);
   expect(sent.length === 0, `nothing sent to the mixer while listening: ${JSON.stringify(sent)}`);
 
@@ -346,7 +370,10 @@ try {
   };
   expect(/Level \d+%/.test(told.level) && told.mute === 'on' && told.unread === '–', `its strips: ${JSON.stringify(told)}`);
   const into = async (id) => flow.locator(`[data-wire^="${id}"]`).count();
-  expect((await into('mixer/aux-1>out:aux-1')) === 1 && (await into('mixer/sub-mix>out:sub-out')) === 1, 'its sends out by their jacks');
+  expect(
+    (await into('mixer/aux-1>out:aux-1')) === 1 && (await into('mixer/sub-mix>sub-out')) === 1 && (await into('sub-out/out>out:sub-out')) === 1,
+    'its sends out by their jacks',
+  );
   expect(/EFX Delay/.test(await said('efx')), `its EFX by its type: ${await said('efx')}`);
   const dim = (id) => flow.locator(`[data-wire^="${id}"]`).evaluate((g) => g.classList.contains('unheard'));
   expect((await dim('in:input-7/')) && !(await dim('in:usb/usb/audio/1-2')) && (await dim('in:usb/usb/audio/3-4')), 'the computer heard in INPUT 7’s place, not in INPUT 8’s');
@@ -367,6 +394,16 @@ try {
   await shot(page, '12-rack');
   await page.getByRole('group', { name: 'How it is drawn' }).getByRole('button', { name: 'Net' }).click();
   await flow.locator('[data-node="mixer"]').waitFor({ timeout: 5000 });
+
+  step('what only its menus set stands where it acts, said and not turned (decision 227)');
+  await flow.locator('[data-node="monitor-point"] .title').first().click();
+  const point = page.locator('[data-node-face="monitor-point"]');
+  await point.getByText('Pre Master Fader + Comp', { exact: true }).waitFor({ timeout: 5000 });
+  expect((await point.getByRole('slider').count()) === 0, 'Monitor Point has nothing to turn');
+  await shot(page, '12-monitor-point');
+  await flow.locator('[data-node="pads"] .title').first().click();
+  await page.locator('[data-node-face^="pads"]').waitFor({ timeout: 5000 });
+  await shot(page, '12-pads');
 
   step('a send turned under AUX 2, sent as its CC and nothing else');
   await flow.locator('[data-node="mixer"] [data-row="aux-2"] button').click();
@@ -411,6 +448,29 @@ try {
     `the layer sent: ${JSON.stringify(out)}`,
   );
   await shot(page, '14-layer');
+  await page.close();
+
+  step('an L6, the foundation: its six strips by its own map, and nearly all of its settings read (decision 227)');
+  const small = await (await browser.newContext({ viewport: { width: 1440, height: 1100 } })).newPage();
+  small.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
+  await small.addInitScript(fakeDevices, [{ driver: 'zoom-livetrak-l6' }]);
+  await small.goto(`http://localhost:${port}/#/devices`);
+  await small.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click({ timeout: 30000 });
+  await small.waitForTimeout(1500);
+  await small.goto(`http://localhost:${port}/#/devices/devices/livetrak-l6/~manage/menus`);
+  await small.getByRole('row').filter({ hasText: 'Hall · Decay' }).getByText(/^read/).waitFor({ timeout: 10000 });
+  await shot(small, '15-l6-settings');
+  await small.goto(`http://localhost:${port}/#/devices/devices/livetrak-l6/~control/livetrak-mixer`);
+  const six = small.locator('section.mixer');
+  await six.getByText(/Listening: move a fader/).waitFor({ timeout: 10000 });
+  await small.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6', op), set('level-1', 100));
+  await six.getByText(/Heard 1 of 66 controls/).waitFor({ timeout: 5000 });
+  expect((await six.locator('.strip').count()) === 6, 'six strips');
+  await six.getByLabel('LEVEL CH 2', { exact: true }).fill('90');
+  await small.waitForTimeout(200);
+  const last = await small.evaluate(() => window.__fakes.log.at(-1));
+  expect(last.to === 'L6 Mixer Control Port' && last.bytes.join() === '176,84,90', `the L6's own LEVEL CC: ${JSON.stringify(last)}`);
+  await shot(small, '16-l6-mixer');
 } finally {
   await browser.close();
   process.kill(-vite.pid);
