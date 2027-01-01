@@ -106,7 +106,7 @@ self.onmessage = (e: MessageEvent<ToCells>) => {
     } else if (m.type === 'sections') {
       post({ type: 'sections', id: m.id, sections: sectionsIn(m.text, { resolve: resolverOf(withPages(layer, [])) }) });
     } else if (m.type === 'midi') {
-      const r = midiIn(m.text, m.title, m.seconds, { resolve: resolverOf(withPages(layer, [])) });
+      const r = midiIn(m.text, m.title, m.seconds, { resolve: m.pages ? pagesResolver(undefined, m.pages) : resolverOf(withPages(layer, [])) });
       post('problem' in r ? { type: 'problem', id: m.id, problem: r.problem } : { type: 'midi', id: m.id, bytes: r });
     } else if (m.type === 'panel') {
       // an instrument's knobs (its signature's optional shares) or a kit's members, read off what cells compiles (decision 105)

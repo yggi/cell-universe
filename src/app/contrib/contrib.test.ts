@@ -134,7 +134,7 @@ describe('what the providers offer where', () => {
     expect(glanceOf(page('devices/ct')).map((c) => c.label)).toEqual(['Synth 1 · ch 1', 'Synth 2 · ch 2', 'Samples', 'Used in']);
     expect(ids(blocksHere(page('packs/a')))).toEqual(['bundle']);
     expect(ids(blocksHere(page('s/kick')))).toEqual([]); // no wav named: nothing to draw
-    expect(ids(blocksHere(page('cells/hum')))).toEqual(['cells-page']);
+    expect(ids(blocksHere(page('cells/hum')))).toEqual(['piece', 'cells-page']);
     expect(ids(blocksHere(page('repositories/studio')))).toEqual(['repository']); // cells reads it, in place of the line that named it
   });
 

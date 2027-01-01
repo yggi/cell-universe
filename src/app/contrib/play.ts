@@ -3,7 +3,7 @@
 // them for every instrument and names none. Its head's Hear is that auto-play; a score is given to it as a performance.
 import { isReady, type LibraryPage } from '../../core';
 import PlayPanel from '../PlayPanel.svelte';
-import { isMidiScore, midiOf } from '../auditions.svelte';
+import { isPerformable, midiOf } from '../auditions.svelte';
 import { dialogs } from '../dialogs.svelte';
 import { instrument } from '../instrument.svelte';
 import { keepPerformance } from '../perform.svelte';
@@ -23,11 +23,11 @@ async function useInPerformance(page: LibraryPage): Promise<void> {
   const names = await dialogs.pick({
     title: `Perform a score on ${page.title}`,
     body: `Every part of the score picked plays on ${page.title}; on its page each part can then go elsewhere, and the whole kept as a performance.`,
-    fits: isMidiScore,
+    fits: isPerformable,
     confirm: 'Perform it',
   });
   const score = names?.[0] ? session.library?.pages.get(names[0]) : undefined;
-  if (!score || !isMidiScore(score)) return;
+  if (!score || !isPerformable(score)) return;
   keepPerformance(score.name, instrument.performanceOn(page, voice, await midiOf(score)));
   route.go('scores', score.name);
 }

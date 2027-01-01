@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A MIDI score: its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
+  // A score, its notes a MIDI file's or a piece's as cells writes them (#520): its notes drawn as cell-ui's roll in seconds as they play (decision 025), its readhead the one
   // playback's (decision 067), and performed in one place (decision 069): each part on its voices, moved, looped, kept.
   // A key or a tapped note is heard on the first voice, moved as it is. Small on the page, a tap there moving where it
   // plays (decision 185); large in a sheet from its badge, where its keys play, it zooms and its notes are edited (decision 079).
@@ -21,10 +21,9 @@
   import Icon from './Icon.svelte';
   import StepGrid from './StepGrid.svelte';
   import { contentOf, stepEdits } from './step-edits.svelte';
-  import { cellsBlockOf } from '../core/cells/block';
   import { cellsPlayerOf } from '../core/cells/player';
   import { isItem } from '../core';
-  import { cells } from './cells.svelte';
+  import { scoreTextOf } from './pieces.svelte';
   import { pageNamed } from './remotes.svelte';
 
   // `page`: the score's page, where there is one; `preset`: a kept performance of it, which it starts from; `key`: who plays it
@@ -91,6 +90,8 @@
   // its notes coloured by part where it has several (cell-ui's decision 008, #235): a part's group its place among the
   // parts, as the performer lists them and draws their swatches; by pitch, or in the beam, as the pictures say otherwise
   const parts = $derived('problem' in file ? [] : scorePartsOf(file));
+  /** How often its tempo changes: one said again as it was is none (what holds a piece's file open to its end). */
+  const tempoChanges = $derived('problem' in file ? 0 : file.tempos.filter((t, i) => i > 0 && t.micros !== file.tempos[i - 1]!.micros).length);
   let byPart = $state(true);
   const colour = $derived(byPart && parts.length > 1 ? 'group' : pictures.byPitch ? 'pitch' : 'beam');
   // the part chosen in the performer (decision 154): its notes lit on the roll, the others' faint; a note added goes into it
@@ -168,9 +169,8 @@
     ownText = undefined;
     if (!s || !isItem(s) || !s.cells) return;
     let gone = false;
-    void cells
-      .textOf(s)
-      .then((t) => !gone && (ownText = cellsBlockOf(t)?.text))
+    void scoreTextOf(s)
+      .then((t) => !gone && (ownText = t))
       .catch(() => {});
     return () => (gone = true);
   });
@@ -336,7 +336,7 @@
             .filter(Boolean)
             .join(', ')})`
         : ''} · {'problem' in shown ? file.notes.length : shown.notes.length} notes{heard ? ' as it plays' : ''} ·
-      {bpm(file.tempos[0]!)} BPM{file.tempos.length > 1 ? `, ${file.tempos.length - 1} tempo change${file.tempos.length > 2 ? 's' : ''}` : ''}{file.meters[0]
+      {bpm(file.tempos[0]!)} BPM{tempoChanges ? `, ${tempoChanges} tempo change${tempoChanges > 1 ? 's' : ''}` : ''}{file.meters[0]
         ? ` · ${file.meters[0].numerator}/${file.meters[0].denominator}`
         : ''}
       {#if parts.length > 1}<button
