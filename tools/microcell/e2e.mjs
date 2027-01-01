@@ -195,6 +195,7 @@ try {
     await field.goto(`http://localhost:${port}/#/devices`);
     await field
       .getByText(/ChromaField/)
+      .filter({ visible: true })
       .first()
       .waitFor({ timeout: 30000 });
     for (let i = 0; i < 2; i++) {
@@ -350,7 +351,7 @@ try {
     fifth.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
     await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth' }]);
     await fifth.goto(`http://localhost:${port}/#/devices`);
-    await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+    await fifth.getByText(/fifth/).filter({ visible: true }).first().waitFor({ timeout: 30000 });
     await fifth.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
     await fifth.goto(`http://localhost:${port}/#/devices/devices/fifth/~control/remote`);
@@ -385,7 +386,7 @@ try {
     fifth.on('pageerror', (e) => fail.push(`page error: ${e.message}`));
     await fifth.addInitScript(fakeDevices, [{ driver: 'microcell-fifth', options: { manifest: theirs, version: '0.0.0-next.77' } }]);
     await fifth.goto(`http://localhost:${port}/#/devices`);
-    await fifth.getByText(/fifth/).first().waitFor({ timeout: 30000 });
+    await fifth.getByText(/fifth/).filter({ visible: true }).first().waitFor({ timeout: 30000 });
     await fifth.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();
     await fifth.waitForTimeout(1200);
     // read as it connects (added here), no click: its own manifest asked of it, its Pages out of reach

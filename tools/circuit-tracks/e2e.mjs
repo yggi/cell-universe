@@ -33,6 +33,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/Circuit Tracks/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await shot(page, '1-devices');

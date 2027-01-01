@@ -57,6 +57,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/EP-133/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   // (added once its button can be pressed, the library open; added once the button is gone)

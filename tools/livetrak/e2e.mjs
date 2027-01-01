@@ -41,6 +41,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/LiveTrak L6max/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   expect((await page.getByText(/LiveTrak L6max/).count()) >= 1, 'the L6max found');
@@ -164,6 +165,7 @@ try {
   );
   await page
     .getByText(/^Sent Podcast to LiveTrak L6max: 3 controls/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 5000 });
 
@@ -314,6 +316,7 @@ try {
   await page.evaluate((op) => window.__fakes.operate('zoom-livetrak-l6max', op), set('aux-1-3', 100));
   await page
     .getByText(/Show holds LiveTrak L6max’s .* at 0/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 5000 });
   out = await sentSince(beforeLoop);

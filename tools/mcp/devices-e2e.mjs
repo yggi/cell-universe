@@ -95,6 +95,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/EP-133/)
+    .filter({ visible: true }) // (an icon's <title> says the name too, never visible, and may come first)
     .first()
     .waitFor({ timeout: 30000 });
   // its card's Add waited for while the devices are found (cell-universe#134), unless its page is there already

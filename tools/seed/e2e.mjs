@@ -1717,6 +1717,7 @@ try {
     await page.goto(`http://localhost:${port}/#/checks/setups/chain`);
     await page
       .getByText(/Circuit Tracks → Arpeggiator → Saw bass\./)
+      .filter({ visible: true })
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => fail.push('the wire tier doesn’t follow the chain'));

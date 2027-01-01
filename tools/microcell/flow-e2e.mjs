@@ -45,6 +45,7 @@ try {
   await page.goto(`http://localhost:${port}/#/devices`);
   await page
     .getByText(/protocell/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 30000 });
   await page.locator('article.cell-ui-fold.fresh').getByRole('button', { name: /^Add/ }).first().click();

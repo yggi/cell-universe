@@ -86,6 +86,7 @@ try {
   await page.getByLabel('A project folder').setInputFiles(project);
   await page
     .getByText(/^Imported LiveTrak 2025-05-12 19:30/)
+    .filter({ visible: true })
     .first()
     .waitFor({ timeout: 15000 });
   const got = await files(DIR);
