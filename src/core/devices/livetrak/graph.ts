@@ -1,13 +1,14 @@
 /**
  * The LiveTraks' insides as a graph (decision 207): each input a row of the mixer, its sends to the two AUX jacks, to the
- * internal effect and, on the L6max, to the SUB MIX, then the mix through its compressor to MASTER and MONITOR. From
- * Zoom's operation manuals (zoomcorp.com/manuals/l6max-en and l6-en, read 2026-12-23), not run. The L6max's controls are
- * its parameters (`parameters.ts`); the L6's have no map checked, so its graph says what each is and tells no value.
- * Not in it, as their manuals don't say enough: the sound pads (which notes play them is set in ZOOM L6 Editor) and
- * where the L6's effect comes back.
+ * internal effect and, on the L6max, to the SUB MIX, its four sound pads beside them, then the mix through its compressor
+ * to MASTER and MONITOR. From Zoom's operation manuals (zoomcorp.com/manuals/l6max-en and l6-en, read 2026-12-23 and
+ * 2027-01-01), not run. What a control holds is its parameter (`parameters.ts`), and what only a menu sets stands at the
+ * place it changes, said and never turned (`settings.ts`, decision 227). Drawn as not known: where the L6's effect
+ * comes back, and whether the pads join the master before COMP.
  */
 import { effectNode, SOUND, type Column, type DeviceGraph, type GraphNode } from '../sdk';
 import { L6MAX_PAGES, liveTrakChannels, type LiveTrak } from './jacks';
+import { AUXES, EFFECT_SETTINGS, PADS } from './settings';
 
 /** The pairs of the computer's channels a USB button puts in an input's place. */
 const FEEDS = [
@@ -16,7 +17,7 @@ const FEEDS = [
 ] as const;
 const feedOf = (m: LiveTrak, n: number) => FEEDS[m.usbFeeds.indexOf(n)];
 
-/** What the L6max's controls set of each channel. */
+/** What its controls set of each channel. */
 const STRIP: readonly Column[] = [
   { id: 'pan', label: 'Pan', is: 'pan' },
   { id: 'mute', label: 'Mute', is: 'switch' },
@@ -51,25 +52,84 @@ const inputNode = (n: number, { id, label }: (typeof FEEDS)[number]): GraphNode 
   ],
 });
 
-/** A model's graph; `controlled` where its driver names its controls as parameters. */
-export function liveTrakGraph(m: LiveTrak, controlled: boolean): DeviceGraph {
+/** Its four sound pads: what each is set by on its menu, and the sound they make together, its level a knob on the unit alone. */
+const pads = (m: LiveTrak): GraphNode => ({
+  id: 'pads',
+  title: 'Sound pads',
+  role: 'instrument',
+  columns: [
+    { id: 'level', label: 'Level', is: 'level' },
+    { id: 'mode', label: 'Plays', is: 'choice' },
+    { id: 'note', label: 'Note', is: 'choice' },
+    ...(m.model === 'L6max' ? [{ id: 'sync', label: 'Clock', is: 'switch' } as const] : []),
+  ],
+  rows: [
+    ...PADS.map((n) => ({
+      id: `pad-${n}`,
+      label: `PAD ${n}`,
+      of: 'out',
+      cells: { level: `pad-${n}-level`, mode: `pad-${n}-mode`, note: `pad-${n}-note`, ...(m.model === 'L6max' ? { sync: `pad-${n}-clock-sync` } : {}) },
+    })),
+    { id: 'out', label: 'Sound pads', out: SOUND, says: 'by its level knob' },
+  ],
+  ...(m.model === 'L6max' ? { parameters: ['pad-clock-source'] } : {}),
+});
+
+/** The master bus, where the sound pads join what the mixer makes. */
+const MASTER: GraphNode = {
+  id: 'bus',
+  title: 'Master bus',
+  role: 'mixer',
+  rows: [
+    { id: 'mix', label: 'Main', in: SOUND },
+    { id: 'pads', label: 'Sound pads', in: SOUND },
+    { id: 'out', label: 'Master', out: SOUND },
+  ],
+};
+
+/** Where MONITOR is taken: before the compressor, after it, or after the MASTER knob too. */
+const MONITOR_POINT: GraphNode = {
+  id: 'monitor-point',
+  title: 'Monitor Point',
+  role: 'router',
+  parameters: ['monitor-point'],
+  rows: [
+    { id: 'before', label: 'Before COMP', in: SOUND },
+    { id: 'after', label: 'After COMP', in: SOUND },
+    { id: 'out', label: 'MONITOR', out: SOUND },
+  ],
+};
+/** What SUB OUT carries: the SUB MIX, or the master, by its switch on the unit. */
+const SUB_OUT: GraphNode = {
+  id: 'sub-out',
+  title: 'SUB OUT',
+  role: 'router',
+  parameters: ['sub-out-point'],
+  rows: [
+    { id: 'sub-mix', label: 'SUB MIX', in: SOUND },
+    { id: 'master', label: 'MASTER, by its switch', in: SOUND },
+    { id: 'out', label: 'SUB OUT', out: SOUND },
+  ],
+};
+
+/** A model's graph. */
+export function liveTrakGraph(m: LiveTrak): DeviceGraph {
   const channels = liveTrakChannels(m);
+  const max = m.model === 'L6max';
   const buses = [
     { id: 'aux-1', label: 'AUX 1', to: '#aux-1' },
     { id: 'aux-2', label: 'AUX 2', to: '#aux-2' },
-    // (its SUB OUT switch, on the unit alone, sends the master there instead)
-    ...(m.subOut ? [{ id: 'sub-mix', label: 'SUB MIX', to: '#sub-out' }] : []),
+    ...(m.subOut ? [{ id: 'sub-mix', label: 'SUB MIX', to: 'sub-out/sub-mix' }] : []),
     { id: 'efx', label: 'EFX', to: 'efx' },
   ];
-  const fed = (n: number) => (controlled ? feedOf(m, n) : undefined);
   return {
-    seen: controlled
-      ? `${L6MAX_PAGES}, "Signal flow" pp. 23-24: channels 1-8 by level and pan to MASTER L/R, their sends to AUX SEND 1 and 2, the internal effect and SUB-MIX, the compressor on the mix; Monitor Point, MONITOR the same mix; read, not run`
-      : `${m.manual}, "Signal flow": channels 1-6, AUX 1 and 2, the internal effect, the master's COMP; MONITOR "the stereo sound mixed on the L6"; where the effect comes back not said in words; read, not run`,
+    seen: max
+      ? `${L6MAX_PAGES}, "Signal flow" pp. 23-24: channels 1-8 by level and pan to MASTER L/R, their sends to AUX SEND 1 and 2, the internal effect and SUB-MIX, the compressor on the mix; Monitor Point and Sub-Out Point pp. 64-67; read, not run`
+      : `${m.manual} (Z2I-5357-01), "Signal flow" pp. 21-23: channels 1-6, AUX 1 and 2, the internal effect, the master's COMP; MONITOR "the stereo sound mixed on the L6"; where the effect comes back not said in words; read, not run`,
     read: {
       ...Object.fromEntries(channels.map((n) => [`#input-${n}`, { seen: `${m.manual}: a channel's level, pan and sends` }])),
       // (AI Noise Reduction, one of its types, takes no send and acts on MASTER L/R alone, p. 63)
-      ...(controlled
+      ...(max
         ? {
             efx: {
               to: ['#master'],
@@ -83,38 +143,38 @@ export function liveTrakGraph(m: LiveTrak, controlled: boolean): DeviceGraph {
         id: 'mixer',
         title: 'Mixer',
         role: 'mixer',
-        columns: [
-          { id: 'level', label: 'Level', is: 'level' },
-          ...(controlled ? STRIP : []),
-          ...buses.map(({ id, label }) => ({ id, label, is: 'amount' }) as const),
-          ...(controlled ? INPUT : []),
-        ],
+        columns: [{ id: 'level', label: 'Level', is: 'level' }, ...STRIP, ...buses.map(({ id, label }) => ({ id, label, is: 'amount' }) as const), ...INPUT],
         rows: [
-          ...channels.map((n) => ({ id: `ch-${n}`, label: `CH ${n}`, in: SOUND, ...(controlled ? { cells: cellsOf(m, n, buses) } : { says: 'by its LEVEL' }) })),
+          // (where each AUX send is taken, before its fader or after)
+          ...channels.map((n) => ({ id: `ch-${n}`, label: `CH ${n}`, in: SOUND, cells: cellsOf(m, n, buses), parameters: AUXES.map((a) => `aux-${a}-point-${n}`) })),
           { id: 'main', label: 'Main', out: SOUND },
           ...buses.map(({ id, label }) => ({ id, label, out: SOUND })),
           // (what comes back is in the mix alone, not in what is sent)
-          ...(controlled ? [{ id: 'efx-return', label: 'EFX return', of: 'main', in: SOUND }] : []),
+          { id: 'efx-return', label: 'EFX return', of: 'main', in: SOUND },
         ],
       },
       ...channels.flatMap((n) => {
-        const feed = fed(n);
+        const feed = feedOf(m, n);
         return feed ? [inputNode(n, feed)] : [];
       }),
-      controlled ? effectNode('efx', 'EFX', ['efx-type'], { type: 'efx-type' }) : effectNode('efx', 'EFX', [], { now: 'one of five, chosen on it' }),
-      controlled
-        ? effectNode('compressor', 'COMP', ['compressor'], { type: 'compressor', now: 'on MASTER' })
-        : effectNode('compressor', 'COMP', [], { now: 'on MASTER', says: 'Its COMP button, on the device.' }),
+      pads(m),
+      MASTER,
+      effectNode('efx', 'EFX', ['efx-type', ...EFFECT_SETTINGS.map((e) => e.id)], { type: 'efx-type' }),
+      effectNode('compressor', 'COMP', ['compressor'], { type: 'compressor', now: 'on MASTER' }),
+      ...(max ? [MONITOR_POINT, SUB_OUT] : []),
     ],
     wires: [
       ...channels.flatMap((n) => {
-        const feed = fed(n);
+        const feed = feedOf(m, n);
         return feed ? [`#input-${n} > ch-${n}-in/jack`, `#usb/usb/audio/${feed.pair} > ch-${n}-in/instead`, `ch-${n}-in/out > mixer/ch-${n}`] : [`#input-${n} > mixer/ch-${n}`];
       }),
       ...buses.map(({ id, to }) => `mixer/${id} > ${to}`),
-      ...(controlled ? ['efx > mixer/efx-return'] : []),
-      'mixer/main > compressor',
-      'compressor > #master, #monitor',
+      max ? 'efx > mixer/efx-return' : { wire: 'efx > mixer/efx-return', unsure: 'where the L6’s effect comes back is not said in words in its manual' },
+      'mixer/main > bus/mix',
+      { wire: 'pads/out > bus/pads', unsure: 'whether the sound pads join the master before COMP or after is drawn in its manual, not said' },
+      ...(max
+        ? ['bus/out > compressor, monitor-point/before', 'compressor > #master, monitor-point/after, sub-out/master', 'monitor-point/out > #monitor', 'sub-out/out > #sub-out']
+        : ['bus/out > compressor', 'compressor > #master, #monitor']),
     ],
   };
 }

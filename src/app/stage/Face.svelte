@@ -36,7 +36,8 @@
   const TURNED = 12;
   const turned = (choices: readonly string[]) => !sideBySide(choices) && choices.length <= TURNED;
   const named = (p: FaceParam) => (label ? `${label}: ${p.label}` : p.label);
-  const titleOf = (p: FaceParam) => [p.about, p.later ? `heard on the next beat (${p.later})` : ''].filter(Boolean).join(' · ') || undefined;
+  const titleOf = (p: FaceParam) =>
+    [p.about, p.fixed ? `set on it: ${p.fixed}` : '', p.later ? `heard on the next beat (${p.later})` : ''].filter(Boolean).join(' · ') || undefined;
   const steps = $derived(face.widget?.kind === 'steps' ? face.widget : undefined);
   const stepNote = (s: number | null) => (s === null ? '' : String(s));
   /** Where a range that runs through 0 (a pan's, a shift's) is drawn from and notched, cell-ui's decision 023. */
@@ -45,7 +46,7 @@
   function stepped(e: KeyboardEvent, p: FaceParam) {
     const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
     const d = p.domain;
-    if (disabled || !by || d.kind !== 'range' || !d.step || (d.hi - d.lo) / d.step >= 100) return;
+    if (disabled || p.fixed || !by || d.kind !== 'range' || !d.step || (d.hi - d.lo) / d.step >= 100) return;
     e.preventDefault();
     e.stopPropagation();
     const to = Math.max(d.lo, Math.min(d.hi, Number(p.value) + by * d.step));
@@ -57,8 +58,18 @@
   {#each face.params as p (p.name)}
     {@const d = p.domain}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="param {d.kind}" onkeydowncapture={(e) => stepped(e, p)} class:turned={d.kind === 'choice' && turned(d.choices)} class:unknown={p.unknown} title={titleOf(p)}>
-      {#if d.kind === 'range'}
+    <div
+      class="param {d.kind}"
+      onkeydowncapture={(e) => stepped(e, p)}
+      class:turned={d.kind === 'choice' && turned(d.choices)}
+      class:fixed={p.fixed}
+      class:unknown={p.unknown}
+      title={titleOf(p)}
+    >
+      {#if p.fixed}
+        <span class="name">{p.label}</span>
+        <span class="reading">{readoutOf(p)}</span>
+      {:else if d.kind === 'range'}
         <Knob
           value={shareOf(p)}
           label={named(p)}
@@ -185,6 +196,7 @@
   }
   .param.choice:not(.turned),
   .param.flag,
+  .param.fixed,
   .said {
     align-items: flex-start;
   }

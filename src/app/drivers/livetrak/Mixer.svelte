@@ -1,23 +1,18 @@
 <script lang="ts">
-  // The L6max's mixer on its device's page (decisions 055 and 056): its strips as heard, each unknown until it moves on
+  // A LiveTrak's mixer on its device's page (decisions 055 and 056): its strips as heard, each unknown until it moves on
   // the mixer or is set here; a control set here sends its control change as far as the person's allowance goes (decision
   // 067: a parameter, at once by default; asked here where the allowance says); the heard values kept as a preset page,
   // all of them or some strips; a scene on the mixer recalled by its program change.
   import {
-    L6MAX_CONTROLS,
     givenBy,
     isMixerPreset,
+    mixerOfPreset,
     presetDevice,
-    L6MAX_MIXER,
-    L6MAX_SCENES,
-    controlById,
+    LIVETRAK_MIXER,
     freeName,
     freeTitle,
     MIXER_PRESET_TAG,
-    presetFrontmatter,
     presetLayer,
-    presetOf,
-    presetValues,
     slug,
     writePage,
     type DevicePage,
@@ -26,7 +21,6 @@
     type Impact,
     IMPACT_WORDS,
     mostOf,
-    setMessages,
   } from '../../../core';
   import { verdictFor } from '../../impacts.svelte';
   import { notify } from '../../notify.svelte';
@@ -35,7 +29,7 @@
   import { route } from '../../route.svelte';
   import { now, session } from '../../session.svelte';
   import { keep as keepChange } from '../../changes.svelte';
-  import { mixerChannel, mixers } from './mixer.svelte';
+  import { mapOf, mixerChannel, mixers } from './mixer.svelte';
   import Strips from './Strips.svelte';
 
   let { page }: { page: DevicePage } = $props();
@@ -44,6 +38,7 @@
     channel = mixerChannel(page);
   });
   const online = $derived(!!devices.foundFor(page));
+  const map = $derived(mapOf(page));
   const mix = $derived(mixers.of(page));
   const heard = $derived(Object.keys(mix.values).length);
 
@@ -56,7 +51,7 @@
       pending = { ...pending, [id]: value };
       return;
     }
-    const impact = mostOf(setMessages({ [id]: value }, channel).map((m) => devices.impactOf(page, m).impact));
+    const impact = mostOf(map.setMessages({ [id]: value }, channel).map((m) => devices.impactOf(page, m).impact));
     const verdict = verdictFor('person', impact);
     if (verdict === 'never') return notify(`Not sent: ${IMPACT_WORDS[impact].label.toLowerCase()} is past what Settings → Acting on devices allows you here.`, 'warn');
     if (verdict === 'ask' && !askedHere) {
@@ -73,20 +68,25 @@
     askedHere = true;
     mixers.send(page, values, channel, true);
   }
-  const asking = $derived(pending ? Object.keys(pending).map((id) => controlById(id)?.name ?? id) : []);
+  const asking = $derived(pending ? Object.keys(pending).map((id) => map.control(id)?.name ?? id) : []);
 
   // keeping what is heard as a preset: the strips chosen, and the mixer's own
-  const PARTS: readonly { id: MixerPart; label: string }[] = [
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `ch-${n}` as MixerPart, label: `CH ${n}` })),
+  const PARTS: readonly { id: MixerPart; label: string }[] = $derived([
+    ...map.strips.map((n) => ({ id: `ch-${n}` as MixerPart, label: `CH ${n}` })),
     { id: 'mixer', label: 'Effect' },
-  ];
+  ]);
+  // svelte-ignore state_referenced_locally
   let parts = $state<MixerPart[]>(PARTS.map((p) => p.id));
   let title = $state('');
-  const keeping = $derived(presetOf(mix, parts));
+  const keeping = $derived(map.presetOf(mix, parts));
   const keepCount = $derived(Object.keys(keeping).length);
-  // the presets in the library, this device's first: each opened, or sent
+  // the presets in the library for its model, this device's first: each opened, or sent
   const mine = (p: LibraryPage) => presetDevice(p) === page.name;
-  const presets = $derived([...(session.library?.pages.values() ?? [])].filter(isMixerPreset).sort((a, b) => Number(mine(b)) - Number(mine(a)) || a.title.localeCompare(b.title)));
+  const presets = $derived(
+    [...(session.library?.pages.values() ?? [])]
+      .filter((p) => isMixerPreset(p) && mixerOfPreset(p, (n) => session.library?.pages.get(n)) === map)
+      .sort((a, b) => Number(mine(b)) - Number(mine(a)) || a.title.localeCompare(b.title)),
+  );
 
   function keep() {
     const name = freeTitle(title.trim() || `${page.title} preset`, 'processors/', session.library?.pages.values() ?? []);
@@ -102,7 +102,7 @@
             data: writePage({
               frontmatter: session.layered
                 ? presetLayer({ title: name, added: now(), tags: [MIXER_PRESET_TAG, page.driver], device: page.name, values: keeping })
-                : presetFrontmatter(name, now(), keeping, page.name),
+                : map.presetFrontmatter(name, now(), keeping, page.name),
               body: `\nWhat ${page.title}'s mixer was heard set to.\n`,
             }),
           },
@@ -118,15 +118,15 @@
   <p class="head">
     <span class="soft small">
       {#if !online}Not plugged in: what was heard this visit stands below.
-      {:else if !heard}Listening: move a fader or a knob on the L6max and it shows here; the mixer can't be asked where they stand.
-      {:else}Heard {heard} of {L6MAX_CONTROLS.length} controls; the rest show once moved.{/if}
+      {:else if !heard}Listening: move a fader or a knob on it and it shows here; the mixer can't be asked where they stand.
+      {:else}Heard {heard} of {map.controls.length} controls; the rest show once moved.{/if}
     </span>
-    {#if mix.scene !== undefined}<span class="scene">Scene {L6MAX_SCENES[mix.scene]?.label ?? mix.scene + 1}</span>{/if}
+    {#if mix.scene !== undefined}<span class="scene">Scene {map.scenes[mix.scene]?.label ?? mix.scene + 1}</span>{/if}
     <label class="small">
       Channel <select
         bind:value={channel}
         onchange={() => {
-          keepChannels(page, { [L6MAX_MIXER.id]: channel });
+          keepChannels(page, { [LIVETRAK_MIXER.id]: channel });
           mixers.forget(page);
         }}
         aria-label="The MIDI channel set in L6 Editor"
@@ -149,12 +149,12 @@
     </div>
   {/if}
 
-  <Strips values={mix.values} onset={online ? set : undefined} />
+  <Strips {map} values={mix.values} onset={online ? set : undefined} />
 
   {#if online}
     <div class="scenes cell-ui-row">
       <span class="small soft">Recall a scene on the mixer:</span>
-      {#each L6MAX_SCENES as s (s.label)}
+      {#each map.scenes as s (s.label)}
         <button
           type="button"
           class="ghost"
@@ -179,7 +179,7 @@
   {#if presets.length}
     <ul class="presets" aria-label="Mixer presets">
       {#each presets as p (p.name)}
-        {@const values = presetValues(givenBy(p.meta, page.name))}
+        {@const values = map.presetValues(givenBy(p.meta, page.name))}
         <li>
           <button type="button" class="link" onclick={() => route.go('processors', p.name)}>{p.title}</button>
           <span class="soft small">{Object.keys(values).length} controls</span>

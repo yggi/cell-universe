@@ -129,13 +129,15 @@ export function liveTrakTracks(m: LiveTrak, channels: number): TrackSpec[] | und
 export const L6MAX_PAGES = 'Zoom L6max operation manual (Z2I-5717-01)';
 
 /**
- * What the L6max records onto its microSD card (decision 142): "Channel inputs 1–8 and the master outputs" ("Signal
- * flow", ①, p. 23), started and stopped by its record button ("Recording", p. 87), 14 tracks at once as 48 kHz 32-bit
- * float WAV (specifications, p. 156). Read, not run.
+ * What a model records onto its microSD card (decision 142): every channel input and the master, started and stopped by
+ * its record button, one track a channel and two for a stereo one, as 48 kHz 32-bit float WAV. Read, not run.
  */
-export const L6MAX_RECORDER: Recorder = {
+export const liveTrakRecorder = (m: LiveTrak): Recorder => ({
   onto: 'microsd',
-  tracks: 14,
+  tracks: m.usbOut,
   format: '48 kHz 32-bit float WAV, mono or stereo',
-  seen: `${L6MAX_PAGES}, "Signal flow" p. 23, "Recording" p. 87 and specifications p. 156; read, not run`,
-};
+  seen:
+    m.model === 'L6max'
+      ? `${L6MAX_PAGES}, "Signal flow" p. 23, "Recording" p. 87 and specifications p. 156; read, not run`
+      : `${m.manual} (Z2I-5357-01), "Signal flow" p. 21, recording p. 70 and specifications p. 108 ("Maximum simultaneous recording tracks 12"), read 2027-01-01; not run`,
+});

@@ -79,7 +79,7 @@ describe("a driver's flows (decision 142)", () => {
   const flowing = DRIVERS.filter((d) => d.mix || d.effects || (d.recorder && d.recorder.onto !== RECORDS_INTO_LIBRARY));
 
   it('are declared by the drivers read for them, each naming its page', () => {
-    expect(flowing.map((d) => d.id).sort()).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6max']);
+    expect(flowing.map((d) => d.id).sort()).toEqual(['circuit-tracks', 'ep-133', 'zoom-livetrak-l6', 'zoom-livetrak-l6max']);
     for (const d of flowing) for (const f of [d.mix, ...(d.effects ?? []), d.recorder].filter((x) => !!x)) expect(f.seen, d.id).toMatch(/(pp?\. \d|guide, \d+)/);
   });
 

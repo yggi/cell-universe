@@ -27,7 +27,7 @@ midi.guide gives the L6max's CC numbers, one per control, 94 in all, with no sou
 ### 3. Still nothing is sent
 
 - A control set from here is documented (Control Change) but overwrites what nothing could read first, so it has no way back (decision 004); one heard since the page opened could be set back, which is the owner's to allow.
-- L6 Editor's port is not used: Zoom says not to, its session is held by a heartbeat, and its dump holds no mixer state.
+- L6 Editor's port is not used: Zoom says not to, its session is held by a heartbeat, and its dump holds no mixer state. (Since decision [227](227-a-livetrak-read-over-its-editors-port.md) its settings are read there, nothing written.)
 
 ### 4. A page named for its device
 

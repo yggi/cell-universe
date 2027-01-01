@@ -1,16 +1,15 @@
 <script lang="ts">
-  // The L6max's eight channel strips (decisions 055 and 056): the values known, each "–" where none is (not heard yet, or
+  // A LiveTrak's channel strips (decisions 055 and 056): the values known, each "–" where none is (not heard yet, or
   // not in a preset); on a device's page each moved here sends its control change, through `onset`.
-  import { L6MAX_CONTROLS, effectOf, type MixerControl } from '../../../core';
+  import type { LiveTrakMixer, MixerControl } from '../../../core';
 
-  let { values, onset }: { values: Readonly<Record<string, number>>; onset?: (id: string, value: number) => void } = $props();
+  let { map, values, onset }: { map: LiveTrakMixer; values: Readonly<Record<string, number>>; onset?: (id: string, value: number) => void } = $props();
 
-  const strips = [1, 2, 3, 4, 5, 6, 7, 8];
-  const control = (param: MixerControl['param'], strip?: number) => L6MAX_CONTROLS.find((c) => c.param === param && c.strip === strip);
+  const control = (param: MixerControl['param'], strip?: number) => map.controls.find((c) => c.param === param && c.strip === strip);
   const value = (c: MixerControl | undefined) => (c ? values[c.id] : undefined);
   const on = (c: MixerControl | undefined) => (value(c) === undefined ? undefined : value(c)! >= 64);
   const pan = (v: number | undefined) => (v === undefined ? '–' : v === 64 ? 'C' : v < 64 ? `L${64 - v}` : `R${v - 64}`);
-  const ROWS: readonly { param: MixerControl['param']; label: string }[] = [
+  const ALL: readonly { param: MixerControl['param']; label: string }[] = [
     { param: 'eq-hi', label: 'EQ hi' },
     { param: 'eq-mid-freq', label: 'Mid freq' },
     { param: 'eq-mid', label: 'EQ mid' },
@@ -21,6 +20,7 @@
     { param: 'sub-mix', label: 'Sub mix' },
     { param: 'pan', label: 'Pan' },
   ];
+  const ROWS = $derived(ALL.filter((r) => control(r.param, 1)));
   const efx = $derived(value(control('efx-type')));
   const compressor = $derived(on(control('compressor')));
   const set = (c: MixerControl | undefined, e: Event) => c && onset?.(c.id, Number((e.currentTarget as HTMLInputElement).value));
@@ -43,8 +43,8 @@
   {/if}
 {/snippet}
 
-<div class="strips">
-  {#each strips as n (n)}
+<div class="strips" style:--n={map.strips.length}>
+  {#each map.strips as n (n)}
     {@const level = control('level', n)}
     {@const mute = control('mute', n)}
     <div class="strip" class:muted={on(mute)}>
@@ -80,12 +80,12 @@
     </div>
   {/each}
 </div>
-<p class="soft small foot">Effect: {efx === undefined ? '–' : effectOf(efx)} · Compressor: {compressor === undefined ? '–' : compressor ? 'on' : 'off'}</p>
+<p class="soft small foot">Effect: {efx === undefined ? '–' : map.effectOf(efx)} · Compressor: {compressor === undefined ? '–' : compressor ? 'on' : 'off'}</p>
 
 <style>
   .strips {
     display: grid;
-    grid-template-columns: repeat(8, minmax(4.75rem, 1fr));
+    grid-template-columns: repeat(var(--n), minmax(4.75rem, 1fr));
     gap: 0.4rem;
     overflow-x: auto;
   }

@@ -5,7 +5,7 @@
   // the synths' lanes beside saying what each plays and how to go back.
   import { PanelRuntime } from '@yggi/webmidi/panels';
   import { Keys } from '@yggi/cell-ui/widgets';
-  import { channelsOf, driverOf, initialPatch, L6MAX_CONTROLS, ROLE_WORDS, type DevicePage } from '../../src/core';
+  import { channelsOf, driverOf, initialPatch, L6MAX_MIX, ROLE_WORDS, type DevicePage } from '../../src/core';
   import DeviceFace from '../../src/app/drivers/DeviceFace.svelte';
   import Strips from '../../src/app/drivers/livetrak/Strips.svelte';
   import PatchEditor from '../../src/app/drivers/circuit-tracks/PatchEditor.svelte';
@@ -48,7 +48,7 @@
   ];
   const body = initialPatch('Initial');
   // a mix as the L6max might have sent it, each control somewhere along its range
-  const MIXED = Object.fromEntries(L6MAX_CONTROLS.map((c, i) => [c.id, (i * 37) % 128]));
+  const MIXED = Object.fromEntries(L6MAX_MIX.controls.map((c, i) => [c.id, (i * 37) % 128]));
 </script>
 
 {#snippet lane(n: 1 | 2, title: string)}
@@ -119,7 +119,7 @@
   {:else if tool === 'editor'}
     <PatchEditor {body} from={body} live onset={() => undefined} />
   {:else if tool === 'mixer' && mock.id === 'l6'}
-    <Strips values={MIXED} />
+    <Strips map={L6MAX_MIX} values={MIXED} />
   {:else}
     {@const t = mock.tools.find((x) => x.id === tool)}
     <p class="todo">

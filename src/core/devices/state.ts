@@ -90,6 +90,8 @@ export interface DeviceParameter {
   readonly recalls?: boolean;
   /** The other parts a recall sets too (a Circuit Tracks project its synths and drums, decision 153), by id. */
   readonly reaches?: readonly string[];
+  /** The menu settings its set holds too, by id, which no message reaches: known before, not after (a mixer's scene, its effects' knobs; decision 227). */
+  readonly recallsMenus?: readonly string[];
   /**
    * What recalling loses, for a program change (decision 153): in a line, what goes that was not saved on the device,
    * and its impact where it is more than a parameter's (a project loaded over the one playing is destructive).
@@ -175,9 +177,9 @@ export function assign(state: ParameterState, parameters: readonly DeviceParamet
 /** The part a parameter is reached on; none for a menu. */
 export const partOfParameter = (p: DeviceParameter): string | undefined => (p.address.kind === 'menu' ? undefined : p.address.part);
 
-/** Whether recalling `by` sets `p`: reached by MIDI on the same part, or on a part it `reaches`. A menu is never recalled. */
+/** Whether recalling `by` sets `p`: reached by MIDI on the same part, or on a part it `reaches`; a menu only where it says so. */
 export const recalledBy = (by: DeviceParameter, p: DeviceParameter): boolean =>
-  p.address.kind !== 'menu' && (partOfParameter(p) === partOfParameter(by) || (by.reaches ?? []).includes(partOfParameter(p) ?? ''));
+  p.address.kind === 'menu' ? !!by.recallsMenus?.includes(p.id) : partOfParameter(p) === partOfParameter(by) || (by.reaches ?? []).includes(partOfParameter(p) ?? '');
 
 /** The state with everything a recall sets forgotten: what is known stays only where the recall doesn't reach. */
 export function forgetRecalled(state: ParameterState, parameters: readonly DeviceParameter[], by: DeviceParameter): ParameterState {
@@ -396,6 +398,8 @@ export function assignmentPlan(
   const d = diff(state, parameters, values);
   const back: Record<string, number> = { ...d.back };
   for (const c of d.changes)
-    if (c.parameter.recalls) for (const p of parameters) if (recalledBy(c.parameter, p) && state.values[p.id] && back[p.id] === undefined) back[p.id] = state.values[p.id]!.value;
+    if (c.parameter.recalls)
+      for (const p of parameters)
+        if (p.address.kind !== 'menu' && recalledBy(c.parameter, p) && state.values[p.id] && back[p.id] === undefined) back[p.id] = state.values[p.id]!.value;
   return { ...d, back, messages: messagesFor(d.changes, channels) };
 }

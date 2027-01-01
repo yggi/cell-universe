@@ -1,11 +1,13 @@
 /**
- * The Zoom LiveTrak L6 and L6max (decisions 054 to 056, cell-universe#7): a mixer, an audio interface and a recorder,
- * found by its Mixer Control Port and its USB audio, its jacks drawn in a setup, the L6max's controls named and followed
- * as it sends them (`mixer.ts`). Zoom documents no request it answers (no SysEx, no state read), so what a control is set
- * to is known only once heard: the L6max's controls are set from its page by their CCs, asked first where never heard
- * (no way back), and its scenes A–C recalled by Program Change, always asked (decisions 004, 022 and 056); the L6 is
- * sent nothing. Its MIDI implementation chart, port names and audio device name are its operation manuals'
- * [zoomcorp.com/manuals/l6-en and l6max-en, read 2026-12-06], none yet seen on hardware (cell-universe#60).
+ * The Zoom LiveTrak L6 and L6max (decisions 054 to 056 and 227, cell-universe#7): a mixer, an audio interface and a
+ * recorder. The L6 is the foundation (`liveTrakLayers`): found by its Mixer Control Port and its USB audio, its jacks
+ * drawn in a setup, its controls named, followed and set by their CCs (`mixer.ts`), its settings read over ZOOM L6
+ * Editor's port (`dump.ts`). The L6max is the same layers for its own channels, and a layer of its own on top
+ * (`L6MAX_LAYER`). What a control stands at is known only once heard: a control never heard has no way back, so setting
+ * it is asked first, and a scene recalled by Program Change is always asked (decisions 004, 022 and 056). Its MIDI
+ * implementation chart, port names and audio device name are its operation manuals' [zoomcorp.com/manuals/l6-en and
+ * l6max-en, read 2026-12-06]; the editor's port answers as philmillman/zoom-l6-companion recorded it (@ d97fb14), read,
+ * not yet run on hardware (cell-universe#60).
  */
 import {
   foldFirmware,
@@ -18,12 +20,15 @@ import {
   type Firmware,
   type Hardware,
   type HardwareFamily,
+  type Layer,
   type Release,
 } from '../sdk';
-import { L6, L6MAX, L6MAX_RECORDER, liveTrakJacks, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
-import { L6MAX_MIXER, L6MAX_MIXER_SPEC, mixerControls } from './mixer';
-import { L6MAX_PARAMETERS } from './parameters';
-import { l6maxModel } from './model';
+import { L6, L6MAX, liveTrakJacks, liveTrakRecorder, liveTrakThrough, liveTrakTracks, type LiveTrak } from './jacks';
+import { DUMP_SEEN, readLiveTrak } from './dump';
+import { LIVETRAK_MIXER, liveTrakMixer } from './mixer';
+import { mixerParameters } from './parameters';
+import { L6MAX_SETTINGS, liveTrakSettings } from './settings';
+import { liveTrakModel } from './model';
 import { liveTrakGraph } from './graph';
 
 const L6MAX_MANUAL: DeviceDocument = {
@@ -132,8 +137,13 @@ function liveTrakReleases(m: LiveTrak): Release[] {
 
 const manualOf = (m: LiveTrak) => `${m.manual} @ zoomcorp.com/manuals/${m.model.toLowerCase()}-en, read 2026-12-06`;
 
-/** What the LiveTrak's models share (decision 126): their maker, and nothing written to either. */
-export const LIVETRAK_FAMILY: HardwareFamily = { id: 'zoom-livetrak', label: 'Zoom LiveTrak', maker: 'Zoom', recovery: 'none needed: nothing is written to it' };
+/** What the LiveTrak's models share (decision 126): their maker, and nothing either keeps written. */
+export const LIVETRAK_FAMILY: HardwareFamily = {
+  id: 'zoom-livetrak',
+  label: 'Zoom LiveTrak',
+  maker: 'Zoom',
+  recovery: 'none needed: nothing it keeps is written, only its controls moved and its scenes recalled, as by hand',
+};
 
 /** What no firmware changes: its ports on each system, its other ports, its audio and its jacks (decisions 077 and 126). */
 export function liveTrakHardware(m: LiveTrak): Hardware {
@@ -169,7 +179,7 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
         seen: `the owner's L6max on Chrome for Android, 2026-12-07: one name "L6max" listed; whether it is one port or three, and which, not yet seen against ${M}`,
       },
     ],
-    // its other two ports, known as its so none is offered as a device of its own; nothing is sent to either
+    // its other two ports, known as its so none is offered as a device of its own: nothing is sent to the jacks', and the editor's is read over (decision 227)
     siblings: [
       {
         role: 'jacks',
@@ -188,7 +198,8 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
       },
       {
         role: 'editor',
-        label: "ZOOM L6 Editor's, which Zoom says not to use",
+        label: "ZOOM L6 Editor's, which its settings are read over",
+        reads: true,
         ports: [
           { pattern: /^for L6 Editor Port\b/, system: 'macos', seen: `${M}: "USB MIDI port overview", macOS` },
           { pattern: new RegExp(`^MIDI(?:IN|OUT)3 \\(ZOOM ${m.model}\\)$`), system: 'windows', seen: `${M}: "USB MIDI port overview", Windows` },
@@ -211,24 +222,21 @@ export function liveTrakHardware(m: LiveTrak): Hardware {
   });
 }
 
-const bound = (bind: readonly string[] | undefined) => (bind ? { bind } : {});
-
-/** Its strips as Zoom draws them: three rows of knobs, a mute each and a fader each, the L6max's tied to its mixer's parameters (decision 074). */
+/** Its strips as Zoom draws them: three rows of knobs, a mute each and a fader each, each tied to its mixer's parameters (decision 074). */
 function liveTrakLook(m: LiveTrak): DeviceLook {
   const strips = m.mono + m.stereo;
-  // only the L6max's mixer is declared as parameters (decision 055); the L6's strips are drawn, tied to nothing
-  const each = (p: string) => (m.model === 'L6max' ? Array.from({ length: strips }, (_, i) => `${p}-${i + 1}`) : undefined);
+  const each = (p: string) => ({ bind: Array.from({ length: strips }, (_, i) => `${p}-${i + 1}`) });
   return {
     aspect: 1.7,
     body: '#1b1c1f',
     ink: '#737881',
     parts: [
-      { kind: 'knobs', x: 4, y: 4, w: 76, h: 9, count: strips, ...bound(each('eq-hi')) },
-      { kind: 'knobs', x: 4, y: 13, w: 76, h: 9, count: strips, ...bound(each('eq-lo')) },
-      { kind: 'knobs', x: 4, y: 22, w: 76, h: 9, count: strips, ...bound(each('pan')) },
-      { kind: 'buttons', x: 4, y: 33, w: 76, h: 5, cols: strips, rows: 1, ...bound(each('mute')), lit: '#ff5a4a' },
-      // its faders open its mixer where it has one (decision 146)
-      { kind: 'faders', x: 4, y: 40, w: 76, h: 16, count: strips, ...bound(each('level')), ...(m.model === 'L6max' ? { tool: 'mixer' } : {}) },
+      { kind: 'knobs', x: 4, y: 4, w: 76, h: 9, count: strips, ...each('eq-hi') },
+      { kind: 'knobs', x: 4, y: 13, w: 76, h: 9, count: strips, ...each('eq-lo') },
+      { kind: 'knobs', x: 4, y: 22, w: 76, h: 9, count: strips, ...each('pan') },
+      { kind: 'buttons', x: 4, y: 33, w: 76, h: 5, cols: strips, rows: 1, ...each('mute'), lit: '#ff5a4a' },
+      // its faders open its mixer (decision 146)
+      { kind: 'faders', x: 4, y: 40, w: 76, h: 16, count: strips, ...each('level'), tool: 'mixer' },
       { kind: 'screen', x: 83, y: 5, w: 13, h: 9 },
       { kind: 'buttons', x: 83, y: 18, w: 13, h: 12, cols: 2, rows: 2 },
       { kind: 'faders', x: 83, y: 40, w: 13, h: 16, count: 1 },
@@ -237,135 +245,163 @@ function liveTrakLook(m: LiveTrak): DeviceLook {
   };
 }
 
+/** Both models' layers, the L6's all it has: what each does the same, by its own channels. */
+function liveTrakLayers(m: LiveTrak): Layer[] {
+  const mix = liveTrakMixer(m);
+  const last = mix.scenes.at(-1)!;
+  return [
+    {
+      id: 'found',
+      capability: {
+        what: 'Found by its Mixer Control Port and its USB audio',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'the port names in its operation manual',
+        issue: '#7',
+      },
+      gives: {},
+    },
+    {
+      id: 'jacks-drawn',
+      capability: { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
+      gives: {},
+    },
+    { id: 'inside', gives: { graph: liveTrakGraph(m) } },
+    {
+      id: 'usb-audio',
+      capability: {
+        what: `Takes recorded from its USB audio, ${m.usbOut} channels in`,
+        tier: 'read',
+        standing: 'done',
+        needs: ['audio-in'],
+        via: 'class-compliant USB audio at 48 kHz, played to and recorded from as a soundcard (decision 046)',
+      },
+      gives: {},
+    },
+    {
+      id: 'controls',
+      capability: {
+        what: 'Its controls named, and followed as they move',
+        tier: 'read',
+        standing: 'done',
+        needs: ['midi'],
+        via: "the CCs it sends when operated, by the default map: midi.guide's, the same as the dump Zoom's editor was recorded reading (decisions 055 and 227)",
+      },
+      gives: {
+        parts: [LIVETRAK_MIXER],
+        controls: (channels) => mix.named(channels[LIVETRAK_MIXER.id] ?? LIVETRAK_MIXER.channel),
+        parameters: [...mixerParameters(mix), ...liveTrakSettings(m)],
+        // what it would do with them, for the tests and the end-to-end runs (decision 112)
+        model: liveTrakModel(m),
+      },
+    },
+    {
+      id: 'mixer-set',
+      capability: {
+        what: 'Faders, mutes, pans, EQ and sends set from here, and presets sent',
+        tier: 'spec',
+        standing: 'done',
+        needs: ['midi'],
+        via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
+      },
+      gives: {
+        mixer: mix.spec,
+        // its mixer, heard and set, a tool of its page (decisions 055 and 146)
+        tools: [{ id: 'mixer', label: 'Mixer', group: 'control', icon: 'gain', roles: ['mixer', 'effect'], hint: 'its faders, mutes, pans, EQ and sends, heard and set' }],
+      },
+    },
+    {
+      id: 'scenes',
+      capability: {
+        what: `Scenes A to ${last.label} recalled`,
+        tier: 'spec',
+        standing: 'done',
+        needs: ['midi'],
+        via: `Program Change 0–2, its MIDI implementation chart${last.seen ? `, and ${last.label} as ${last.program}, the next, not stated there but ${last.seen}` : ''}; always asked: the mixer's settings are lost unless saved on it (decision 056)`,
+      },
+      gives: {},
+    },
+    {
+      id: 'settings-set',
+      capability: {
+        what: 'Its settings changed from here: effect knobs, AUX send points, pads, modes',
+        tier: 'replay',
+        standing: 'planned',
+        needs: ['midi'],
+        via: "the SysEx ZOOM L6 Editor was recorded writing them by; the editor's session it needs, and a way back for each, not built (decision 227)",
+      },
+      gives: {},
+    },
+    {
+      id: 'pads',
+      capability: {
+        what: 'Its sound pads played by notes',
+        tier: 'spec',
+        standing: 'planned',
+        needs: ['midi'],
+        via: "Note On by the mapping set in ZOOM L6 Editor, velocity ignored, its operation manual's MIDI chart; each pad's note read where the dump is known to hold it",
+      },
+      gives: {},
+    },
+    {
+      id: 'sd-card',
+      capability: {
+        what: "Its microSD's recordings read in file transfer mode",
+        tier: 'read',
+        standing: 'planned',
+        needs: ['folder'],
+        via: 'USB mass storage, the folder mirror (decision 015)',
+      },
+      // what it records there (decision 142)
+      gives: { recorder: liveTrakRecorder(m) },
+    },
+  ];
+}
+
+/** What the L6max has past the L6's layers made for its channels: its own settings, read in its manual. */
+const L6MAX_LAYER: Layer = {
+  id: 'l6max',
+  requires: ['controls'],
+  capability: {
+    what: 'Its USB audio mode, mix minus, Monitor Point, Sub-Out Point and the pads’ clock told apart',
+    tier: 'read',
+    standing: 'done',
+    via: 'its operation manual, pp. 64-67, 85-86 and 114-117; three of them read from it (decision 227)',
+  },
+  gives: { parameters: L6MAX_SETTINGS },
+};
+
 /**
- * Zoom's stock line for a model, one release so far, its version not read (Zoom documents no request it answers): what
- * its operation manual documents. MIDI 1.0's inquiry and notes are taken away: Zoom documents no identity reply, nor
- * notes on its Mixer Control Port, so neither is sent (decision 054).
+ * Zoom's stock line for a model: what its operation manual documents, and what its editor's port was recorded
+ * answering, where its release is read from. MIDI 1.0's notes are taken away: Zoom documents none on its Mixer Control
+ * Port (decision 054).
  */
 export function liveTrakStock(m: LiveTrak): Firmware {
-  const max = m.model === 'L6max';
+  const line = `zoom-livetrak-${m.model.toLowerCase()}`;
   return {
-    id: `zoom-livetrak-${m.model.toLowerCase()}@unread`,
-    line: `zoom-livetrak-${m.model.toLowerCase()}`,
+    id: `${line}@unread`,
+    line,
     version: 'unread',
-    seen: `${manualOf(m)}; the release a unit runs not read, since Zoom documents no request it answers`,
+    seen: `${manualOf(m)}; the release a unit runs read from its identity reply on ZOOM L6 Editor's port (decision 227)`,
     base: MIDI_1_0,
-    removes: ['identity', 'notes'],
-    // its own driver knows it: the device probe a tool on demand (decision 158)
-    replaces: [PROBED_ON_DEMAND],
-    adds: [
+    removes: ['notes'],
+    replaces: [
       {
-        id: 'found',
+        id: 'identity',
         capability: {
-          what: 'Found by its Mixer Control Port and its USB audio',
+          what: `Asked who it is, its firmware and its settings${m.model === 'L6max' ? ' (three of them yet)' : ''} on Read, its faders never: nothing tells them`,
           tier: 'read',
           standing: 'done',
           needs: ['midi'],
-          via: 'the port names in its operation manual',
-          issue: '#7',
+          via: `${DUMP_SEEN}, on that port alone; not while ZOOM L6 Editor is open`,
         },
-        gives: {},
+        gives: { read: readLiveTrak(m) },
       },
-      {
-        id: 'jacks-drawn',
-        capability: { what: 'Its jacks and what passes them drawn in a setup', tier: 'read', standing: 'done', via: 'its operation manual (decision 053)' },
-        gives: {},
-      },
-      { id: 'inside', gives: { graph: liveTrakGraph(m, max) } },
-      {
-        id: 'usb-audio',
-        capability: {
-          what: `Takes recorded from its USB audio, ${m.usbOut} channels in`,
-          tier: 'read',
-          standing: 'done',
-          needs: ['audio-in'],
-          via: 'class-compliant USB audio at 48 kHz, played to and recorded from as a soundcard (decision 046)',
-        },
-        gives: {},
-      },
-      max
-        ? {
-            id: 'controls',
-            capability: {
-              what: 'Its controls named, and followed as they move',
-              tier: 'read',
-              standing: 'done',
-              needs: ['midi'],
-              via: "the CCs it sends when operated, by the default map: midi.guide's, the same as the dump Zoom's editor was recorded reading (decision 055)",
-            },
-            gives: {
-              parts: [L6MAX_MIXER],
-              controls: (channels) => mixerControls(channels[L6MAX_MIXER.id] ?? L6MAX_MIXER.channel),
-              parameters: L6MAX_PARAMETERS,
-              // what it would do with them, for the tests and the end-to-end runs (decision 112)
-              model: l6maxModel,
-            },
-          }
-        : {
-            id: 'controls',
-            capability: {
-              what: 'Its controls named, and followed as they move',
-              tier: 'read',
-              standing: 'planned',
-              needs: ['midi'],
-              via: "the CCs it sends when operated, by midi.guide's L6 map, not yet checked against a trace",
-            },
-            gives: {},
-          },
-      {
-        id: 'mixer-set',
-        capability: {
-          what: 'Faders, mutes, pans, EQ and sends set from here, and presets sent',
-          tier: 'spec',
-          standing: max ? 'done' : 'blocked',
-          needs: ['midi'],
-          via: 'Control Change, documented; a control never heard has no way back, so it is asked first (decision 056)',
-        },
-        gives: max
-          ? {
-              mixer: L6MAX_MIXER_SPEC,
-              // its mixer, heard and set, a tool of its page (decisions 055 and 146)
-              tools: [{ id: 'mixer', label: 'Mixer', group: 'control', icon: 'gain', roles: ['mixer', 'effect'], hint: 'its faders, mutes, pans, EQ and sends, heard and set' }],
-            }
-          : {},
-      },
-      {
-        id: 'scenes',
-        capability: {
-          what: max ? 'Scenes A to D recalled' : 'Scenes A to C recalled',
-          tier: 'spec',
-          standing: max ? 'done' : 'blocked',
-          needs: ['midi'],
-          via: max
-            ? "Program Change 0–2, its MIDI implementation chart, and D as 3, the next, not stated there but seen recalled on the owner's unit (2026-12-07, cell-universe#109); always asked: the mixer's settings are lost unless saved on it (decision 056)"
-            : "Program Change 0–2, its MIDI implementation chart, always asked: the mixer's settings are lost unless saved on it (decision 056)",
-        },
-        gives: {},
-      },
-      {
-        id: 'pads',
-        capability: {
-          what: 'Its sound pads played by notes',
-          tier: 'spec',
-          standing: max ? 'planned' : 'blocked',
-          needs: ['midi'],
-          via: "Note On by the mapping set in ZOOM L6 Editor, velocity ignored, its operation manual's MIDI chart; the notes' numbers not published, so learned first",
-        },
-        gives: {},
-      },
-      {
-        id: 'sd-card',
-        capability: {
-          what: "Its microSD's recordings read in file transfer mode",
-          tier: 'read',
-          standing: 'planned',
-          needs: ['folder'],
-          via: 'USB mass storage, the folder mirror (decision 015)',
-        },
-        // what it records there (decision 142): the L6max's read in its manual, the L6's not yet
-        gives: max ? { recorder: L6MAX_RECORDER } : {},
-      },
+      // its own driver knows it: the device probe a tool on demand (decision 158)
+      PROBED_ON_DEMAND,
     ],
+    adds: [...liveTrakLayers(m), ...(m.model === 'L6max' ? [L6MAX_LAYER] : [])],
   };
 }
 

@@ -24,6 +24,7 @@ import {
   LIVETRAK_L6_DRIVER,
   LIVETRAK_L6MAX_DRIVER,
 } from './index';
+import { readsBy } from './driver';
 import { CIRCUIT_TRACKS_CLOCK_PARAMETERS } from './circuit-tracks/clock';
 import { EP133_CLOCK_PARAMETERS } from './ep-133/clock';
 
@@ -203,14 +204,14 @@ describe('the drivers written before the fold are hardware on stock lines (decis
     expect(lines).toEqual([
       ['circuit-tracks', ['midi@1.0', 'novation-circuit-tracks@1.2'], ['notes', 'probed']],
       ['ep-133', ['midi@1.0', 'te-ep-133@unread'], ['identity', 'notes']],
-      ['zoom-livetrak-l6', ['midi@1.0', 'zoom-livetrak-l6@unread'], ['probed', 'listened']],
-      ['zoom-livetrak-l6max', ['midi@1.0', 'zoom-livetrak-l6max@unread'], ['probed', 'listened']],
+      ['zoom-livetrak-l6', ['midi@1.0', 'zoom-livetrak-l6@unread'], ['identity', 'probed']],
+      ['zoom-livetrak-l6max', ['midi@1.0', 'zoom-livetrak-l6max@unread'], ['identity', 'probed']],
     ]);
     // each known by a driver of its own, the device probe a tool on demand (decision 158)
     expect([CIRCUIT_TRACKS_DRIVER, EP_133_DRIVER, LIVETRAK_L6_DRIVER, LIVETRAK_L6MAX_DRIVER].map((d) => d.probing?.byDefault)).toEqual([false, false, false, false]);
-    // Novation and Zoom document no identity reply, so their Read never sends the inquiry; the L6s are played no notes
+    // Novation documents no identity reply, so its Read never sends the inquiry; the L6s are asked on their editor's port alone (decision 227), and played no notes
     expect(CIRCUIT_TRACKS_DRIVER.read).not.toBe(GENERIC_MIDI_DRIVER.read);
-    expect([LIVETRAK_L6_DRIVER.read, LIVETRAK_L6MAX_DRIVER.read, LIVETRAK_L6MAX_DRIVER.remoteControl]).toEqual([undefined, undefined, undefined]);
+    expect([readsBy(LIVETRAK_L6_DRIVER), readsBy(LIVETRAK_L6MAX_DRIVER), LIVETRAK_L6MAX_DRIVER.remoteControl]).toEqual(['editor', 'editor', undefined]);
     // what each layer gives kept: the parameters gathered from its layers in their order
     expect(CIRCUIT_TRACKS_DRIVER.parameters).toEqual([...CIRCUIT_TRACKS_CLOCK_PARAMETERS, ...CIRCUIT_TRACKS_SOUND_PARAMETERS]);
     expect(EP_133_DRIVER.parameters).toEqual([...EP133_PARAMETERS, ...EP133_CLOCK_PARAMETERS]);
