@@ -55,6 +55,8 @@ export interface LivePiece {
   heard(): ShellTapFrame | null;
   /** The notes played since the last call, each at the context's second its sound started (cells' probe, #1161): none unless `probe`. */
   onsets(): ShellHeardOnset[];
+  /** Its notes said from now, or no more; `stages`, with them each note a processor on a voice's line gives out (cells#1291). */
+  probe(on: boolean | 'stages'): void;
   close(): void;
 }
 
@@ -72,7 +74,7 @@ export interface LiveAsk {
   /** Render a stem a voice, so its voices can be tapped (more work in the worker for each voice). */
   readonly voices?: boolean;
   /** Say each note as it is played (cells' onset probe, #1161): for an end-to-end check to count and time what plays. */
-  readonly probe?: boolean;
+  readonly probe?: boolean | 'stages';
   /** The live inputs its `s=input(<name>)` voices play (cells' decision 118), each connected after with `connect`. */
   readonly inputs?: readonly string[];
 }
@@ -99,7 +101,7 @@ export async function playLive(ask: LiveAsk): Promise<LivePiece> {
       destination: ask.destination,
       ring: ask.ring ?? LIVE_RING,
       ...(ask.voices ? { voices: true, hz: TAP_HZ } : {}),
-      ...(ask.probe ? { probe: true } : {}),
+      ...(ask.probe ? { probe: ask.probe } : {}),
       ...(ask.inputs?.length ? { inputs: ask.inputs } : {}),
     });
   } catch (e) {
@@ -203,6 +205,7 @@ export function pieceOn(shell: LivePlayer, first: number, context: Pick<AudioCon
     inputLate: async () => (await shell.stats()).inputLate,
     heard: () => shell.heard(),
     onsets: () => shell.onsets(),
+    probe: (on) => void (closed || shell.probe(on).catch(() => {})),
     close() {
       closed = true;
       void shell.close().catch(() => {});

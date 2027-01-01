@@ -18,6 +18,43 @@ export interface PlayWire {
   readonly at?: ChainPlace;
 }
 
+/**
+ * What passes on a wire, by what it comes out of (decision 189): notes, past one of a part's processors or the play's own
+ * (`after`) or as they come from the score; what a controller plays; or sound: out of a part's instruments or its
+ * recording, a group's or the play's mixer, a shared effect, or past the processors of any of them.
+ */
+export type WirePassage =
+  | { readonly is: 'notes'; readonly part?: string; readonly after?: ChainPlace }
+  | { readonly is: 'played'; readonly part?: string; readonly page?: string; readonly node: string }
+  | { readonly is: 'sound'; readonly of: 'part' | 'group'; readonly part: string; readonly past: boolean }
+  | { readonly is: 'sound'; readonly of: 'send'; readonly send: number; readonly past: boolean }
+  | { readonly is: 'sound'; readonly of: 'main'; readonly past: boolean };
+
+/** What passes on each wire of a play's net, by its id: what lights it as it plays. */
+export function playPassages(p: PlayGraph, net: Net, wires: ReadonlyMap<string, PlayWire>): ReadonlyMap<string, WirePassage> {
+  const by = new Map(net.nodes.map((n) => [n.id, n]));
+  return new Map(
+    net.wires.flatMap((w): [string, WirePassage][] => {
+      const part = wires.get(w.id)?.part;
+      const from = by.get(w.from);
+      // (the step it comes out of: the last of a chain's, else the node itself)
+      const last = from?.rows.find((r) => r.id === w.fromRow)?.of?.node ?? w.from;
+      const place = placeIn(p, last);
+      const of = part === undefined ? {} : { part };
+      if (w.kind !== 'audio') {
+        if (place?.kind === 'source') return [[w.id, { is: 'played', ...of, node: last, ...(place.page === undefined ? {} : { page: place.page }) }]];
+        return [[w.id, { is: 'notes', ...of, ...(place?.at ? { after: place.at } : {}) }]];
+      }
+      const send = /^send-(\d+)/.exec(w.from === 'mix' ? w.fromRow : last)?.[1];
+      if (send !== undefined) return [[w.id, { is: 'sound', of: 'send', send: Number(send), past: w.from !== 'mix' }]];
+      if (w.from === 'mix' || place?.at?.chain === 'main') return [[w.id, { is: 'sound', of: 'main', past: w.from !== 'mix' }]];
+      if (part === undefined) return [];
+      const group = place?.kind === 'bus' || place?.at?.chain === 'group';
+      return [[w.id, { is: 'sound', of: group ? 'group' : 'part', part, past: place?.at !== undefined }]];
+    }),
+  );
+}
+
 /** What a row of the net is of: a step's own place, a line's, else its node's. */
 const rowPlace = (p: PlayGraph, n: NetNode | undefined, row: string): PlayPlace | undefined => {
   const of = n?.rows.find((r) => r.id === row)?.of;

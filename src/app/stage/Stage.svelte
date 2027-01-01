@@ -149,6 +149,8 @@
     perform,
     performancesOf,
     playsLive,
+    givenKey,
+    liveGives,
     liveLevels,
     reloadLive,
     renderPerformance,
@@ -201,7 +203,7 @@
   import type { Control } from '@yggi/cells/edit';
   import { OWN_OUTPUT, playOutputs } from '../play-outputs';
   import { audioInput } from '../audio-input.svelte';
-  import { audioMeters } from '../audio-parts.svelte';
+  import { audioMeters, pastMeter } from '../audio-parts.svelte';
   import { drafts } from '../drafts.svelte';
   import { stagesNow } from '../stage-now.svelte';
   import { measurable } from '../suggest.svelte';
@@ -217,6 +219,10 @@
   import type { ChainPlace, GraphPart, GraphVoice, StageGraphIn } from '../../core/perform/stage-graph';
   import { netOf, rackOf } from '../../core/graph';
   import { placeId, playGraphOf, type PlaySpot } from '../../core/perform/play-graph';
+  import { lasting } from '../../core/perform/inside';
+  import { LIT_MS } from '../../core/setups';
+  import { passedOf } from '../setups/flow.svelte';
+  import type { WirePassage } from '../../core/perform/play-net';
   import { keepText, keptText } from '../kept';
   import { MediaQuery } from 'svelte/reactivity';
   import PlayNet from './PlayNet.svelte';
@@ -2060,6 +2066,26 @@
   });
   /** The keys each holds now, by `insideKey`, followed a frame at a time as it plays. */
   let holding = $state.raw<Readonly<Record<string, readonly number[]>>>({});
+  /** The keys each gives out now, and the parts whose notes come from the score: what lights the wires. */
+  let giving = $state.raw<Readonly<Record<string, readonly number[]>>>({});
+  let wiresOn = $state.raw<ReadonlySet<string>>(new Set());
+  $effect(() => {
+    const from = scoreWires;
+    const gives = Object.entries(insides.gives);
+    if (!playing || !from) return void ((giving = {}), (wiresOn = new Set()));
+    let frame = 0;
+    let said = '';
+    const follow = () => {
+      const t = playback.at();
+      const now = Object.fromEntries(gives.map(([k, at]) => [k, t === undefined ? [] : at(t)]));
+      const on = t === undefined ? new Set<string>() : from(t);
+      const says = JSON.stringify([now, [...on]]);
+      if (says !== said) ((said = says), (giving = now), (wiresOn = on));
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  });
   $effect(() => {
     const all = Object.entries(insides.of);
     if (!playing || !all.length) return void (holding = {});
@@ -2151,7 +2177,8 @@
   // the wires into a device lit while the app sees MIDI pass to it (decision 189, setups and stages step 4): traffic
   // watched while the graph is drawn
   $effect(() => (graphed ? traffic.watch() : undefined));
-  // what the graph lights as it plays: each part heard (on, not muted, soloed where any is) and its meter's share
+  // what the graph lights as it plays: each part heard (on, not muted, soloed where any is), and of it what passes on each
+  // wire (decision 189): notes as each processor gives them out, sound by its level
   const sounding = $derived(
     new Set(
       playing
@@ -2161,6 +2188,67 @@
           ]
         : [],
     ),
+  );
+  $effect(() => (graphed ? liveGives.watch() : undefined));
+  /** The score's notes of each part at the readhead, as a wire shows them pass. */
+  const scoreWires = $derived(
+    graphed
+      ? activityOf(lasting(timed(file, perf.tempo, perf.swing).map((n, i) => ({ part: `${file.notes[i]!.track}:${file.notes[i]!.channel}`, start: n.at, end: n.at + n.length }))))
+      : undefined,
+  );
+  /** Over it a wire of sound is lit, a peak: as a voice's light is (`soundOf`). */
+  const HEARD = 0.02;
+  const meterOver = (name: string, side: 'input' | 'out' = 'out') => (audioMeters.of[name]?.[side] ?? 0) > HEARD;
+  /** Whether a device played in by hand said anything just now. */
+  const playedNow = (from: string | undefined): boolean => {
+    const rx = from === undefined ? undefined : passedOf(from)?.rx;
+    return rx !== undefined && traffic.now - rx <= LIT_MS;
+  };
+  /** What passes on a wire of the graph now; undefined where it isn't read (a live part past its source). */
+  const graphPasses = (x: WirePassage): { lit: boolean; keys?: readonly number[] | undefined } | undefined => {
+    if (x.is === 'played') {
+      if (x.node === `input-${placeId(KEYS_INPUT)}`) return { lit: hands.playing(handsId) && hands.held.size > 0 };
+      const live = x.part === undefined ? undefined : liveParts[liveAt(x.part)];
+      const from = x.page ?? live?.from;
+      return from === undefined || from === COMPUTER ? undefined : { lit: playedNow(from) };
+    }
+    if (x.is === 'notes') {
+      // (the score into Arrange is every part's)
+      if (x.part === undefined) return { lit: playing && wiresOn.size > 0 };
+      const part = x.part;
+      if (!partOf(part)) return undefined;
+      if (!sounding.has(part)) return { lit: false };
+      const at = x.after && placeOf(x.after);
+      // (past the play's Transpose alone, the score's own notes moved)
+      if (!at) return { lit: wiresOn.has(part) };
+      const given = givenKey(part, at.n + (at.where === 'events:play' ? 0 : (perf.events ?? []).length));
+      const keys = (liveGives.key === key && liveGives.known.has(given) ? liveGives.of[given] : giving[insideKey(at.where, at.n, part)]) ?? [];
+      return { lit: keys.length > 0, keys };
+    }
+    if (!playing) return { lit: false };
+    if (x.of === 'send') {
+      const name = mixEffects[x.send]?.name;
+      return { lit: name !== undefined && meterOver(`effect:${name}`, x.past ? 'out' : 'input') };
+    }
+    if (x.of === 'main') {
+      if (x.past && audioMeters.of[pastMeter('main')]) return { lit: meterOver(pastMeter('main')) };
+      return { lit: mixSounds };
+    }
+    if (x.of === 'group') return { lit: meterOver(x.part.slice(6), x.past ? 'out' : 'input') };
+    return { lit: partGives(x.part, x.past) };
+  };
+  /** Whether a part's sound is heard out of its instruments or its recording, or `past` its processors of audio. */
+  const partGives = (id: string, past: boolean): boolean => {
+    const audio = audioPartOf(id);
+    if (audio) return sounding.has(id) && meterOver(audio.name, past ? 'out' : 'input');
+    const p = partOf(id);
+    if (!p || !sounding.has(id)) return false;
+    return past && audioMeters.of[pastMeter(`part:${id}`)] ? meterOver(pastMeter(`part:${id}`)) : voicesOf(p).some(({ i }) => soundOf(i));
+  };
+  const mixSounds = $derived(
+    graphed &&
+      playing &&
+      (parts.some((p) => partGives(p.id, true)) || audioParts.some((a) => partGives(`audio:${a.name}`, true)) || mixEffects.some((e) => meterOver(`effect:${e.name}`))),
   );
   const levels = $derived.by(() => {
     const out: Record<string, number> = {};
@@ -2965,7 +3053,7 @@
       chosen={chosenPart?.id}
       hrefOf={graphHref}
       onselect={(id) => (selected = id)}
-      {sounding}
+      passes={graphPasses}
       {levels}
       offers={graphOffers}
       oninsert={graphInsert}

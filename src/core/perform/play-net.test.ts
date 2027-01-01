@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { netOf } from '../graph';
 import { playGraphOf } from './play-graph';
-import { playDrop, playPath, playWires } from './play-net';
+import { playDrop, playPassages, playPath, playWires } from './play-net';
 import type { GraphPart, StageGraphIn } from './stage-graph';
 
 const cells = (title: string) => ({ title, heard: true, page: `instruments/${title}` });
@@ -98,5 +98,27 @@ describe('a play’s net (decision 207, step 4)', () => {
   it('leaves room under what shows what it holds', () => {
     const wide = netOf(p.graph, { ranks: p.ranks, strips: new Set(['events-2-0', 'arp-none']) });
     expect(wide.nodes.find((n) => n.id === 'chain-events-2-0')!.h).toBeGreaterThan(node('chain-events-2-0').h);
+  });
+});
+
+describe('what passes on a play’s wires (decision 189)', () => {
+  const passages = playPassages(p, net, wires);
+  const of = (from: string, to: string, row?: string) => passages.get(net.wires.find((w) => w.from === from && w.to === to && (!row || w.fromRow === row || w.toRow === row))!.id);
+
+  it('says which processor gives a wire its notes, or none where they are the score’s', () => {
+    expect(of('score', 'arrange')).toEqual({ is: 'notes' });
+    expect(of('arrange', 'chain-every-0', '1')).toEqual({ is: 'notes', part: '1' });
+    expect(of('chain-every-0', 'voice-1')).toEqual({ is: 'notes', part: '1', after: { chain: 'every', index: 1 } });
+    expect(of('chain-events-2-0', 'voice-2')).toEqual({ is: 'notes', part: '2', after: { chain: 'events', part: '2', index: 1 } });
+    expect(of('input-keys', 'voice-1')).toEqual({ is: 'played', part: '1', node: 'input-keys' });
+  });
+
+  it('says whose sound a wire carries, and whether it is past its processors', () => {
+    expect(of('voice-1', 'chain-audio-1-0')).toEqual({ is: 'sound', of: 'part', part: '1', past: false });
+    expect(of('chain-audio-1-0', 'bus-low')).toEqual({ is: 'sound', of: 'part', part: '1', past: true });
+    expect(of('bus-low', 'mix')).toEqual({ is: 'sound', of: 'group', part: 'low', past: false });
+    expect(of('mix', 'send-0-0')).toEqual({ is: 'sound', of: 'send', send: 0, past: false });
+    expect(of('send-0-0', 'mix')).toEqual({ is: 'sound', of: 'send', send: 0, past: true });
+    expect(of('mix', 'out:out')).toEqual({ is: 'sound', of: 'main', past: false });
   });
 });

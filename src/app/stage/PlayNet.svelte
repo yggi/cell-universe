@@ -6,7 +6,8 @@
   // place, so nothing is laid out anew but what is wired otherwise. Given nothing to do, it is only read, and then
   // as a grid too (what this computer plays).
   import { netOf } from '../../core/graph';
-  import { OUTPUT, placeIn, playDrop, playPath, playWires, type ChainPlace, type NodeAt, type PlayGraph, type PlaySpot } from '../../core';
+  import { OUTPUT, placeIn, playDrop, playPassages, playPath, playWires, type ChainPlace, type NodeAt, type WirePassage, type PlayGraph, type PlaySpot } from '../../core';
+  import { keyWord } from '../../core/perform/inside';
   import type { Snippet } from 'svelte';
   import { Knob } from '@yggi/cell-ui/ui';
   import { Pick } from '../../ui/pick';
@@ -26,7 +27,7 @@
     strips,
     chosen,
     onselect,
-    sounding = new Set(),
+    passes,
     levels,
     offers,
     oninsert,
@@ -50,8 +51,8 @@
     /** The part chosen, by id: its rows lit. */
     chosen?: string | undefined;
     onselect?: ((part: string) => void) | undefined;
-    /** The parts heard as it plays now, by id: their wires lit. */
-    sounding?: ReadonlySet<string>;
+    /** What passes on a wire now: whether anything does, and the keys a processor gives out there; undefined where it isn't read. */
+    passes?: ((x: WirePassage) => { readonly lit: boolean; readonly keys?: readonly number[] | undefined } | undefined) | undefined;
     /** Each part's level as it plays, a share of its meter, by id; none, no meters. */
     levels?: Readonly<Record<string, number>> | undefined;
     /** What a "+" offers at a place of a chain; none, no "+" (decision 189 step 3). */
@@ -74,6 +75,7 @@
   const same = steady<ReturnType<typeof netOf>>();
   const net = $derived(same(netOf(play.graph, { ranks: play.ranks, ...(strips ? { strips } : {}) })));
   const wires = $derived(playWires(play, net));
+  const passages = $derived(playPassages(play, net, wires));
   const spot = (id: string): PlaySpot | undefined => play.places[id] && { ...play.places[id], id };
   const idOf = (at: NodeAt) => (at.row === undefined ? at.node : `${at.node}/${at.row}`);
 
@@ -104,6 +106,8 @@
       adding = true;
     };
   }
+  /** Keys as a wire says them: four at most. */
+  const keysWords = (keys: readonly number[]) => keys.slice(0, 4).map(keyWord).join(' ') + (keys.length > 4 ? ' …' : '');
   const HERE = { word: 'this page', words: 'The page this stage stands on: kept on it till it is saved as a play' };
   const view: NetView = {
     cell: (r, column) => play.values[r.cells[column] ?? ''],
@@ -163,11 +167,16 @@
       const { part, colour, at } = wires.get(w.id) ?? {};
       const to = play.places[w.to];
       const add = adder(at);
+      const passage = passages.get(w.id);
+      const now = passage && passes?.(passage);
+      // (the keys said on the wires of the part pointed at alone)
+      const keys = part !== undefined && part === followed ? now?.keys : undefined;
       return {
         part,
         colour: colour ?? 'var(--soft)',
-        // (a wire into a device lit while the app sees MIDI pass to it, whatever its part is doing)
-        lit: (!!to?.device && busy.has(to.page!)) || (part === undefined ? sounding.size > 0 : sounding.has(part)),
+        // (what passes on it, where that is read; else a wire into a device lit while the app sees MIDI pass to it)
+        lit: now?.lit ?? (!!to?.device && busy.has(to.page!)),
+        ...(keys?.length ? { words: keysWords(keys), from: 'start' as const } : {}),
         faded: !!path && !path.wires.has(w.id),
         ...(add ? { add, at: `${at!.chain}:${at!.part ?? ''}:${at!.index}` } : {}),
       };
