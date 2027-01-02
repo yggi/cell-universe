@@ -48,7 +48,7 @@ Part of the connection tier (`src/core/checks/hearing.ts`, "What this computer h
    - or, played through, one tone or note.
    - Every track of every input is listened to (099's taps); a track that rises (048's `heard`) hears it.
 3. **Through it:** a tone of 440 Hz at −20 dBFS from the output chosen. The level it comes out at against −20 dBFS is its gain, and the first sample 12 dB over the silence before is its latency, as heard from the computer.
-4. **Switched:** programs from 1, as many as asked, each with its note or tone. A program changes the sound when its peak moves 3 dB, or its octave bands (63 Hz to 8 kHz) 6 dB on average, against the sound as first heard. A program heard as nothing is said.
+4. **Switched:** programs from 1, as many as asked, each with its note or tone. A program changes the sound when its peak moves 3 dB, or its octave bands (63 Hz to 8 kHz) 6 dB on average, against the sound as first heard. A band is its octave's whole power over 43 ms frames, and one 40 dB or more under the loudest of both sounds counts as 40 dB under: read at one frequency over the whole take, the same note counted as changed by where it began and ended (#266). A program heard as nothing is said.
 5. **Swept:**
    - Each CC asked for is played at 0 and at 127, with its note or tone. It changes the sound by the same measure, at 0 against 127.
    - The CCs are swept on the first program that sounded, switched back to first, so none is swept on a silent program.

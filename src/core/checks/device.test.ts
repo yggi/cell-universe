@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHANGED,
   changed,
   closingCcs,
   devicePlanProblem,
   deviceProfileOf,
   deviceVerified,
+  distance,
   deviceLines,
   findSteps,
   NEVER_SWEPT,
@@ -71,6 +73,26 @@ describe('the device probe (decision 101)', () => {
     expect(changed(soundOf(sine(250, 0.1), RATE), soundOf(sine(250, 0.1), RATE))).toBe(false);
     expect(changed(soundOf(sine(250, 0.1), RATE), soundOf(sine(250, 0.03), RATE))).toBe(true);
     expect(changed(soundOf(sine(250, 0.1), RATE), soundOf(sine(2000, 0.1), RATE))).toBe(true);
+  });
+
+  it('tells a note the same wherever it starts and however long it is held, at any pitch (#266)', () => {
+    // as the probe hears one: 128 frames at a time, held 0.5 s and a little, 0.2 s let ring
+    const note = (hz: number, k: number) => {
+      const from = 128 * ((k * 5) % 16);
+      const to = from + 128 * (188 + ((k * 7) % 24));
+      return Float32Array.from({ length: to + 9600 }, (_, i) => (i >= from && i < to ? 0.1 * Math.sin((2 * Math.PI * hz * i) / RATE + k) : 0));
+    };
+    for (const hz of [63, 110, 250, 261.63, 353.5, 440, 1000, 2093]) {
+      const sounds = Array.from({ length: 24 }, (_, k) => soundOf(note(hz, k), RATE));
+      for (const a of sounds) for (const b of sounds) expect(distance(a, b).bands, `${hz} Hz`).toBeLessThan(CHANGED.bands - 1);
+      // (and it fires: the same note an octave up)
+      expect(changed(sounds[0]!, soundOf(note(hz * 2, 0), RATE)), `${hz} Hz, an octave up`).toBe(true);
+    }
+  });
+
+  it('reads a full-scale sine as 0 dB in its band', () => {
+    expect(soundOf(sine(1000, 1), RATE).bands[4]).toBeCloseTo(0, 0);
+    expect(soundOf(sine(440, 0.1), RATE).bands[3]).toBeCloseTo(-20, 0);
   });
 
   it('finds where a synth sounds, which programs and CCs change it, and verifies it later', () => {
