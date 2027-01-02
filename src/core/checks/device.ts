@@ -6,6 +6,7 @@
  * do, each from one end to the other (Interplay). Only notes, program changes and CCs a sweep may send, and the
  * inquiry; the channel-mode, NRPN, RPN, data entry and bank select CCs never. Pure: steps out, observations in.
  */
+import { Spectra } from '@yggi/cell-ui/dsp';
 import { aRole, type Role } from '../devices/roles';
 import { heard, peakDb } from '../setups/listen';
 import type { Route } from '../format/library';
@@ -160,37 +161,50 @@ export interface Sound {
   readonly bands: readonly number[];
 }
 
-/** A sound's level at one frequency (Goertzel's), dBFS of a full-scale sine. */
-function bandDb(x: ArrayLike<number>, rate: number, hz: number): number {
-  const n = x.length;
-  if (!n || hz >= rate / 2) return -Infinity;
-  const w = (2 * Math.PI * hz) / rate;
-  const k = 2 * Math.cos(w);
-  let s1 = 0;
-  let s2 = 0;
-  for (let i = 0; i < n; i++) {
-    const s0 = x[i]! + k * s1 - s2;
-    s2 = s1;
-    s1 = s0;
+/** The frames a sound's bands are read in: 43 ms at 48 kHz, half over one another. */
+const FRAME = 2048;
+/** A Hann window spreads a sine over its bins with one and a half times its power. */
+const HANN_SPREAD = 1.5;
+
+/**
+ * A sound's level in each octave band, dBFS of a full-scale sine: the power of every bin from half an octave below to half
+ * an octave above, over short windowed frames. One frequency read over the whole take would tell where a note began and
+ * ended instead: a tone off that frequency cancels at some lengths and not at others, by 30 dB and more.
+ */
+function bandsOf(x: ArrayLike<number>, rate: number): number[] {
+  const spectra = new Spectra(FRAME);
+  const power = new Float64Array(FRAME / 2 + 1);
+  const samples = Float32Array.from(x);
+  let frames = 0;
+  for (let at = 0; at === 0 || at + FRAME <= samples.length; at += FRAME / 2, frames++) {
+    const { magnitudes } = spectra.read(samples.subarray(at, at + FRAME), rate);
+    for (let k = 0; k < power.length; k++) power[k]! += magnitudes[k]! ** 2;
   }
-  const power = s1 * s1 + s2 * s2 - k * s1 * s2;
-  const amp = (2 * Math.sqrt(Math.max(0, power))) / n;
-  return amp > 0 ? 20 * Math.log10(amp) : -Infinity;
+  return BANDS.map((hz) => {
+    if (hz >= rate / 2) return -Infinity;
+    let sum = 0;
+    const end = Math.min(power.length, (hz * Math.SQRT2 * FRAME) / rate);
+    for (let k = Math.ceil((hz * Math.SQRT1_2 * FRAME) / rate); k < end; k++) sum += power[k]!;
+    return sum > 0 ? 10 * Math.log10(sum / frames / HANN_SPREAD) : -Infinity;
+  });
 }
 
 export function soundOf(x: ArrayLike<number>, rate: number): Sound {
-  return { peak: peakDb(x), bands: BANDS.map((hz) => bandDb(x, rate, hz)) };
+  return { peak: peakDb(x), bands: bandsOf(x, rate) };
 }
 
 /** How far a sound's peak, or its bands on average, must move to count as changed, dB. */
 export const CHANGED = { peak: 3, bands: 6 } as const;
 /** A band below this counts as this, so silence in one band against silence in another is no change. */
 const BAND_FLOOR = -90;
+/** And a band this far under the loudest of both sounds' counts as this far under: down there is the click of a note's start and end, not its sound. */
+const BAND_RANGE = 40;
 
 /** How far apart two sounds are: their peaks, and their bands on average, dB. */
 export function distance(a: Sound, b: Sound): { readonly peak: number; readonly bands: number } {
   const f = (v: number) => Math.max(BAND_FLOOR, v);
-  const bands = a.bands.reduce((t, v, i) => t + Math.abs(f(v) - f(b.bands[i] ?? -Infinity)), 0) / Math.max(1, a.bands.length);
+  const floor = Math.max(BAND_FLOOR, Math.max(...a.bands, ...b.bands) - BAND_RANGE);
+  const bands = a.bands.reduce((t, v, i) => t + Math.abs(Math.max(floor, v) - Math.max(floor, b.bands[i] ?? -Infinity)), 0) / Math.max(1, a.bands.length);
   return { peak: Math.abs(f(a.peak) - f(b.peak)), bands };
 }
 export const changed = (a: Sound, b: Sound): boolean => {
