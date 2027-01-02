@@ -350,7 +350,8 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     // FNV-1a as the firmware computes it, kept beside the text (manifests.json: microcell's CI's own, or computed natively)
     expect(fnv1a(FIFTH_MANIFEST_TEXT)).toBe(parseInt(MANIFESTS.fifth.hash, 16));
     expect(m.device).toBe('fifth');
-    expect(m.controls).toHaveLength(403);
+    // (every control its text lists, however many: the bot copies a new text whenever microcell's firmware changes one)
+    expect(m.controls).toHaveLength(JSON.parse(FIFTH_MANIFEST_TEXT).controls.length);
     expect(m.layouts?.face).toBeDefined();
   });
 
@@ -371,7 +372,7 @@ describe('fifth, a brain with its face in its manifest (decision 171)', () => {
     const state = await readFifth(unit(own));
     expect(state.problems).toEqual([]);
     expect(state.manifest).toBe(theirs);
-    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/its own: 403 controls, read from it/);
+    expect(state.facts.find((f) => f.label === 'Manifest')?.value).toContain(`its own: ${m.controls.length} controls, read from it`);
     // kept here under its hash: not asked again
     const kept = await FIFTH_DRIVER.read!(unit(own), { keptManifest: (h) => (h === fnv1a(theirs) ? theirs : undefined) });
     expect(kept.facts.find((f) => f.label === 'Manifest')?.value).toMatch(/kept in this browser/);
