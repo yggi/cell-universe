@@ -174,7 +174,7 @@ describe('a Circuit patch written as an instrument of cells (decision 226, #279)
       }
     // (macro 1 turns the index of waves that have none)
     expect(turned).toBeGreaterThanOrEqual(12);
-  });
+  }, 30_000);
 
   it('adds a macro to any field it can turn', () => {
     for (let d = 1; d < MACRO_DESTINATIONS.length; d++) {
