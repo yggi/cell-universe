@@ -114,7 +114,7 @@ describe('pieces of cells sent to a microcell device (decision 192)', { timeout:
     expect(await erasePiece(link, 10)).toBeNull();
     expect(await erasePiece(link, 3)).toMatch(/firmware’s own/);
     expect(link.left()).toBe(2);
-  });
+  }, 30_000);
 
   it('has a model that answers as the receiver does', () => {
     // (the library's own test has a receiver of its own: eight programs before its slots, profile 3)

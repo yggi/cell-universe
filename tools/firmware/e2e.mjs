@@ -4,7 +4,7 @@
 // zip is served with no CORS header, as zoomcorp.com serves it, so Keep opens it to be downloaded by hand, and the file
 // chosen is kept under firmware/ with its hash. The update guide is served with one, so Keep fetches it straight in; its
 // kept page shows it in the PDF viewer, its three pages drawn as they near the view, page 3 reached by its number.
-// Nothing is flashed: nothing is sent to the device.
+// Nothing is flashed: nothing is sent to the device but the question who it is, as every read asks it.
 // SHOTS=<dir> keeps pictures.
 //   node tools/firmware/e2e.mjs            (starts Vite on a free port, and stops it)
 
@@ -164,7 +164,13 @@ try {
     return (await (await d.getFileHandle('1-10.md')).getFile()).text();
   });
   expect(/release: zoom-livetrak-l6max@1\.10/.test(text) && /hash: sha256:/.test(text) && /downloaded by hand/.test(text), 'its page says what, whence and its hash');
-  expect((await page.evaluate(() => window.__sent.length)) === 0, 'nothing sent to the device');
+  // what a read asks as it connects (decision 227), who it is on L6 Editor's port, unanswered here, and nothing else
+  const sent = await page.evaluate(() => window.__sent);
+  const inquiry = JSON.stringify(['out3', 0xf0, 0x7e, 0x00, 0x06, 0x01, 0xf7]);
+  expect(
+    sent.every((m) => JSON.stringify(m) === inquiry),
+    `nothing sent to the device but who it is, asked: ${JSON.stringify(sent)}`,
+  );
 
   step('the update guide fetched straight in, and read in the PDF viewer');
   await page.goto(`http://localhost:${port}/#/devices/devices/${name}/~for`);

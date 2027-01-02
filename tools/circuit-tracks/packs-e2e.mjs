@@ -79,7 +79,8 @@ try {
     await confirm('Next');
   };
 
-  await page.goto(`http://localhost:${port}/#/devices`);
+  // (the first load is Vite's, which compiles the app as it is asked: the other runs' 30 s, not this page's 8)
+  await page.goto(`http://localhost:${port}/#/devices`, { timeout: 30000 });
   const add = button('Add to the library').first();
   await add.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Add to the library' && b.disabled));

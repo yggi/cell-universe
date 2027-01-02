@@ -53,6 +53,16 @@ try {
       .getByRole('slider', { name })
       .or(perform.locator('label.slide', { hasText: name }).getByRole('slider'))
       .first();
+  /** A slider reads a value, waited for as `till` waits: one found at once may be the page before's, or not yet turned by its draft. */
+  const reads = async (name, value, what) => {
+    let v;
+    for (let i = 0; i < 80; i++) {
+      v = await slide(name).inputValue();
+      if (v === value) return;
+      await page.waitForTimeout(100);
+    }
+    fail.push(`${what}: ${name} reads ${v}, not ${value}`);
+  };
   /** This browser made to remember nothing of any draft, and the app opened anew on a page. */
   const anew = async (hash) => {
     await page.evaluate(() => {
@@ -105,8 +115,8 @@ try {
   await shot(page, '2-closed');
   await group.getByRole('button', { name: 'Open it' }).click();
   await slide('Tempo').waitFor({ timeout: 20000 });
-  if ((await slide('Tempo').inputValue()) !== '1.3' || (await slide('Swing').inputValue()) !== '0.6')
-    fail.push(`the play opens at ${await slide('Tempo').inputValue()} and ${await slide('Swing').inputValue()}`);
+  await reads('Tempo', '1.3', 'the play opened');
+  await reads('Swing', '0.6', 'the play opened');
 
   step('one reverted, the other left; reverted too, the draft gone');
   await group.getByRole('checkbox', { name: 'Its tempo' }).check();
@@ -126,7 +136,7 @@ try {
   await till(`${play}/draft`, (t) => t === undefined);
   await page.reload();
   await slide('Tempo').waitFor({ timeout: 20000 });
-  if ((await slide('Tempo').inputValue()) !== '0.9') fail.push('the tempo kept is not the play’s after a reload');
+  await reads('Tempo', '0.9', 'the play after a reload, its tempo kept');
   const open = await page.evaluate(async () => (await import('/src/app/drafts.svelte.ts')).drafts.all.map((x) => x.key));
   if (open.some((k) => k.startsWith(play))) fail.push(`still open after it was kept: ${open.join(', ')}`);
 
